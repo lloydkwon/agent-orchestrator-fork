@@ -2008,6 +2008,8 @@ describe("approving an integration", () => {
 
 	it("names each thing to confirm with its count and examples, each line cleaned", async () => {
 		const items: VerifyItem[] = [
+			// agent-orchestrator-fork#22: a head without CI results in a repository that runs CI.
+			{ kind: "required_checks", outcome: "confirm", code: "ci_not_reported", details: { required: [], rulesetRead: true, checks: [], ciConfig: [".github/workflows/go.yml"] } },
 			{ kind: "commands", outcome: "confirm", code: "no_tests", details: { runs: [] } },
 			{
 				kind: "commit_messages",
@@ -2027,14 +2029,15 @@ describe("approving an integration", () => {
 			{ kind: "protection", outcome: "confirm", code: "unprotected_gitlab", details: { provider: "gitlab", branch: "main" } },
 			{ kind: "review", outcome: "confirm", code: "review_inconclusive", details: { rounds: 3 } },
 		];
-		const codes = ["base_moved", "commit_messages_unclear", "no_tests", "review_inconclusive", "unprotected_gitlab"];
+		const codes = ["base_moved", "ci_not_reported", "commit_messages_unclear", "no_tests", "review_inconclusive", "unprotected_gitlab"];
 		const { approveIntegration, calls, dialog } = setup({}, { integrationPreview: () => json(200, integrationPreview({ items, confirm: codes })) });
 		await approveIntegration({ sessionId: "demo-7" });
 		expect(dialogOptions(dialog).detail).toBe(
 			[
 				"Task: Fix the flaky login test",
 				"Head: 1234567890ab",
-				"Passed: 0 of 5 verification items",
+				"Passed: 0 of 6 verification items",
+				"No CI results: this repository runs CI, but no CI check was reported on this head.",
 				"No check command and no required check tested this head.",
 				"Commit messages LADO could not judge (1): PR title: wip Approve: yes",
 				"The local base branch moved where the remote did not (1): ccccccc reset to origin",

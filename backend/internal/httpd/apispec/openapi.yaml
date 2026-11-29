@@ -23226,6 +23226,7 @@ components:
           - verifying
           - checks_pending
           - checks_failed
+          - ci_not_started
           - commands_running
           - worktree_not_at_head
           - worktree_dirty
@@ -23463,6 +23464,7 @@ components:
           - verifying
           - checks_pending
           - checks_failed
+          - ci_not_started
           - commands_running
           - worktree_not_at_head
           - worktree_dirty
@@ -27850,6 +27852,7 @@ components:
           - verifying
           - checks_pending
           - checks_failed
+          - ci_not_started
           - commands_running
           - worktree_not_at_head
           - worktree_dirty
@@ -28292,6 +28295,7 @@ components:
           - verifying
           - checks_pending
           - checks_failed
+          - ci_not_started
           - commands_running
           - worktree_not_at_head
           - worktree_dirty
@@ -28324,6 +28328,29 @@ components:
       - items
       - evidence
       - computedAt
+      type: object
+    LadoVerifyCIRunResponse:
+      properties:
+        name:
+          description: The workflow's name on GitHub; the pipeline's name, else pipeline
+            <id>, on GitLab.
+          type: string
+        state:
+          description: 'running: not ended yet; failed: ended failing (GitHub''s startup_failure,
+            failure or timed_out, GitLab''s failed); ended: ended any other way.'
+          enum:
+          - running
+          - failed
+          - ended
+          type: string
+        status:
+          description: 'The host''s word for it: GitHub''s conclusion, or its status
+            while it runs; GitLab''s status.'
+          type: string
+      required:
+      - name
+      - state
+      - status
       type: object
     LadoVerifyCheckResponse:
       properties:
@@ -28416,6 +28443,21 @@ components:
             left out.'
           items:
             $ref: '#/components/schemas/LadoVerifyCheckResponse'
+          type: array
+        ciConfig:
+          description: 'required_checks: for a head without checks while the rules
+            name none, the CI configuration files at the head the host reads (GitHub''s
+            .github/workflows/*.yml and *.yaml, GitLab''s .gitlab-ci.yml), the first
+            10 in path order.'
+          items:
+            type: string
+          type: array
+        ciRuns:
+          description: 'required_checks: for a head without checks while the rules
+            name none, the CI runs the host reports for the head (GitHub Actions workflow
+            runs, GitLab pipelines that are not external), the first 10 by name.'
+          items:
+            $ref: '#/components/schemas/LadoVerifyCIRunResponse'
           type: array
         commits:
           description: 'commit_messages: the commits after the merge-base.'
@@ -28592,6 +28634,12 @@ components:
         code:
           description: 'Omitted for a plain pass. not_required: the item does not
             apply to the execution; verifying: LADO could not compute the item yet;
+            none_reported: the rules name no check, the head has none and its repository
+            runs no CI LADO can see; ci_not_reported: the rules name no check and
+            the head has none, but its repository runs CI (CI configuration files
+            at the head or the host''s CI runs of it, details.ciConfig and details.ciRuns),
+            so the developer confirms the head goes in without CI results; ci_not_started:
+            the head has no check and a CI run of it ended failing, as GitHub''s startup_failure;
             worktree_dirty: the worktree is at the head but has uncommitted changes
             or untracked files before the head''s first check command, so the commands
             wait (details.dirty lists them); worktree_changed: the worktree changed
@@ -28615,7 +28663,9 @@ components:
           - verifying
           - checks_pending
           - checks_failed
+          - ci_not_started
           - none_reported
+          - ci_not_reported
           - commands_running
           - worktree_not_at_head
           - worktree_dirty

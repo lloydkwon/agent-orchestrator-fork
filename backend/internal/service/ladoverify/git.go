@@ -89,6 +89,11 @@ type Git interface {
 	// remote, by the ref the host keeps for it (PullHeadRef), without
 	// writing any ref.
 	FetchPullHead(ctx context.Context, dir, remote, ref string) error
+	// TreeFiles returns the files of commit rev that paths name, as git
+	// ls-tree matches them, relative to the repository root: a file's path
+	// names the file, a folder's path ending in a slash its own files
+	// (agent-orchestrator-fork#22).
+	TreeFiles(ctx context.Context, dir, rev string, paths ...string) ([]string, error)
 }
 
 // ExecGit runs the system git.
@@ -171,6 +176,32 @@ func (ExecGit) ChangedPaths(ctx context.Context, dir, from, to string) ([]string
 		return nil, fmt.Errorf("list the paths changed from %s to %s in %s: %w", from, to, dir, err)
 	}
 	return paths, nil
+}
+
+// TreeFiles runs git ls-tree -z --full-tree on rev and keeps the blobs.
+func (ExecGit) TreeFiles(ctx context.Context, dir, rev string, paths ...string) ([]string, error) {
+	if !commitID.MatchString(rev) {
+		return nil, fmt.Errorf("list the files of %q: not a commit id", rev)
+	}
+	if len(paths) == 0 {
+		return nil, nil
+	}
+	out, err := runGit(ctx, dir, gitTimeout, append([]string{"ls-tree", "-z", "--full-tree", "--end-of-options", rev, "--"}, paths...)...)
+	if err != nil {
+		return nil, fmt.Errorf("list the files of %s in %s: %w", rev, dir, err)
+	}
+	var files []string
+	for _, entry := range strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00") {
+		// <mode> SP <type> SP <object> TAB <path>
+		meta, path, ok := strings.Cut(entry, "\t")
+		if !ok {
+			continue
+		}
+		if fields := strings.Fields(meta); len(fields) == 3 && fields[1] == "blob" {
+			files = append(files, path)
+		}
+	}
+	return files, nil
 }
 
 // parseNameStatus reads --name-status -z output: a status, then its path,

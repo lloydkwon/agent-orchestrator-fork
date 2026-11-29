@@ -447,7 +447,15 @@ func (s *Service) evaluate(ctx context.Context, in headInputs, opts verifyOption
 			if checksErr != nil {
 				return domain.LadoVerifyItem{}, checksErr
 			}
-			return EvaluateRequiredChecks(required, named, read.Err == nil, checks)
+			// A head without checks: does its repository run CI?
+			var ci CIEvidence
+			if NoChecksReported(named, checks) {
+				var err error
+				if ci, err = s.ciEvidence(ctx, in); err != nil {
+					return domain.LadoVerifyItem{}, err
+				}
+			}
+			return EvaluateRequiredChecksCI(required, named, read.Err == nil, checks, ci)
 		}},
 		{domain.LadoVerifyCommands, func() (domain.LadoVerifyItem, error) {
 			if runsErr != nil {

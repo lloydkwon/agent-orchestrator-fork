@@ -1052,7 +1052,8 @@ func (q *Queries) ListLadoTrackedPRsToVerify(ctx context.Context, maxExecutions 
 
 const listLadoVerificationOutcomes = `-- name: ListLadoVerificationOutcomes :many
 SELECT execution_session_id, head_sha, pr_url, outcome, reason,
-    CAST(content_json LIKE '%"code":"base_overlap"%' AS INTEGER) AS base_overlap
+    CAST(content_json LIKE '%"code":"base_overlap"%' AS INTEGER) AS base_overlap,
+    CAST(content_json LIKE '%"code":"ci_not_reported"%' AS INTEGER) AS ci_not_reported
 FROM lado_verifications
 WHERE execution_session_id IN (/*SLICE:session_ids*/?)
   AND head_sha IN (/*SLICE:head_shas*/?)
@@ -1070,12 +1071,15 @@ type ListLadoVerificationOutcomesRow struct {
 	Outcome            string
 	Reason             string
 	BaseOverlap        int64
+	CINotReported      int64
 }
 
 // The outcome and reason of the records of the given executions and heads,
 // with the PR each record verified and whether its base_branch item failed
-// with base_overlap (no other kind has that code). The caller keeps the
-// (execution, head) pairs it asked for, of the PR it reads.
+// with base_overlap (no other kind has that code), and whether its
+// required_checks item needs confirming as ci_not_reported (no other kind
+// has that code either). The caller keeps the (execution, head) pairs it
+// asked for, of the PR it reads.
 func (q *Queries) ListLadoVerificationOutcomes(ctx context.Context, arg ListLadoVerificationOutcomesParams) ([]ListLadoVerificationOutcomesRow, error) {
 	query := listLadoVerificationOutcomes
 	var queryParams []interface{}
@@ -1110,6 +1114,7 @@ func (q *Queries) ListLadoVerificationOutcomes(ctx context.Context, arg ListLado
 			&i.Outcome,
 			&i.Reason,
 			&i.BaseOverlap,
+			&i.CINotReported,
 		); err != nil {
 			return nil, err
 		}

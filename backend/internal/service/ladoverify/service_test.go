@@ -1516,6 +1516,40 @@ type verifyGit struct {
 	refs       map[string]string
 	fetches    map[string]int
 	fetchFails map[string]error
+	// trees are the files of each commit TreeFiles lists, none by default.
+	trees map[string][]string
+}
+
+// setTree makes commit sha hold files, for TreeFiles.
+func (g *verifyGit) setTree(sha string, files ...string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.trees == nil {
+		g.trees = map[string][]string{}
+	}
+	g.trees[sha] = files
+}
+
+// TreeFiles answers without noting a read, so the operations tests compare
+// stay as they were: the files of rev that paths name, a path ending in a
+// slash naming the files right in that folder. A broken repository fails.
+func (g *verifyGit) TreeFiles(_ context.Context, dir, rev string, paths ...string) ([]string, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.broken[dir] {
+		return nil, fmt.Errorf("git ls-tree: fatal: not a git repository: %s", dir)
+	}
+	var files []string
+	for _, file := range g.trees[rev] {
+		for _, p := range paths {
+			folder, isFolder := strings.CutSuffix(p, "/")
+			if file == p || (isFolder && strings.HasPrefix(file, folder+"/") && !strings.Contains(strings.TrimPrefix(file, folder+"/"), "/")) {
+				files = append(files, file)
+				break
+			}
+		}
+	}
+	return files, nil
 }
 
 // setRef makes ref name sha in every repository.
@@ -1788,6 +1822,43 @@ type verifyHost struct {
 	posts   []verifyPost
 	// ruleReads are the branches whose rules were read, as repo@branch.
 	ruleReads []string
+	// ciRuns are the CI runs each head has, none by default; ciErr fails
+	// their reads, and ciReads counts them.
+	ciRuns  map[string][]domain.LadoCIRun
+	ciErr   error
+	ciReads int
+}
+
+// setCIRuns makes the host report runs for head.
+func (h *verifyHost) setCIRuns(head string, runs ...domain.LadoCIRun) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.ciRuns == nil {
+		h.ciRuns = map[string][]domain.LadoCIRun{}
+	}
+	h.ciRuns[head] = runs
+}
+
+func (h *verifyHost) setCIErr(err error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.ciErr = err
+}
+
+func (h *verifyHost) ciReadCount() int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.ciReads
+}
+
+func (c verifyClient) HeadCIRuns(_ context.Context, _ domain.TrackerRepo, sha string) ([]domain.LadoCIRun, error) {
+	c.host.mu.Lock()
+	defer c.host.mu.Unlock()
+	c.host.ciReads++
+	if c.host.ciErr != nil {
+		return nil, c.host.ciErr
+	}
+	return slices.Clone(c.host.ciRuns[sha]), nil
 }
 
 type verifyPost struct {

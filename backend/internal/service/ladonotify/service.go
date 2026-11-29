@@ -200,12 +200,24 @@ func (s *Service) collectRun(ctx context.Context, task domain.LadoTask, since, n
 	}
 	switch state, reason := e.State(); state {
 	case domain.LadoTaskIntegrationPending:
-		s.add(ctx, task.ProjectID, "integration:"+run+":"+trackedHeads(e), domain.LadoNoticeIntegrationPending(n), now, now)
+		s.add(ctx, task.ProjectID, "integration:"+run+":"+trackedHeads(e), domain.LadoNoticeIntegrationPending(n, noCIResult(e)), now, now)
 	case domain.LadoTaskCompleted:
 		s.add(ctx, task.ProjectID, "completed:"+run, domain.LadoNoticeCompleted(n), now, now)
 	case domain.LadoTaskFailed:
 		s.add(ctx, task.ProjectID, "failed:"+run, domain.LadoNoticeRunFailed(n, reason), now, now)
 	}
+}
+
+// noCIResult reports whether an open PR of the run waits at its current
+// head with no CI result though its repository runs CI
+// (domain.LadoCodeCINotReported, agent-orchestrator-fork#22).
+func noCIResult(e domain.LadoExecution) bool {
+	for _, pr := range e.TrackedPRs() {
+		if !pr.PR.Merged && !pr.PR.Closed && pr.Verification.HeadSHA == pr.PR.HeadSHA && pr.Verification.CINotReported {
+			return true
+		}
+	}
+	return false
 }
 
 // trackedHeads names the head of each PR the run tracks, in merge order.

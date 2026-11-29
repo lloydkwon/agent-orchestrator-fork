@@ -464,6 +464,14 @@ function itemDetail(t: TFunction, item: LadoVerifyItem, verification: LadoVerifi
 	switch (item.kind) {
 		case "required_checks": {
 			if (code === "none_reported") return t("lado.verify.checks.noneReported");
+			// A head without checks in a repository that runs CI (agent-orchestrator-fork#22).
+			if (code === "ci_not_reported") return t("lado.verify.checks.ciNotReported");
+			const ciRuns = details.ciRuns ?? [];
+			const ciRunNames = (state: string) => ciRuns.filter((run) => run.state === state).map((run) => run.name);
+			if (code === "ci_not_started") {
+				const failed = ciRunNames("failed");
+				return failed.length > 0 ? t("lado.verify.checks.ciNotStarted", { names: nameList(t, failed) }) : fallback;
+			}
 			const checks = details.checks ?? [];
 			const required = checks.filter((check) => check.required);
 			// A context the ruleset requires that the head has no check for yet waits too.
@@ -473,7 +481,8 @@ function itemDetail(t: TFunction, item: LadoVerifyItem, verification: LadoVerifi
 				return failed.length > 0 ? t("lado.verify.failed", { names: nameList(t, failed) }) : fallback;
 			}
 			if (item.outcome === "wait") {
-				const waiting = [...required.filter((check) => !passedCheck(check.status) && !failedCheck(check.status)).map((check) => check.name), ...unreported];
+				// A head without checks waits for the CI runs still running.
+				const waiting = [...required.filter((check) => !passedCheck(check.status) && !failedCheck(check.status)).map((check) => check.name), ...unreported, ...ciRunNames("running")];
 				return waiting.length > 0 ? t("lado.verify.checks.waiting", { names: nameList(t, waiting) }) : fallback;
 			}
 			return t("lado.verify.checks.passed", {

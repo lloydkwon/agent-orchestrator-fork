@@ -636,6 +636,8 @@ const reasonKeys: Record<LadoTaskStateReason | LadoQueueReason, LadoReasonKey> =
 	verifying: "lado.reason.verifying",
 	checks_pending: "lado.reason.checks_pending",
 	checks_failed: "lado.reason.checks_failed",
+	// A CI run of a head without checks ended failing, as GitHub's startup_failure (agent-orchestrator-fork#22).
+	ci_not_started: "lado.reason.ci_not_started",
 	commands_running: "lado.reason.commands_running",
 	worktree_not_at_head: "lado.reason.worktree_not_at_head",
 	// The worktree is at the head but has uncommitted or untracked files (#22).

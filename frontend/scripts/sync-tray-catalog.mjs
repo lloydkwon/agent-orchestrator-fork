@@ -106,6 +106,7 @@ const KEYS = [
 	"lado.protection.part.integrationStatus",
 	"lado.presence.integration.reviewInconclusive",
 	"lado.presence.integration.noTests",
+	"lado.presence.integration.ciNotReported",
 	"lado.presence.integration.otherCode",
 	"lado.presence.integration.nextStatus",
 	"lado.presence.integration.nextUnprotected",

@@ -7,6 +7,7 @@ package ladoverify
 // check keeps the task Validating whatever the worker said (PRD gate 6).
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -14,21 +15,54 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 )
 
-// EvaluateRequiredChecks computes the required_checks item from the CI
+// EvaluateRequiredChecks computes the required_checks item of a head whose
+// repository runs no CI that LADO can see: EvaluateRequiredChecksCI without
+// CI evidence.
+func EvaluateRequiredChecks(required []string, named, rulesetRead bool, checks []domain.PullRequestCheck) (domain.LadoVerifyItem, error) {
+	return EvaluateRequiredChecksCI(required, named, rulesetRead, checks, CIEvidence{})
+}
+
+// CIEvidence is what says that the head's repository runs CI, read only
+// for a head without checks while the rules name none (NoChecksReported,
+// agent-orchestrator-fork#22). Config are the CI configuration files at the
+// head: GitHub Actions workflows or .gitlab-ci.yml. Runs are the CI runs the
+// host reports for the head, nil when it could not tell.
+type CIEvidence struct {
+	Config []string
+	Runs   []domain.LadoCIRun
+}
+
+// NoChecksReported reports whether the item would pass as none_reported
+// without CI evidence: the rules name no check and the head has none but
+// lado/integration.
+func NoChecksReported(named bool, checks []domain.PullRequestCheck) bool {
+	return !named && !slices.ContainsFunc(checks, func(check domain.PullRequestCheck) bool {
+		return !strings.EqualFold(check.Name, domain.LadoIntegrationStatusContext)
+	})
+}
+
+// EvaluateRequiredChecksCI computes the required_checks item from the CI
 // checks AO recorded for the head. When the base branch's rules name
 // required checks (required and named, as RequiredContexts returns them),
 // each name needs checks, compared without case, that passed or were
 // skipped: a missing one, or one unknown, queued or in progress, waits as
 // checks_pending, and a failed or cancelled one fails as checks_failed. When
-// they name none, every recorded check counts the same way, and a head
-// without any passes as none_reported. A failure wins over a wait.
-// rulesetRead says whether the rules were read this time; without a read,
-// required comes from the last good one.
+// they name none, every recorded check counts the same way. A failure wins
+// over a wait. rulesetRead says whether the rules were read this time;
+// without a read, required comes from the last good one.
+//
+// A head without any check while the rules name none goes by ci
+// (agent-orchestrator-fork#22): a CI run of the head that ended failing
+// fails as ci_not_started, as GitHub's startup_failure; else one still
+// running waits as checks_pending; else CI configuration files or runs of
+// the head need confirming as ci_not_reported, since the repository runs CI
+// and reported nothing; and without them the head passes as none_reported.
+// The details then list the evidence, which stays out of them otherwise.
 //
 // lado/integration never counts and stays out of the details: LADO posts it
 // after the approval. The details list the other checks by name, marking
 // those the item counted as required.
-func EvaluateRequiredChecks(required []string, named, rulesetRead bool, checks []domain.PullRequestCheck) (domain.LadoVerifyItem, error) {
+func EvaluateRequiredChecksCI(required []string, named, rulesetRead bool, checks []domain.PullRequestCheck, ci CIEvidence) (domain.LadoVerifyItem, error) {
 	details := domain.LadoRequiredChecksDetails{Required: required, RulesetRead: rulesetRead}
 	isRequired := func(name string) bool {
 		return !named || slices.ContainsFunc(required, func(r string) bool { return strings.EqualFold(r, name) })
@@ -68,9 +102,52 @@ func EvaluateRequiredChecks(required []string, named, rulesetRead bool, checks [
 	case waiting:
 		outcome, code = domain.LadoVerifyWait, domain.LadoCodeChecksPending
 	case !named && len(details.Checks) == 0:
-		code = domain.LadoCodeNoneReported
+		outcome, code = ciOutcome(ci)
+		details.CIConfig, details.CIRuns = ciListed(ci)
 	}
 	return domain.NewLadoVerifyItem(domain.LadoVerifyRequiredChecks, outcome, code, details)
+}
+
+// ciOutcome is what CI evidence says of a head without checks: a run that
+// ended failing fails, else a running one waits, else any evidence needs
+// confirming, and none passes.
+func ciOutcome(ci CIEvidence) (domain.LadoVerifyOutcome, string) {
+	inState := func(state string) bool {
+		return slices.ContainsFunc(ci.Runs, func(run domain.LadoCIRun) bool { return run.State == state })
+	}
+	switch {
+	case inState(domain.LadoCIRunFailed):
+		return domain.LadoVerifyFail, domain.LadoCodeCINotStarted
+	case inState(domain.LadoCIRunRunning):
+		return domain.LadoVerifyWait, domain.LadoCodeChecksPending
+	case len(ci.Config) > 0 || len(ci.Runs) > 0:
+		return domain.LadoVerifyConfirm, domain.LadoCodeCINotReported
+	default:
+		return domain.LadoVerifyPass, domain.LadoCodeNoneReported
+	}
+}
+
+// ciListed are the CI configuration files in path order and the runs by
+// name, state and status, the first domain.LadoCIListMax of each, nil when
+// there are none: the record's hash covers them, whatever order they were
+// read in.
+func ciListed(ci CIEvidence) ([]string, []domain.LadoCIRun) {
+	var config []string
+	if len(ci.Config) > 0 {
+		config = slices.Clone(ci.Config)
+		slices.Sort(config)
+		config = slices.Compact(config)
+		config = config[:min(len(config), domain.LadoCIListMax)]
+	}
+	var runs []domain.LadoCIRun
+	if len(ci.Runs) > 0 {
+		runs = slices.Clone(ci.Runs)
+		slices.SortFunc(runs, func(a, b domain.LadoCIRun) int {
+			return cmp.Or(strings.Compare(a.Name, b.Name), strings.Compare(a.State, b.State), strings.Compare(a.Status, b.Status))
+		})
+		runs = runs[:min(len(runs), domain.LadoCIListMax)]
+	}
+	return config, runs
 }
 
 // requiredCheckOutcome is what one CI check's status says: passed or

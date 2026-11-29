@@ -76,7 +76,16 @@ const (
 	// required_checks
 	LadoCodeChecksPending = "checks_pending" // wait
 	LadoCodeChecksFailed  = "checks_failed"  // fail
-	LadoCodeNoneReported  = "none_reported"  // pass: no check was required or recorded
+	LadoCodeNoneReported  = "none_reported"  // pass: no check was required or recorded, and the repository runs no CI
+	// LadoCodeCINotReported means the rules name no check and the head has
+	// none, but the repository runs CI: the head has CI configuration files
+	// or the host reports CI runs of it, none of them running or failed.
+	// The developer confirms that the head goes in without CI results.
+	LadoCodeCINotReported = "ci_not_reported" // confirm
+	// LadoCodeCINotStarted means the rules name no check, the head has none,
+	// and a CI run of the head ended failing, as GitHub's startup_failure:
+	// CI did not start.
+	LadoCodeCINotStarted = "ci_not_started" // fail
 
 	// commands
 	LadoCodeCommandsRunning   = "commands_running"     // wait
@@ -272,7 +281,44 @@ type LadoRequiredChecksDetails struct {
 	Required    []string          `json:"required"`
 	RulesetRead bool              `json:"rulesetRead"`
 	Checks      []LadoVerifyCheck `json:"checks"`
+	// CIConfig and CIRuns are what says the repository runs CI on a head
+	// with no check while the rules name none (agent-orchestrator-fork#22): the
+	// CI configuration files at the head, the first LadoCIListMax in path
+	// order, and the host's runs of the head, the first LadoCIListMax by
+	// name. Both stay out of the JSON otherwise, so older records keep
+	// their hash.
+	CIConfig []string    `json:"ciConfig,omitempty"`
+	CIRuns   []LadoCIRun `json:"ciRuns,omitempty"`
 }
+
+// LadoCIListMax caps the CI configuration files and the CI runs a
+// required_checks item lists.
+const LadoCIListMax = 10
+
+// LadoCIRun is one CI run a host reports for a commit: a GitHub Actions
+// workflow run or a GitLab pipeline. State is how LADO reads it
+// (LadoCIRunRunning, LadoCIRunFailed or LadoCIRunEnded), Status the host's
+// own word for it: GitHub's conclusion, or its status while it runs, and
+// GitLab's status.
+type LadoCIRun struct {
+	Name   string `json:"name"`
+	State  string `json:"state"`
+	Status string `json:"status"`
+}
+
+// CI run states.
+const (
+	// LadoCIRunRunning is a run that has not ended: queued, waiting or in
+	// progress.
+	LadoCIRunRunning = "running"
+	// LadoCIRunFailed is a run that ended failing: on GitHub
+	// startup_failure, failure or timed_out, on GitLab failed. Without any
+	// check recorded for the head, it ended before CI reported anything.
+	LadoCIRunFailed = "failed"
+	// LadoCIRunEnded is a run that ended any other way, such as success,
+	// cancelled or skipped.
+	LadoCIRunEnded = "ended"
+)
 
 // LadoVerifyCheck is one CI check recorded for the head.
 type LadoVerifyCheck struct {

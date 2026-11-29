@@ -150,6 +150,10 @@ func (f *fakeTracker) PostCommitStatus(context.Context, domain.TrackerRepo, stri
 	return errors.New("not used")
 }
 
+func (f *fakeTracker) HeadCIRuns(context.Context, domain.TrackerRepo, string) ([]domain.LadoCIRun, error) {
+	return nil, errors.New("not used")
+}
+
 // comment adds a comment to an issue.
 func (f *fakeTracker) comment(native string, c domain.LadoIssueComment) {
 	f.mu.Lock()
