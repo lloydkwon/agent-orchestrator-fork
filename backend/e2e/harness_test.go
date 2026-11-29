@@ -35,6 +35,9 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/aoagents/agent-orchestrator/backend/internal/browserruntime"
+	"github.com/aoagents/agent-orchestrator/backend/internal/service/ladopresence"
 )
 
 const gateEnv = "AO_CHAT_E2E"
@@ -103,6 +106,12 @@ type daemon struct {
 
 	cmd  *exec.Cmd
 	pgid int
+
+	// LADO fork: presenceKey signs the human-presence proofs the desktop app
+	// sends after its native confirmation. startDaemon hands the daemon its
+	// token over stdin, as the app does, so the harness can turn a project's
+	// LADO mode off the way a person does (#20).
+	presenceKey []byte
 }
 
 // startDaemon boots a daemon on dataDir. Passing a dataDir that a previous
@@ -119,12 +128,15 @@ func startDaemon(t *testing.T, dataDir string) *daemon {
 		t.Fatalf("create daemon log: %v", err)
 	}
 
+	token := newDesktopToken(t)
 	cmd := exec.Command(bin, "daemon")
 	cmd.Env = append(os.Environ(),
 		"AO_DATA_DIR="+dataDir,
 		"AO_RUN_FILE="+filepath.Join(dataDir, "running.json"),
 		"AO_PORT="+strconv.Itoa(port),
+		browserruntime.RuntimeTokenStdinEnv+"=1",
 	)
+	cmd.Stdin = strings.NewReader(token + "\n")
 	cmd.Stdout = logFile
 	cmd.Stderr = logFile
 	// Own process group: a hard kill must take the agent child processes with it,
@@ -143,6 +155,8 @@ func startDaemon(t *testing.T, dataDir string) *daemon {
 		logPath: logPath,
 		cmd:     cmd,
 		pgid:    cmd.Process.Pid,
+
+		presenceKey: ladopresence.Key(token),
 	}
 	t.Cleanup(d.kill)
 	d.waitReady()
@@ -258,20 +272,39 @@ func (d *daemon) tailLog() string {
 var httpClient = &http.Client{Timeout: 30 * time.Second}
 
 func (d *daemon) call(method, path string, body, out any) (int, error) {
+	encoded, err := encodeBody(body)
+	if err != nil {
+		return 0, err
+	}
+	return d.send(method, path, encoded, nil, out)
+}
+
+// encodeBody encodes a request body; nil sends none.
+func encodeBody(body any) ([]byte, error) {
+	if body == nil {
+		return nil, nil
+	}
+	return json.Marshal(body)
+}
+
+// send makes one request with the body's bytes as they are, which a presence
+// proof is signed over, and header's fields added.
+func (d *daemon) send(method, path string, encoded []byte, header http.Header, out any) (int, error) {
 	var reader io.Reader
-	if body != nil {
-		encoded, err := json.Marshal(body)
-		if err != nil {
-			return 0, err
-		}
+	if encoded != nil {
 		reader = bytes.NewReader(encoded)
 	}
 	req, err := http.NewRequest(method, d.baseURL+path, reader)
 	if err != nil {
 		return 0, err
 	}
-	if body != nil {
+	if encoded != nil {
 		req.Header.Set("content-type", "application/json")
+	}
+	for name, values := range header {
+		for _, value := range values {
+			req.Header.Add(name, value)
+		}
 	}
 	res, err := httpClient.Do(req)
 	if err != nil {
@@ -294,8 +327,18 @@ func (d *daemon) call(method, path string, body, out any) (int, error) {
 // mustCall fails the test unless the response status matches.
 func (d *daemon) mustCall(method, path string, want int, body, out any) {
 	d.t.Helper()
+	encoded, err := encodeBody(body)
+	if err != nil {
+		d.t.Fatalf("%s %s: encode body: %v", method, path, err)
+	}
+	d.mustSend(method, path, want, encoded, nil, out)
+}
+
+// mustSend is mustCall for a body already encoded, with header's fields added.
+func (d *daemon) mustSend(method, path string, want int, encoded []byte, header http.Header, out any) {
+	d.t.Helper()
 	var raw json.RawMessage
-	status, err := d.call(method, path, body, &raw)
+	status, err := d.send(method, path, encoded, header, &raw)
 	if err != nil {
 		d.t.Fatalf("%s %s: %v", method, path, err)
 	}
@@ -337,7 +380,20 @@ func (d *daemon) callExpectingError(method, path string, body any) (int, apiErro
 // The project id is made unique per run because session ids derive from it and a
 // TUI session's tmux name is global to the machine, not scoped to the data dir. A
 // fixed fixture name collides with its own leftovers from an earlier run.
+//
+// LADO fork: a project registered since #3 starts in LADO mode, where workers
+// start only from approved tasks. These suites spawn their workers directly,
+// so the project's LADO mode is turned off here, once for every suite (#20).
 func seedProject(t *testing.T, d *daemon, name string) string {
+	t.Helper()
+	id := registerProject(t, d, name)
+	turnOffLadoMode(t, d, id)
+	return id
+}
+
+// registerProject is seedProject without turning LADO mode off: the project
+// keeps the settings the daemon gives a new one.
+func registerProject(t *testing.T, d *daemon, name string) string {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), fmt.Sprintf("%s%d", name, uniqueSuffix()))
 	if err := os.MkdirAll(dir, 0o755); err != nil {
