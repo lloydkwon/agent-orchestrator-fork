@@ -2792,6 +2792,23 @@ func (s *Store) UpsertActivity(
 			return fmt.Errorf("lookup activity %s: %w", activity.ProviderItemID, err)
 		}
 	}
+	// 데몬이 다시 뜨면 남겨 둔 provider 이벤트를 다시 투영한다. provider item id 가
+	// 없는 승인·입력 요청은 요청 id 로만 알아본다. 요청 id 에는 chat-host 마다 새로
+	// 뽑는 identity 가 들어 있으므로, 이미 있는 id 는 같은 요청이다. 그 행(대기 중이든
+	// 답했든)을 그대로 두고 넘어간다. 새로 넣으면 UNIQUE(conversation_id, request_id)
+	// 에 걸려 컨트롤러가 멈춘다.
+	if activity.RequestID != "" {
+		recorded, err := q.ConversationActivityExistsForRequest(ctx, gen.ConversationActivityExistsForRequestParams{
+			ConversationID: conversationID,
+			RequestID:      activity.RequestID,
+		})
+		if err != nil {
+			return fmt.Errorf("lookup activity request %s: %w", activity.RequestID, err)
+		}
+		if recorded {
+			return nil
+		}
+	}
 
 	turnID := s.turnIDFor(ctx, conversationID, providerTurnID)
 	return s.inTx(ctx, "insert activity", func(q *gen.Queries) error {
