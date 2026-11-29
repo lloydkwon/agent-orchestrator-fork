@@ -30,6 +30,7 @@ type ladoIssueOps interface {
 	IssueComments(ctx context.Context, id domain.TrackerID) ([]domain.LadoIssueComment, error)
 	BranchRules(ctx context.Context, repo domain.TrackerRepo, branch string) (ports.LadoBranchRules, error)
 	PostCommitStatus(ctx context.Context, repo domain.TrackerRepo, sha string, status ports.LadoCommitStatus) error
+	HeadCIRuns(ctx context.Context, repo domain.TrackerRepo, sha string) ([]domain.LadoCIRun, error)
 }
 
 // ladoRepoClient joins an adapter's tracker reads and LADO operations.
@@ -60,6 +61,10 @@ func (c ladoRepoClient) BranchRules(ctx context.Context, repo domain.TrackerRepo
 
 func (c ladoRepoClient) PostCommitStatus(ctx context.Context, repo domain.TrackerRepo, sha string, status ports.LadoCommitStatus) error {
 	return c.issues.PostCommitStatus(ctx, repo, sha, status)
+}
+
+func (c ladoRepoClient) HeadCIRuns(ctx context.Context, repo domain.TrackerRepo, sha string) ([]domain.LadoCIRun, error) {
+	return c.issues.HeadCIRuns(ctx, repo, sha)
 }
 
 // ladoRepoClients builds repository clients. A client on a host's token

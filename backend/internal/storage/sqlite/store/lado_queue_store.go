@@ -310,10 +310,11 @@ func (s *Store) fillLadoVerification(ctx context.Context, executions []domain.La
 		key := head{domain.SessionID(row.ExecutionSessionID), row.HeadSha}
 		verifiedPR[key] = row.PRURL
 		verified[key] = domain.LadoExecutionVerification{
-			HeadSHA:     row.HeadSha,
-			Outcome:     domain.LadoVerifyOutcome(row.Outcome),
-			Reason:      row.Reason,
-			BaseOverlap: row.BaseOverlap != 0,
+			HeadSHA:       row.HeadSha,
+			Outcome:       domain.LadoVerifyOutcome(row.Outcome),
+			Reason:        row.Reason,
+			BaseOverlap:   row.BaseOverlap != 0,
+			CINotReported: row.CINotReported != 0,
 		}
 	}
 	approvals, err := s.qr.ListLadoIntegrationApprovalStates(ctx, gen.ListLadoIntegrationApprovalStatesParams{SessionIds: sessions, HeadShas: shas})

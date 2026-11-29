@@ -270,6 +270,9 @@ type Service struct {
 	// dbChanges is the database change service SetDBChanges installed, if
 	// any (dbchanges.go, #97).
 	dbChanges dbChangesSlot
+	// ci keeps the reads of the CI runs of heads without checks (ci.go,
+	// agent-orchestrator-fork#22).
+	ci ciRuns
 }
 
 // New returns a Service.

@@ -49,6 +49,10 @@ func (c *fakeRepoClient) PostCommitStatus(context.Context, domain.TrackerRepo, s
 	return errors.New("not used")
 }
 
+func (c *fakeRepoClient) HeadCIRuns(context.Context, domain.TrackerRepo, string) ([]domain.LadoCIRun, error) {
+	return nil, errors.New("not used")
+}
+
 // fakeClients records which token each client was built with.
 type fakeClients struct {
 	client *fakeRepoClient

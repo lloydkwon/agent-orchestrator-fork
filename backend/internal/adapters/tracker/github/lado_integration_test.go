@@ -279,3 +279,74 @@ func TestPostCommitStatus(t *testing.T) {
 		}
 	})
 }
+
+// agent-orchestrator-fork#22: a commit's workflow runs, read as LADO judges
+// a head without checks.
+func TestHeadCIRunsReadsWorkflowRuns(t *testing.T) {
+	const sha = "0123456789abcdef0123456789abcdef01234567"
+
+	t.Run("states", func(t *testing.T) {
+		tr, seen := newLadoIntegrationServer(t, func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte(`{"total_count":6,"workflow_runs":[
+				{"name":"Go","status":"completed","conclusion":"startup_failure","head_sha":"` + sha + `"},
+				{"name":"gitleaks","status":"completed","conclusion":"failure"},
+				{"name":"CLI E2E","status":"completed","conclusion":"timed_out"},
+				{"name":"Frontend","status":"queued","conclusion":null},
+				{"name":"Docs","status":"completed","conclusion":"success"},
+				{"name":"Leaderboard","status":"completed","conclusion":"cancelled"}
+			]}`))
+		})
+		runs, err := tr.LadoIssues().HeadCIRuns(ctx(), ladoTestRepo(), sha)
+		if err != nil {
+			t.Fatalf("HeadCIRuns: %v", err)
+		}
+		want := []domain.LadoCIRun{
+			{Name: "Go", State: domain.LadoCIRunFailed, Status: "startup_failure"},
+			{Name: "gitleaks", State: domain.LadoCIRunFailed, Status: "failure"},
+			{Name: "CLI E2E", State: domain.LadoCIRunFailed, Status: "timed_out"},
+			{Name: "Frontend", State: domain.LadoCIRunRunning, Status: "queued"},
+			{Name: "Docs", State: domain.LadoCIRunEnded, Status: "success"},
+			{Name: "Leaderboard", State: domain.LadoCIRunEnded, Status: "cancelled"},
+		}
+		if !slices.Equal(runs, want) {
+			t.Fatalf("runs = %+v, want %+v", runs, want)
+		}
+		calls := seen()
+		if len(calls) != 1 || calls[0].Method != http.MethodGet || calls[0].Path != "/repos/acme/demo/actions/runs" ||
+			calls[0].Query != "head_sha="+sha+"&per_page=100" || calls[0].Auth != "Bearer "+ladoIntegrationToken {
+			t.Fatalf("requests = %+v, want GET /repos/acme/demo/actions/runs?head_sha=%s&per_page=100", calls, sha)
+		}
+	})
+
+	t.Run("no runs", func(t *testing.T) {
+		tr, _ := newLadoIntegrationServer(t, func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte(`{"total_count":0,"workflow_runs":[]}`))
+		})
+		runs, err := tr.LadoIssues().HeadCIRuns(ctx(), ladoTestRepo(), sha)
+		if err != nil || len(runs) != 0 {
+			t.Fatalf("HeadCIRuns = %+v, %v; want none", runs, err)
+		}
+	})
+
+	t.Run("refused", func(t *testing.T) {
+		tr, _ := newLadoIntegrationServer(t, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte(`{"message":"Resource not accessible by personal access token ` + ladoIntegrationToken + `"}`))
+		})
+		_, err := tr.LadoIssues().HeadCIRuns(ctx(), ladoTestRepo(), sha)
+		var httpErr *ports.LadoHTTPError
+		if !errors.As(err, &httpErr) || httpErr.Status != http.StatusForbidden {
+			t.Fatalf("HeadCIRuns = %v, want a 403 LadoHTTPError", err)
+		}
+		if strings.Contains(err.Error(), ladoIntegrationToken) {
+			t.Fatalf("error repeats the token: %v", err)
+		}
+	})
+
+	t.Run("not a commit", func(t *testing.T) {
+		tr, seen := newLadoIntegrationServer(t, func(w http.ResponseWriter, r *http.Request) {})
+		if _, err := tr.LadoIssues().HeadCIRuns(ctx(), ladoTestRepo(), "main"); err == nil || len(seen()) != 0 {
+			t.Fatalf("HeadCIRuns(main) = %v after %d requests, want a refusal before any", err, len(seen()))
+		}
+	})
+}

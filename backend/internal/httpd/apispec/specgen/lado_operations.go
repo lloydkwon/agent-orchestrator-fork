@@ -239,6 +239,7 @@ var ladoSchemaNames = map[string]string{ //nolint:gosec // G101: schema names, n
 	"ControllersLadoCheckRunLogParams":             "LadoCheckRunLogParams",
 	"ControllersLadoProjectProtectionQuery":        "LadoProjectProtectionQuery",
 	"ControllersLadoVerifyCheckResponse":           "LadoVerifyCheckResponse",
+	"ControllersLadoVerifyCIRunResponse":           "LadoVerifyCIRunResponse",
 	"ControllersLadoVerifyCommandRunResponse":      "LadoVerifyCommandRunResponse",
 	"ControllersLadoVerifyCommitResponse":          "LadoVerifyCommitResponse",
 	"ControllersLadoVerifyTextResponse":            "LadoVerifyTextResponse",

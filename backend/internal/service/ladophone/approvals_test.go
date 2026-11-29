@@ -4,6 +4,7 @@ import (
 	"context"
 	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -208,5 +209,38 @@ func TestApprovalsListShowsPlansToApproveAgain(t *testing.T) {
 	b := h.beginOK(cookie, h.detail(cookie, kindPlan, "rev-rules"))
 	if w := h.approveFinish(cookie, b.Ceremony, h.key.get(t, b.asBegin(), iPhoneFlags)); w.Code != http.StatusOK {
 		t.Fatalf("approve a plan whose rules changed: %d %s\n%s", w.Code, w.Body, h.logs)
+	}
+}
+
+// A head that waits with no CI result though its repository runs CI says so
+// in the list and in its details (agent-orchestrator-fork#22).
+func TestApprovalsListSaysWhenAHeadHasNoCIResults(t *testing.T) {
+	h := newApprovalHarness(t)
+	noCI := mustItem(t, domain.LadoVerifyRequiredChecks, domain.LadoVerifyConfirm, domain.LadoCodeCINotReported,
+		domain.LadoRequiredChecksDetails{CIConfig: []string{".github/workflows/go.yml"}})
+	h.seedIntegration(testSession, testIntTask, testPRURL, testHead, 7, noCI)
+	// The store reads the flag from the record (TestLadoExecutionReadsCINotReported).
+	h.lado.set(func(f *fakeLado) {
+		for i, task := range f.tasks[testProject] {
+			if task.ID == testIntTask {
+				f.tasks[testProject][i].Execution.Verification.CINotReported = true
+			}
+		}
+	})
+	cookie := h.login()
+	list := decodeInto[listView](t, h.send(http.MethodGet, "/api/approvals", nil, cookie))
+	var line string
+	for _, item := range list.Items {
+		if item.Kind == kindIntegration {
+			line = item.Line
+		}
+	}
+	if line != "통합 PR #7 → main · CI 결과 없음" {
+		t.Fatalf("integration line = %q", line)
+	}
+	detail := decodeInto[detailView](t, h.send(http.MethodGet, "/api/approvals/integration/"+string(testSession), nil, cookie))
+	want := "CI 결과 없음: 이 저장소는 CI를 돌리지만 이 head에 보고된 CI 검사가 없습니다. (CI 설정 1개: .github/workflows/go.yml)"
+	if !slices.Contains(detail.Lines, want) {
+		t.Fatalf("detail lines = %q, want %q", detail.Lines, want)
 	}
 }
