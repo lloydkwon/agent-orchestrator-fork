@@ -82,6 +82,7 @@ var legacyActorlessSystemCLICommands = map[string]struct{}{
 var legacyActorlessUserCLICommands = map[string]struct{}{
 	"ao agent":                  {},
 	"ao agent ls":               {},
+	"ao attach":                 {}, // LADO fork: 사람이 터미널에서 세션 화면에 붙는다
 	"ao automation":             {},
 	"ao automation create":      {},
 	"ao automation delete":      {},

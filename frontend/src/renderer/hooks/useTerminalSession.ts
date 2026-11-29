@@ -67,7 +67,16 @@ export type AttachableTerminal = {
 	/** Send an explicit UI action through the same guarded path as user input. */
 	sendUserInput: (data: string, source?: TerminalUserInputSource) => boolean;
 	onUserInput: (listener: (data: string, source: TerminalUserInputSource) => boolean | void) => { dispose: () => void };
+	/**
+	 * The grid this pane wants for the PTY (its fitted size). It keeps reporting
+	 * that grid while it renders a driven grid (see followGrid).
+	 */
 	onResize: (listener: (size: { cols: number; rows: number }) => void) => { dispose: () => void };
+	/**
+	 * LADO fork: render the PTY's grid as given while `ao attach` holds it,
+	 * scaled down to fit the pane, or return to the fitted grid on null.
+	 */
+	followGrid?: (grid: { cols: number; rows: number } | null) => void;
 };
 
 export type TerminalSessionState =
@@ -312,6 +321,8 @@ export function useTerminalSession(session: WorkspaceSession | undefined, option
 		r.replayTailPending = false;
 		r.queuedProtocolInputs = [];
 		r.lastPublishedGrid = null;
+		// A driven grid belongs to this attachment; a reattach is told it again.
+		r.terminal?.followGrid?.(null);
 		// Nothing is buffering any more, so nothing should stay covered. connect()
 		// re-arms the gate immediately after calling this, in the same tick, so
 		// the reveal here never flashes. Without it, a teardown that does not
@@ -770,6 +781,12 @@ export function useTerminalSession(session: WorkspaceSession | undefined, option
 				void captureRendererEvent("ao.renderer.terminal_attach_failed", { reason: "pane_error" });
 				invalidateWorkspaces();
 			}),
+			// LADO fork: while `ao attach` holds the PTY grid the pane renders that
+			// grid, scaled to fit; an undriven grid hands the pane its own back.
+			mux.onGrid?.(handle, ({ cols, rows, driven }) => {
+				if (!isCurrentAttachment(generation, handle, mux)) return;
+				terminal.followGrid?.(driven ? { cols, rows } : null);
+			}) ?? (() => undefined),
 			mux.onConnectionChange((connectionState) => {
 				if (!isCurrentAttachment(generation, handle, mux)) return;
 				// "closed" = a genuine socket failure (ticket minted but the

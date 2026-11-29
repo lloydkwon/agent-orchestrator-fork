@@ -8,6 +8,7 @@
 //   ch "terminal" — per-pane byte stream keyed by an opaque runtime handle id
 //     client → open{id,cols,rows} | data{id,data} | resize{id,cols,rows,force?} | close{id}
 //     server → opened{id} | data{id,data} | exited{id} | error{id?,error}
+//              | resize{id,cols,rows,driven?} (the shared PTY's grid)
 //   ch "system"   — ping/pong liveness
 //
 // The renderer connects directly to the loopback daemon (same host/port as the
@@ -19,6 +20,9 @@ type ServerFrame = {
 	type: string;
 	data?: string;
 	error?: string;
+	cols?: number;
+	rows?: number;
+	driven?: boolean;
 };
 
 // ---- pure framing helpers (unit-tested in terminal-mux.test.ts) ----
@@ -87,6 +91,13 @@ type DataListener = (bytes: Uint8Array) => void;
 type ExitListener = () => void;
 type OpenedListener = () => void;
 type ErrorListener = (message: string) => void;
+/**
+ * The shared PTY's authoritative grid. `driven` is set while `ao attach` holds
+ * the grid (LADO fork): a terminal cannot scale its text, so the pane renders
+ * that grid as given instead of its own fitted size.
+ */
+export type TerminalGrid = { cols: number; rows: number; driven: boolean };
+type GridListener = (grid: TerminalGrid) => void;
 
 // "waiting" is a cloud-only state: the control plane answered the terminal
 // ticket mint with 409 WORKER_UNAVAILABLE because the sandbox worker has not
@@ -114,6 +125,11 @@ export type TerminalMux = {
 	 * listener.
 	 */
 	onError: (id: string, listener: ErrorListener) => () => void;
+	/**
+	 * Server `resize` frames: the grid the shared PTY uses. Absent on transports
+	 * that never push one (cloud sessions).
+	 */
+	onGrid?: (id: string, listener: GridListener) => () => void;
 	/** Socket-level state: "open" on connect, "closed" on close or socket error. */
 	onConnectionChange: (listener: ConnectionListener) => () => void;
 	/** Close the socket and drop all listeners. */
@@ -153,6 +169,7 @@ export function createTerminalMux(url: string, WebSocketImpl: typeof WebSocket =
 	const exitListeners = new Map<string, Set<ExitListener>>();
 	const openedListeners = new Map<string, Set<OpenedListener>>();
 	const errorListeners = new Map<string, Set<ErrorListener>>();
+	const gridListeners = new Map<string, Set<GridListener>>();
 	const connectionListeners = new Set<ConnectionListener>();
 	let connectionState: MuxConnectionState | undefined;
 	let pingTimer: ReturnType<typeof setInterval> | undefined;
@@ -221,6 +238,9 @@ export function createTerminalMux(url: string, WebSocketImpl: typeof WebSocket =
 			exitListeners.get(frame.id)?.forEach((listener) => listener());
 		} else if (frame.type === "opened") {
 			openedListeners.get(frame.id)?.forEach((listener) => listener());
+		} else if (frame.type === "resize" && frame.cols && frame.rows) {
+			const grid: TerminalGrid = { cols: frame.cols, rows: frame.rows, driven: frame.driven === true };
+			gridListeners.get(frame.id)?.forEach((listener) => listener(grid));
 		}
 	});
 
@@ -232,6 +252,7 @@ export function createTerminalMux(url: string, WebSocketImpl: typeof WebSocket =
 		exitListeners.clear();
 		openedListeners.clear();
 		errorListeners.clear();
+		gridListeners.clear();
 		connectionListeners.clear();
 		try {
 			socket.close();
@@ -258,6 +279,7 @@ export function createTerminalMux(url: string, WebSocketImpl: typeof WebSocket =
 		onExit: (id, listener) => subscribeById(exitListeners, id, listener),
 		onOpened: (id, listener) => subscribeById(openedListeners, id, listener),
 		onError: (id, listener) => subscribeById(errorListeners, id, listener),
+		onGrid: (id, listener) => subscribeById(gridListeners, id, listener),
 		onConnectionChange: (listener) => {
 			connectionListeners.add(listener);
 			return () => connectionListeners.delete(listener);
@@ -364,6 +386,7 @@ export function createTerminalMuxPool(createMux: () => TerminalMux): TerminalMux
 			onExit: (id, listener) => subscribe(() => connection.mux.onExit(id, listener)),
 			onOpened: (id, listener) => subscribe(() => connection.mux.onOpened(id, listener)),
 			onError: (id, listener) => subscribe(() => connection.mux.onError(id, listener)),
+			onGrid: (id, listener) => subscribe(() => connection.mux.onGrid?.(id, listener) ?? (() => undefined)),
 			onConnectionChange: (listener) => subscribe(() => connection.mux.onConnectionChange(listener)),
 			dispose,
 		};
