@@ -109,8 +109,15 @@ screen, and sends keystrokes and window-size changes to the session.
 
 - `Ctrl-]` detaches and exits 0; the session keeps running. When the session's
   terminal ends, the command says so and exits 0. Every path restores the local
-  terminal (raw mode, and the modes the session turned on such as the alternate
-  screen, mouse reporting and bracketed paste).
+  terminal (raw mode, and the modes the session changed such as the alternate
+  screen, mouse reporting, bracketed paste, application cursor keys and keypad,
+  and auto-wrap).
+- The current screen comes as a replay of the session's recent output, which
+  still holds the terminal queries the session sent long ago (cursor position,
+  device attributes, colors). Those queries are left out of the replay, so the
+  local terminal's answers do not reach the session as keystrokes; queries the
+  session sends while attached reach the local terminal, and its answers reach
+  the session.
 - A chat-mode session, an ended session, an unknown session, or a standard
   input that is not a terminal is refused with the reason and exit 1.
 - Orchestrators, and workers of projects that are not in LADO mode, take

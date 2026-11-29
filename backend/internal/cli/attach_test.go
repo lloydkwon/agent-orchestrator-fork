@@ -391,6 +391,28 @@ type attachRun struct {
 
 func startAttach(t *testing.T, cols, rows uint16, args ...string) *attachRun {
 	t.Helper()
+	return startAttachRun(t, cols, rows, false, args...)
+}
+
+// attachTerminalAnswers are the replies startAttachOnTerminal's terminal gives,
+// like a real one does, to the queries it reads.
+var attachTerminalAnswers = []struct{ query, answer string }{
+	{"\x1b[6n", "\x1b[12;1R"},
+	{"\x1b]11;?\x07", "\x1b]11;rgb:1e1e/1e1e/1e1e\x07"},
+	{"\x1b[c", "\x1b[?62;22c"},
+}
+
+// startAttachOnTerminal runs ao attach with the session screen on the pty, the
+// way a real terminal shows it. The pty's other side plays the terminal
+// emulator: it answers the queries it reads (attachTerminalAnswers), and the
+// answer arrives on ao attach's standard input as if typed.
+func startAttachOnTerminal(t *testing.T, cols, rows uint16, args ...string) *attachRun {
+	t.Helper()
+	return startAttachRun(t, cols, rows, true, args...)
+}
+
+func startAttachRun(t *testing.T, cols, rows uint16, onTerminal bool, args ...string) *attachRun {
+	t.Helper()
 	t.Setenv("LC_ALL", "C")
 	ptmx, tty, err := pty.Open()
 	if err != nil {
@@ -407,13 +429,41 @@ func startAttach(t *testing.T, cols, rows uint16, args ...string) *attachRun {
 	if err != nil {
 		t.Fatalf("read terminal state: %v", err)
 	}
-	// Keep the pty's output buffer drained: a full one would block writes.
-	go func() { _, _ = io.Copy(io.Discard, ptmx) }()
 	run := &attachRun{ptmx: ptmx, tty: tty, before: before, out: &attachSyncBuffer{}, err: &attachSyncBuffer{}, result: make(chan error, 1)}
-	cmd := NewRootCommand(Deps{In: tty, Out: run.out, Err: run.err, ProcessAlive: func(int) bool { return true }})
+	var out io.Writer = run.out
+	if onTerminal {
+		out = tty
+		go run.playTerminal()
+	} else {
+		// Keep the pty's output buffer drained: a full one would block writes.
+		go func() { _, _ = io.Copy(io.Discard, ptmx) }()
+	}
+	cmd := NewRootCommand(Deps{In: tty, Out: out, Err: run.err, ProcessAlive: func(int) bool { return true }})
 	cmd.SetArgs(append([]string{"attach"}, args...))
 	go func() { run.result <- cmd.Execute() }()
 	return run
+}
+
+// playTerminal records what reaches the pty's screen in r.out and answers each
+// query in it once.
+func (r *attachRun) playTerminal() {
+	buf := make([]byte, 4096)
+	answered := make([]int, len(attachTerminalAnswers))
+	for {
+		n, err := r.ptmx.Read(buf)
+		if n > 0 {
+			_, _ = r.out.Write(buf[:n])
+			screen := r.out.String()
+			for i, qa := range attachTerminalAnswers {
+				for ; answered[i] < strings.Count(screen, qa.query); answered[i]++ {
+					_, _ = r.ptmx.Write([]byte(qa.answer))
+				}
+			}
+		}
+		if err != nil {
+			return
+		}
+	}
 }
 
 // waitScreen waits until the session screen reached the local terminal, and
@@ -513,6 +563,50 @@ func TestAttachShowsTheScreenSendsKeysAndDetachesWithCtrlBracket(t *testing.T) {
 		if strings.Contains(p, " /api/") && !strings.HasPrefix(p, "GET ") {
 			t.Fatalf("ao attach changed something on the daemon: %s", p)
 		}
+	}
+}
+
+// pty-host 는 붙는 화면에 지난 출력(replay)을 그대로 보내, TUI 가 예전에 보낸 터미널 질의가
+// 섞여 있다. 로컬 터미널이 그 질의에 답하면 답이 키 입력으로 에이전트에 들어가므로, replay 의
+// 질의는 로컬 터미널에 쓰지 않는다. 붙은 뒤에 세션이 보낸 질의는 그대로 보내 답이 세션에 간다.
+func TestAttachKeepsTheReplayedTerminalQueriesFromTheSession(t *testing.T) {
+	d := newAttachDaemon(t, tuiSession("orch-1", "orchestrator", "proj"))
+	d.runtime.mu.Lock()
+	d.runtime.screen = "CURRENT-SCREEN\x1b[6n\x1b]11;?\x07\x1b[c\x1b[1mBOLD"
+	d.runtime.mu.Unlock()
+
+	run := startAttachOnTerminal(t, 100, 30, "orch-1")
+	run.waitScreen(t, "BOLD")
+	// 질의가 터미널에 갔다면 그 답이 키 입력으로 세션에 닿을 시간을 준다. 이 쉼이 replay 를 끝낸다.
+	time.Sleep(3 * attachReplayQuiet)
+	if got := d.runtime.inputString(); got != "" {
+		t.Fatalf("the session got %q as input: the terminal answered a replayed query", got)
+	}
+	screen := run.out.String()
+	for _, qa := range attachTerminalAnswers {
+		if strings.Contains(screen, qa.query) {
+			t.Fatalf("the replayed query %q reached the terminal (screen %q)", qa.query, screen)
+		}
+	}
+	if !strings.Contains(screen, "CURRENT-SCREEN\x1b[1mBOLD") {
+		t.Fatalf("screen %q lost the replay around the queries", screen)
+	}
+
+	streams := d.runtime.openStreams()
+	if len(streams) != 1 {
+		t.Fatalf("%d attach streams, want the CLI's one", len(streams))
+	}
+	streams[0].out <- []byte("LIVE\x1b[6n")
+	eventuallyAttach(t, "the live query's answer reaching the session", func() bool {
+		return d.runtime.inputString() == "\x1b[12;1R"
+	})
+
+	run.typeKeys(t, "\x1d")
+	if err := run.wait(t); err != nil {
+		t.Fatalf("detach error = %v, want nil (exit 0)", err)
+	}
+	if got := d.runtime.inputString(); got != "\x1b[12;1R" {
+		t.Fatalf("the session got %q as input, want only the live query's answer", got)
 	}
 }
 
@@ -742,14 +836,22 @@ func TestAttachDetachIndexFindsEveryCtrlBracketEncoding(t *testing.T) {
 	}
 }
 
-// 세션이 켜 두고 간 모드만 끈다. 쪼개져 온 이스케이프도 알아본다.
+// 세션이 켜 두고 간 모드만 끈다. 쪼개져 온 이스케이프도 알아본다. pty-host 가 붙을 때
+// 다시 켜 주는 커서키(?1)·키패드(?66, ESC =)와 꺼 주는 auto-wrap(?7)도 되돌린다.
 func TestAttachTerminalModesResetWhatTheSessionLeftOn(t *testing.T) {
-	m := &attachTerminalModes{}
-	m.observe([]byte("\x1b[?1049h\x1b[?25l\x1b[?2004h\x1b[>1u\x1b[?10"))
-	m.observe([]byte("06;1000h"))
-	m.observe([]byte("\x1b[?1000l"))
-	got := string(m.resetSequence())
-	for _, want := range []string{"\x1b[?1049l", "\x1b[?1006l", "\x1b[?2004l", "\x1b[<u", "\x1b[?25h", "\x1b[0m\r\n"} {
+	s := &attachScreen{}
+	for _, chunk := range []string{
+		"\x1b[?1049h\x1b[?25l\x1b[?2004h\x1b[>1u\x1b[?10",
+		"06;1000h",
+		"\x1b[?1000l",
+		"\x1b[?1h\x1b=\x1b[?7l\x1b[>4;2m",
+	} {
+		if got := s.write([]byte(chunk), false); string(got) != chunk {
+			t.Fatalf("live output %q was written as %q, want it unchanged", chunk, got)
+		}
+	}
+	got := string(s.resetSequence())
+	for _, want := range []string{"\x1b[?1049l", "\x1b[?1006l", "\x1b[?2004l", "\x1b[?1l", "\x1b>", "\x1b[<u", "\x1b[>4m", "\x1b[?7h", "\x1b[?25h", "\x1b[0m\r\n"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("reset %q lacks %q", got, want)
 		}
@@ -757,8 +859,118 @@ func TestAttachTerminalModesResetWhatTheSessionLeftOn(t *testing.T) {
 	if strings.Contains(got, "\x1b[?1000l") {
 		t.Errorf("reset %q switches off mouse mode 1000, which the session already switched off", got)
 	}
-	if plain := string((&attachTerminalModes{}).resetSequence()); plain != "\x1b[0m\r\n" {
+	if plain := string((&attachScreen{}).resetSequence()); plain != "\x1b[0m\r\n" {
 		t.Errorf("reset after a quiet session = %q, want only the color reset and a new line", plain)
+	}
+
+	// 세션이 스스로 되돌린 것은 다시 되돌리지 않는다: ESC >, ?66l, ?7h, kitty pop, DECSTR, RIS.
+	cases := []struct{ output, unwanted string }{
+		{"\x1b=\x1b>", "\x1b>"},
+		{"\x1b[?66h\x1b[?66l", "\x1b>"},
+		{"\x1b[?7l\x1b[?7h", "\x1b[?7h"},
+		{"\x1b[>1u\x1b[>5u\x1b[<2u", "\x1b[<"},
+		{"\x1b[?1h\x1b[?25l\x1b[!p", "\x1b[?1l"},
+		{"\x1b[?1049h\x1b[?1000h\x1bc", "\x1b[?1049l"},
+	}
+	for _, tc := range cases {
+		s := &attachScreen{}
+		s.write([]byte(tc.output), false)
+		if got := string(s.resetSequence()); strings.Contains(got, tc.unwanted) {
+			t.Errorf("after %q the reset %q still writes %q", tc.output, got, tc.unwanted)
+		}
+	}
+	twice := &attachScreen{}
+	twice.write([]byte("\x1b[>1u\x1b[>5u"), false)
+	if got := string(twice.resetSequence()); !strings.Contains(got, "\x1b[<2u") {
+		t.Errorf("reset %q does not pop both kitty keyboard entries", got)
+	}
+}
+
+// replay 로 쓰는 출력에서는 터미널이 답하는 질의만 빠지고, 화면을 그리는 시퀀스는 남는다.
+// 두 프레임에 걸쳐 쪼개진 질의도 빠진다. 붙은 뒤의 출력은 그대로 쓴다.
+func TestAttachScreenLeavesTheReplayedQueriesOut(t *testing.T) {
+	queries := []string{
+		"\x1b[6n", "\x1b[5n", "\x1b[?6n", "\x1b[?996n", // DSR, CPR
+		"\x1b[c", "\x1b[0c", "\x1b[>c", "\x1b[>0c", "\x1b[=c", "\x1bZ", // DA
+		"\x1b[>q", "\x1b[>0q", // XTVERSION
+		"\x1b[?u",                              // kitty keyboard
+		"\x1b[?2026$p", "\x1b[4$p", "\x1b[1$w", // DECRQM, DECRQPSR
+		"\x1b[?4m", "\x1b[?1;1;0S", "\x1b[14t", "\x1b[18t", "\x1b[x", "\x1b[1;1;1;1;1;1*y",
+		"\x1b]11;?\x07", "\x1b]10;?\x1b\\", "\x1b]4;1;?\x07", "\x1b]52;c;?\x07", "\x1b]1337;ReportCellSize\x07",
+		"\x1bP$qm\x1b\\", "\x1bP+q544e\x1b\\", // DECRQSS, XTGETTCAP
+		"\x1b_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\x1b\\", // kitty graphics query
+		"\x05", // ENQ
+	}
+	for _, q := range queries {
+		s := &attachScreen{}
+		if got := string(s.write([]byte("A"+q+"B"), true)); got != "AB" {
+			t.Errorf("replayed %q was written as %q, want the query left out", q, got)
+		}
+		if got := string((&attachScreen{}).write([]byte("A"+q+"B"), false)); got != "A"+q+"B" {
+			t.Errorf("live %q was written as %q, want it unchanged", q, got)
+		}
+	}
+	kept := []string{
+		"\x1b[0m", "\x1b[38;2;1;2;3m", "\x1b[2 q", "\x1b[>1u", "\x1b[<u", "\x1b[=1;1u", "\x1b[?1049h", "\x1b[>4;2m",
+		"\x1b[8;30;100t", "\x1b[H\x1b[2J", "\x1b=", "\x1b(B", "\x1b]0;title\x07", "\x1b]8;;https://x?y\x1b\\",
+		"\x1b]52;c;aGk=\x07", "\x1bP1$r0m\x1b\\", "\x1b_Ga=T,f=100;AAAA\x1b\\", "한글",
+	}
+	for _, k := range kept {
+		if got := string((&attachScreen{}).write([]byte("A"+k+"B"), true)); got != "A"+k+"B" {
+			t.Errorf("replayed %q was written as %q, want it kept", k, got)
+		}
+	}
+
+	// 쪼개진 질의: 첫 프레임은 끝의 시퀀스를 들고 있다가 다음 프레임과 함께 판정한다.
+	s := &attachScreen{}
+	var got []byte
+	for _, chunk := range []string{"one\x1b", "[6", "ntwo\x1b]11", ";?", "\x07three\x1b[1", "m"} {
+		got = append(got, s.write([]byte(chunk), true)...)
+	}
+	if string(got) != "onetwothree\x1b[1m" {
+		t.Fatalf("split replay was written as %q", got)
+	}
+	// replay 가 시퀀스 중간에서 끝나면, 들고 있던 바이트는 다음 live 출력 앞에 쓴다.
+	s = &attachScreen{}
+	first := string(s.write([]byte("tail\x1b[3"), true))
+	second := string(s.write([]byte("1mlive"), false))
+	if first+second != "tail\x1b[31mlive" {
+		t.Fatalf("replay then live = %q + %q, want %q", first, second, "tail\x1b[31mlive")
+	}
+}
+
+// 붙은 뒤 곧 시작해 쉬지 않고 오는 첫 묶음만 replay 다.
+func TestAttachReplayClockTakesTheFirstBurst(t *testing.T) {
+	t0 := time.Unix(1000, 0)
+	var c attachReplayClock
+	if c.replaying(t0) {
+		t.Fatal("data before the open is not replay")
+	}
+	c.open(t0)
+	steps := []struct {
+		after time.Duration
+		want  bool
+	}{
+		{attachReplayFirstByte - time.Millisecond, true},
+		{attachReplayFirstByte + attachReplayQuiet - 2*time.Millisecond, true},
+		{attachReplayFirstByte + 2*attachReplayQuiet, false}, // a pause ends it
+		{attachReplayFirstByte + 2*attachReplayQuiet + time.Millisecond, false},
+	}
+	for _, st := range steps {
+		if got := c.replaying(t0.Add(st.after)); got != st.want {
+			t.Fatalf("replaying at +%v = %v, want %v", st.after, got, st.want)
+		}
+	}
+	c.open(t0)
+	for at := time.Duration(0); at <= attachReplayCap; at += attachReplayQuiet / 2 {
+		c.replaying(t0.Add(at))
+	}
+	if c.replaying(t0.Add(attachReplayCap + time.Millisecond)) {
+		t.Fatal("a stream that never pauses is still replay past the cap")
+	}
+	c.open(t0)
+	if c.replaying(t0.Add(attachReplayFirstByte + time.Millisecond)) {
+		t.Fatal("data that starts late after the open is not replay")
 	}
 }
 

@@ -258,14 +258,26 @@ func runAttach(ctx context.Context, conn *websocket.Conn, tio attachIO) (attachE
 	if err != nil {
 		return 0, fmt.Errorf("switch the terminal to raw mode: %w", err)
 	}
-	modes := &attachTerminalModes{}
+	screen := &attachScreen{}
+	serverDone := make(chan struct{})
 	defer func() {
-		_, _ = tio.out.Write(modes.resetSequence())
+		// No session output may reach the terminal after the reset, or it could
+		// switch a mode back on: stop the reader first. Cancelling its context
+		// closes the socket, so it returns at once.
+		cancel()
+		select {
+		case <-serverDone:
+		case <-time.After(attachCloseTimeout):
+		}
+		_, _ = tio.out.Write(screen.resetSequence())
 		_ = term.Restore(tio.in.Fd(), state)
 	}()
 
 	results := make(chan attachResult, 3)
-	go attachReadServer(ctx, conn, tio, modes, results)
+	go func() {
+		defer close(serverDone)
+		attachReadServer(ctx, conn, tio, screen, results)
+	}()
 	go attachReadKeys(ctx, conn, tio, results)
 	go watchAttachResize(ctx, func() {
 		if c, r := attachTerminalSize(tio.in); c != cols || r != rows {
@@ -293,9 +305,11 @@ func runAttach(ctx context.Context, conn *websocket.Conn, tio attachIO) (attachE
 }
 
 // attachReadServer copies PTY output to the local terminal and reports the end
-// of the session terminal or of the socket.
-func attachReadServer(ctx context.Context, conn *websocket.Conn, tio attachIO, modes *attachTerminalModes, results chan<- attachResult) {
+// of the session terminal or of the socket. The replay that follows the open
+// goes through without its terminal queries (see attachScreen).
+func attachReadServer(ctx context.Context, conn *websocket.Conn, tio attachIO, screen *attachScreen, results chan<- attachResult) {
 	opened := false
+	var replay attachReplayClock
 	for {
 		var frame attachServerFrame
 		if err := wsjson.Read(ctx, conn, &frame); err != nil {
@@ -310,13 +324,17 @@ func attachReadServer(ctx context.Context, conn *websocket.Conn, tio attachIO, m
 		switch frame.Type {
 		case "opened":
 			opened = true
+			replay.open(time.Now())
 		case "data":
 			data, err := base64.StdEncoding.DecodeString(frame.Data)
 			if err != nil {
 				continue
 			}
-			modes.observe(data)
-			if _, err := tio.out.Write(data); err != nil {
+			out := screen.write(data, replay.replaying(time.Now()))
+			if len(out) == 0 {
+				continue
+			}
+			if _, err := tio.out.Write(out); err != nil {
 				results <- attachResult{err: fmt.Errorf("write the session screen: %w", err)}
 				return
 			}
