@@ -66,6 +66,7 @@ addresses change on restart.
 | `ao spawn`                          | Targeted launch ensure, then `POST /api/v1/sessions` |
 | `ao session ls`                     | `GET /api/v1/sessions` plus per-session PR summaries; shows branch, PR, CI, review, unresolved threads, activity, and age. |
 | `ao board`                          | `GET /api/v1/projects`, `GET /api/v1/sessions`, and `GET /api/v1/events` (SSE); read-only terminal kanban of projects and their live worker sessions. `--project <id>` opens one board, `--print` prints a plain-text snapshot. |
+| `ao attach <id> [--read-only]`      | `GET /api/v1/sessions/{id}`, `GET /api/v1/lado/projects/{id}/settings`, then the `/mux` WebSocket; attaches this terminal to a running terminal-mode session. See below. |
 | `ao session get <id>`               | `GET /api/v1/sessions/{id}`                    |
 | `ao session kill <id>`              | `POST /api/v1/sessions/{id}/kill`              |
 | `ao session restore <id>`           | `POST /api/v1/sessions/{id}/restore`           |
@@ -98,6 +99,30 @@ paths. If `AO_SESSION_ID` is set but the session cannot be fetched, pass
 <name>` to launch a worker in an AO-managed plain directory without resolving
 or registering a project. Standalone sessions do not support orchestrator,
 branch, issue, or PR-claim options.
+
+`ao attach <session-id>` (LADO fork) attaches this terminal to the screen of
+a running terminal-mode session, as one more view next to the desktop app; the
+session's process keeps running in AO's terminal runtime. It opens the
+session's `terminalHandleId` on the daemon's `/mux` WebSocket with the `driver`
+role, switches the local terminal to raw mode, shows the session's current
+screen, and sends keystrokes and window-size changes to the session.
+
+- `Ctrl-]` detaches and exits 0; the session keeps running. When the session's
+  terminal ends, the command says so and exits 0. Every path restores the local
+  terminal (raw mode, and the modes the session turned on such as the alternate
+  screen, mouse reporting and bracketed paste).
+- A chat-mode session, an ended session, an unknown session, or a standard
+  input that is not a terminal is refused with the reason and exit 1.
+- Orchestrators, and workers of projects that are not in LADO mode, take
+  keystrokes. A worker of a LADO-mode project is read-only: keystrokes are not
+  sent, only the detach key is read. This keeps the line `ao send` draws with
+  `LADO_SEND_REFUSED`. `--read-only` makes any session read-only.
+- While `ao attach` is attached, its terminal size is the session terminal's
+  size, read-only or not: terminal text cannot be scaled. The desktop app
+  renders that grid scaled down to fit, and the size returns to the desktop's
+  once `ao attach` detaches. When several `ao attach` are attached, the newest
+  one sets the size. Without `ao attach`, the sizing rules between desktop and
+  phone views are unchanged.
 
 Agent switching is initially available only for worker sessions whose source
 and target harnesses are Claude Code or Codex. The main command

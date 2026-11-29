@@ -135,6 +135,21 @@ describe("createTerminalMux client", () => {
 		expect(exited).toBe(true);
 	});
 
+	it("routes the shared PTY grid, and whether ao attach drives it, to that pane", () => {
+		const mux = createTerminalMux("ws://x/mux", FakeSocket as unknown as typeof WebSocket);
+		const socket = FakeSocket.instances.at(-1)!;
+		socket.emitOpen();
+		const grids: unknown[] = [];
+		mux.onGrid?.("s", (grid) => grids.push(grid));
+		socket.emitMessage(JSON.stringify({ ch: "terminal", id: "s", type: "resize", cols: 100, rows: 30, driven: true }));
+		socket.emitMessage(JSON.stringify({ ch: "terminal", id: "other", type: "resize", cols: 90, rows: 20, driven: true }));
+		socket.emitMessage(JSON.stringify({ ch: "terminal", id: "s", type: "resize", cols: 200, rows: 50 }));
+		expect(grids).toEqual([
+			{ cols: 100, rows: 30, driven: true },
+			{ cols: 200, rows: 50, driven: false },
+		]);
+	});
+
 	it("fires the opened listener on the server's open ack", () => {
 		const mux = createTerminalMux("ws://x/mux", FakeSocket as unknown as typeof WebSocket);
 		const socket = FakeSocket.instances.at(-1)!;
@@ -241,6 +256,21 @@ describe("createTerminalMuxPool", () => {
 		expect(FakeSocket.instances).toHaveLength(2);
 		replacementA.dispose();
 		replacementB.dispose();
+	});
+
+	it("forwards the shared PTY grid through a lease until it is released", () => {
+		const pool = createTerminalMuxPool(() =>
+			createTerminalMux("ws://x/mux", FakeSocket as unknown as typeof WebSocket),
+		);
+		const lease = pool.acquire();
+		const grids: unknown[] = [];
+		lease.onGrid?.("a", (grid) => grids.push(grid));
+		const socket = FakeSocket.instances[0];
+		socket.emitOpen();
+		socket.emitMessage(JSON.stringify({ ch: "terminal", id: "a", type: "resize", cols: 100, rows: 30, driven: true }));
+		lease.dispose();
+		socket.emitMessage(JSON.stringify({ ch: "terminal", id: "a", type: "resize", cols: 200, rows: 50 }));
+		expect(grids).toEqual([{ cols: 100, rows: 30, driven: true }]);
 	});
 
 	it("releases every underlying listener on lease cleanup", () => {

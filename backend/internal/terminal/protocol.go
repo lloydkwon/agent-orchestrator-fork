@@ -45,8 +45,14 @@ const (
 // that grid and secondaries follow, rendering the authoritative size (scaled to
 // fit their screen) rather than shrinking the PTY. An unset role is treated as
 // primary, so existing clients keep driving the size.
+//
+// LADO fork: a "driver" is a real terminal attached with `ao attach`. Terminal
+// text cannot be scaled, so while a driver is attached its grid wins over every
+// primary; the newest driver wins when several are attached. Resize frames then
+// carry Driven so the desktop renders that grid scaled instead of its own.
 const (
 	roleSecondary = "secondary"
+	roleDriver    = "driver"
 )
 
 // clientMsg is one inbound frame. Fields are shared across channels; which are
@@ -76,8 +82,13 @@ type serverMsg struct {
 	Data string `json:"data,omitempty"`
 	// Cols/Rows carry the authoritative PTY grid for ch "terminal" / type
 	// "resize" (server-pushed; see msgResize).
-	Cols    uint16         `json:"cols,omitempty"`
-	Rows    uint16         `json:"rows,omitempty"`
+	Cols uint16 `json:"cols,omitempty"`
+	Rows uint16 `json:"rows,omitempty"`
+	// Driven marks a server resize whose grid a driver client holds (LADO fork,
+	// see roleDriver). A primary renders that grid as given while it is set and
+	// keeps reporting its own fitted size, so the PTY returns to it once the
+	// driver leaves.
+	Driven  bool           `json:"driven,omitempty"`
 	Error   string         `json:"error,omitempty"`
 	Session *sessionUpdate `json:"session,omitempty"`
 

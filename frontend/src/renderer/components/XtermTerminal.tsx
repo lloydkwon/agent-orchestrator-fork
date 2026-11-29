@@ -471,6 +471,9 @@ export function XtermTerminal(props: XtermTerminalProps) {
 	const webglLeaseRef = useRef<WebglLease | null>(null);
 	// Whether the live terminal's grid has been measured from its laid-out slot.
 	const gridMeasuredRef = useRef(false);
+	// The grid the slot fits, which this pane claims for the PTY. It differs from
+	// xterm's grid only while the pane follows a driven grid (LADO fork).
+	const fittedGridRef = useRef<{ cols: number; rows: number } | null>(null);
 	const notifyCursorSchemeRef = useRef<(scheme: Theme, force?: boolean, retry?: boolean) => void>(() => {});
 	const announcedCursorSchemeRef = useRef<Theme | null>(null);
 	const searchAddonRef = useRef<SearchAddon | null>(null);
@@ -786,6 +789,7 @@ export function XtermTerminal(props: XtermTerminalProps) {
 			);
 		}
 		gridMeasuredRef.current = false;
+		fittedGridRef.current = null;
 		let visibleContentReported = false;
 		const reportVisibleContent = () => {
 			if (visibleContentReported || !callbacksRef.current.onVisibleContent) return;
@@ -1292,6 +1296,28 @@ export function XtermTerminal(props: XtermTerminalProps) {
 			+ (parseFloat(terminalStyle?.paddingRight ?? "0") || 0);
 		const paddingY = (parseFloat(terminalStyle?.paddingTop ?? "0") || 0)
 			+ (parseFloat(terminalStyle?.paddingBottom ?? "0") || 0);
+		const scrollbarGutter = () => (term.options.scrollback === 0 || term.options.scrollbar?.showScrollbar === false
+			? 0 : (term.options.scrollbar?.width ?? MAC_TERMINAL_SCROLLBAR_WIDTH));
+		// LADO fork: `ao attach` holds the PTY grid while a real terminal is
+		// attached, because terminal text cannot scale. The pane then renders that
+		// grid (followed) and shrinks it to fit its slot, like the phone does, but
+		// keeps claiming its own fitted grid so the PTY comes back to it.
+		let fitted = { cols: term.cols, rows: term.rows };
+		let followed: { cols: number; rows: number } | null = null;
+		const fittedListeners = new Set<(size: { cols: number; rows: number }) => void>();
+		const applyFollowScale = () => {
+			const element = term.element;
+			if (!element) return;
+			const cell = term.dimensions?.css.cell;
+			let scale = 1;
+			if (followed && cell && cell.width > 0 && cell.height > 0 && host.clientWidth > 0 && host.clientHeight > 0) {
+				const width = followed.cols * cell.width + paddingX + scrollbarGutter();
+				const height = followed.rows * cell.height + paddingY;
+				scale = Math.min(1, host.clientWidth / width, host.clientHeight / height);
+			}
+			element.style.transformOrigin = scale < 1 ? "0 0" : "";
+			element.style.transform = scale < 1 ? `scale(${scale})` : "";
+		};
 		// Cover cleared/reflowed resize frames until the TUI's next output paints.
 		// Copy in onRender before WebGL discards its drawing buffer.
 		const resizeCover = document.createElement("canvas");
@@ -1337,30 +1363,50 @@ export function XtermTerminal(props: XtermTerminalProps) {
 			resizeCover.style.top = `${screen.offsetTop}px`;
 			hasResizeFrame = true;
 		});
-		// Commit before paint; onResize immediately forwards the grid to the PTY.
+		const applyGrid = (cols: number, rows: number) => {
+			if (cols === term.cols && rows === term.rows) return;
+			const buffer = term.buffer.active;
+			const wasAtBottom = buffer.type === "normal" && buffer.viewportY === buffer.baseY;
+			resizeGeneration++;
+			if (hasResizeFrame && usesSynchronizedOutput && !waitingForResizeOutput) {
+				// Advancing this on each movement would starve redraws during a drag.
+				coveredResizeGeneration = resizeGeneration;
+				waitingForResizeOutput = true;
+				host.appendChild(resizeCover);
+			}
+			term.resize(cols, rows);
+			if (wasAtBottom) term.scrollToBottom();
+		};
+		// Commit before paint; onResize immediately forwards the fitted grid to the PTY.
 		const resizeGrid = (cols: number, rows: number, allowHidden = false) => {
 			if (disposed || (!allowHidden && callbacksRef.current.isVisible === false)) return;
 			const firstMeasurement = !gridMeasuredRef.current;
 			gridMeasuredRef.current = true;
-			if (cols !== term.cols || rows !== term.rows) {
-				const buffer = term.buffer.active;
-				const wasAtBottom = buffer.type === "normal" && buffer.viewportY === buffer.baseY;
-				resizeGeneration++;
-				if (hasResizeFrame && usesSynchronizedOutput && !waitingForResizeOutput) {
-					// Advancing this on each movement would starve redraws during a drag.
-					coveredResizeGeneration = resizeGeneration;
-					waitingForResizeOutput = true;
-					host.appendChild(resizeCover);
-				}
-				term.resize(cols, rows);
-				if (wasAtBottom) term.scrollToBottom();
+			const fitChanged = cols !== fitted.cols || rows !== fitted.rows;
+			fitted = { cols, rows };
+			fittedGridRef.current = fitted;
+			if (followed) {
+				applyGrid(followed.cols, followed.rows);
+				applyFollowScale();
+			} else {
+				applyGrid(cols, rows);
 			}
+			if (fitChanged) for (const listener of [...fittedListeners]) listener({ cols, rows });
 			// A terminal attached before it could measure claimed no size. Publish
 			// its first measured grid even when it equals xterm's default, which
 			// fires no onResize.
 			if (firstMeasurement && callbacksRef.current.isVisible !== false) {
-				callbacksRef.current.onVisibleSize?.(term.cols, term.rows);
+				callbacksRef.current.onVisibleSize?.(cols, rows);
 			}
+		};
+		const followGrid = (grid: { cols: number; rows: number } | null) => {
+			if (disposed) return;
+			const next = grid && grid.cols > 0 && grid.rows > 0 ? { cols: grid.cols, rows: grid.rows } : null;
+			if (next?.cols === followed?.cols && next?.rows === followed?.rows) return;
+			followed = next;
+			applyGrid(next?.cols ?? fitted.cols, next?.rows ?? fitted.rows);
+			applyFollowScale();
+			term.refresh(0, term.rows - 1);
 		};
 		const synchronizedFrames = term.parser.registerCsiHandler({ prefix: "?", final: "h" }, (params) => {
 			if (params.includes(2026)) usesSynchronizedOutput = true;
@@ -1416,9 +1462,7 @@ export function XtermTerminal(props: XtermTerminalProps) {
 			if (box.width <= 0 || box.height <= 0) {
 				return;
 			}
-			const gutter = term.options.scrollback === 0 || term.options.scrollbar?.showScrollbar === false
-				? 0 : (term.options.scrollbar?.width ?? MAC_TERMINAL_SCROLLBAR_WIDTH);
-			const cols = Math.max(2, Math.floor((Math.floor(box.width) - paddingX - gutter) / cell.width));
+			const cols = Math.max(2, Math.floor((Math.floor(box.width) - paddingX - scrollbarGutter()) / cell.width));
 			const rows = Math.max(1, Math.floor((Math.floor(box.height) - paddingY) / cell.height));
 			resizeGrid(cols, rows);
 		});
@@ -1456,7 +1500,7 @@ export function XtermTerminal(props: XtermTerminalProps) {
 		const stabilizer = term.onRender(() => {
 			const proposed = proposeGrid();
 			if (!proposed || !proposed.cols || !proposed.rows) return;
-			if (proposed.cols !== term.cols || proposed.rows !== term.rows) {
+			if (proposed.cols !== fitted.cols || proposed.rows !== fitted.rows) {
 				stableFrames = 0;
 				// Only act once the same differing proposal repeats — a single-frame
 				// transient never gets committed, it just updates `pending`.
@@ -1711,10 +1755,10 @@ export function XtermTerminal(props: XtermTerminalProps) {
 		// not a snapshot taken at ready time (the first fit may not have run yet).
 		const handle: AttachableTerminal = {
 			get cols() {
-				return term.cols;
+				return fitted.cols;
 			},
 			get rows() {
-				return term.rows;
+				return fitted.rows;
 			},
 			get hasMeasuredGrid() {
 				return gridMeasuredRef.current;
@@ -1795,7 +1839,11 @@ export function XtermTerminal(props: XtermTerminalProps) {
 				userInputListeners.add(listener);
 				return { dispose: () => userInputListeners.delete(listener) };
 			},
-			onResize: (listener) => term.onResize(listener),
+			onResize: (listener) => {
+				fittedListeners.add(listener);
+				return { dispose: () => fittedListeners.delete(listener) };
+			},
+			followGrid,
 		};
 		callbacksRef.current.onReady?.(handle);
 
@@ -1954,8 +2002,8 @@ export function XtermTerminal(props: XtermTerminalProps) {
 		// stable. Publish that grid without fitting a second time after reveal.
 		// A terminal that has never measured its slot has no grid to publish; its
 		// first measurement publishes it.
-		const term = termRef.current;
-		if (term && gridMeasuredRef.current) callbacksRef.current.onVisibleSize?.(term.cols, term.rows);
+		const fitted = fittedGridRef.current;
+		if (termRef.current && gridMeasuredRef.current && fitted) callbacksRef.current.onVisibleSize?.(fitted.cols, fitted.rows);
 	}, [props.isVisible]);
 
 	const fullscreenElement = document.fullscreenElement;

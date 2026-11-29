@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { markTerminalHandleFresh } from "../lib/fresh-terminal-handles";
-import type { MuxConnectionState, TerminalMux } from "../lib/terminal-mux";
+import type { MuxConnectionState, TerminalGrid, TerminalMux } from "../lib/terminal-mux";
 import type { WorkspaceSession } from "../types/workspace";
 import { useTerminalSession, type AttachableTerminal } from "./useTerminalSession";
 import { workspaceQueryKey } from "./useWorkspaceQuery";
@@ -34,6 +34,7 @@ type FakeMux = {
 	emitExit(id: string): void;
 	emitError(id: string, message: string): void;
 	emitConnection(state: MuxConnectionState): void;
+	emitGrid(id: string, grid: TerminalGrid): void;
 };
 
 function subscribe<T>(map: Map<string, Set<T>>, id: string, listener: T): () => void {
@@ -49,6 +50,7 @@ function createFakeMux(): FakeMux {
 	const opened = new Map<string, Set<() => void>>();
 	const error = new Map<string, Set<(message: string) => void>>();
 	const connection = new Set<(state: MuxConnectionState) => void>();
+	const grid = new Map<string, Set<(grid: TerminalGrid) => void>>();
 
 	const fake: FakeMux = {
 		opens: [],
@@ -69,6 +71,7 @@ function createFakeMux(): FakeMux {
 			onExit: (id, listener) => subscribe(exit, id, listener),
 			onOpened: (id, listener) => subscribe(opened, id, listener),
 			onError: (id, listener) => subscribe(error, id, listener),
+			onGrid: (id, listener) => subscribe(grid, id, listener),
 			onConnectionChange: (listener) => {
 				connection.add(listener);
 				return () => connection.delete(listener);
@@ -83,6 +86,7 @@ function createFakeMux(): FakeMux {
 		emitExit: (id) => exit.get(id)?.forEach((listener) => listener()),
 		emitError: (id, message) => error.get(id)?.forEach((listener) => listener(message)),
 		emitConnection: (state) => connection.forEach((listener) => listener(state)),
+		emitGrid: (id, value) => grid.get(id)?.forEach((listener) => listener(value)),
 	};
 	return fake;
 }
@@ -93,6 +97,7 @@ type FakeTerminal = AttachableTerminal & {
 	lines: string[];
 	pendingWriteCallbacks: Array<() => void>;
 	latestOutputRequests: number;
+	follows: Array<{ cols: number; rows: number } | null>;
 	typeKeys(data: string): void;
 	paste(data: string): void;
 	compose(data: string): void;
@@ -114,6 +119,10 @@ function createFakeTerminal(): FakeTerminal {
 		lines: [],
 		pendingWriteCallbacks: [],
 		latestOutputRequests: 0,
+		follows: [],
+		followGrid: (value) => {
+			terminal.follows.push(value);
+		},
 		// Mirrors xterm: the callback fires once the chunk has been parsed.
 		write: (bytes, done) => {
 			terminal.lines.push(new TextDecoder().decode(bytes));
@@ -235,6 +244,25 @@ describe("useTerminalSession", () => {
 		expect(muxes[0].opens).toEqual([["handle-1", 80, 24]]);
 		act(() => muxes[0].emitOpened("handle-1"));
 		expect(view.result.current.state).toBe("attached");
+	});
+
+	// LADO fork: ao attach 가 PTY 크기를 쥔 동안 화면은 그 크기를 그리고, 놓으면 자기 크기로 돌아간다.
+	it("renders the grid ao attach holds, and its own grid again once ao attach lets go", () => {
+		const { terminal, muxes, detach } = setup();
+		act(() => muxes[0].emitOpened("handle-1"));
+		const before = terminal.follows.length;
+		act(() => muxes[0].emitGrid("handle-1", { cols: 80, rows: 24, driven: false }));
+		act(() => muxes[0].emitGrid("handle-1", { cols: 100, rows: 30, driven: true }));
+		act(() => muxes[0].emitGrid("other-handle", { cols: 60, rows: 20, driven: true }));
+		act(() => muxes[0].emitGrid("handle-1", { cols: 200, rows: 50, driven: false }));
+		expect(terminal.follows.slice(before)).toEqual([null, { cols: 100, rows: 30 }, null]);
+		// The pane never claims a server grid for the PTY.
+		expect(muxes[0].resizes).toEqual([]);
+
+		// A driven grid belongs to the attachment: detaching drops it.
+		act(() => muxes[0].emitGrid("handle-1", { cols: 100, rows: 30, driven: true }));
+		act(() => detach());
+		expect(terminal.follows.at(-1)).toBeNull();
 	});
 
 	it("stays idle when the session has no terminal handle", () => {

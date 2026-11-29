@@ -85,19 +85,28 @@ type Manager struct {
 // size; when several clients view it at once the largest eligible client wins and
 // the rest render that grid scaled — this is what keeps a small phone from
 // stripping down the desktop, and keeps every client's grid matched to the PTY so
-// full-screen TUIs don't mis-render.
+// full-screen TUIs don't mis-render. A driver (`ao attach`, LADO fork) overrides
+// that choice while it is attached; see authoritativeGrid.
 type sharedTerm struct {
 	members            map[*connState]*termMember
 	authCols, authRows uint16 // last authoritative grid broadcast/applied
+	// authDriven records whether that grid is a driver's, so viewers are told
+	// when a driver takes or gives back the grid even if its size is unchanged.
+	authDriven bool
+	// joins numbers members in join order; the newest driver holds the grid.
+	joins uint64
 }
 
 // termMember is one client's contribution to a shared terminal: its own attach
-// Stream, the grid it last asked for, and whether it drives the size (primary).
+// Stream, the grid it last asked for, and whether it drives the size (primary)
+// or holds it outright (driver, LADO fork).
 type termMember struct {
 	att     *attachment
 	cols    uint16
 	rows    uint16
 	primary bool
+	driver  bool
+	joined  uint64
 }
 
 // Option configures a Manager.
@@ -224,7 +233,8 @@ func (m *Manager) forget(a *attachment) {
 
 // joinTerminal registers a client (its connection + attach Stream + requested
 // grid + role) as a viewer of terminal id, then reconciles the shared grid.
-func (m *Manager) joinTerminal(id string, c *connState, att *attachment, cols, rows uint16, primary bool) {
+// An empty role means primary.
+func (m *Manager) joinTerminal(id string, c *connState, att *attachment, cols, rows uint16, role string) {
 	m.sharedMu.Lock()
 	defer m.sharedMu.Unlock()
 	s := m.shared[id]
@@ -232,16 +242,23 @@ func (m *Manager) joinTerminal(id string, c *connState, att *attachment, cols, r
 		s = &sharedTerm{members: map[*connState]*termMember{}}
 		m.shared[id] = s
 	}
-	previousCols, previousRows := s.authCols, s.authRows
-	s.members[c] = &termMember{att: att, cols: cols, rows: rows, primary: primary}
+	previousCols, previousRows, previousDriven := s.authCols, s.authRows, s.authDriven
+	s.joins++
+	s.members[c] = &termMember{
+		att: att, cols: cols, rows: rows,
+		primary: role != roleSecondary, driver: role == roleDriver, joined: s.joins,
+	}
 	m.reconcileLocked(id, s, false)
-	// A follower joining a PTY that is already at its authoritative size wouldn't
+	if s.authCols == 0 || s.authRows == 0 || previousCols != s.authCols || previousRows != s.authRows {
+		return
+	}
+	// A client joining a PTY that is already at its authoritative size wouldn't
 	// be touched by reconciliation. Apply the grid only to its new attachment and
-	// tell that client directly, without re-signalling every existing viewer.
-	if s.authCols > 0 && s.authRows > 0 &&
-		previousCols == s.authCols && previousRows == s.authRows {
-		_ = att.resize(s.authRows, s.authCols)
-		c.enqueue(serverMsg{Ch: chTerminal, ID: id, Type: msgResize, Cols: s.authCols, Rows: s.authRows})
+	// tell that client directly, without re-signalling every existing viewer;
+	// reconciliation has already told everyone when a driver took the grid.
+	_ = att.resize(s.authRows, s.authCols)
+	if previousDriven == s.authDriven {
+		c.enqueue(serverMsg{Ch: chTerminal, ID: id, Type: msgResize, Cols: s.authCols, Rows: s.authRows, Driven: s.authDriven})
 	}
 }
 
@@ -291,21 +308,44 @@ func (m *Manager) leaveTerminal(id string, c *connState) {
 // a non-authoritative viewer's local resize from repainting the shared TUI at an
 // unchanged grid. Caller holds m.sharedMu.
 func (m *Manager) reconcileLocked(id string, s *sharedTerm, force bool) {
-	cols, rows := largestGrid(s.members)
+	cols, rows, driven := authoritativeGrid(s.members)
 	if cols == 0 || rows == 0 {
 		return // no client has reported a usable size yet
 	}
 	changed := cols != s.authCols || rows != s.authRows
-	if !changed && !force {
+	drivenChanged := driven != s.authDriven
+	if !changed && !drivenChanged && !force {
 		return
 	}
-	s.authCols, s.authRows = cols, rows
+	s.authCols, s.authRows, s.authDriven = cols, rows, driven
 	for conn, mem := range s.members {
-		_ = mem.att.resize(rows, cols)
-		if changed {
-			conn.enqueue(serverMsg{Ch: chTerminal, ID: id, Type: msgResize, Cols: cols, Rows: rows})
+		if changed || force {
+			_ = mem.att.resize(rows, cols)
+		}
+		if changed || drivenChanged {
+			conn.enqueue(serverMsg{Ch: chTerminal, ID: id, Type: msgResize, Cols: cols, Rows: rows, Driven: driven})
 		}
 	}
+}
+
+// authoritativeGrid is the newest sized driver's grid when a driver is
+// attached (LADO fork: a real terminal cannot scale its text, so it must get
+// exactly its own grid), and largestGrid's choice otherwise.
+func authoritativeGrid(members map[*connState]*termMember) (cols, rows uint16, driven bool) {
+	var newest *termMember
+	for _, mem := range members {
+		if !mem.driver || mem.cols == 0 || mem.rows == 0 {
+			continue
+		}
+		if newest == nil || mem.joined > newest.joined {
+			newest = mem
+		}
+	}
+	if newest != nil {
+		return newest.cols, newest.rows, true
+	}
+	cols, rows = largestGrid(members)
+	return cols, rows, false
 }
 
 // largestGrid chooses the authoritative grid for a set of viewers: the largest
@@ -476,7 +516,7 @@ func (c *connState) openTerminal(id string, rows, cols uint16, role string) {
 	// Register with the shared-terminal arbiter, which sizes the attach Stream to
 	// the authoritative grid (the open frame's rows/cols become this client's
 	// requested size). An empty role means primary — the size-driving client.
-	c.mgr.joinTerminal(id, c, a, cols, rows, role != roleSecondary)
+	c.mgr.joinTerminal(id, c, a, cols, rows, role)
 
 	go func() {
 		a.run(c.mgr.ctx)

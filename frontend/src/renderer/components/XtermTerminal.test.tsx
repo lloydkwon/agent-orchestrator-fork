@@ -42,6 +42,7 @@ const state = vi.hoisted(() => ({
 		selection: string;
 		options: Record<string, unknown>;
 		rows: number;
+		element?: HTMLElement;
 		dimensions?: { css: { cell: { width: number; height: number } } };
 		resize: ReturnType<typeof vi.fn>;
 		modes: { bracketedPasteMode: boolean; mouseTrackingMode: string };
@@ -500,6 +501,69 @@ describe("XtermTerminal", () => {
 			act(() => callbacks.at(-1)?.(entry(1000), {} as ResizeObserver));
 			expect(terminal.resize).toHaveBeenCalledTimes(1);
 		} finally { window.ResizeObserver = original; }
+	});
+
+	// LADO fork: ao attach 가 PTY 크기를 쥔 동안 데스크톱 화면은 그 크기를 줄여 그리고,
+	// PTY 에는 자기 칸의 크기를 계속 알려 ao attach 가 떨어지면 그 크기로 돌아온다.
+	it("renders a driven grid scaled to fit its slot while claiming its own fitted grid", () => {
+		setNavigatorPlatform("Linux x86_64");
+		const callbacks: ResizeObserverCallback[] = [];
+		const original = window.ResizeObserver;
+		class CapturingResizeObserver implements ResizeObserver {
+			constructor(callback: ResizeObserverCallback) { callbacks.push(callback); }
+			disconnect() {}
+			observe() {}
+			unobserve() {}
+		}
+		window.ResizeObserver = CapturingResizeObserver;
+		const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
+		const height = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(640);
+		try {
+			let handle!: AttachableTerminal;
+			const { container } = render(<XtermTerminal theme="dark" onReady={(ready) => { handle = ready; }} />);
+			const host = container.querySelector(".terminal-xterm-host")!;
+			const terminal = state.lastTerminal!;
+			terminal.dimensions = { css: { cell: { width: 8, height: 16 } } };
+			terminal.element = document.createElement("div");
+			const claimed: Array<{ cols: number; rows: number }> = [];
+			handle.onResize((size) => claimed.push(size));
+			const entry = (w: number, h = 640) => [{ target: host, contentRect: { width: w, height: h } }] as ResizeObserverEntry[];
+
+			act(() => callbacks.at(-1)?.(entry(800), {} as ResizeObserver));
+			expect(terminal.resize).toHaveBeenLastCalledWith(100, 40);
+			expect(claimed).toEqual([{ cols: 100, rows: 40 }]);
+
+			// ao attach holds a wider grid than the pane fits: xterm takes it exactly
+			// (so the TUI's lines land where it drew them) and shrinks to fit.
+			act(() => handle.followGrid?.({ cols: 160, rows: 30 }));
+			expect(terminal.resize).toHaveBeenLastCalledWith(160, 30);
+			expect(terminal.element.style.transform).toBe("scale(0.625)");
+			expect(terminal.element.style.transformOrigin).toBe("0 0");
+			expect([handle.cols, handle.rows]).toEqual([100, 40]);
+			expect(claimed).toEqual([{ cols: 100, rows: 40 }]);
+
+			// The pane's own slot changes meanwhile: it claims the new fit for the
+			// PTY but keeps rendering the driven grid.
+			act(() => callbacks.at(-1)?.(entry(720), {} as ResizeObserver));
+			expect(claimed).toEqual([{ cols: 100, rows: 40 }, { cols: 90, rows: 40 }]);
+			expect(terminal.resize).toHaveBeenLastCalledWith(160, 30);
+			expect([terminal.cols, terminal.rows]).toEqual([160, 30]);
+
+			// A driven grid that fits is drawn at full size, never enlarged.
+			act(() => handle.followGrid?.({ cols: 80, rows: 24 }));
+			expect(terminal.resize).toHaveBeenLastCalledWith(80, 24);
+			expect(terminal.element.style.transform).toBe("");
+
+			// ao attach lets go: back to the pane's own grid at full size.
+			act(() => handle.followGrid?.(null));
+			expect(terminal.resize).toHaveBeenLastCalledWith(90, 40);
+			expect(terminal.element.style.transform).toBe("");
+			expect(claimed).toEqual([{ cols: 100, rows: 40 }, { cols: 90, rows: 40 }]);
+		} finally {
+			width.mockRestore();
+			height.mockRestore();
+			window.ResizeObserver = original;
+		}
 	});
 
 	it("finishes retained activation when xterm emits no render event", async () => {
