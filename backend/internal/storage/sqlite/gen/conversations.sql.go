@@ -660,6 +660,32 @@ func (q *Queries) ConversationActivityExistsForProviderItem(ctx context.Context,
 	return exists, err
 }
 
+const conversationActivityExistsForRequest = `-- name: ConversationActivityExistsForRequest :one
+SELECT EXISTS(
+    SELECT 1
+    FROM conversation_activities
+    WHERE conversation_id = ?1
+      AND request_id = ?2
+)
+`
+
+type ConversationActivityExistsForRequestParams struct {
+	ConversationID string
+	RequestID      string
+}
+
+// Whether the conversation already recorded a provider request. A daemon
+// restart replays the retained provider events, and an approval or input
+// request without a provider item id is known only by its request id. The
+// request id carries the chat host's own random identity, so a match is the
+// same request being projected again.
+func (q *Queries) ConversationActivityExistsForRequest(ctx context.Context, arg ConversationActivityExistsForRequestParams) (bool, error) {
+	row := q.db.QueryRowContext(ctx, conversationActivityExistsForRequest, arg.ConversationID, arg.RequestID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const detachSessionConversation = `-- name: DetachSessionConversation :exec
 UPDATE conversations SET current_session_id = NULL, updated_at = ?
 WHERE id = ? AND scope = 'session' AND current_session_id = ?

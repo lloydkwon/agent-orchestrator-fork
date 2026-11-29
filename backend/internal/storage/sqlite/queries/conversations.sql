@@ -1546,6 +1546,19 @@ SELECT EXISTS(
       AND status <> 'cancelled'
 );
 
+-- Whether the conversation already recorded a provider request. A daemon
+-- restart replays the retained provider events, and an approval or input
+-- request without a provider item id is known only by its request id. The
+-- request id carries the chat host's own random identity, so a match is the
+-- same request being projected again.
+-- name: ConversationActivityExistsForRequest :one
+SELECT EXISTS(
+    SELECT 1
+    FROM conversation_activities
+    WHERE conversation_id = sqlc.arg(conversation_id)
+      AND request_id = sqlc.arg(request_id)
+);
+
 -- Replace the streamed text with the provider's settled version.
 --
 -- Reasoning arrives twice: as deltas while the model works, and as the item's own
