@@ -46,31 +46,46 @@ const (
 )
 
 // attachReplayClock tells whether a data frame is still part of the replay.
+// It counts only the time spent waiting on the socket: ao attach reads the
+// next frame once the last one is written, and on a slow terminal (one behind
+// ssh) the replay's next frames wait on the socket meanwhile. A pause is the
+// wait from the end of the last write to the next frame, and the cap adds up
+// those waits.
 type attachReplayClock struct {
-	opened, last time.Time
-	seen, over   bool
+	idleSince time.Time     // the open, or the end of the last write
+	waited    time.Duration // time spent waiting on the socket since the open
+	opened    bool
+	seen      bool
+	over      bool
 }
 
 func (c *attachReplayClock) open(now time.Time) {
-	*c = attachReplayClock{opened: now, last: now}
+	*c = attachReplayClock{idleSince: now, opened: true}
 }
 
-// replaying reports whether data read at now belongs to the replay. Once a
-// frame is not, no later frame is.
+// replaying reports whether a data frame read at now belongs to the replay.
+// Once a frame is not, no later frame is.
 func (c *attachReplayClock) replaying(now time.Time) bool {
-	if c.over || c.opened.IsZero() {
+	if c.over || !c.opened {
 		return false
 	}
-	gap := attachReplayQuiet
+	limit := attachReplayQuiet
 	if !c.seen {
-		gap = attachReplayFirstByte
+		limit = attachReplayFirstByte
 	}
-	if now.Sub(c.last) > gap || now.Sub(c.opened) > attachReplayCap {
+	gap := now.Sub(c.idleSince)
+	c.waited += gap
+	if gap > limit || c.waited > attachReplayCap {
 		c.over = true
 		return false
 	}
-	c.last, c.seen = now, true
+	c.seen = true
 	return true
+}
+
+// written marks the end of writing a frame: the wait for the next one starts.
+func (c *attachReplayClock) written(now time.Time) {
+	c.idleSince = now
 }
 
 // attachCarryMax bounds the bytes of an unfinished escape sequence kept for

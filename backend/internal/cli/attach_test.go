@@ -387,11 +387,38 @@ type attachRun struct {
 	before    *term.State
 	out, err  *attachSyncBuffer
 	result    chan error
+	writes    chan struct{} // attachOutSlow: a value as each write starts
 }
 
 func startAttach(t *testing.T, cols, rows uint16, args ...string) *attachRun {
 	t.Helper()
-	return startAttachRun(t, cols, rows, false, args...)
+	return startAttachRun(t, cols, rows, attachOutBuffer, args...)
+}
+
+// attachOut is where a test's ao attach writes the session screen.
+type attachOut int
+
+const (
+	attachOutBuffer   attachOut = iota // run.out
+	attachOutTerminal                  // the pty, played by playTerminal
+	attachOutSlow                      // run.out, through attachSlowTerminal
+)
+
+// attachSlowTerminal is a local terminal that takes longer than the replay's
+// quiet window to write each chunk, like one behind a slow ssh link. writes
+// gets a value as each write starts.
+type attachSlowTerminal struct {
+	screen *attachSyncBuffer
+	writes chan struct{}
+}
+
+func (w attachSlowTerminal) Write(p []byte) (int, error) {
+	select {
+	case w.writes <- struct{}{}:
+	default:
+	}
+	time.Sleep(3 * attachReplayQuiet)
+	return w.screen.Write(p)
 }
 
 // attachTerminalAnswers are the replies startAttachOnTerminal's terminal gives,
@@ -408,10 +435,10 @@ var attachTerminalAnswers = []struct{ query, answer string }{
 // answer arrives on ao attach's standard input as if typed.
 func startAttachOnTerminal(t *testing.T, cols, rows uint16, args ...string) *attachRun {
 	t.Helper()
-	return startAttachRun(t, cols, rows, true, args...)
+	return startAttachRun(t, cols, rows, attachOutTerminal, args...)
 }
 
-func startAttachRun(t *testing.T, cols, rows uint16, onTerminal bool, args ...string) *attachRun {
+func startAttachRun(t *testing.T, cols, rows uint16, where attachOut, args ...string) *attachRun {
 	t.Helper()
 	t.Setenv("LC_ALL", "C")
 	ptmx, tty, err := pty.Open()
@@ -429,12 +456,16 @@ func startAttachRun(t *testing.T, cols, rows uint16, onTerminal bool, args ...st
 	if err != nil {
 		t.Fatalf("read terminal state: %v", err)
 	}
-	run := &attachRun{ptmx: ptmx, tty: tty, before: before, out: &attachSyncBuffer{}, err: &attachSyncBuffer{}, result: make(chan error, 1)}
+	run := &attachRun{ptmx: ptmx, tty: tty, before: before, out: &attachSyncBuffer{}, err: &attachSyncBuffer{}, result: make(chan error, 1), writes: make(chan struct{}, 16)}
 	var out io.Writer = run.out
-	if onTerminal {
+	switch where {
+	case attachOutTerminal:
 		out = tty
 		go run.playTerminal()
-	} else {
+	case attachOutSlow:
+		out = attachSlowTerminal{screen: run.out, writes: run.writes}
+	}
+	if where != attachOutTerminal {
 		// Keep the pty's output buffer drained: a full one would block writes.
 		go func() { _, _ = io.Copy(io.Discard, ptmx) }()
 	}
@@ -607,6 +638,36 @@ func TestAttachKeepsTheReplayedTerminalQueriesFromTheSession(t *testing.T) {
 	}
 	if got := d.runtime.inputString(); got != "\x1b[12;1R" {
 		t.Fatalf("the session got %q as input, want only the live query's answer", got)
+	}
+}
+
+// ssh 너머처럼 느린 터미널에서는 replay 의 첫 프레임을 쓰는 동안 다음 프레임이 소켓에서
+// 기다린다. 그 시간은 replay 의 쉼이 아니므로, 둘째 프레임에 든 옛 질의도 빠진다.
+func TestAttachLeavesQueriesOutOfAReplayWrittenToASlowTerminal(t *testing.T) {
+	d := newAttachDaemon(t, tuiSession("orch-1", "orchestrator", "proj"))
+	d.runtime.mu.Lock()
+	d.runtime.screen = "REPLAY-ONE"
+	d.runtime.mu.Unlock()
+
+	run := startAttachRun(t, 100, 30, attachOutSlow, "orch-1")
+	select {
+	case <-run.writes:
+	case <-time.After(3 * time.Second):
+		t.Fatalf("the replay's first frame was never written (stderr %q)", run.err.String())
+	}
+	// 첫 프레임을 쓰는 동안 replay 의 나머지가 둘째 프레임으로 온다.
+	streams := d.runtime.openStreams()
+	if len(streams) != 1 {
+		t.Fatalf("%d attach streams, want the CLI's one", len(streams))
+	}
+	streams[0].out <- []byte("REPLAY-TWO\x1b[6n")
+	run.waitScreen(t, "REPLAY-TWO")
+	if screen := run.out.String(); strings.Contains(screen, "\x1b[6n") {
+		t.Fatalf("the query in the replay's second frame reached the terminal (screen %q)", screen)
+	}
+	run.typeKeys(t, "\x1d")
+	if err := run.wait(t); err != nil {
+		t.Fatalf("detach error = %v, want nil (exit 0)", err)
 	}
 }
 
@@ -939,38 +1000,56 @@ func TestAttachScreenLeavesTheReplayedQueriesOut(t *testing.T) {
 	}
 }
 
-// 붙은 뒤 곧 시작해 쉬지 않고 오는 첫 묶음만 replay 다.
+// 붙은 뒤 곧 시작해 쉬지 않고 오는 첫 묶음만 replay 다. 쉼과 상한은 소켓을 기다린 시간으로
+// 재므로, 느린 터미널에 프레임을 쓰는 동안 다음 프레임이 기다린 시간은 쉼이 아니다.
 func TestAttachReplayClockTakesTheFirstBurst(t *testing.T) {
-	t0 := time.Unix(1000, 0)
-	var c attachReplayClock
-	if c.replaying(t0) {
+	var idle attachReplayClock
+	if idle.replaying(time.Unix(1000, 0)) {
 		t.Fatal("data before the open is not replay")
 	}
-	c.open(t0)
-	steps := []struct {
-		after time.Duration
-		want  bool
-	}{
-		{attachReplayFirstByte - time.Millisecond, true},
-		{attachReplayFirstByte + attachReplayQuiet - 2*time.Millisecond, true},
-		{attachReplayFirstByte + 2*attachReplayQuiet, false}, // a pause ends it
-		{attachReplayFirstByte + 2*attachReplayQuiet + time.Millisecond, false},
-	}
-	for _, st := range steps {
-		if got := c.replaying(t0.Add(st.after)); got != st.want {
-			t.Fatalf("replaying at +%v = %v, want %v", st.after, got, st.want)
+	type frame struct{ wait, write time.Duration }
+	replay := func(frames []frame) []bool {
+		var c attachReplayClock
+		now := time.Unix(1000, 0)
+		c.open(now)
+		var got []bool
+		for _, f := range frames {
+			now = now.Add(f.wait)
+			got = append(got, c.replaying(now))
+			now = now.Add(f.write)
+			c.written(now)
 		}
+		return got
 	}
-	c.open(t0)
-	for at := time.Duration(0); at <= attachReplayCap; at += attachReplayQuiet / 2 {
-		c.replaying(t0.Add(at))
+	repeat := func(n int, f frame) []frame {
+		frames := make([]frame, n)
+		for i := range frames {
+			frames[i] = f
+		}
+		return frames
 	}
-	if c.replaying(t0.Add(attachReplayCap + time.Millisecond)) {
-		t.Fatal("a stream that never pauses is still replay past the cap")
+	slow := repeat(10, frame{wait: time.Millisecond, write: 3 * attachReplayQuiet})
+	cases := []struct {
+		name   string
+		frames []frame
+		want   []bool
+	}{
+		{"쉼이 replay 를 끝낸다", []frame{
+			{attachReplayFirstByte - time.Millisecond, 10 * time.Millisecond},
+			{attachReplayQuiet - time.Millisecond, 10 * time.Millisecond},
+			{attachReplayQuiet + time.Millisecond, 0},
+			{0, 0},
+		}, []bool{true, true, false, false}},
+		{"늦게 시작한 출력은 replay 가 아니다", []frame{{attachReplayFirstByte + time.Millisecond, 0}}, []bool{false}},
+		{"느린 터미널에 쓰는 시간은 쉼이 아니다", append(slow, frame{attachReplayQuiet + time.Millisecond, 0}),
+			[]bool{true, true, true, true, true, true, true, true, true, true, false}},
+		{"쉬지 않는 출력도 기다린 시간이 상한을 넘으면 끝난다", repeat(14, frame{wait: attachReplayQuiet / 2}),
+			[]bool{true, true, true, true, true, true, true, true, true, true, true, true, true, false}},
 	}
-	c.open(t0)
-	if c.replaying(t0.Add(attachReplayFirstByte + time.Millisecond)) {
-		t.Fatal("data that starts late after the open is not replay")
+	for _, tc := range cases {
+		if got := replay(tc.frames); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("%s: replaying = %v, want %v", tc.name, got, tc.want)
+		}
 	}
 }
 

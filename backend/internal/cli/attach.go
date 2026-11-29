@@ -331,13 +331,15 @@ func attachReadServer(ctx context.Context, conn *websocket.Conn, tio attachIO, s
 				continue
 			}
 			out := screen.write(data, replay.replaying(time.Now()))
-			if len(out) == 0 {
-				continue
+			if len(out) > 0 {
+				if _, err := tio.out.Write(out); err != nil {
+					results <- attachResult{err: fmt.Errorf("write the session screen: %w", err)}
+					return
+				}
 			}
-			if _, err := tio.out.Write(out); err != nil {
-				results <- attachResult{err: fmt.Errorf("write the session screen: %w", err)}
-				return
-			}
+			// A slow terminal holds the next frame on the socket while this
+			// one is written; that time is no pause in the replay.
+			replay.written(time.Now())
 		case "exited":
 			if !opened {
 				results <- attachResult{err: errors.New("the session terminal is not running")}
