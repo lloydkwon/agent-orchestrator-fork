@@ -382,6 +382,14 @@ var confirmLineFor = map[string]func(item domain.LadoVerifyItem, protectionError
 	domain.LadoCodeNoTests: func(domain.LadoVerifyItem, string) []string {
 		return lineOf("이 head를 시험한 검사 명령도 필수 검사도 없습니다.")
 	},
+	domain.LadoCodeCINotReported: func(item domain.LadoVerifyItem, _ string) []string {
+		d := details[domain.LadoRequiredChecksDetails](item)
+		line := "CI 결과 없음: 이 저장소는 CI를 돌리지만 이 head에 보고된 CI 검사가 없습니다."
+		if len(d.CIConfig) > 0 {
+			line += fmt.Sprintf(" (CI 설정 %d개: %s)", len(d.CIConfig), examples(d.CIConfig, len(d.CIConfig)))
+		}
+		return lineOf(line)
+	},
 	domain.LadoCodeDBChangeAppliedModified: func(item domain.LadoVerifyItem, _ string) []string {
 		d := details[domain.LadoDBChangesDetails](item)
 		paths := make([]string, 0, len(d.Modified))

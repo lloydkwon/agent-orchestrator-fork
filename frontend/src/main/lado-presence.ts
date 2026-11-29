@@ -2127,6 +2127,9 @@ function confirmLine(t: Translate, item: VerifyItem): string {
 			return t("lado.presence.integration.reviewInconclusive", { count: typeof details.rounds === "number" ? details.rounds : 0 });
 		case "no_tests":
 			return t("lado.presence.integration.noTests");
+		case "ci_not_reported":
+			// The repository runs CI, yet no CI check was recorded for the head (agent-orchestrator-fork#22).
+			return t("lado.presence.integration.ciNotReported");
 		case "db_change_applied_modified": {
 			// An applied SQL file the head changes or deletes (#97).
 			const paths = recordList(details.modified).map((entry) => String(entry.path ?? ""));

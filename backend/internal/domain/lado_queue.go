@@ -464,6 +464,10 @@ type LadoExecutionVerification struct {
 	// base moved under the head with a change to the same paths. Another
 	// failing item may come first in Reason.
 	BaseOverlap bool
+	// CINotReported says the record's required_checks item needs confirming
+	// as ci_not_reported: the repository runs CI, yet no check was recorded
+	// for the head (agent-orchestrator-fork#22).
+	CINotReported bool
 }
 
 // LadoExecutionIntegration is what an execution's integration approvals say:

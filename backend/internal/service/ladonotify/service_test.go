@@ -405,3 +405,35 @@ func TestTickTellsAnIntegrationWaitOncePerHead(t *testing.T) {
 		t.Fatalf("notices =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
+
+// A head that waits with no CI result though its repository runs CI says so
+// in the notice (agent-orchestrator-fork#22); a merged PR's record does not.
+func TestTickTellsAnIntegrationWaitWithoutCIResults(t *testing.T) {
+	f := newFixture()
+	ref := domain.IssueID("github:acme/demo#32")
+	waiting := func(head string, noCI, merged bool) []domain.LadoTask {
+		return []domain.LadoTask{{ID: "lado-task-2", ProjectID: "demo", IssueRef: ref, Execution: domain.LadoExecution{
+			SessionID: "demo-10", StartedAt: t0.Add(time.Minute),
+			PR:           domain.LadoExecutionPR{URL: "https://github.com/acme/demo/pull/42", HeadSHA: head, Merged: merged},
+			Verification: domain.LadoExecutionVerification{HeadSHA: head, Outcome: domain.LadoVerifyConfirm, CINotReported: noCI},
+		}}}
+	}
+	f.orch.live = false
+	f.store.tasks["demo"] = waiting("aaa", true, false)
+	f.tick(t)
+	f.store.tasks["demo"] = waiting("bbb", false, false)
+	f.tick(t)
+	got := f.store.texts(false)
+	want := []string{
+		"LADO 알림: #32 실행 시작",
+		"LADO 알림: #32 PR #42 열림",
+		"LADO 알림: #32 통합 승인 대기 (CI 결과 없음) — 칸반에서 확인 후 승인",
+		"LADO 알림: #32 통합 승인 대기 — 칸반에서 승인",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("notices =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	if noCIResult(waiting("ccc", true, true)[0].Execution) {
+		t.Fatal("a merged PR waits without CI results")
+	}
+}

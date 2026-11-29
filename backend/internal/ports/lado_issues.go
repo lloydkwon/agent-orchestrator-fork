@@ -42,6 +42,12 @@ type LadoRepoClient interface {
 	// *LadoHTTPError; a provider LADO does not post to answers
 	// ErrLadoUnsupported.
 	PostCommitStatus(ctx context.Context, repo domain.TrackerRepo, sha string, status LadoCommitStatus) error
+	// HeadCIRuns lists the CI runs the host reports for the commit sha:
+	// GitHub Actions' workflow runs, GitLab's pipelines without the
+	// external ones of commit statuses. A refusal is a *LadoHTTPError; a
+	// provider without such runs answers ErrLadoUnsupported
+	// (agent-orchestrator-fork#22).
+	HeadCIRuns(ctx context.Context, repo domain.TrackerRepo, sha string) ([]domain.LadoCIRun, error)
 }
 
 // LadoRepoClients hands out repository clients by host.

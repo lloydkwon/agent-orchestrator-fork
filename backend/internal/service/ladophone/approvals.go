@@ -183,6 +183,9 @@ func (s *Service) pendingApprovals(ctx context.Context) ([]approvalItem, error) 
 				if len(open) > 1 {
 					item.Line = fmt.Sprintf("통합 PR %d개", len(open))
 				}
+				if noCIResult(open) {
+					item.Line += " · CI 결과 없음"
+				}
 			default:
 				continue
 			}
@@ -190,6 +193,15 @@ func (s *Service) pendingApprovals(ctx context.Context) ([]approvalItem, error) 
 		}
 	}
 	return items, nil
+}
+
+// noCIResult reports whether one of the open PRs waits at its current head
+// with no CI result though its repository runs CI
+// (domain.LadoCodeCINotReported, agent-orchestrator-fork#22).
+func noCIResult(open []domain.LadoExecutionTrackedPR) bool {
+	return slices.ContainsFunc(open, func(pr domain.LadoExecutionTrackedPR) bool {
+		return pr.Verification.HeadSHA == pr.PR.HeadSHA && pr.Verification.CINotReported
+	})
 }
 
 // openPRs are an execution's tracked PRs that are open, in merge order.

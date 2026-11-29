@@ -297,6 +297,38 @@ test("words passes, waits and confirms from the item's details", () => {
 	expect(screen.getByTestId("lado-verify-state")).toHaveTextContent(/^Integration pending$/);
 });
 
+// agent-orchestrator-fork#22: a head without checks in a repository that runs CI.
+test("words a head without CI results, a CI that did not start and CI runs still running", () => {
+	const ciCase = (item: Partial<Item>) => {
+		const view = renderSection(execution({ verification: verification({ items: items({ required_checks: item }) }) }));
+		const text = within(row("required_checks")).getByText(/CI|Waiting/).textContent;
+		view.unmount();
+		return text;
+	};
+	expect(
+		ciCase({ outcome: "confirm", code: "ci_not_reported", details: { required: [], rulesetRead: true, checks: [], ciConfig: [".github/workflows/go.yml"] } }),
+	).toBe("No CI results: this repository runs CI, but no check was reported on this head");
+	expect(
+		ciCase({
+			outcome: "fail",
+			code: "ci_not_started",
+			details: {
+				checks: [],
+				ciRuns: [
+					{ name: "Go", state: "failed", status: "startup_failure" },
+					{ name: "gitleaks", state: "failed", status: "startup_failure" },
+					{ name: "Docs", state: "ended", status: "success" },
+				],
+			},
+		}),
+	).toBe("CI did not start: Go, gitleaks");
+	// Without the runs, the reason's words.
+	expect(ciCase({ outcome: "fail", code: "ci_not_started", details: { checks: [] } })).toBe("CI did not start");
+	expect(
+		ciCase({ outcome: "wait", code: "checks_pending", details: { checks: [], ciRuns: [{ name: "Go", state: "running", status: "queued" }] } }),
+	).toBe("Waiting for Go");
+});
+
 test("opens a command's output in mono and runs the commands again", async () => {
 	vi.mocked(lado.fetchLadoCheckLog).mockResolvedValue("ok 12 tests\nPASS");
 	let started: (result: lado.LadoRunChecksResult) => void = () => undefined;

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
@@ -482,4 +483,60 @@ func TestLadoPostCommitStatusRefusesBadInputWithoutARequest(t *testing.T) {
 			}
 		})
 	}
+}
+
+// agent-orchestrator-fork#22: a commit's pipelines, read as LADO judges a
+// head without checks. External pipelines are commit statuses', LADO's own
+// lado/integration among them, and never count.
+func TestLadoHeadCIRunsReadsPipelines(t *testing.T) {
+	t.Run("states", func(t *testing.T) {
+		f := newFakeGL(t)
+		onPipelines(f, `[
+			{"id":95,"sha":"`+ladoTestSHA+`","source":"external","status":"pending"},
+			{"id":94,"sha":"`+ladoTestSHA+`","source":"merge_request_event","status":"failed","name":"MR checks"},
+			{"id":93,"sha":"`+ladoTestSHA+`","source":"push","status":"running"},
+			{"id":92,"sha":"`+ladoTestSHA+`","source":"push","status":"created"},
+			{"id":91,"sha":"`+ladoTestSHA+`","source":"push","status":"success"},
+			{"id":90,"sha":"`+ladoTestSHA+`","source":"push","status":"canceled"}
+		]`)
+		runs, err := newTrackerForTest(t, f).LadoIssues().HeadCIRuns(ctx(), ladoTestRepo(), ladoTestSHA)
+		if err != nil {
+			t.Fatalf("HeadCIRuns: %v", err)
+		}
+		want := []domain.LadoCIRun{
+			{Name: "MR checks", State: domain.LadoCIRunFailed, Status: "failed"},
+			{Name: "pipeline 93", State: domain.LadoCIRunRunning, Status: "running"},
+			{Name: "pipeline 92", State: domain.LadoCIRunRunning, Status: "created"},
+			{Name: "pipeline 91", State: domain.LadoCIRunEnded, Status: "success"},
+			{Name: "pipeline 90", State: domain.LadoCIRunEnded, Status: "canceled"},
+		}
+		if !reflect.DeepEqual(runs, want) {
+			t.Fatalf("runs = %+v, want %+v", runs, want)
+		}
+	})
+	t.Run("only LADO's external pipeline", func(t *testing.T) {
+		f := newFakeGL(t)
+		onPipelines(f, `[{"id":95,"sha":"`+ladoTestSHA+`","source":"external","status":"pending"}]`)
+		runs, err := newTrackerForTest(t, f).LadoIssues().HeadCIRuns(ctx(), ladoTestRepo(), ladoTestSHA)
+		if err != nil || len(runs) != 0 {
+			t.Fatalf("HeadCIRuns = %+v, %v; want none", runs, err)
+		}
+	})
+	t.Run("refused", func(t *testing.T) {
+		f := newFakeGL(t)
+		f.on("GET", ladoProjectAPI+"/pipelines", func(w http.ResponseWriter, r *http.Request) {
+			writeJSON(w, http.StatusForbidden, `{"message":"403 Forbidden"}`)
+		})
+		_, err := newTrackerForTest(t, f).LadoIssues().HeadCIRuns(ctx(), ladoTestRepo(), ladoTestSHA)
+		var httpErr *ports.LadoHTTPError
+		if !errors.As(err, &httpErr) || httpErr.Status != http.StatusForbidden {
+			t.Fatalf("HeadCIRuns = %v, want a 403 LadoHTTPError", err)
+		}
+	})
+	t.Run("not a commit", func(t *testing.T) {
+		f := newFakeGL(t)
+		if _, err := newTrackerForTest(t, f).LadoIssues().HeadCIRuns(ctx(), ladoTestRepo(), "main"); err == nil || len(f.calls()) != 0 {
+			t.Fatalf("HeadCIRuns(main) = %v after %d calls, want a refusal before any", err, len(f.calls()))
+		}
+	})
 }

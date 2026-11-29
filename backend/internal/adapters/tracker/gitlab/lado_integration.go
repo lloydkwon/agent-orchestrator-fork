@@ -1,7 +1,7 @@
 package gitlab
 
-// LADO fork: a GitLab base branch's protection and the lado/integration
-// commit status (docs/LJY-PRD/TDD.md §7.1). GitLab's free tier has no
+// LADO fork: a GitLab base branch's protection, the lado/integration
+// commit status (docs/LJY-PRD/TDD.md §7.1) and a commit's pipelines. GitLab's free tier has no
 // external status checks, so LADO guards a branch with a protected branch
 // that no one pushes to, "Pipelines must succeed", and a lado/integration
 // status on the pipeline the merge request looks at. Refusals keep their
@@ -185,6 +185,10 @@ type glLadoPipeline struct {
 	ID     int64  `json:"id"`
 	SHA    string `json:"sha"`
 	Source string `json:"source"`
+	// Status and Name are read for HeadCIRuns; Name is empty before GitLab
+	// 16.x or without workflow:name.
+	Status string `json:"status"`
+	Name   string `json:"name"`
 }
 
 // glLadoStatus is the body of a commit status. GitLab takes either the
@@ -300,6 +304,55 @@ func (w *LadoIssues) statusPipeline(ctx context.Context, host hostEntry, project
 		}
 	}
 	return 0, nil
+}
+
+// HeadCIRuns lists the pipelines of the commit sha, its newest
+// ladoPipelinePageSize, without the external ones: commit statuses make
+// those, LADO's own lado/integration among them
+// (agent-orchestrator-fork#22). A pipeline that is created, waits or runs
+// runs; a failed one failed, and one that ended any other way ended.
+func (w *LadoIssues) HeadCIRuns(ctx context.Context, repo domain.TrackerRepo, sha string) ([]domain.LadoCIRun, error) {
+	projectPath, host, err := w.target(repo)
+	if err != nil {
+		return nil, err
+	}
+	if !ladoCommitSHA.MatchString(sha) {
+		return nil, fmt.Errorf("gitlab tracker: %q is not a commit SHA", sha)
+	}
+	query := url.Values{}
+	query.Set("sha", sha)
+	query.Set("order_by", "id")
+	query.Set("sort", "desc")
+	query.Set("per_page", fmt.Sprint(ladoPipelinePageSize))
+	answer, err := w.send(ctx, host, http.MethodGet, ladoProjectPath(projectPath)+"/pipelines?"+query.Encode(), nil)
+	if err != nil {
+		return nil, err
+	}
+	if !answer.ok() {
+		return nil, fmt.Errorf("gitlab tracker: read the pipelines of %s: %w", sha, answer.httpError())
+	}
+	var pipelines []glLadoPipeline
+	if err := json.Unmarshal(answer.body, &pipelines); err != nil {
+		return nil, fmt.Errorf("gitlab tracker: decode pipelines: %w", err)
+	}
+	runs := make([]domain.LadoCIRun, 0, len(pipelines))
+	for _, pipeline := range pipelines {
+		if pipeline.Source == ladoExternalSource {
+			continue
+		}
+		run := domain.LadoCIRun{Name: pipeline.Name, State: domain.LadoCIRunEnded, Status: pipeline.Status}
+		if run.Name == "" {
+			run.Name = fmt.Sprintf("pipeline %d", pipeline.ID)
+		}
+		switch pipeline.Status {
+		case "created", "waiting_for_resource", "preparing", "pending", "running", "scheduled":
+			run.State = domain.LadoCIRunRunning
+		case "failed":
+			run.State = domain.LadoCIRunFailed
+		}
+		runs = append(runs, run)
+	}
+	return runs, nil
 }
 
 // ladoGitLabState is GitLab's name for a commit status state; GitLab calls

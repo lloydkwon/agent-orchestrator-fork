@@ -719,6 +719,9 @@ const (
 	// ladoNoticeIntegrationPending is LADO fork's: a verified head waits for
 	// the integration approval, which only a person gives in the app.
 	ladoNoticeIntegrationPending = "#%d 통합 승인 대기 — 칸반에서 승인"
+	// ladoNoticeIntegrationNoCI is that line for a head of a repository that
+	// runs CI with no CI result recorded (agent-orchestrator-fork#22).
+	ladoNoticeIntegrationNoCI = "#%d 통합 승인 대기 (CI 결과 없음) — 칸반에서 확인 후 승인"
 )
 
 // ladoNoticeReasons are the short reasons a notice gives, by code.
@@ -783,8 +786,12 @@ func LadoNoticePROpened(issue int, prURL string) string {
 func LadoNoticeCompleted(issue int) string { return ladoNoticeLine(ladoNoticeCompleted, issue) }
 
 // LadoNoticeIntegrationPending is the line for a run whose PR head waits
-// for its integration approval.
-func LadoNoticeIntegrationPending(issue int) string {
+// for its integration approval. noCI says a head waits with no CI result
+// though its repository runs CI (LadoCodeCINotReported).
+func LadoNoticeIntegrationPending(issue int, noCI bool) string {
+	if noCI {
+		return ladoNoticeLine(ladoNoticeIntegrationNoCI, issue)
+	}
 	return ladoNoticeLine(ladoNoticeIntegrationPending, issue)
 }
 
