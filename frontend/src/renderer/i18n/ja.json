@@ -4719,6 +4719,7 @@
 	"lado.error.mergeNotFound": "この実行で LADO が追跡している PR ではありません。",
 	"lado.error.mergeModeRequired": "すぐマージするか、承認のみにするかを選んでください。",
 	"lado.error.mergeModeFixed": "このヘッドには本番 DB の SQL があるため、「承認してすぐマージ」でのみ承認できます。",
+	"lado.error.dbChangeUnreadable": "LADO はこのヘッドに本番 DB の SQL があるか読み取れなかったため、承認を記録しませんでした。少し待ってからもう一度承認してください。",
 	"lado.planProblem.repos_invalid": "repos にはワークスペースのリポジトリのフォルダーを、空の値・「..」・先頭の「/」なしで、それぞれ一度だけ書きます。",
 	"lado.planProblem.repos_missing": "計画のパスがワークスペースの複数のリポジトリにまたがっています。プルリクエストをマージする順に repos に書いてください。",
 	"lado.planProblem.repo_unknown": "repos にワークスペースのリポジトリではないフォルダーがあるか、プロジェクトがワークスペースではありません。",

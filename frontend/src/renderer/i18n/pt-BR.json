@@ -4806,6 +4806,7 @@
 	"lado.error.mergeNotFound": "O LADO não acompanha esse pull request nesta execução.",
 	"lado.error.mergeModeRequired": "Escolha se faz o merge agora ou só aprova.",
 	"lado.error.mergeModeFixed": "Este head tem SQL do banco de produção, então só pode ser aprovado para fazer o merge agora.",
+	"lado.error.dbChangeUnreadable": "O LADO não conseguiu ler se este head tem SQL do banco de produção, então não registrou a aprovação. Aprove de novo em instantes.",
 	"lado.planProblem.repos_invalid": "repos lista pastas dos repositórios do workspace, cada uma uma vez, sem valor vazio, “..” ou “/” inicial.",
 	"lado.planProblem.repos_missing": "Os caminhos do plano abrangem vários repositórios do workspace: liste-os em repos, na ordem em que seus pull requests fazem merge.",
 	"lado.planProblem.repo_unknown": "repos cita uma pasta que não é nenhum dos repositórios do workspace, ou o projeto não é um workspace.",

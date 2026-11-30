@@ -4701,6 +4701,7 @@
 	"lado.error.mergeNotFound": "LADO 未在此运行中跟踪该拉取请求。",
 	"lado.error.mergeModeRequired": "请选择立即合并还是仅批准。",
 	"lado.error.mergeModeFixed": "该头提交含生产数据库 SQL，只能以“批准并立即合并”方式批准。",
+	"lado.error.dbChangeUnreadable": "LADO 无法读取该头提交是否含生产数据库 SQL，因此没有记录批准。请稍后再批准。",
 	"lado.planProblem.repos_invalid": "repos 应列出工作区仓库的文件夹，每个一次，不能为空、不能含“..”或以“/”开头。",
 	"lado.planProblem.repos_missing": "计划的路径跨越工作区的多个仓库：请按拉取请求的合并顺序在 repos 中列出它们。",
 	"lado.planProblem.repo_unknown": "repos 中的文件夹不是工作区的仓库，或该项目不是工作区。",

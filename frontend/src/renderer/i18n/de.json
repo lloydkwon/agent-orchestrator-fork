@@ -4719,6 +4719,7 @@
 	"lado.error.mergeNotFound": "LADO verfolgt keinen solchen Pull Request für diese Ausführung.",
 	"lado.error.mergeModeRequired": "Wähle, ob sofort gemergt oder nur freigegeben wird.",
 	"lado.error.mergeModeFixed": "Dieser Head enthält SQL für die Produktionsdatenbank und kann daher nur zum sofortigen Mergen freigegeben werden.",
+	"lado.error.dbChangeUnreadable": "LADO konnte nicht lesen, ob dieser Head SQL für die Produktionsdatenbank enthält, und hat keine Freigabe gespeichert. Gib ihn gleich noch einmal frei.",
 	"lado.planProblem.repos_invalid": "repos listet Ordner der Repositorys des Workspace auf, jeden einmal, ohne leeren Wert, „..“ oder führenden „/“.",
 	"lado.planProblem.repos_missing": "Die Pfade des Plans erstrecken sich über mehrere Repositorys des Workspace: Liste sie in repos auf, in der Reihenfolge, in der ihre Pull Requests gemergt werden.",
 	"lado.planProblem.repo_unknown": "repos nennt einen Ordner, der keines der Repositorys des Workspace ist, oder das Projekt ist kein Workspace.",

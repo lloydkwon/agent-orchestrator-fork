@@ -4806,6 +4806,7 @@
 	"lado.error.mergeNotFound": "LADO ne suit pas cette pull request pour ce lancement.",
 	"lado.error.mergeModeRequired": "Choisissez de fusionner maintenant ou d’approuver seulement.",
 	"lado.error.mergeModeFixed": "Ce head contient du SQL de la base de production : il ne peut être approuvé que pour fusionner maintenant.",
+	"lado.error.dbChangeUnreadable": "LADO n'a pas pu lire si ce head contient du SQL de la base de production : il n'a enregistré aucune approbation. Approuvez-le à nouveau dans un instant.",
 	"lado.planProblem.repos_invalid": "repos liste des dossiers des dépôts de l’espace de travail, chacun une fois, sans valeur vide, ni « .. », ni « / » initial.",
 	"lado.planProblem.repos_missing": "Les chemins du plan couvrent plusieurs dépôts de l’espace de travail : listez-les dans repos, dans l’ordre de fusion de leurs pull requests.",
 	"lado.planProblem.repo_unknown": "repos nomme un dossier qui n’est aucun des dépôts de l’espace de travail, ou le projet n’est pas un espace de travail.",

@@ -159,7 +159,8 @@ func (f mergeFacts) detail() approvalDetail {
 		d.Lines = append(d.Lines, "저장소: "+excerpt(pr.Repo, maxExampleChars))
 	}
 	d.Lines = append(d.Lines, "head: "+short(strings.ToLower(pr.PR.HeadSHA), 12), mergeStateWord(pr.Integration.MergeState))
-	if pr.Integration.MergeError != "" && pr.Integration.MergeState != domain.LadoMergeWaiting {
+	// A queued or merging head keeps the error of a check LADO tries again.
+	if stopped := pr.Integration.MergeState == domain.LadoMergeBlocked || pr.Integration.MergeState == domain.LadoMergeFailed; stopped && pr.Integration.MergeError != "" {
 		d.Lines = append(d.Lines, "LADO가 멈춘 이유: "+excerpt(oneLine(pr.Integration.MergeError), maxExampleChars))
 	}
 	if rest := slices.DeleteFunc(openPRs(f.view.Execution), func(o domain.LadoExecutionTrackedPR) bool { return o.PR.URL == pr.PR.URL }); len(rest) > 0 {

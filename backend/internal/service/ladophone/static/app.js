@@ -40,6 +40,7 @@
     LADO_INTEGRATION_NOT_READY: "LADO 가 아직 검증 중이거나 검사가 실패했습니다.",
     LADO_INTEGRATION_ALREADY_APPROVED: "이미 승인된 통합입니다.",
     LADO_INTEGRATION_MERGE_MODE_FIXED: "운영 DB SQL 이 있어 «승인하고 바로 병합»만 고를 수 있습니다.",
+    LADO_INTEGRATION_DB_CHANGE_UNREADABLE: "LADO 가 운영 DB SQL 이 있는지 읽지 못해 승인하지 않았습니다. 잠시 뒤 다시 하세요.",
     LADO_MERGE_PREFLIGHT_BLOCKED: "병합 전 확인이 어긋나 병합하지 않았습니다. 다시 읽어 이유를 확인하세요.",
     LADO_MERGE_PREFLIGHT_UNAVAILABLE: "LADO 가 호스트에서 PR 을 읽지 못했습니다. 잠시 뒤 다시 하세요.",
     LADO_MERGE_NOT_REQUESTABLE: "LADO 가 이 head 를 직접 병합하거나 이미 병합했습니다.",

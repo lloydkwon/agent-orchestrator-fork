@@ -4806,6 +4806,7 @@
 	"lado.error.mergeNotFound": "LADO no sigue ese pull request en esta ejecución.",
 	"lado.error.mergeModeRequired": "Elige si fusionar ahora o solo aprobar.",
 	"lado.error.mergeModeFixed": "Este head tiene SQL de la base de datos de producción, así que solo puede aprobarse para fusionar ahora.",
+	"lado.error.dbChangeUnreadable": "LADO no pudo leer si este head tiene SQL de la base de datos de producción, así que no registró la aprobación. Vuelve a aprobarlo en un momento.",
 	"lado.planProblem.repos_invalid": "repos enumera carpetas de los repositorios del espacio de trabajo, cada una una vez, sin valores vacíos, “..” ni “/” inicial.",
 	"lado.planProblem.repos_missing": "Las rutas del plan abarcan varios repositorios del espacio de trabajo: enuméralos en repos, en el orden en que se fusionan sus pull requests.",
 	"lado.planProblem.repo_unknown": "repos nombra una carpeta que no es ninguno de los repositorios del espacio de trabajo, o el proyecto no es un espacio de trabajo.",

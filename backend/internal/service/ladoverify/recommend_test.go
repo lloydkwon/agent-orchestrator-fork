@@ -2,6 +2,7 @@ package ladoverify
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"strings"
 	"sync"
@@ -227,6 +228,47 @@ func TestDBSQLHeadMergesNowOnly(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatalf("merge-now approval = %v", err)
+	}
+	if m := f.store.approval(result.Approval.ID).Merge; m == nil || m.State != domain.LadoMergeDBChange {
+		t.Fatalf("merge = %+v, want db_change for the database change service", m)
+	}
+}
+
+// LADO that cannot read whether a head has pre-merge database SQL records
+// no approval, whichever mode the developer chose: the SQL decides whether
+// the database change service or the merge loop merges the head, and
+// whether approving only may stand, and the merge gate refuses such a head
+// as well. The dry run still answers, recommending approving only as
+// unknown; once the read works the approval goes through.
+func TestApprovalRefusedWhileDatabaseChangesCannotBeRead(t *testing.T) {
+	f := newRecommendFixture(t)
+	db := newFakeDBChanges(t)
+	db.set(func(f *fakeDBChanges) {
+		f.hold, f.pending, f.pendingErr = true, []domain.LadoDBChangeFileRef{dbChangesTestFile}, errors.New("database change runs unreadable")
+	})
+	f.svc.SetDBChanges(db)
+	preview := f.preview(f.self)
+	if rec := preview.Recommendation; rec.Mode != domain.LadoMergeApproveOnly || rec.Fixed || len(rec.Reasons) != 1 || rec.Reasons[0].Code != domain.LadoMergeReasonUnknown {
+		t.Fatalf("recommendation = %+v, want approve only as unknown", rec)
+	}
+	for _, mode := range []domain.LadoMergeMode{domain.LadoMergeNow, domain.LadoMergeApproveOnly} {
+		_, err := f.svc.ApproveIntegration(f.ctx, ApproveInput{
+			SessionID: f.self.SessionID, PRURL: f.self.PR.URL, HeadSHA: f.self.PR.HeadSHA, MergeMode: mode,
+			VerificationSHA256: preview.SHA256, Acknowledge: preview.Confirm, Presence: presenceProof("nonce-"+string(mode), false),
+		})
+		requireAPIError(t, err, apierr.KindUnavailable, "LADO_INTEGRATION_DB_CHANGE_UNREADABLE")
+	}
+	if f.store.approvalCount() != 0 {
+		t.Fatal("an approval was recorded while LADO could not read the database changes")
+	}
+	db.set(func(f *fakeDBChanges) { f.pendingErr = nil })
+	preview = f.preview(f.self)
+	result, err := f.svc.ApproveIntegration(f.ctx, ApproveInput{
+		SessionID: f.self.SessionID, PRURL: f.self.PR.URL, HeadSHA: f.self.PR.HeadSHA, MergeMode: domain.LadoMergeNow,
+		VerificationSHA256: preview.SHA256, Acknowledge: preview.Confirm, Presence: presenceProof("nonce-read", false),
+	})
+	if err != nil {
+		t.Fatalf("approval once the read works = %v", err)
 	}
 	if m := f.store.approval(result.Approval.ID).Merge; m == nil || m.State != domain.LadoMergeDBChange {
 		t.Fatalf("merge = %+v, want db_change for the database change service", m)

@@ -4719,6 +4719,7 @@
 	"lado.error.mergeNotFound": "이 실행에서 LADO가 추적하는 PR이 아닙니다.",
 	"lado.error.mergeModeRequired": "바로 병합할지 승인만 할지 고르세요.",
 	"lado.error.mergeModeFixed": "이 head에는 운영 DB SQL이 있어 «승인하고 바로 병합»으로만 승인할 수 있습니다.",
+	"lado.error.dbChangeUnreadable": "LADO가 이 head에 운영 DB SQL이 있는지 읽지 못해 승인을 기록하지 않았습니다. 잠시 뒤 다시 승인하세요.",
 	"lado.planProblem.repos_invalid": "repos에는 워크스페이스 저장소 폴더를 한 번씩, 빈 값·“..”·앞의 “/” 없이 적어야 합니다.",
 	"lado.planProblem.repos_missing": "계획의 경로가 워크스페이스의 여러 저장소에 걸칩니다. PR이 병합될 순서대로 repos에 적으세요.",
 	"lado.planProblem.repo_unknown": "repos에 워크스페이스 저장소가 아닌 폴더가 있거나, 프로젝트가 워크스페이스가 아닙니다.",

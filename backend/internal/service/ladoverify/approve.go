@@ -222,6 +222,13 @@ func (s *Service) ApproveIntegration(ctx context.Context, in ApproveInput) (Appr
 	if err != nil {
 		return ApproveResult{}, err
 	}
+	if slices.ContainsFunc(pending, func(p pendingApproval) bool { return rec.dbUnknown[p.index] }) {
+		// Pre-merge SQL decides who merges the head, the database change
+		// service or the merge loop, and whether approving only may stand:
+		// unread, LADO records nothing, as its merge gate refuses the head.
+		return ApproveResult{}, apierr.Unavailable("LADO_INTEGRATION_DB_CHANGE_UNREADABLE",
+			"LADO could not read whether this integration carries production database SQL, so it recorded no approval. Approve it again in a moment.")
+	}
 	if in.MergeMode == domain.LadoMergeApproveOnly && slices.ContainsFunc(pending, func(p pendingApproval) bool { return rec.dbChange[p.index] }) {
 		return ApproveResult{}, apierr.Conflict("LADO_INTEGRATION_MERGE_MODE_FIXED",
 			"This integration carries production database SQL: LADO applies it and then merges right away. Approve it with merge now.",

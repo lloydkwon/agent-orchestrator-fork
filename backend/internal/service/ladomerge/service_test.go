@@ -410,6 +410,64 @@ func TestPreflightReadFailureWaitsThenBlocks(t *testing.T) {
 	}
 }
 
+// LadoMergePreflightGiveUp counts from the first check that could not read
+// the host, not from the approval: the PR after one whose status took
+// longer than that to post still has the whole time once its turn came.
+func TestPreflightGiveUpCountsFromTheFirstFailedRead(t *testing.T) {
+	f := newFixture(t, domain.LadoMergeNow)
+	f.addPR(prB, "web", headB, "ap2", domain.LadoMergeNow)
+	// The second PR's merge comes first in the loop's list.
+	m := f.store.merges["ap2"]
+	m.UpdatedAt = t0.Add(-time.Minute)
+	f.store.merges["ap2"] = m
+	f.store.approvals[0].StatusState = domain.LadoIntegrationStatusPending
+	f.tick()
+	f.advance(domain.LadoMergePreflightGiveUp + time.Minute)
+	f.store.approvals[0].StatusState = domain.LadoIntegrationStatusPosted
+	f.tick()
+	f.wantState("ap1", domain.LadoMergeMerged)
+	f.wantState("ap2", domain.LadoMergeQueued)
+	f.host.liveErr = errors.New("host down")
+	f.tick()
+	if m := f.wantState("ap2", domain.LadoMergeQueued); m.Error == "" {
+		t.Fatal("the first read that failed left no mark")
+	}
+	f.advance(domain.LadoMergePreflightGiveUp - time.Minute)
+	f.tick()
+	f.wantState("ap2", domain.LadoMergeQueued)
+	if texts := f.store.noticeTexts(); len(texts) != 0 {
+		t.Fatalf("notices = %v, want none before the give-up time", texts)
+	}
+	f.advance(time.Minute)
+	f.tick()
+	f.wantState("ap2", domain.LadoMergeBlocked)
+	if texts := f.store.noticeTexts(); len(texts) != 1 {
+		t.Fatalf("notices = %v, want one", texts)
+	}
+}
+
+// A read that failed before the merge went back to waiting for its status
+// no longer counts: the next check that cannot read starts the give-up time
+// again.
+func TestWaitingAgainForgetsAFailedRead(t *testing.T) {
+	f := newFixture(t, domain.LadoMergeNow)
+	f.host.liveErr = errors.New("host down")
+	f.tick()
+	f.wantState("ap1", domain.LadoMergeQueued)
+	f.store.approvals[0].StatusState = domain.LadoIntegrationStatusFailed
+	f.tick()
+	if m := f.wantState("ap1", domain.LadoMergeQueued); m.Error != "" {
+		t.Fatalf("Error = %q, want none while the merge waits for its status", m.Error)
+	}
+	f.advance(domain.LadoMergePreflightGiveUp + time.Minute)
+	f.store.approvals[0].StatusState = domain.LadoIntegrationStatusPosted
+	f.tick()
+	f.wantState("ap1", domain.LadoMergeQueued)
+	f.host.liveErr = nil
+	f.tick()
+	f.wantState("ap1", domain.LadoMergeMerged)
+}
+
 func TestTransientRefusalIsTriedAgain(t *testing.T) {
 	f := newFixture(t, domain.LadoMergeNow)
 	f.host.mergeErrs = []error{errors.New("Required status check \"lado/integration\" is expected")}

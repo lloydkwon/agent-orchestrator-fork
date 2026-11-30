@@ -202,7 +202,7 @@ func (s *Service) startMerge(ctx context.Context, m domain.LadoIntegrationMerge)
 		return s.block(ctx, m, exec, []string{"LADO_INTEGRATION_REVOKED"})
 	case approval.StatusState == domain.LadoIntegrationStatusPending || approval.StatusState == domain.LadoIntegrationStatusFailed:
 		// The host requires the status: merge once the loop posted it.
-		return nil
+		return s.waitTurn(ctx, m)
 	}
 	pr, found, err := s.deps.Store.GetPR(ctx, m.PRURL)
 	switch {
@@ -216,10 +216,17 @@ func (s *Service) startMerge(ctx context.Context, m domain.LadoIntegrationMerge)
 	}
 	if len(domain.LadoMergeBlockers(exec, m.PRURL)) > 0 {
 		// The PRs before it in the plan's order merge first.
-		return nil
+		return s.waitTurn(ctx, m)
 	}
 	merged, reasons, err := s.preflight(ctx, pr, m.HeadSHA)
 	switch {
+	case err != nil && m.Error == "":
+		// LadoMergePreflightGiveUp counts from the first check that could
+		// not read, not from the approval: a head waiting for its status
+		// or its turn did not check yet. The error marks that moment.
+		s.deps.Log.Info("LADO could not check a pull request before merging it; it tries again", "pr", m.PRURL, "err", oneLine(err.Error()))
+		_, err := s.transition(ctx, m, queued, domain.LadoMergeQueued, unreadReason(err), time.Time{})
+		return err
 	case err != nil && s.now().Sub(m.UpdatedAt) < domain.LadoMergePreflightGiveUp:
 		s.deps.Log.Info("LADO could not check a pull request before merging it; it tries again", "pr", m.PRURL, "err", oneLine(err.Error()))
 		return nil
@@ -239,6 +246,26 @@ func (s *Service) startMerge(ctx context.Context, m domain.LadoIntegrationMerge)
 	}
 	m.State, m.StartedAt, m.UpdatedAt = domain.LadoMergeMerging, now, now
 	return s.merge(ctx, m)
+}
+
+// waitTurn leaves a queued merge waiting for its status or its turn. A
+// check that could not read before it waited no longer counts: the next
+// one that cannot read starts LadoMergePreflightGiveUp again.
+func (s *Service) waitTurn(ctx context.Context, m domain.LadoIntegrationMerge) error {
+	if m.Error == "" {
+		return nil
+	}
+	_, err := s.transition(ctx, m, []domain.LadoMergeState{domain.LadoMergeQueued}, domain.LadoMergeQueued, "", time.Time{})
+	return err
+}
+
+// unreadReason is the error a queued merge keeps while its check cannot
+// read the host, never empty: it marks when the reads began to fail.
+func unreadReason(err error) string {
+	if reason := oneLine(err.Error()); reason != "" {
+		return reason
+	}
+	return "LADO could not check the pull request before merging it"
 }
 
 // approvalOf returns the approval of m when it still holds.

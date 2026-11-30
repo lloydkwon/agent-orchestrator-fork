@@ -4700,6 +4700,7 @@
 	"lado.error.mergeNotFound": "LADO tracks no such pull request for this run.",
 	"lado.error.mergeModeRequired": "Choose whether to merge now or approve only.",
 	"lado.error.mergeModeFixed": "This head has production database SQL, so it can only be approved to merge now.",
+	"lado.error.dbChangeUnreadable": "LADO could not read whether this head has production database SQL, so it recorded no approval. Approve again in a moment.",
 	"lado.planProblem.repos_invalid": "repos lists folders of the workspace's repositories, each once, without an empty value, “..” or a leading “/”.",
 	"lado.planProblem.repos_missing": "The plan's paths span several repositories of the workspace: list them in repos, in the order their pull requests merge.",
 	"lado.planProblem.repo_unknown": "repos names a folder that is none of the workspace's repositories, or the project is not a workspace.",

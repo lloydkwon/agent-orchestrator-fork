@@ -37,10 +37,13 @@ type ProjectTasks interface {
 
 // recommendation is what mergeRecommendation found: the recommendation and,
 // in the order of the approval's PRs, whether each head has pre-merge SQL
-// LADO has not applied.
+// LADO has not applied, and whether LADO could not read that.
 type recommendation struct {
 	domain.LadoMergeRecommendation
 	dbChange []bool
+	// dbUnknown marks the heads whose pre-merge SQL LADO could not read:
+	// the approval refuses them, since the SQL decides who merges.
+	dbUnknown []bool
 }
 
 // mergeRecommendation computes LADO's recommendation for approving the
@@ -55,10 +58,12 @@ func (s *Service) mergeRecommendation(ctx context.Context, exec domain.LadoExecu
 		}
 	}
 	dbChange := make([]bool, len(results))
+	dbUnknown := make([]bool, len(results))
 	for i, result := range results {
 		pending, err := s.dbChangesPending(ctx, domain.LadoIntegrationApproval{ExecutionSessionID: exec.SessionID}, result.Verification.HeadSHA)
 		if err != nil {
 			unknown("database changes", err)
+			dbUnknown[i] = true
 			continue
 		}
 		dbChange[i] = len(pending) > 0
@@ -67,7 +72,7 @@ func (s *Service) mergeRecommendation(ctx context.Context, exec domain.LadoExecu
 		reasons = append(reasons, domain.LadoMergeReason{Code: domain.LadoMergeReasonDBChange})
 	}
 	if len(inputs) == 0 {
-		return recommendation{domain.LadoRecommendMerge(reasons), dbChange}
+		return recommendation{domain.LadoRecommendMerge(reasons), dbChange, dbUnknown}
 	}
 	task := inputs[0].task
 	settings, err := s.deps.Store.LadoProjectSettings(ctx, task.ProjectID)
@@ -82,7 +87,7 @@ func (s *Service) mergeRecommendation(ctx context.Context, exec domain.LadoExecu
 		unknown("other tasks", err)
 	}
 	reasons = append(reasons, others...)
-	return recommendation{domain.LadoRecommendMerge(reasons), dbChange}
+	return recommendation{domain.LadoRecommendMerge(reasons), dbChange, dbUnknown}
 }
 
 // otherTaskReasons returns the reasons the project's other tasks give: an

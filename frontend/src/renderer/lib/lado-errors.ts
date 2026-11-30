@@ -249,6 +249,7 @@ const errorKeys: Partial<Record<string, LadoErrorKey>> = {
 	// The integration approval's choice and the Merge button (#31).
 	LADO_INTEGRATION_MERGE_MODE_REQUIRED: "lado.error.mergeModeRequired",
 	LADO_INTEGRATION_MERGE_MODE_FIXED: "lado.error.mergeModeFixed",
+	LADO_INTEGRATION_DB_CHANGE_UNREADABLE: "lado.error.dbChangeUnreadable",
 	LADO_MERGE_NOT_FOUND: "lado.error.mergeNotFound",
 	LADO_MERGE_NOT_REQUESTABLE: "lado.error.mergeNotRequestable",
 	LADO_MERGE_PREFLIGHT_BLOCKED: "lado.error.mergePreflightBlocked",

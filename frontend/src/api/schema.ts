@@ -5934,7 +5934,7 @@ export interface components {
             /** @description The head the developer approves, without prs; another live head refuses the approval. */
             headSha?: string;
             /**
-             * @description What the developer chose (#31): merge_now, and LADO merges the heads once their status is posted, or approve_only, and the developer merges them later with the Merge button. A real approval needs it, else LADO_INTEGRATION_MERGE_MODE_REQUIRED; a head with pre-merge database SQL takes merge_now only, else LADO_INTEGRATION_MERGE_MODE_FIXED. A dry run ignores it.
+             * @description What the developer chose (#31): merge_now, and LADO merges the heads once their status is posted, or approve_only, and the developer merges them later with the Merge button. A real approval needs it, else LADO_INTEGRATION_MERGE_MODE_REQUIRED; a head with pre-merge database SQL takes merge_now only, else LADO_INTEGRATION_MERGE_MODE_FIXED, and a head LADO cannot tell has such SQL is refused with LADO_INTEGRATION_DB_CHANGE_UNREADABLE (503). A dry run ignores it.
              * @enum {string}
              */
             mergeMode?: "merge_now" | "approve_only";
