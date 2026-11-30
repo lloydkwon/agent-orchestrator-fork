@@ -608,7 +608,7 @@ function setup(overrides: Partial<LadoPresenceDeps> = {}, routes: Routes = {}) {
 	type Handler = (event: unknown, input?: unknown) => Promise<unknown>;
 	const handlers = new Map<string, Handler>();
 	const shell = { id: 1 } as unknown as WebContents;
-	const window = { id: 2 } as unknown as BaseWindow;
+	const window = { id: 2, isDestroyed: () => false, setEnabled: vi.fn() } as unknown as BaseWindow;
 	const calls: { url: string; init: RequestInit }[] = [];
 	const fetch = vi.fn(async (url: string, init: RequestInit) => {
 		calls.push({ url, init });
@@ -845,6 +845,49 @@ describe("registerLadoPresenceIpc", () => {
 				noLink: true,
 			}),
 		);
+	});
+
+	it("enables the window again on Linux once the confirmation is up", async () => {
+		const platform = Object.getOwnPropertyDescriptor(process, "platform");
+		Object.defineProperty(process, "platform", { value: "linux", configurable: true });
+		try {
+			const { approve, dialog, window } = setup();
+
+			await approve({ revisionId: "lado-plan-1" });
+
+			expect(dialog.showMessageBox).toHaveBeenCalledWith(window, expect.objectContaining({ type: "question" }));
+			expect(window.setEnabled).toHaveBeenCalledWith(true);
+		} finally {
+			if (platform) Object.defineProperty(process, "platform", platform);
+		}
+	});
+
+	it("refuses a second confirmation while one is open, and asks again once it is answered", async () => {
+		const { approve, dialog } = setup();
+		let answer: (value: { response: number; checkboxChecked: boolean }) => void = () => {};
+		dialog.showMessageBox.mockImplementationOnce(
+			() => new Promise<{ response: number; checkboxChecked: boolean }>((resolve) => { answer = resolve; }),
+		);
+
+		const first = approve({ revisionId: "lado-plan-1" });
+		await vi.waitFor(() => expect(dialog.showMessageBox).toHaveBeenCalledTimes(1));
+		await expect(approve({ revisionId: "lado-plan-1" })).resolves.toEqual({ status: "cancelled" });
+		expect(dialog.showMessageBox).toHaveBeenCalledTimes(1);
+
+		answer({ response: 0, checkboxChecked: false });
+		await expect(first).resolves.toEqual({ status: "cancelled" });
+		await approve({ revisionId: "lado-plan-1" });
+		expect(dialog.showMessageBox).toHaveBeenCalledTimes(2);
+	});
+
+	it("asks again after a confirmation that failed to show", async () => {
+		const { approve, dialog } = setup();
+		dialog.showMessageBox.mockRejectedValueOnce(new Error("window is gone"));
+
+		await approve({ revisionId: "lado-plan-1" });
+		await approve({ revisionId: "lado-plan-1" });
+
+		expect(dialog.showMessageBox).toHaveBeenCalledTimes(2);
 	});
 
 	it("signs the plan and rule snapshot hashes together", async () => {
