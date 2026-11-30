@@ -200,6 +200,12 @@ func alertMessage(a domain.LadoAlert) (message, bool) {
 			Message:  fmt.Sprintf("LADO 가 PR 충돌을 %d번 연달아 풀지 못했습니다", a.Value),
 			Priority: priorityHigh,
 		}, true
+	case domain.LadoAlertDeliveryFailed:
+		return message{
+			Title:    headline("📭", project, issue, "CI·리뷰 결과 전달 실패"),
+			Message:  fmt.Sprintf("%s 세션에게 CI·리뷰 결과를 %d번 연달아 전하지 못했습니다", who, a.Value),
+			Priority: priorityHigh,
+		}, true
 	}
 	return message{}, false
 }
