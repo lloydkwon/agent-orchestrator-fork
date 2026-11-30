@@ -274,7 +274,7 @@ func TestIntegrationSummaryLines(t *testing.T) {
 	one := integrationSummary(view, []domain.LadoExecutionTrackedPR{{PR: pr}},
 		[]ladoverify.ApprovePRResult{verifiedRecord(t, "s", testPRURL, testHead, checks, outside, unprotected, info)})
 	wantLines := []string{"작업: 버그", "head: cccccccccccc", "검증 항목 3개 중 1개 통과", "계획 밖 변경 경로 (1): docs/a.md", "기준 브랜치 규칙에 없는 것 (1): 삭제 차단"}
-	wantNext := "승인하면 LADO가 이 head에 lado/integration 상태를 게시합니다. LADO는 직접 병합하지 않습니다. 이 저장소는 보호 안 됨 상태입니다. LADO는 승인 없는 병합을 감지만 합니다."
+	wantNext := "승인하면 LADO가 이 head에 lado/integration 상태를 게시합니다. «승인하고 바로 병합»이면 LADO가 병합 전 확인을 거쳐 병합하고, «승인만»이면 나중에 병합 버튼으로 병합합니다. 이 저장소는 보호 안 됨 상태입니다. LADO는 승인 없는 병합을 감지만 합니다."
 	if one.Title != "통합을 승인할까요? PR #7 → main" || !slices.Equal(one.Lines, wantLines) || one.Next != wantNext {
 		t.Fatalf("one PR:\n%q\n%q\n%q", one.Title, one.Lines, one.Next)
 	}

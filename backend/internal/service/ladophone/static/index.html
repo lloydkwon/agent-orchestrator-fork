@@ -39,6 +39,12 @@
 <p class="agent-note">에이전트가 쓴 글입니다. 승인은 위의 사실을 보고 판단하세요.</p>
 <pre id="agent-text"></pre>
 </details>
+<fieldset id="choice" class="choice" hidden>
+<legend>승인한 뒤 병합</legend>
+<label><input type="radio" name="merge-mode" value="merge_now"> 승인하고 바로 병합</label>
+<label><input type="radio" name="merge-mode" value="approve_only"> 승인만 하고 병합은 나중에</label>
+<p id="choice-line" class="choice-line"></p>
+</fieldset>
 <p id="reason" class="reason" hidden></p>
 <p id="desktop-only" class="desktop-only" hidden>이 승인은 데스크톱 앱에서만 할 수 있습니다.</p>
 <div class="actions">

@@ -46,28 +46,22 @@ JOIN lado_integration_approvals ON lado_integration_approvals.id = lado_integrat
 WHERE lado_integration_merges.state IN (/*SLICE:states*/?)
   AND lado_integration_approvals.revoked_at IS NULL
 ORDER BY lado_integration_merges.updated_at, lado_integration_merges.approval_id
-LIMIT ?2
 `
 
-type ListLadoIntegrationMergesByStateParams struct {
-	States    []string
-	MaxMerges int64
-}
-
 // The merges in the given states whose approval still holds, oldest change
-// first.
-func (q *Queries) ListLadoIntegrationMergesByState(ctx context.Context, arg ListLadoIntegrationMergesByStateParams) ([]LadoIntegrationMerge, error) {
+// first. The caller cuts the list: sqlc numbers a parameter after a slice
+// wrongly.
+func (q *Queries) ListLadoIntegrationMergesByState(ctx context.Context, states []string) ([]LadoIntegrationMerge, error) {
 	query := listLadoIntegrationMergesByState
 	var queryParams []interface{}
-	if len(arg.States) > 0 {
-		for _, v := range arg.States {
+	if len(states) > 0 {
+		for _, v := range states {
 			queryParams = append(queryParams, v)
 		}
-		query = strings.Replace(query, "/*SLICE:states*/?", strings.Repeat(",?", len(arg.States))[1:], 1)
+		query = strings.Replace(query, "/*SLICE:states*/?", strings.Repeat(",?", len(states))[1:], 1)
 	} else {
 		query = strings.Replace(query, "/*SLICE:states*/?", "NULL", 1)
 	}
-	queryParams = append(queryParams, arg.MaxMerges)
 	rows, err := q.db.QueryContext(ctx, query, queryParams...)
 	if err != nil {
 		return nil, err

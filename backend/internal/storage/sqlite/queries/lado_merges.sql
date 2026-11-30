@@ -30,14 +30,14 @@ SELECT * FROM lado_integration_merges WHERE approval_id IN (sqlc.slice('approval
 
 -- name: ListLadoIntegrationMergesByState :many
 -- The merges in the given states whose approval still holds, oldest change
--- first.
+-- first. The caller cuts the list: sqlc numbers a parameter after a slice
+-- wrongly.
 SELECT lado_integration_merges.*
 FROM lado_integration_merges
 JOIN lado_integration_approvals ON lado_integration_approvals.id = lado_integration_merges.approval_id
 WHERE lado_integration_merges.state IN (sqlc.slice('states'))
   AND lado_integration_approvals.revoked_at IS NULL
-ORDER BY lado_integration_merges.updated_at, lado_integration_merges.approval_id
-LIMIT sqlc.arg(max_merges);
+ORDER BY lado_integration_merges.updated_at, lado_integration_merges.approval_id;
 
 -- name: TransitionLadoIntegrationMerge :execrows
 -- Moves a merge in one of the given states to state, with its attempts and

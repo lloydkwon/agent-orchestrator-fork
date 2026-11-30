@@ -85,9 +85,12 @@ func (s *Store) ListLadoIntegrationMergesByState(ctx context.Context, states []d
 	for i, state := range states {
 		names[i] = string(state)
 	}
-	rows, err := s.qr.ListLadoIntegrationMergesByState(ctx, gen.ListLadoIntegrationMergesByStateParams{States: names, MaxMerges: int64(limit)})
+	rows, err := s.qr.ListLadoIntegrationMergesByState(ctx, names)
 	if err != nil {
 		return nil, fmt.Errorf("list LADO integration merges: %w", err)
+	}
+	if len(rows) > limit {
+		rows = rows[:limit]
 	}
 	merges := make([]domain.LadoIntegrationMerge, 0, len(rows))
 	for _, row := range rows {

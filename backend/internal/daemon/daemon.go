@@ -1047,7 +1047,7 @@ func Run() error {
 		nativeSessions, _ = codewhaleAgent.(ports.AgentNativeSessionResolver)
 	}
 
-	ladoPhone := wireLadoPhone(cfg, store, ladoPhoneDeps{tasks: ladoTasks, rules: ladoRules, executions: ladoQueue, integrations: ladoVerify}, log) // LADO fork
+	ladoPhone := wireLadoPhone(cfg, store, ladoPhoneDeps{tasks: ladoTasks, rules: ladoRules, executions: ladoQueue, integrations: ladoVerify, merges: ladoMerges}, log) // LADO fork
 	srv, err := httpd.NewWithDeps(cfg, log, termMgr, httpd.APIDeps{
 		Awake:              awakeSvc,
 		Projects:           projectSvc,

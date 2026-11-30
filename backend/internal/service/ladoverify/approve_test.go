@@ -658,7 +658,7 @@ func (s *verifyStore) RevokeLadoIntegrationApproval(_ context.Context, id, reaso
 func (s *verifyStore) LadoProjectSettings(_ context.Context, projectID domain.ProjectID) (domain.LadoProjectSettings, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return domain.LadoProjectSettings{ProjectID: projectID, LadoMode: s.ladoModes[projectID]}, nil
+	return domain.LadoProjectSettings{ProjectID: projectID, LadoMode: s.ladoModes[projectID], MergeDeploys: s.mergeDeploys[projectID]}, nil
 }
 
 func (s *verifyStore) setLadoMode(projectID domain.ProjectID, on bool) {

@@ -50,7 +50,7 @@ func newApprovalHarness(t *testing.T) *approvalHarness {
 	ph := newPhoneHarnessWith(t, func(o *Options) {
 		spy = &auditSpy{Store: o.Store}
 		o.Store = spy
-		o.Projects, o.Tasks, o.Rules, o.Executions, o.Integrations, o.Notifier = lado, lado, lado, lado, lado, alerts
+		o.Projects, o.Tasks, o.Rules, o.Executions, o.Integrations, o.Merges, o.Notifier = lado, lado, lado, lado, lado, lado, alerts
 	})
 	h := &approvalHarness{phoneHarness: ph, lado: lado, alerts: alerts, audits: spy}
 	h.enable()
@@ -232,6 +232,12 @@ type detailView struct {
 	DesktopOnly bool            `json:"desktopOnly"`
 	Reason      string          `json:"reason"`
 	Binding     json.RawMessage `json:"binding"`
+	// Recommendation is an integration's merge recommendation (#31).
+	Recommendation *struct {
+		Mode  string `json:"mode"`
+		Line  string `json:"line"`
+		Fixed bool   `json:"fixed"`
+	} `json:"recommendation"`
 }
 
 type listView struct {

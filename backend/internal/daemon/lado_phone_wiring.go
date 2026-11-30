@@ -38,6 +38,8 @@ type ladoPhoneDeps struct {
 	rules        ladophone.Rules
 	executions   ladophone.Executions
 	integrations ladophone.Integrations
+	// merges is the Merge button of an approved head (#31).
+	merges ladophone.Merges
 	// tailscale and tailscaledUID stand in for the tailscale CLI and the
 	// owner of tailscaled's socket in tests; nil means the real ones.
 	tailscale     mobilebridge.TailscaleRunner
@@ -63,6 +65,7 @@ func wireLadoPhone(cfg config.Config, store *sqlite.Store, deps ladoPhoneDeps, l
 		Rules:         deps.rules,
 		Executions:    deps.executions,
 		Integrations:  deps.integrations,
+		Merges:        deps.merges,
 	})
 }
 

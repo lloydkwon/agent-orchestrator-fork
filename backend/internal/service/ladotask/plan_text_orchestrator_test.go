@@ -189,3 +189,23 @@ func TestOrchestratorSectionPutsWorkOnTheBoardByRunDirectly(t *testing.T) {
 		t.Fatal("the sections differ outside the way a card gets its plan")
 	}
 }
+
+// LADO fork: a LADO project's orchestrator leaves the merge of an approved
+// PR to LADO (#31): LADO merges it right after a merge-now approval, and an
+// approve-only one waits for the developer's Merge button. It relays the
+// notices of a merge LADO held back or that failed.
+func TestOrchestratorSectionLeavesApprovedMergesToLADO(t *testing.T) {
+	for _, want := range []string{
+		"LADO merges an approved PR/MR itself, through AO's merge path.",
+		`When the developer chose "approve and merge now", LADO merges it right after it posts lado/integration, in the plan's order`,
+		`when they chose "approve only", it waits until the developer presses Merge in the app, on the desktop or the phone.`,
+		"do not merge a LADO task's PR/MR yourself while LADO merges it or it waits for that button",
+		"a merge LADO held back or that failed",
+	} {
+		for _, runDirectly := range []bool{true, false} {
+			if section := orchestratorSection(runDirectly); !strings.Contains(section, want) {
+				t.Fatalf("LADO orchestrator section (runDirectly %t) lacks %q:\n%s", runDirectly, want, section)
+			}
+		}
+	}
+}
