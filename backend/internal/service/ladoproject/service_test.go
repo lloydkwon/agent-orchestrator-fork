@@ -187,6 +187,18 @@ func (f *fakeStore) SetLadoProjectRunDirectly(_ context.Context, projectID domai
 	return nil
 }
 
+func (f *fakeStore) SetLadoProjectMergeDeploys(_ context.Context, projectID domain.ProjectID, on bool, event domain.LadoAuditEvent) error {
+	f.writes++
+	if f.writeErr != nil {
+		return f.writeErr
+	}
+	settings := f.stored(projectID)
+	settings.MergeDeploys, settings.UpdatedAt = on, event.At
+	f.save(settings)
+	f.events = append(f.events, event)
+	return nil
+}
+
 // presence answers as a verified proof for the action it is asked about.
 func presence(nonce string) func(action, subject string) (domain.LadoPresenceProof, error) {
 	return func(action, subject string) (domain.LadoPresenceProof, error) {
@@ -838,5 +850,25 @@ func TestUpdateSettingsChangesRunDirectly(t *testing.T) {
 	got, err = svc.UpdateSettings(ctx, "mer", ladoproject.UpdateInput{RunDirectly: boolPtr(true)})
 	if err != nil || !got.RunDirectly || len(store.events) != 2 {
 		t.Fatalf("turning it on again = %+v, %v; %d events", got, err, len(store.events))
+	}
+}
+
+func TestUpdateSettingsChangesMergeDeploys(t *testing.T) {
+	store := &fakeStore{}
+	svc := newService(store)
+	ctx := context.Background()
+	got, err := svc.Settings(ctx, "mer")
+	if err != nil || got.MergeDeploys {
+		t.Fatalf("defaults = %+v, %v; want merge deploys off", got, err)
+	}
+	got, err = svc.UpdateSettings(ctx, "mer", ladoproject.UpdateInput{MergeDeploys: boolPtr(true), Presence: noPresence(t)})
+	if err != nil || !got.MergeDeploys {
+		t.Fatalf("UpdateSettings = %+v, %v; want merge deploys on", got, err)
+	}
+	if len(store.events) != 1 || store.events[0].Action != "project.merge_deploys_changed" || store.events[0].Actor != "api" {
+		t.Fatalf("events = %+v", store.events)
+	}
+	if _, err := svc.UpdateSettings(ctx, "mer", ladoproject.UpdateInput{MergeDeploys: boolPtr(true)}); err != nil || store.writes != 1 {
+		t.Fatalf("the same value wrote again: %v, %d writes", err, store.writes)
 	}
 }

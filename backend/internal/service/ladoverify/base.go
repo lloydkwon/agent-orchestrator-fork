@@ -182,16 +182,7 @@ func baseAdvance(ctx context.Context, git Git, in BaseInput, details *domain.Lad
 	if err != nil {
 		return err
 	}
-	headPaths := PrefixPaths(in.Prefix, onHead)
-	var overlap []string
-	for _, p := range PrefixPaths(in.Prefix, onBase) {
-		if anyGlob(in.Ignore, p) || slices.Contains(overlap, p) {
-			continue
-		}
-		if slices.Contains(headPaths, p) || anyGlob(in.Affected, p) {
-			overlap = append(overlap, p)
-		}
-	}
+	overlap := OverlapPaths(PrefixPaths(in.Prefix, onBase), PrefixPaths(in.Prefix, onHead), in.Affected, in.Ignore)
 	// #75: a path whose content the head and the tip share does not
 	// change when the head merges, as after the PR's own squash or rebase
 	// merge, or another PR's same change: the head was verified with it.
@@ -207,6 +198,25 @@ func baseAdvance(ctx context.Context, git Git, in BaseInput, details *domain.Lad
 	details.OverlapCount = len(overlap)
 	details.Overlap = overlap[:min(len(overlap), outsidePlanMax)]
 	return nil
+}
+
+// OverlapPaths returns the paths of changed, each once in their order, that
+// a head changes too (headPaths) or its plan names (affected), except those
+// an ignore glob matches. It is the rule base_overlap withdraws an approval
+// by when another change lands on the head's base (#53), and the rule LADO
+// recommends approving without merging by when an earlier task changes the
+// same paths (#31). Every path is from the project root.
+func OverlapPaths(changed, headPaths, affected, ignore []string) []string {
+	var overlap []string
+	for _, p := range changed {
+		if anyGlob(ignore, p) || slices.Contains(overlap, p) {
+			continue
+		}
+		if slices.Contains(headPaths, p) || anyGlob(affected, p) {
+			overlap = append(overlap, p)
+		}
+	}
+	return overlap
 }
 
 // anyGlob reports whether one of globs matches the path p.

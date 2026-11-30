@@ -12,10 +12,17 @@ package ladoverify
 // answers the record, without a proof and without recording an approval.
 // Once an approval is recorded, its lado/integration status goes to GitHub,
 // where a ruleset that requires the status turns it into the permission to
-// merge. LADO never merges, except a task whose approved records hold
-// pre-merge database SQL (#97, ADR 0013): the database change service, told
-// of each approval, applies the SQL, posts the status and merges through
-// AO's merge path.
+// merge.
+//
+// #31 (ADR 0015): the approval names a merge mode the developer chose. With
+// merge now, LADO's merge loop (ladomerge) merges the approved heads through
+// AO's merge path once their statuses are posted, in the plan's order; with
+// approve only the heads wait for the developer's Merge button. The dry run
+// answers LADO's recommendation, and the approval records the mode, the
+// recommendation and its reasons with each head (domain.LadoIntegrationMerge).
+// A task whose approved records hold pre-merge database SQL (#97, ADR 0013)
+// merges now only: the database change service, told of each approval,
+// applies the SQL, posts the status and merges, and the merge loop leaves it.
 
 import (
 	"context"
@@ -47,6 +54,9 @@ type ApproveInput struct {
 	VerificationSHA256 string
 	Acknowledge        []string
 	DryRun             bool
+	// MergeMode is what the developer chose (#31): merge now, or approve
+	// only. An approval needs one; a dry run ignores it.
+	MergeMode domain.LadoMergeMode
 	// Presence checks the request's human-presence proof for an action. A
 	// dry run does not call it.
 	Presence func(action, subject string) (domain.LadoPresenceProof, error)
@@ -82,6 +92,8 @@ type ApproveResult struct {
 	Confirm      []string
 	Approval     *domain.LadoIntegrationApproval
 	PRs          []ApprovePRResult
+	// Recommendation is what LADO recommends choosing, and why (#31).
+	Recommendation domain.LadoMergeRecommendation
 }
 
 // ApprovePRResult is one PR's part of an ApproveResult. Approval is the
@@ -142,6 +154,11 @@ func approveRequests(in ApproveInput) []approveRequest {
 // the approval is refused. Every refusal is an *apierr.Error.
 func (s *Service) ApproveIntegration(ctx context.Context, in ApproveInput) (ApproveResult, error) {
 	reqs := approveRequests(in)
+	if !in.DryRun && !in.MergeMode.Valid() {
+		return ApproveResult{}, apierr.Invalid("LADO_INTEGRATION_MERGE_MODE_REQUIRED",
+			"Choose whether LADO merges the approved heads now or you merge them later.",
+			map[string]any{"mergeModes": []domain.LadoMergeMode{domain.LadoMergeNow, domain.LadoMergeApproveOnly}})
+	}
 	var exec domain.LadoExecution
 	read := false
 	if len(reqs) > 1 {
@@ -160,7 +177,7 @@ func (s *Service) ApproveIntegration(ctx context.Context, in ApproveInput) (Appr
 			heads = append(heads, req.head)
 		}
 		var err error
-		if proof, err = s.integrationPresence(ctx, in.SessionID, strings.Join(heads, ","), in.Presence); err != nil {
+		if proof, err = s.integrationPresence(ctx, in.SessionID, heads, in.MergeMode, in.Presence); err != nil {
 			return ApproveResult{}, err
 		}
 	}
@@ -196,7 +213,8 @@ func (s *Service) ApproveIntegration(ctx context.Context, in ApproveInput) (Appr
 		results[i] = ApprovePRResult{PRURL: one.PR.URL, Verification: record, SHA256: sum, Confirm: record.ConfirmCodes()}
 		inputs[i] = headIn
 	}
-	result := approveResult(results)
+	rec := s.mergeRecommendation(ctx, exec, results, inputs)
+	result := approveResult(results, rec.LadoMergeRecommendation)
 	if in.DryRun {
 		return result, nil
 	}
@@ -204,24 +222,53 @@ func (s *Service) ApproveIntegration(ctx context.Context, in ApproveInput) (Appr
 	if err != nil {
 		return ApproveResult{}, err
 	}
+	if in.MergeMode == domain.LadoMergeApproveOnly && slices.ContainsFunc(pending, func(p pendingApproval) bool { return rec.dbChange[p.index] }) {
+		return ApproveResult{}, apierr.Conflict("LADO_INTEGRATION_MERGE_MODE_FIXED",
+			"This integration carries production database SQL: LADO applies it and then merges right away. Approve it with merge now.",
+			map[string]any{"mergeMode": domain.LadoMergeNow})
+	}
 	if in.Allow != nil {
 		if err := in.Allow(ctx, exec, slices.Clone(results)); err != nil {
 			return ApproveResult{}, err
 		}
 	}
-	if err := s.recordApprovals(ctx, exec, pending, execs, results, proof, inputs); err != nil {
+	if err := s.recordApprovals(ctx, exec, pending, execs, results, proof, inputs, in.MergeMode, rec); err != nil {
 		return ApproveResult{}, err
 	}
 	s.dbChangesApproved(ctx, exec, results)
 	s.Kick()
-	return approveResult(results), nil
+	s.kickMerges()
+	return approveResult(results, rec.LadoMergeRecommendation), nil
+}
+
+// Merges is LADO's merge loop (ladomerge) as the approval wakes it once it
+// recorded heads to merge.
+type Merges interface {
+	Kick()
+}
+
+// SetMerges installs the merge loop. The daemon calls it before Start; nil,
+// the default, leaves approvals to merge on the loop's own pass.
+func (s *Service) SetMerges(m Merges) {
+	if m == nil {
+		s.merges.Store(nil)
+		return
+	}
+	s.merges.Store(&m)
+}
+
+// kickMerges wakes the merge loop, if any.
+func (s *Service) kickMerges() {
+	if m := s.merges.Load(); m != nil {
+		(*m).Kick()
+	}
 }
 
 // approveResult is the result of the PRs' results, the first repeated in
-// its own fields.
-func approveResult(results []ApprovePRResult) ApproveResult {
+// its own fields, with the recommendation.
+func approveResult(results []ApprovePRResult, rec domain.LadoMergeRecommendation) ApproveResult {
 	first := results[0]
-	return ApproveResult{Verification: first.Verification, SHA256: first.SHA256, Confirm: first.Confirm, Approval: first.Approval, PRs: results}
+	return ApproveResult{Verification: first.Verification, SHA256: first.SHA256, Confirm: first.Confirm, Approval: first.Approval, PRs: results, Recommendation: rec}
 }
 
 // inMergeOrder orders reqs as the execution's tracked PRs are ordered; a PR
@@ -240,14 +287,15 @@ func inMergeOrder(exec domain.LadoExecution, reqs []approveRequest) []approveReq
 }
 
 // integrationPresence takes the desktop app's confirmation of the approval,
-// with <session>@<heads> as its subject (the heads joined by "," in merge
-// order), and refuses a proof used before.
-func (s *Service) integrationPresence(ctx context.Context, session domain.SessionID, heads string, presence func(action, subject string) (domain.LadoPresenceProof, error)) (domain.LadoPresenceProof, error) {
+// with <session>@<heads>#<mode> as its subject (the heads joined by "," in
+// merge order, domain.LadoIntegrationApproveSubject), and refuses a proof
+// used before.
+func (s *Service) integrationPresence(ctx context.Context, session domain.SessionID, heads []string, mode domain.LadoMergeMode, presence func(action, subject string) (domain.LadoPresenceProof, error)) (domain.LadoPresenceProof, error) {
 	if presence == nil {
 		return domain.LadoPresenceProof{}, apierr.Forbidden("LADO_PRESENCE_REQUIRED",
 			"Approve the integration in the AO desktop app. It asks you to confirm, then sends the approval itself.")
 	}
-	proof, err := presence(domain.LadoPresenceIntegrationApprove, string(session)+"@"+heads)
+	proof, err := presence(domain.LadoPresenceIntegrationApprove, domain.LadoIntegrationApproveSubject(session, heads, mode))
 	if err != nil {
 		return domain.LadoPresenceProof{}, err
 	}
@@ -510,8 +558,9 @@ func derivedPresenceNonce(nonce string, i int) string {
 // record was computed from: the
 // repository verified, whose host takes the status (#59), and the remote
 // target's commit the record was computed against, which the merge gate
-// compares with (#53).
-func (s *Service) recordApprovals(ctx context.Context, exec domain.LadoExecution, pending []pendingApproval, execs []domain.LadoExecution, results []ApprovePRResult, proof domain.LadoPresenceProof, inputs []headInputs) error {
+// compares with (#53). Each approval carries its merge (#31): the mode
+// chosen, the recommendation and the state it starts in.
+func (s *Service) recordApprovals(ctx context.Context, exec domain.LadoExecution, pending []pendingApproval, execs []domain.LadoExecution, results []ApprovePRResult, proof domain.LadoPresenceProof, inputs []headInputs, mode domain.LadoMergeMode, rec recommendation) error {
 	now := s.now()
 	actor := proof.Actor()
 	approvals := make([]domain.LadoIntegrationApproval, 0, len(pending))
@@ -535,6 +584,17 @@ func (s *Service) recordApprovals(ctx context.Context, exec domain.LadoExecution
 			ApprovedAt:         now,
 			StatusState:        domain.LadoIntegrationStatusPending,
 			BaseTipSHA:         inputs[p.index].baseTip,
+			Merge: &domain.LadoIntegrationMerge{
+				ApprovalID:         id,
+				ExecutionSessionID: exec.SessionID,
+				PRURL:              result.Verification.PRURL,
+				HeadSHA:            result.Verification.HeadSHA,
+				Mode:               mode,
+				Recommended:        rec.Mode,
+				Reasons:            rec.Reasons,
+				State:              domain.LadoInitialMergeState(mode, rec.dbChange[p.index]),
+				UpdatedAt:          now,
+			},
 		}
 		approvals = append(approvals, approval)
 		prs = append(prs, map[string]any{
@@ -543,9 +603,13 @@ func (s *Service) recordApprovals(ctx context.Context, exec domain.LadoExecution
 			"target":       approval.TargetBranch,
 			"verification": approval.VerificationSHA256,
 			"acknowledged": approval.Acknowledged,
+			"mergeState":   approval.Merge.State,
 		})
 	}
-	fields := map[string]any{"task": exec.TaskID, "session": exec.SessionID, "proof": proof.Nonce, "dev": proof.Dev}
+	fields := map[string]any{
+		"task": exec.TaskID, "session": exec.SessionID, "proof": proof.Nonce, "dev": proof.Dev,
+		"mergeMode": mode, "recommendedMode": rec.Mode, "recommendation": rec.Reasons,
+	}
 	if len(prs) == 1 {
 		maps.Copy(fields, prs[0])
 	} else {

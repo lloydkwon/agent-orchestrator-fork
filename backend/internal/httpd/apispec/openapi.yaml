@@ -4010,10 +4010,101 @@ paths:
                 $ref: '#/components/schemas/APIError'
           description: Service Unavailable
       summary: 'Approve the integration of the heads of an execution''s open PRs together
-        with one human-presence proof, or preview it with dryRun; LADO then posts
-        each lado/integration status and never merges, except a task whose approved
-        heads have pre-merge production database SQL: LADO applies the SQL first,
-        then posts the status and merges through AO''s merge path (ADR 0013)'
+        with one human-presence proof, or preview it with dryRun and LADO''s merge
+        recommendation; LADO then posts each lado/integration status and, when the
+        developer chose merge_now, merges the heads in merge order through AO''s merge
+        path once the check before the merge passes; approve_only leaves the merge
+        to the Merge button. A task whose approved heads have pre-merge production
+        database SQL merges now only: LADO applies the SQL first, then posts the status
+        and merges (ADR 0013, ADR 0015)'
+      tags:
+      - lado
+  /api/v1/lado/executions/{sessionId}/integration-merge:
+    post:
+      operationId: mergeLadoIntegration
+      parameters:
+      - description: AO session id of the worker.
+        in: path
+        name: sessionId
+        required: true
+        schema:
+          description: AO session id of the worker.
+          type: string
+      - description: Human-presence proof v1.<nonce>.<expires>.<mac>, signed by the
+          AO desktop app over the method, path and body.
+        in: header
+        name: X-LADO-Presence
+        schema:
+          description: Human-presence proof v1.<nonce>.<expires>.<mac>, signed by
+            the AO desktop app over the method, path and body.
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ControllersMergeLadoIntegrationRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ControllersLadoIntegrationMergeResponse'
+          description: OK
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ControllersLadoIntegrationMergeResponse'
+          description: Accepted
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: 'Merge an approved head with one human-presence proof: the Merge button
+        of a head approved only, or of one whose merge LADO stopped. LADO runs the
+        check before the merge first (the host''s head is the approved head, AO''s
+        merge gate holds, no merge blocker LADO''s status does not explain) and refuses
+        without queuing when it fails; a dryRun runs the check only. 202 queues the
+        merge, which LADO''s merge loop then takes (ADR 0015)'
       tags:
       - lado
   /api/v1/lado/executions/{sessionId}/integration-status:
@@ -18036,6 +18127,17 @@ components:
             head refuses the approval.
           minLength: 40
           type: string
+        mergeMode:
+          description: 'What the developer chose (#31): merge_now, and LADO merges
+            the heads once their status is posted, or approve_only, and the developer
+            merges them later with the Merge button. A real approval needs it, else
+            LADO_INTEGRATION_MERGE_MODE_REQUIRED; a head with pre-merge database SQL
+            takes merge_now only, else LADO_INTEGRATION_MERGE_MODE_FIXED. A dry run
+            ignores it.'
+          enum:
+          - merge_now
+          - approve_only
+          type: string
         prUrl:
           description: The PR approved, without prs.
           minLength: 1
@@ -19545,6 +19647,156 @@ components:
       properties:
         deleteArtifacts:
           type: boolean
+      type: object
+    ControllersLadoIntegrationMergeResponse:
+      properties:
+        attempts:
+          description: Merges the host refused so far.
+          type: integer
+        error:
+          description: 'Why LADO stopped or tries again, without secrets: a merge
+            blocker, a LADO_ error code or the host''s refusal.'
+          type: string
+        headSha:
+          type: string
+        mode:
+          description: 'What the developer chose: LADO merges the head once its status
+            is posted, or the developer merges it with the Merge button.'
+          enum:
+          - merge_now
+          - approve_only
+          type: string
+        prUrl:
+          type: string
+        reasons:
+          description: Why LADO recommended it.
+          items:
+            $ref: '#/components/schemas/ControllersLadoMergeReasonResponse'
+          type: array
+        recommendedMode:
+          description: What LADO recommended; omitted for approvals given before LADO
+            recommended.
+          enum:
+          - merge_now
+          - approve_only
+          type: string
+        requestedBy:
+          description: 'Who pressed the Merge button last: human, human:dev-presence
+            or human:phone.'
+          type: string
+        startedAt:
+          description: When LADO began to merge.
+          format: date-time
+          type:
+          - "null"
+          - string
+        state:
+          description: 'waiting: approved only, for the Merge button; queued: LADO
+            merges it once the PRs before it merged and its status is posted; merging:
+            LADO asked AO to merge and tries a refusal again for 15 minutes; merged;
+            blocked: the check before the merge failed, so LADO did not merge; failed:
+            the host kept refusing the merge; db_change: the database change service
+            applies the head''s SQL and merges it. The Merge button queues waiting,
+            blocked and failed.'
+          enum:
+          - waiting
+          - queued
+          - merging
+          - merged
+          - blocked
+          - failed
+          - db_change
+          type: string
+        updatedAt:
+          format: date-time
+          type: string
+      required:
+      - prUrl
+      - headSha
+      - mode
+      - reasons
+      - state
+      - attempts
+      - updatedAt
+      type: object
+    ControllersLadoMergeReasonResponse:
+      properties:
+        code:
+          description: 'db_change: a head has pre-merge production database SQL LADO
+            applies and then merges, so only merging now is possible; earlier_overlap:
+            a task of the project imported before this one has not merged and its
+            open PR changes the same paths; approved_waiting: another approved PR
+            of the project waits to be merged; merge_deploys: the project marks a
+            merge into its base branch as a deploy; unknown: LADO could not read what
+            it needs.'
+          enum:
+          - db_change
+          - earlier_overlap
+          - approved_waiting
+          - merge_deploys
+          - unknown
+          type: string
+        issue:
+          description: The other task's issue number; omitted without one.
+          type: integer
+        paths:
+          description: For earlier_overlap, up to 5 of the paths both change, sorted.
+          items:
+            type: string
+          type: array
+        prNumber:
+          description: The other task's PR number.
+          type: integer
+        prUrl:
+          description: The other task's PR.
+          type: string
+        taskId:
+          description: The other task, for earlier_overlap and approved_waiting.
+          type: string
+      required:
+      - code
+      type: object
+    ControllersLadoMergeRecommendationResponse:
+      properties:
+        fixed:
+          description: 'Only mode is possible: a head with pre-merge database SQL
+            merges right after LADO applies it.'
+          type: boolean
+        mode:
+          description: The choice LADO recommends, which the approval window selects
+            first.
+          enum:
+          - merge_now
+          - approve_only
+          type: string
+        reasons:
+          description: Why, the reason that decides first; empty when nothing speaks
+            against merging now.
+          items:
+            $ref: '#/components/schemas/ControllersLadoMergeReasonResponse'
+          type: array
+      required:
+      - mode
+      - reasons
+      - fixed
+      type: object
+    ControllersMergeLadoIntegrationRequest:
+      properties:
+        dryRun:
+          description: Run the check before the merge only, without a presence proof
+            and without queuing the merge.
+          type: boolean
+        headSha:
+          description: The approved head; another head refuses the request.
+          minLength: 40
+          type: string
+        prUrl:
+          description: The open PR LADO tracks for the execution.
+          minLength: 1
+          type: string
+      required:
+      - prUrl
+      - headSha
       type: object
     ControllersRemoteHostAccountTokenResponse:
       properties:
@@ -23242,6 +23494,10 @@ components:
           - changes_requested
           - db_change_secrets_missing
           - status_not_posted
+          - merge_waiting
+          - merging
+          - merge_blocked
+          - merge_failed
           - merged_without_approval
           - base_overlap
           - merge_conflict
@@ -23480,6 +23736,10 @@ components:
           - changes_requested
           - db_change_secrets_missing
           - status_not_posted
+          - merge_waiting
+          - merging
+          - merge_blocked
+          - merge_failed
           - merged_without_approval
           - base_overlap
           - merge_conflict
@@ -23553,6 +23813,11 @@ components:
           type: string
         id:
           type: string
+        merge:
+          $ref: '#/components/schemas/ControllersLadoIntegrationMergeResponse'
+          description: What the developer chose for the approved head, LADO's recommendation
+            and where LADO's merge of it stands; omitted for an approval LADO keeps
+            no merge for.
         statusAttempts:
           description: Attempts to post the status so far; LADO stops after 12.
           type: integer
@@ -23632,6 +23897,10 @@ components:
           items:
             $ref: '#/components/schemas/LadoIntegrationApprovePRResponse'
           type: array
+        recommendation:
+          $ref: '#/components/schemas/ControllersLadoMergeRecommendationResponse'
+          description: 'What LADO recommends for these heads (#31): the approval window
+            selects it first and shows its first reason.'
         verification:
           $ref: '#/components/schemas/LadoVerificationResponse'
         verificationSha256:
@@ -23640,6 +23909,7 @@ components:
       - verification
       - verificationSha256
       - confirm
+      - recommendation
       type: object
     LadoInvestigationSummaryResponse:
       properties:
@@ -25287,6 +25557,11 @@ components:
           description: How many tasks run at once in the project, 1 to 8; a task split
             into parts counts once.
           type: integer
+        mergeDeploys:
+          description: 'A merge into the project''s base branch is a deploy (#31):
+            LADO recommends approving only in the integration approval window. Off
+            for a new project.'
+          type: boolean
         overlapIgnore:
           description: The globs whose overlap does not hold work back, between tasks
             and between a task's parts.
@@ -25318,6 +25593,7 @@ components:
       - overlapIgnore
       - overlapIgnoreIsDefault
       - runDirectly
+      - mergeDeploys
       type: object
     LadoProjectUsageResponse:
       properties:
@@ -27868,6 +28144,10 @@ components:
           - changes_requested
           - db_change_secrets_missing
           - status_not_posted
+          - merge_waiting
+          - merging
+          - merge_blocked
+          - merge_failed
           - merged_without_approval
           - base_overlap
           - merge_conflict
@@ -28160,6 +28440,29 @@ components:
           description: The PR's current head has an integration approval into its
             target that holds.
           type: boolean
+        mergeError:
+          description: Why LADO stopped or tries again the merge, without secrets.
+          type: string
+        mergeMode:
+          description: What the developer chose for the approved head (#31); omitted
+            without an approval or for one LADO keeps no merge for.
+          enum:
+          - merge_now
+          - approve_only
+          type: string
+        mergeState:
+          description: Where LADO's merge of the approved head stands (#31); the Merge
+            button shows for waiting, blocked and failed. Omitted without an approval
+            or for one LADO keeps no merge for.
+          enum:
+          - waiting
+          - queued
+          - merging
+          - merged
+          - blocked
+          - failed
+          - db_change
+          type: string
         revokedReason:
           description: 'Why LADO withdrew the head''s approval, while it has none
             that holds: base_overlap when the base moved under this head with a change
@@ -33145,6 +33448,13 @@ components:
           type:
           - "null"
           - integer
+        mergeDeploys:
+          description: Mark a merge into the project's base branch as a deploy, so
+            LADO recommends approving only. It changes without a presence proof; the
+            developer still chooses in the approval window.
+          type:
+          - "null"
+          - boolean
         overlapIgnore:
           description: Replace the globs whose overlap does not hold work back; an
             invalid glob refuses with LADO_OVERLAP_IGNORE_INVALID. It changes without

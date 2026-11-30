@@ -30,7 +30,7 @@ func TestIntegrationApprovalNeedsPresence(t *testing.T) {
 	t.Run("before anything is read", func(t *testing.T) {
 		// Every read would reach a missing dependency.
 		svc := New(Deps{Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
-		in := ApproveInput{SessionID: "lado-1", PRURL: "https://github.com/acme/demo/pull/1", HeadSHA: verifyHead1, VerificationSHA256: strings.Repeat("0", 64)}
+		in := ApproveInput{MergeMode: domain.LadoMergeApproveOnly, SessionID: "lado-1", PRURL: "https://github.com/acme/demo/pull/1", HeadSHA: verifyHead1, VerificationSHA256: strings.Repeat("0", 64)}
 		_, err := svc.ApproveIntegration(context.Background(), in)
 		requireAPIError(t, err, apierr.KindForbidden, "LADO_PRESENCE_REQUIRED")
 
@@ -43,7 +43,7 @@ func TestIntegrationApprovalNeedsPresence(t *testing.T) {
 		if _, err := svc.ApproveIntegration(context.Background(), in); !errors.Is(err, refused) {
 			t.Fatalf("ApproveIntegration with a refused proof = %v, want the refusal", err)
 		}
-		if want := []string{"integration.approve lado-1@" + verifyHead1}; !slices.Equal(asked, want) {
+		if want := []string{"integration.approve lado-1@" + verifyHead1 + "#approve_only"}; !slices.Equal(asked, want) {
 			t.Errorf("presence asked for %q, want %q", asked, want)
 		}
 	})
@@ -51,7 +51,7 @@ func TestIntegrationApprovalNeedsPresence(t *testing.T) {
 	f := newApproveFixture(t)
 	exec := f.add("1", verifyHead1)
 	for _, presence := range []func(string, string) (domain.LadoPresenceProof, error){nil, refuse} {
-		_, err := f.svc.ApproveIntegration(f.ctx, ApproveInput{
+		_, err := f.svc.ApproveIntegration(f.ctx, ApproveInput{MergeMode: domain.LadoMergeApproveOnly,
 			SessionID: exec.SessionID, PRURL: exec.PR.URL, HeadSHA: verifyHead1,
 			VerificationSHA256: strings.Repeat("0", 64), Acknowledge: []string{domain.LadoCodeNoTests}, Presence: presence,
 		})
@@ -69,7 +69,7 @@ func TestIntegrationApprovalNeedsPresence(t *testing.T) {
 		t.Errorf("a refused approval wrote %d approvals and %v", approvals, audits)
 	}
 
-	result, err := f.svc.ApproveIntegration(f.ctx, ApproveInput{
+	result, err := f.svc.ApproveIntegration(f.ctx, ApproveInput{MergeMode: domain.LadoMergeApproveOnly,
 		SessionID: exec.SessionID, PRURL: exec.PR.URL, HeadSHA: verifyHead1, DryRun: true,
 		Presence: func(string, string) (domain.LadoPresenceProof, error) {
 			t.Error("the dry run asked for presence")
@@ -102,7 +102,7 @@ func TestIntegrationApprovalChecksHeadHashAndAcknowledgements(t *testing.T) {
 		defer f.heads.set(exec.PR.URL, verifyHead1)
 		_, err := f.approve(exec, preview.SHA256, preview.Confirm, "nonce-moved")
 		requireDetails(t, err, apierr.KindConflict, "LADO_INTEGRATION_HEAD_CHANGED", map[string]any{"headSha": verifyHead1, "currentHeadSha": verifyHead2})
-		_, err = f.svc.ApproveIntegration(f.ctx, ApproveInput{SessionID: exec.SessionID, PRURL: exec.PR.URL, HeadSHA: verifyHead1, DryRun: true})
+		_, err = f.svc.ApproveIntegration(f.ctx, ApproveInput{MergeMode: domain.LadoMergeApproveOnly, SessionID: exec.SessionID, PRURL: exec.PR.URL, HeadSHA: verifyHead1, DryRun: true})
 		requireDetails(t, err, apierr.KindConflict, "LADO_INTEGRATION_HEAD_CHANGED", map[string]any{"headSha": verifyHead1, "currentHeadSha": verifyHead2})
 	})
 
@@ -114,7 +114,7 @@ func TestIntegrationApprovalChecksHeadHashAndAcknowledgements(t *testing.T) {
 		want := map[string]any{"prUrl": exec.PR.URL, "headSha": verifyHead1, "sessionId": string(exec.SessionID), "approvedTarget": approvalTarget(exec), "currentTarget": "release"}
 		_, err := f.approve(exec, preview.SHA256, preview.Confirm, "nonce-retargeted")
 		requireDetails(t, err, apierr.KindConflict, "LADO_INTEGRATION_TARGET_CHANGED", want)
-		_, err = f.svc.ApproveIntegration(f.ctx, ApproveInput{SessionID: exec.SessionID, PRURL: exec.PR.URL, HeadSHA: verifyHead1, DryRun: true})
+		_, err = f.svc.ApproveIntegration(f.ctx, ApproveInput{MergeMode: domain.LadoMergeApproveOnly, SessionID: exec.SessionID, PRURL: exec.PR.URL, HeadSHA: verifyHead1, DryRun: true})
 		requireDetails(t, err, apierr.KindConflict, "LADO_INTEGRATION_TARGET_CHANGED", want)
 		if n := f.store.approvalCount(); n != 0 {
 			t.Errorf("a retargeted PR got %d approvals, want none", n)
@@ -133,14 +133,14 @@ func TestIntegrationApprovalChecksHeadHashAndAcknowledgements(t *testing.T) {
 	t.Run("the dry run of a head AO has not observed", func(t *testing.T) {
 		f.heads.set(exec.PR.URL, verifyHead3)
 		defer f.heads.set(exec.PR.URL, verifyHead1)
-		_, err := f.svc.ApproveIntegration(f.ctx, ApproveInput{SessionID: exec.SessionID, PRURL: exec.PR.URL, HeadSHA: verifyHead3, DryRun: true})
+		_, err := f.svc.ApproveIntegration(f.ctx, ApproveInput{MergeMode: domain.LadoMergeApproveOnly, SessionID: exec.SessionID, PRURL: exec.PR.URL, HeadSHA: verifyHead3, DryRun: true})
 		requireDetails(t, err, apierr.KindConflict, "LADO_INTEGRATION_HEAD_CHANGED", map[string]any{"headSha": verifyHead3, "currentHeadSha": verifyHead1})
 	})
 
 	t.Run("another pull request", func(t *testing.T) {
-		_, err := f.svc.ApproveIntegration(f.ctx, ApproveInput{SessionID: exec.SessionID, PRURL: "https://github.com/acme/demo/pull/9", HeadSHA: verifyHead1, DryRun: true})
+		_, err := f.svc.ApproveIntegration(f.ctx, ApproveInput{MergeMode: domain.LadoMergeApproveOnly, SessionID: exec.SessionID, PRURL: "https://github.com/acme/demo/pull/9", HeadSHA: verifyHead1, DryRun: true})
 		requireAPIError(t, err, apierr.KindConflict, "LADO_INTEGRATION_HEAD_CHANGED")
-		_, err = f.svc.ApproveIntegration(f.ctx, ApproveInput{SessionID: "lado-9", PRURL: exec.PR.URL, HeadSHA: verifyHead1, DryRun: true})
+		_, err = f.svc.ApproveIntegration(f.ctx, ApproveInput{MergeMode: domain.LadoMergeApproveOnly, SessionID: "lado-9", PRURL: exec.PR.URL, HeadSHA: verifyHead1, DryRun: true})
 		requireAPIError(t, err, apierr.KindNotFound, "LADO_EXECUTION_NOT_FOUND")
 	})
 
@@ -205,6 +205,14 @@ func TestIntegrationApprovalRecordsAndPostsStatus(t *testing.T) {
 		ID: result.Approval.ID, ExecutionSessionID: gh.SessionID, PRURL: gh.PR.URL, HeadSHA: verifyHead1, TargetBranch: "main",
 		VerificationSHA256: preview.SHA256, Acknowledged: []string{domain.LadoCodeNoTests}, ProofNonce: "nonce-github", Actor: "human",
 		ApprovedAt: now, StatusState: domain.LadoIntegrationStatusPosted, StatusAttempts: 1, StatusPostedAt: now,
+		// #31: the mode chosen and the recommendation go with the approval.
+		// Without the project's tasks LADO cannot tell what waits, so it
+		// recommends approving only.
+		Merge: &domain.LadoIntegrationMerge{
+			ApprovalID: result.Approval.ID, ExecutionSessionID: gh.SessionID, PRURL: gh.PR.URL, HeadSHA: verifyHead1,
+			Mode: domain.LadoMergeApproveOnly, Recommended: domain.LadoMergeApproveOnly,
+			Reasons: []domain.LadoMergeReason{{Code: domain.LadoMergeReasonUnknown}}, State: domain.LadoMergeWaiting, UpdatedAt: now,
+		},
 	}
 	if !reflect.DeepEqual(*result.Approval, want) {
 		t.Errorf("approval = %+v\nwant %+v", *result.Approval, want)
@@ -233,6 +241,8 @@ func TestIntegrationApprovalRecordsAndPostsStatus(t *testing.T) {
 	wantPayload := map[string]any{
 		"task": "task-1", "session": "lado-1", "pr": gh.PR.URL, "head": verifyHead1, "target": "main", "verification": preview.SHA256,
 		"acknowledged": []any{domain.LadoCodeNoTests}, "proof": "nonce-github", "dev": false,
+		"mergeMode": "approve_only", "mergeState": "waiting", "recommendedMode": "approve_only",
+		"recommendation": []any{map[string]any{"code": "unknown"}},
 	}
 	if !reflect.DeepEqual(payload, wantPayload) {
 		t.Errorf("audit payload = %v\nwant %v", payload, wantPayload)
@@ -283,7 +293,7 @@ func TestIntegrationApprovalRecordsAndPostsStatus(t *testing.T) {
 		if slices.Contains(p.Confirm, domain.LadoCodeUnprotectedGitLab) || slices.Contains(p.Confirm, domain.LadoCodeUnprotected) {
 			t.Errorf("GitLab confirm codes = %v, want the guarded branch protected", p.Confirm)
 		}
-		result, err := f.svc.ApproveIntegration(f.ctx, ApproveInput{
+		result, err := f.svc.ApproveIntegration(f.ctx, ApproveInput{MergeMode: domain.LadoMergeApproveOnly,
 			SessionID: exec.SessionID, PRURL: exec.PR.URL, HeadSHA: verifyHead4, VerificationSHA256: p.SHA256,
 			Acknowledge: p.Confirm, Presence: presenceProof("nonce-gitlab", true),
 		})
@@ -413,7 +423,7 @@ func (f *approveFixture) add(key, head string) domain.LadoExecution {
 // preview is the dry run of approving exec's head.
 func (f *approveFixture) preview(exec domain.LadoExecution) ApproveResult {
 	f.t.Helper()
-	result, err := f.svc.ApproveIntegration(f.ctx, ApproveInput{SessionID: exec.SessionID, PRURL: exec.PR.URL, HeadSHA: exec.PR.HeadSHA, DryRun: true})
+	result, err := f.svc.ApproveIntegration(f.ctx, ApproveInput{MergeMode: domain.LadoMergeApproveOnly, SessionID: exec.SessionID, PRURL: exec.PR.URL, HeadSHA: exec.PR.HeadSHA, DryRun: true})
 	if err != nil {
 		f.t.Fatalf("dry run of %s = %v", exec.SessionID, err)
 	}
@@ -422,7 +432,7 @@ func (f *approveFixture) preview(exec domain.LadoExecution) ApproveResult {
 
 // approve approves exec's head under a proof with nonce.
 func (f *approveFixture) approve(exec domain.LadoExecution, sum string, acknowledge []string, nonce string) (ApproveResult, error) {
-	return f.svc.ApproveIntegration(f.ctx, ApproveInput{
+	return f.svc.ApproveIntegration(f.ctx, ApproveInput{MergeMode: domain.LadoMergeApproveOnly,
 		SessionID: exec.SessionID, PRURL: exec.PR.URL, HeadSHA: exec.PR.HeadSHA,
 		VerificationSHA256: sum, Acknowledge: acknowledge, Presence: presenceProof(nonce, false),
 	})

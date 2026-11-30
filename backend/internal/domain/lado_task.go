@@ -150,6 +150,20 @@ const (
 	// LadoIntegratingStatusNotPosted means LADO could not post the
 	// lado/integration commit status on the approved head; it tries again.
 	LadoIntegratingStatusNotPosted = "status_not_posted"
+	// LadoIntegratingMergeWaiting means the head was approved without
+	// merging (LadoMergeApproveOnly) and waits for the developer's Merge
+	// button (#31).
+	LadoIntegratingMergeWaiting = "merge_waiting"
+	// LadoIntegratingMerging means LADO merges the approved head: it waits
+	// for its turn in the plan's order or its status, or the host to accept
+	// the merge (#31).
+	LadoIntegratingMerging = "merging"
+	// LadoIntegratingMergeBlocked means LADO did not merge the approved head
+	// because the check before the merge failed, and
+	// LadoIntegratingMergeFailed that the host kept refusing the merge. Both
+	// wait for the developer's Merge button (#31).
+	LadoIntegratingMergeBlocked = "merge_blocked"
+	LadoIntegratingMergeFailed  = "merge_failed"
 	// LadoCompletedWithoutApproval means the PR merged a head that had no
 	// integration approval.
 	LadoCompletedWithoutApproval = "merged_without_approval"
@@ -212,7 +226,8 @@ func (t LadoTask) StateAt(now time.Time) LadoTaskState {
 // the PR conflicts or LADO resolves it (LadoValidatingMergeConflict,
 // LadoValidatingResolving, LadoValidatingConflictUnresolved), that
 // the approved head's commit status is not posted
-// (LadoIntegratingStatusNotPosted), or that the merged head had no
+// (LadoIntegratingStatusNotPosted), where LADO's merge of the approved head
+// stands (LadoIntegratingMerge*, #31), or that the merged head had no
 // integration approval (LadoCompletedWithoutApproval). Other states have
 // none.
 func (t LadoTask) StateReason() string {
@@ -377,6 +392,23 @@ func (e LadoExecution) TrackedPRState(pr LadoExecutionTrackedPR) (LadoTaskState,
 	return one.prState()
 }
 
+// ladoMergeReason is the reason an approved head's merge gives its
+// Integrating state (#31): none while LADO applies the head's database SQL
+// (the database change panel tells), or for an approval recorded before #31.
+func ladoMergeReason(state LadoMergeState) string {
+	switch state {
+	case LadoMergeWaiting:
+		return LadoIntegratingMergeWaiting
+	case LadoMergeQueued, LadoMergeMerging:
+		return LadoIntegratingMerging
+	case LadoMergeBlocked:
+		return LadoIntegratingMergeBlocked
+	case LadoMergeFailed:
+		return LadoIntegratingMergeFailed
+	}
+	return ""
+}
+
 // prState is the state one PR of an execution gives its task: e.PR, with
 // e.Verification, e.Integration and e.Resolve. A PR decides once there is
 // one: a run stopped at its deadline while its PR opened still has the PR to
@@ -427,7 +459,7 @@ func (e LadoExecution) prState() (LadoTaskState, string) {
 	case e.Integration.HeadApproved && e.Integration.StatusState == LadoIntegrationStatusFailed:
 		return LadoTaskIntegrating, LadoIntegratingStatusNotPosted
 	case e.Integration.HeadApproved:
-		return LadoTaskIntegrating, ""
+		return LadoTaskIntegrating, ladoMergeReason(e.Integration.MergeState)
 	case v.HeadSHA == "" || v.HeadSHA != e.PR.HeadSHA:
 		return LadoTaskValidating, LadoValidatingVerifying
 	case v.Outcome == LadoVerifyPass || v.Outcome == LadoVerifyConfirm:

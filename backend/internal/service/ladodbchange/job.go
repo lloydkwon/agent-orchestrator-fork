@@ -40,11 +40,12 @@ const (
 	// runBatch caps the runs one pass takes.
 	runBatch = 50
 	// mergeRetryFor is how long LADO tries a refused merge again while only
-	// what its own status explains blocks it.
-	mergeRetryFor = 15 * time.Minute
+	// what its own status explains blocks it, the same for LADO's merge of
+	// an approved head (#31).
+	mergeRetryFor = domain.LadoMergeRetryFor
 	// preflightGiveUp is how long a queued run waits for a preflight that
 	// cannot read the host before it waits for the developer instead.
-	preflightGiveUp = 15 * time.Minute
+	preflightGiveUp = domain.LadoMergePreflightGiveUp
 )
 
 // LadoAuditDBChangeRequested is the audit action of the developer's request

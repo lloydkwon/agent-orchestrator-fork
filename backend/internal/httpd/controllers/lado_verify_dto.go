@@ -181,6 +181,53 @@ type LadoIntegrationApprovalResponse struct {
 	StatusAttempts     int        `json:"statusAttempts" description:"Attempts to post the status so far; LADO stops after 12."`
 	StatusPostedAt     *time.Time `json:"statusPostedAt,omitempty"`
 	StatusError        string     `json:"statusError,omitempty" description:"Why the last post failed, without secrets."`
+	// Merge is what LADO does with the approved head (#31).
+	Merge *LadoIntegrationMergeResponse `json:"merge,omitempty" description:"What the developer chose for the approved head, LADO's recommendation and where LADO's merge of it stands; omitted for an approval LADO keeps no merge for."`
+}
+
+// LadoMergeReasonResponse is one reason of LADO's merge recommendation
+// (#31).
+type LadoMergeReasonResponse struct {
+	Code     string   `json:"code" enum:"db_change,earlier_overlap,approved_waiting,merge_deploys,unknown" description:"db_change: a head has pre-merge production database SQL LADO applies and then merges, so only merging now is possible; earlier_overlap: a task of the project imported before this one has not merged and its open PR changes the same paths; approved_waiting: another approved PR of the project waits to be merged; merge_deploys: the project marks a merge into its base branch as a deploy; unknown: LADO could not read what it needs."`
+	TaskID   string   `json:"taskId,omitempty" description:"The other task, for earlier_overlap and approved_waiting."`
+	Issue    int      `json:"issue,omitempty" description:"The other task's issue number; omitted without one."`
+	PRURL    string   `json:"prUrl,omitempty" description:"The other task's PR."`
+	PRNumber int      `json:"prNumber,omitempty" description:"The other task's PR number."`
+	Paths    []string `json:"paths,omitempty" description:"For earlier_overlap, up to 5 of the paths both change, sorted."`
+}
+
+// LadoMergeRecommendationResponse is what LADO recommends for an
+// integration approval (#31): merge now, or approve only, and why.
+type LadoMergeRecommendationResponse struct {
+	Mode    string                    `json:"mode" enum:"merge_now,approve_only" description:"The choice LADO recommends, which the approval window selects first."`
+	Reasons []LadoMergeReasonResponse `json:"reasons" description:"Why, the reason that decides first; empty when nothing speaks against merging now."`
+	Fixed   bool                      `json:"fixed" description:"Only mode is possible: a head with pre-merge database SQL merges right after LADO applies it."`
+}
+
+// LadoIntegrationMergeResponse is what LADO does with an approved head
+// (#31).
+type LadoIntegrationMergeResponse struct {
+	PRURL           string                    `json:"prUrl"`
+	HeadSHA         string                    `json:"headSha"`
+	Mode            string                    `json:"mode" enum:"merge_now,approve_only" description:"What the developer chose: LADO merges the head once its status is posted, or the developer merges it with the Merge button."`
+	RecommendedMode string                    `json:"recommendedMode,omitempty" enum:"merge_now,approve_only" description:"What LADO recommended; omitted for approvals given before LADO recommended."`
+	Reasons         []LadoMergeReasonResponse `json:"reasons" description:"Why LADO recommended it."`
+	State           string                    `json:"state" enum:"waiting,queued,merging,merged,blocked,failed,db_change" description:"waiting: approved only, for the Merge button; queued: LADO merges it once the PRs before it merged and its status is posted; merging: LADO asked AO to merge and tries a refusal again for 15 minutes; merged; blocked: the check before the merge failed, so LADO did not merge; failed: the host kept refusing the merge; db_change: the database change service applies the head's SQL and merges it. The Merge button queues waiting, blocked and failed."`
+	Error           string                    `json:"error,omitempty" description:"Why LADO stopped or tries again, without secrets: a merge blocker, a LADO_ error code or the host's refusal."`
+	Attempts        int                       `json:"attempts" description:"Merges the host refused so far."`
+	StartedAt       *time.Time                `json:"startedAt,omitempty" description:"When LADO began to merge."`
+	UpdatedAt       time.Time                 `json:"updatedAt"`
+	RequestedBy     string                    `json:"requestedBy,omitempty" description:"Who pressed the Merge button last: human, human:dev-presence or human:phone."`
+}
+
+// MergeLadoIntegrationRequest asks LADO to merge an approved head, from the
+// Merge button of a head approved only or of one whose merge LADO stopped
+// (#31). A real request needs a human-presence proof in X-LADO-Presence over
+// these exact bytes, for <sessionId>@<head>.
+type MergeLadoIntegrationRequest struct {
+	PRURL   string `json:"prUrl" minLength:"1" description:"The open PR LADO tracks for the execution."`
+	HeadSHA string `json:"headSha" minLength:"40" description:"The approved head; another head refuses the request."`
+	DryRun  bool   `json:"dryRun,omitempty" description:"Run the check before the merge only, without a presence proof and without queuing the merge."`
 }
 
 // ApproveLadoIntegrationPR is one PR head of a task's integration approval.
@@ -195,9 +242,10 @@ type ApproveLadoIntegrationPR struct {
 // the execution's open PRs together, or previews it with dryRun: prs names
 // them, or prUrl and headSha name the one PR of an execution LADO tracks one
 // open PR for. A real approval needs a human-presence proof in
-// X-LADO-Presence over these exact bytes, for <sessionId>@<heads>: the heads
-// joined by "," in the PRs' merge order (one head for one PR), which the
-// desktop app adds after the developer confirms.
+// X-LADO-Presence over these exact bytes, for <sessionId>@<heads>#<mergeMode>:
+// the heads joined by "," in the PRs' merge order (one head for one PR) and
+// the developer's choice (#31), which the desktop app adds after the
+// developer confirms.
 type ApproveLadoIntegrationRequest struct {
 	PRs                []ApproveLadoIntegrationPR `json:"prs,omitempty" description:"The PRs approved together: every open PR LADO tracks for the execution (#64), else LADO_INTEGRATION_PRS_CHANGED; a dry run may name any of them. Leave prUrl, headSha, verificationSha256 and acknowledge out when sending it."`
 	PRURL              string                     `json:"prUrl,omitempty" minLength:"1" description:"The PR approved, without prs."`
@@ -205,6 +253,7 @@ type ApproveLadoIntegrationRequest struct {
 	VerificationSHA256 string                     `json:"verificationSha256,omitempty" description:"The hash of the record the developer saw, from the dry run; another record refuses the approval. A dry run needs none."`
 	Acknowledge        []string                   `json:"acknowledge,omitempty" description:"The confirm codes the developer acknowledged: exactly the record's, from the dry run's confirm. A dry run needs none."`
 	DryRun             bool                       `json:"dryRun,omitempty" description:"Read each PR's live head, the base branch and its rules again and answer each head's record, its hash and the codes to confirm, without a presence proof and without approving."`
+	MergeMode          string                     `json:"mergeMode,omitempty" enum:"merge_now,approve_only" description:"What the developer chose (#31): merge_now, and LADO merges the heads once their status is posted, or approve_only, and the developer merges them later with the Merge button. A real approval needs it, else LADO_INTEGRATION_MERGE_MODE_REQUIRED; a head with pre-merge database SQL takes merge_now only, else LADO_INTEGRATION_MERGE_MODE_FIXED. A dry run ignores it."`
 }
 
 // LadoIntegrationApprovePRResponse is one PR head's part of an integration
@@ -227,6 +276,7 @@ type LadoIntegrationApproveResponse struct {
 	Confirm            []string                           `json:"confirm" description:"The record's confirm codes, sorted: what an approval sends as acknowledge."`
 	Approval           *LadoIntegrationApprovalResponse   `json:"approval,omitempty" description:"The recorded approval; omitted for a dry run."`
 	PRs                []LadoIntegrationApprovePRResponse `json:"prs,omitempty" description:"Each PR the request named, in merge order; one for a request that named one."`
+	Recommendation     LadoMergeRecommendationResponse    `json:"recommendation" description:"What LADO recommends for these heads (#31): the approval window selects it first and shows its first reason."`
 }
 
 // LadoIntegrationStatusQuery names the PR whose status is posted again.

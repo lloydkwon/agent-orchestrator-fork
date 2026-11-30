@@ -660,11 +660,15 @@ const listLadoIntegrationApprovalStates = `-- name: ListLadoIntegrationApprovalS
 SELECT lado_integration_approvals.execution_session_id, lado_integration_approvals.pr_url,
     lado_integration_approvals.head_sha, lado_integration_approvals.target_branch,
     lado_integration_approvals.status_state, lado_integration_approvals.revoked_at,
-    lado_integration_approvals.revoked_reason, pr.merged_at_provider
+    lado_integration_approvals.revoked_reason, pr.merged_at_provider,
+    COALESCE(lado_integration_merges.mode, '') AS merge_mode,
+    COALESCE(lado_integration_merges.state, '') AS merge_state,
+    COALESCE(lado_integration_merges.error, '') AS merge_error
 FROM lado_integration_approvals
 LEFT JOIN pr ON pr.url = lado_integration_approvals.pr_url
     AND pr.pr_state = 'merged'
     AND pr.head_sha = lado_integration_approvals.head_sha
+LEFT JOIN lado_integration_merges ON lado_integration_merges.approval_id = lado_integration_approvals.id
 WHERE lado_integration_approvals.execution_session_id IN (/*SLICE:session_ids*/?)
   AND lado_integration_approvals.head_sha IN (/*SLICE:head_shas*/?)
 `
@@ -683,14 +687,17 @@ type ListLadoIntegrationApprovalStatesRow struct {
 	RevokedAt          sql.NullTime
 	RevokedReason      string
 	MergedAtProvider   sql.NullTime
+	MergeMode          string
+	MergeState         string
+	MergeError         string
 }
 
 // The PR, target branch and status state of the approvals of the given
 // executions and heads, revoked ones with when and why LADO withdrew them,
 // and, when the approval's PR merged at the approved head, when the host
 // says it merged (#75): an approval revoked no earlier than that held when
-// the head merged. The caller keeps the (execution, PR, head, target) it
-// asked for.
+// the head merged, with its merge's mode, state and error (#31). The caller
+// keeps the (execution, PR, head, target) it asked for.
 func (q *Queries) ListLadoIntegrationApprovalStates(ctx context.Context, arg ListLadoIntegrationApprovalStatesParams) ([]ListLadoIntegrationApprovalStatesRow, error) {
 	query := listLadoIntegrationApprovalStates
 	var queryParams []interface{}
@@ -727,6 +734,9 @@ func (q *Queries) ListLadoIntegrationApprovalStates(ctx context.Context, arg Lis
 			&i.RevokedAt,
 			&i.RevokedReason,
 			&i.MergedAtProvider,
+			&i.MergeMode,
+			&i.MergeState,
+			&i.MergeError,
 		); err != nil {
 			return nil, err
 		}
