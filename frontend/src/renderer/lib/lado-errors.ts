@@ -246,6 +246,17 @@ const errorKeys: Partial<Record<string, LadoErrorKey>> = {
 	// A workspace task's pull requests across repositories (#64).
 	LADO_INTEGRATION_PRS_CHANGED: "lado.error.integrationPrsChanged",
 	LADO_INTEGRATION_MERGE_ORDER: "lado.error.integrationMergeOrder",
+	// The integration approval's choice and the Merge button (#31).
+	LADO_INTEGRATION_MERGE_MODE_REQUIRED: "lado.error.mergeModeRequired",
+	LADO_INTEGRATION_MERGE_MODE_FIXED: "lado.error.mergeModeFixed",
+	LADO_MERGE_NOT_FOUND: "lado.error.mergeNotFound",
+	LADO_MERGE_NOT_REQUESTABLE: "lado.error.mergeNotRequestable",
+	LADO_MERGE_PREFLIGHT_BLOCKED: "lado.error.mergePreflightBlocked",
+	LADO_MERGE_HEAD_CHANGED: "lado.error.mergeHeadChanged",
+	LADO_MERGE_PREFLIGHT_UNAVAILABLE: "lado.error.mergePreflightUnavailable",
+	LADO_MERGE_INVALID: "lado.error.internal",
+	LADO_MERGE_REQUEST_FAILED: "lado.error.internal",
+	LADO_MERGE_LOAD_FAILED: "lado.error.internal",
 	LADO_CHECK_COMMANDS_CHANGED: "lado.error.checkCommandsChanged",
 	// AO's merge route refused: details.blockers says why (#21).
 	PR_PRECONDITIONS_UNMET: "lado.error.mergePreconditions",
@@ -395,7 +406,11 @@ function detailValues(t: TFunction, code: string, details: Record<string, unknow
 		problem:
 			code === "LADO_PROTECTED_PATHS_INVALID" ? ladoProtectedPathProblemText(t, details ?? {}) : ladoCheckCommandProblemText(t, details ?? {}),
 		reasons: Array.isArray(reasons)
-			? reasons.filter((reason): reason is string => typeof reason === "string").map((reason) => ladoReasonText(t, reason)).join("; ")
+			? reasons
+					.filter((reason): reason is string => typeof reason === "string")
+					// LADO's check before a merge names merge blockers and its own codes (#31).
+					.map((reason) => (code === "LADO_MERGE_PREFLIGHT_BLOCKED" ? ladoMergeStopText(t, reason) : ladoReasonText(t, reason)))
+					.join("; ")
 			: "",
 		head: text("currentHeadSha").slice(0, 7),
 		approvedTarget: text("approvedTarget"),
@@ -656,6 +671,11 @@ const reasonKeys: Record<LadoTaskStateReason | LadoQueueReason, LadoReasonKey> =
 	// A secret the database change settings name has no stored value (#97).
 	db_change_secrets_missing: "lado.reason.db_change_secrets_missing",
 	status_not_posted: "lado.reason.status_not_posted",
+	// Where LADO's merge of an approved head stands (#31).
+	merge_waiting: "lado.reason.merge_waiting",
+	merging: "lado.reason.merging",
+	merge_blocked: "lado.reason.merge_blocked",
+	merge_failed: "lado.reason.merge_failed",
 	merged_without_approval: "lado.reason.merged_without_approval",
 	// An open PR that conflicts, or whose base moved under its head with a
 	// change to the same paths, and LADO's resolve workers (#53).
@@ -1018,6 +1038,17 @@ function mergeBlockers(details: Record<string, unknown> | undefined): string[] {
 export function ladoMergeBlockerText(t: TFunction, blocker: string): string {
 	const key = mergeBlockerKeys[blocker];
 	return key ? t(key) : blocker;
+}
+
+/**
+ * One reason LADO's check before a merge stopped it (#31): a merge blocker,
+ * a LADO error code, or LADO's own words, as the daemon names it.
+ */
+function ladoMergeStopText(t: TFunction, reason: string): string {
+	if (mergeBlockerKeys[reason]) return ladoMergeBlockerText(t, reason);
+	const key = reason === "head_changed" ? "lado.error.mergeHeadChanged" : /^LADO_[A-Z0-9_]+$/.test(reason) ? errorKeys[reason] : undefined;
+	// The sentence ends the list's own sentence, so it drops its full stop.
+	return key ? t(key).replace(/[.。．]$/u, "") : reason;
 }
 
 type LadoProtectedPathProblemKey = Extract<MessageKey, `lado.protectedPaths.problem.${string}`>;

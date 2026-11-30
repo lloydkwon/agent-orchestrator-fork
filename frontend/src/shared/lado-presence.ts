@@ -3,7 +3,8 @@
 // renderer names the plan revision, the rule and mode or protected paths, the
 // project and its mode or check commands, the setup entries to adopt, the
 // adoption to restore, the setup change, the run whose integration to
-// approve, the Claude in Chrome setting, or a repository's production
+// approve or whose approved pull request to merge (#31), the Claude in Chrome
+// setting, or a repository's production
 // database change settings and a pull request's SQL to apply (#97), and
 // nothing else.
 // Main reads the subject from the daemon, asks the human in a native dialog,
@@ -17,6 +18,7 @@ export const LADO_PRESENCE_ADOPT_SETUP_CHANNEL = "lado:presence:adoptSetup";
 export const LADO_PRESENCE_RESTORE_SETUP_CHANNEL = "lado:presence:restoreSetup";
 export const LADO_PRESENCE_CHANGE_SETUP_CHANNEL = "lado:presence:changeSetup";
 export const LADO_PRESENCE_APPROVE_INTEGRATION_CHANNEL = "lado:presence:approveIntegration";
+export const LADO_PRESENCE_MERGE_INTEGRATION_CHANNEL = "lado:presence:mergeIntegration";
 export const LADO_PRESENCE_CHANGE_PROJECT_CHECKS_CHANNEL = "lado:presence:changeProjectChecks";
 export const LADO_PRESENCE_CHANGE_CLAUDE_CHROME_CHANNEL = "lado:presence:changeClaudeChrome";
 export const LADO_PRESENCE_CHANGE_DB_CHANGES_CHANNEL = "lado:presence:changeDbChanges";
@@ -127,6 +129,22 @@ export type LadoPresenceIntegration = components["schemas"]["LadoIntegrationAppr
 
 export type LadoPresenceIntegrationResult =
 	| { status: "approved"; integration: LadoPresenceIntegration }
+	| { status: "cancelled" }
+	| LadoPresenceFailure;
+
+/**
+ * The pull request of a run whose approved head waits for the Merge button
+ * (#31, docs/LJY-PRD/adr/0015-merge-on-integration-approval.md): approved
+ * only, or one whose merge LADO stopped. Main reads the run for the head,
+ * sends LADO's check before the merge as a dry run, asks the developer, then
+ * signs the merge of that head; LADO merges it through AO's merge route.
+ */
+export type LadoPresenceMergeRequest = { sessionId: string; prUrl: string };
+
+export type LadoPresenceMerge = components["schemas"]["ControllersLadoIntegrationMergeResponse"];
+
+export type LadoPresenceMergeResult =
+	| { status: "queued"; merge: LadoPresenceMerge }
 	| { status: "cancelled" }
 	| LadoPresenceFailure;
 

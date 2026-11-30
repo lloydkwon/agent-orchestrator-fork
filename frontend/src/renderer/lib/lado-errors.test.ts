@@ -201,6 +201,11 @@ const reasons = [
 	"review_pending",
 	"changes_requested",
 	"status_not_posted",
+	// Where LADO's merge of an approved head stands (#31).
+	"merge_waiting",
+	"merging",
+	"merge_blocked",
+	"merge_failed",
 	"merged_without_approval",
 ];
 
@@ -717,6 +722,15 @@ const verifyCodes = [
 	"LADO_INTEGRATION_MERGE_ORDER",
 	// AO's merge route, with or without the blockers (#21).
 	"PR_PRECONDITIONS_UNMET",
+	// The integration approval's choice and the Merge button (#31):
+	// backend/internal/service/ladomerge/request.go.
+	"LADO_INTEGRATION_MERGE_MODE_REQUIRED",
+	"LADO_INTEGRATION_MERGE_MODE_FIXED",
+	"LADO_MERGE_NOT_FOUND",
+	"LADO_MERGE_NOT_REQUESTABLE",
+	"LADO_MERGE_PREFLIGHT_BLOCKED",
+	"LADO_MERGE_HEAD_CHANGED",
+	"LADO_MERGE_PREFLIGHT_UNAVAILABLE",
 ];
 
 // LADO fork: verification, check commands, protected paths, the integration
@@ -837,6 +851,29 @@ describe("LADO verification errors", () => {
 		expect(ladoReasonText(ko, "status_not_posted")).toBe("LADO가 아직 통합 상태를 게시하지 못함");
 		// A refused plan approval also names verification and integration.
 		expect(en("lado.error.taskRunning")).toContain("verifying or integrating");
+	});
+});
+
+// LADO's merge of an approved head (#31).
+describe("LADO merge errors", () => {
+	it("names why LADO's check before the merge stopped it", () => {
+		const error = new LadoApiError("blocked", "LADO_MERGE_PREFLIGHT_BLOCKED", {
+			reasons: ["head_changed", "LADO_INTEGRATION_REVOKED", "something_new"],
+		});
+		expect(ladoErrorText(createFullAppI18n("en").t, error)).toBe(
+			"LADO did not merge: The pull request has another head now. Approve the new head first; " +
+				"LADO revoked the integration approval of this head because the base moved under it. Approve a new head; something_new.",
+		);
+		expect(ladoErrorText(createFullAppI18n("ko").t, new LadoApiError("blocked", "LADO_MERGE_PREFLIGHT_BLOCKED", { reasons: ["head_changed"] }))).toBe(
+			"병합 전 확인이 어긋나 병합하지 않았습니다: PR의 head가 바뀌었습니다. 새 head를 먼저 승인하세요.",
+		);
+	});
+
+	it("reads where LADO's merge stands as the run's reason", () => {
+		const ko = createFullAppI18n("ko").t;
+		expect(ladoReasonText(ko, "merge_waiting")).toBe("승인됨 · 병합 대기");
+		expect(ladoReasonText(ko, "merge_failed")).toBe("LADO의 병합 실패");
+		expect(ladoReasonText(createFullAppI18n("en").t, "merging")).toBe("LADO is merging");
 	});
 });
 

@@ -210,8 +210,25 @@ describe("ladoMergeable", () => {
 		settled: false,
 		state: "integrating",
 		targetBranch: "main",
-		integration: { headApproved: true },
+		// Approved only: the head waits for the Merge button (#31).
+		integration: { headApproved: true, mergeMode: "approve_only", mergeState: "waiting" },
 		...fields,
+	});
+
+	// #31: LADO merges a head approved to merge now itself; the button merges
+	// one approved only, or one whose merge LADO stopped.
+	it("offers only a head whose merge waits for the button", () => {
+		const run = (one: LadoExecutionTrackedPR) => ({ prRepos: ["back"], trackedPrs: [one] });
+		for (const mergeState of ["waiting", "blocked", "failed"] as const) {
+			const one = pr("back", 0, { integration: { headApproved: true, mergeState } });
+			expect(ladoMergeable(run(one), one), mergeState).toBe(true);
+		}
+		for (const mergeState of ["queued", "merging", "merged", "db_change", undefined] as const) {
+			const one = pr("back", 0, { integration: { headApproved: true, mergeMode: "merge_now", mergeState } });
+			expect(ladoMergeable(run(one), one), String(mergeState)).toBe(false);
+		}
+		const unapproved = pr("back", 0, { state: "integration_pending", integration: { headApproved: false } });
+		expect(ladoMergeable(run(unapproved), unapproved)).toBe(false);
 	});
 
 	it("holds a later repository's pull request until the earlier one merged, as the merge gate does", () => {

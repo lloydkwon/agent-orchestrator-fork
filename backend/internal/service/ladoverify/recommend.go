@@ -109,7 +109,7 @@ func (s *Service) otherTaskReasons(ctx context.Context, exec domain.LadoExecutio
 		}
 		for _, pr := range openTrackedPRs(other) {
 			if pr.Integration.HeadApproved && pr.Integration.MergeState.Requestable() {
-				reasons = append(reasons, s.taskReason(ctx, domain.LadoMergeReasonApprovedWaiting, task, pr, nil))
+				reasons = append(reasons, taskReason(domain.LadoMergeReasonApprovedWaiting, task, pr, nil))
 				continue
 			}
 			if !task.CreatedAt.Before(self.CreatedAt) || pr.PR.HeadSHA == "" {
@@ -128,7 +128,7 @@ func (s *Service) otherTaskReasons(ctx context.Context, exec domain.LadoExecutio
 				continue
 			}
 			if overlap := OverlapPaths(theirs, mine.changed, mine.affected, mine.ignore); len(overlap) > 0 {
-				reasons = append(reasons, s.taskReason(ctx, domain.LadoMergeReasonEarlierOverlap, task, pr, overlap))
+				reasons = append(reasons, taskReason(domain.LadoMergeReasonEarlierOverlap, task, pr, overlap))
 			}
 		}
 	}
@@ -142,14 +142,14 @@ func (s *Service) otherTaskReasons(ctx context.Context, exec domain.LadoExecutio
 var errNoProjectTasks = errors.New("LADO cannot list the project's tasks")
 
 // taskReason is a reason of code naming another task's PR.
-func (s *Service) taskReason(ctx context.Context, code string, task domain.LadoTask, pr domain.LadoExecutionTrackedPR, paths []string) domain.LadoMergeReason {
+func taskReason(code string, task domain.LadoTask, pr domain.LadoExecutionTrackedPR, paths []string) domain.LadoMergeReason {
 	reason := domain.LadoMergeReason{Code: code, TaskID: task.ID, PRURL: pr.PR.URL, PRNumber: pr.PR.Number}
 	if ref, err := domain.ParseLadoIssueRef(task.IssueRef); err == nil {
 		reason.Issue = domain.LadoIssueNumber(ref)
 	}
 	if len(paths) > 0 {
-		slices.Sort(paths)
-		reason.Paths = paths[:min(len(paths), domain.LadoMergeReasonPathsMax)]
+		sorted := slices.Sorted(slices.Values(paths))
+		reason.Paths = sorted[:min(len(sorted), domain.LadoMergeReasonPathsMax)]
 	}
 	return reason
 }

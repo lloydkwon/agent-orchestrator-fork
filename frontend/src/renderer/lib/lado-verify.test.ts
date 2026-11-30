@@ -6,7 +6,7 @@ import {
 	fetchLadoCheckLog,
 	fetchLadoProtection,
 	LadoApiError,
-	mergeLadoPR,
+	mergeLadoIntegration,
 	runLadoChecks,
 	updateLadoCheckTimeout,
 	updateLadoProjectChecks,
@@ -16,10 +16,11 @@ import {
 	type LadoRule,
 } from "./lado";
 
-const { approveIntegrationMock, changeProjectChecksMock, changeRuleMock } = vi.hoisted(() => ({
+const { approveIntegrationMock, changeProjectChecksMock, changeRuleMock, mergeIntegrationMock } = vi.hoisted(() => ({
 	approveIntegrationMock: vi.fn(),
 	changeProjectChecksMock: vi.fn(),
 	changeRuleMock: vi.fn(),
+	mergeIntegrationMock: vi.fn(),
 }));
 
 vi.mock("./api-client", () => ({
@@ -36,6 +37,7 @@ vi.mock("./bridge", () => ({
 				approveIntegration: approveIntegrationMock,
 				changeProjectChecks: changeProjectChecksMock,
 				changeRule: changeRuleMock,
+				mergeIntegration: mergeIntegrationMock,
 			},
 		},
 	},
@@ -52,6 +54,8 @@ const PR_URL = "https://github.com/acme/demo/pull/7";
 
 const preview: LadoIntegrationResult = {
 	confirm: ["outside_plan"],
+	// #31: a browser approves as LADO recommends; it has no window to choose in.
+	recommendation: { mode: "approve_only", fixed: false, reasons: [{ code: "merge_deploys" }] },
 	verification: {
 		computedAt: "2026-10-27T00:05:00Z",
 		evidence: [],
@@ -90,7 +94,7 @@ const settings: LadoProjectSettings = {
 	checkTimeoutMinutes: 30,
 	overlapWait: true,
 	overlapIgnore: [],
-	overlapIgnoreIsDefault: true, runDirectly: true,
+	overlapIgnoreIsDefault: true, runDirectly: true, mergeDeploys: false,
 };
 
 beforeEach(() => {
@@ -140,7 +144,7 @@ describe("approveLadoIntegration", () => {
 				"/api/v1/lado/executions/{sessionId}/integration-approve",
 				{
 					params: { path: { sessionId: "demo-7" } },
-					body: { prUrl: PR_URL, headSha: HEAD, verificationSha256: VERIFY_SHA, acknowledge: ["outside_plan"] },
+					body: { prUrl: PR_URL, headSha: HEAD, verificationSha256: VERIFY_SHA, acknowledge: ["outside_plan"], mergeMode: "approve_only" },
 				},
 			],
 		]);
@@ -172,6 +176,7 @@ describe("approveLadoIntegration", () => {
 					{ prUrl: BACK, headSha: "b".repeat(40), verificationSha256: "1".repeat(64), acknowledge: ["outside_plan"] },
 					{ prUrl: FRONT, headSha: "c".repeat(40), verificationSha256: "2".repeat(64), acknowledge: ["outside_plan"] },
 				],
+				mergeMode: "approve_only",
 			},
 		]);
 	});
@@ -259,22 +264,44 @@ describe("protection and merge", () => {
 		]);
 	});
 
-	it("merges through AO's merge route at the approved head and keeps the gate's refusal", async () => {
-		post.mockResolvedValue({ data: { ok: true, method: "squash", prNumber: 7 }, error: undefined });
-		await mergeLadoPR({ number: 7, url: PR_URL, headSha: HEAD });
-		expect(post).toHaveBeenCalledWith("/api/v1/prs/{id}/merge", {
-			params: { path: { id: "7" } },
-			body: { prUrl: PR_URL, expectedHeadSha: HEAD },
-		});
+	// #31: the Merge button asks LADO to merge a head approved only.
+	const merge = { attempts: 0, headSha: HEAD, mode: "approve_only", prUrl: PR_URL, reasons: [], state: "queued", updatedAt: "2026-10-27T00:07:00Z" };
 
-		post.mockResolvedValue({
-			data: undefined,
-			error: { code: "LADO_INTEGRATION_APPROVAL_REQUIRED", message: "Approve first.", details: { prUrl: PR_URL, headSha: HEAD, sessionId: "demo-7" } },
+	it("asks the desktop app to merge an approved head, naming only the session and the PR", async () => {
+		mergeIntegrationMock.mockResolvedValue({ status: "queued", merge });
+		await expect(mergeLadoIntegration("demo-7", { url: PR_URL, headSha: HEAD })).resolves.toEqual(merge);
+		expect(mergeIntegrationMock).toHaveBeenCalledWith({ sessionId: "demo-7", prUrl: PR_URL });
+		expect(post).not.toHaveBeenCalled();
+
+		mergeIntegrationMock.mockResolvedValue({ status: "cancelled" });
+		await expect(mergeLadoIntegration("demo-7", { url: PR_URL, headSha: HEAD })).resolves.toBeNull();
+
+		mergeIntegrationMock.mockResolvedValue({
+			status: "error",
+			code: "LADO_MERGE_PREFLIGHT_BLOCKED",
+			message: "LADO did not merge.",
+			details: { reasons: ["head_changed"] },
 		});
-		await expect(mergeLadoPR({ number: 7, url: PR_URL, headSha: HEAD })).rejects.toMatchObject({
-			code: "LADO_INTEGRATION_APPROVAL_REQUIRED",
-			details: { sessionId: "demo-7" },
+		await expect(mergeLadoIntegration("demo-7", { url: PR_URL, headSha: HEAD })).rejects.toMatchObject({
+			code: "LADO_MERGE_PREFLIGHT_BLOCKED",
+			details: { reasons: ["head_changed"] },
 		});
+		expect(post).not.toHaveBeenCalled();
+	});
+
+	it("sends LADO's check before the merge, then the merge, in a browser, and stops at a refusal", async () => {
+		mergeIntegrationMock.mockResolvedValue(null);
+		post.mockResolvedValueOnce({ data: { ...merge, state: "waiting" }, error: undefined }).mockResolvedValueOnce({ data: merge, error: undefined });
+		await expect(mergeLadoIntegration("demo-7", { url: PR_URL, headSha: HEAD })).resolves.toEqual(merge);
+		expect(post.mock.calls).toEqual([
+			["/api/v1/lado/executions/{sessionId}/integration-merge", { params: { path: { sessionId: "demo-7" } }, body: { prUrl: PR_URL, headSha: HEAD, dryRun: true } }],
+			["/api/v1/lado/executions/{sessionId}/integration-merge", { params: { path: { sessionId: "demo-7" } }, body: { prUrl: PR_URL, headSha: HEAD } }],
+		]);
+
+		post.mockReset();
+		post.mockResolvedValue({ data: undefined, error: { code: "LADO_MERGE_NOT_REQUESTABLE", message: "LADO merges this head itself.", details: { mergeState: "queued" } } });
+		await expect(mergeLadoIntegration("demo-7", { url: PR_URL, headSha: HEAD })).rejects.toMatchObject({ code: "LADO_MERGE_NOT_REQUESTABLE" });
+		expect(post).toHaveBeenCalledTimes(1);
 	});
 });
 

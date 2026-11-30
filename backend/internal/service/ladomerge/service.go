@@ -424,9 +424,9 @@ func oneLine(s string) string { return ladodbchange.RedactLine(s, nil) }
 
 // shortReason cuts a reason for a notice line.
 func shortReason(reason string) string {
-	const max = 120
-	if r := []rune(reason); len(r) > max {
-		return string(r[:max-1]) + "…"
+	const limit = 120
+	if r := []rune(reason); len(r) > limit {
+		return string(r[:limit-1]) + "…"
 	}
 	return reason
 }

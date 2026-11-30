@@ -111,6 +111,9 @@ export type LadoEvidenceCriterion = components["schemas"]["LadoEvidenceCriterion
 /** The current head's integration approval, with how posting its status went. */
 export type LadoIntegrationApproval = components["schemas"]["LadoIntegrationApprovalResponse"];
 export type LadoIntegrationResult = components["schemas"]["LadoIntegrationApproveResponse"];
+/** Where LADO's merge of an approved head stands, and what the developer chose for it (#31). */
+export type LadoIntegrationMerge = components["schemas"]["ControllersLadoIntegrationMergeResponse"];
+export type LadoMergeState = LadoIntegrationMerge["state"];
 export type LadoRunChecksResult = components["schemas"]["LadoRunChecksResponse"];
 export type LadoProjectProtection = components["schemas"]["LadoProjectProtectionResponse"];
 export type LadoBranchProtection = components["schemas"]["LadoBranchProtectionResponse"];
@@ -287,12 +290,14 @@ export async function updateLadoCheckTimeout(projectId: string, minutes: number)
 
 /** Changes how many executions run at once in the project; it needs no confirmation. */
 /**
- * Changes the project's cap on running tasks, or whether New Task starts
- * with Run without plan review on; neither needs presence.
+ * Changes the project's cap on running tasks, whether New Task starts with
+ * Run without plan review on, or whether a merge into its base branch is a
+ * deploy, which makes LADO recommend approving only (#31); none needs
+ * presence.
  */
 export async function updateLadoProjectSettings(
 	projectId: string,
-	input: { maxConcurrent?: number; runDirectly?: boolean },
+	input: { maxConcurrent?: number; runDirectly?: boolean; mergeDeploys?: boolean },
 ): Promise<LadoProjectSettings> {
 	return putLadoProjectSettings(projectId, input, "Could not change the project's LADO settings");
 }
@@ -680,8 +685,9 @@ export function ladoOpenTrackedPRs(execution: Pick<LadoExecution, "pr" | "tracke
  * §7.1). In the desktop app the main process reads the run, sends the dry
  * run, asks the developer to confirm what it verified, then signs and sends
  * the approval itself; null means the developer cancelled. In a browser the
- * call sends the dry run and then the approval with the dry run's values,
- * which the daemon accepts only in development (AO_LADO_DEV_PRESENCE=1).
+ * call sends the dry run and then the approval with the dry run's values and
+ * LADO's recommended merge mode (#31), which the daemon accepts only in
+ * development (AO_LADO_DEV_PRESENCE=1).
  */
 export async function approveLadoIntegration(sessionId: string): Promise<LadoIntegrationResult | null> {
 	// The bridge answers null when there is no desktop main process to ask.
@@ -712,6 +718,7 @@ export async function approveLadoIntegration(sessionId: string): Promise<LadoInt
 				verificationSha256: one.verificationSha256,
 				acknowledge: one.confirm,
 			})),
+			mergeMode: previews.recommendation.mode,
 		});
 	}
 	const preview = await postLadoIntegration(sessionId, { prUrl: pr.url, headSha: pr.headSha ?? "", dryRun: true });
@@ -720,6 +727,7 @@ export async function approveLadoIntegration(sessionId: string): Promise<LadoInt
 		headSha: preview.verification.headSha,
 		verificationSha256: preview.verificationSha256,
 		acknowledge: preview.confirm,
+		mergeMode: preview.recommendation.mode,
 	});
 }
 
@@ -826,12 +834,40 @@ export async function claimLadoKnowledge(projectId: string): Promise<LadoKnowled
  * LADO's merge gate lets it through only with an integration approval of that
  * head (docs/LJY-PRD/TDD.md §7.2).
  */
-export async function mergeLadoPR(pr: { number: number; url: string; headSha: string }): Promise<void> {
-	const { error } = await apiClient.POST("/api/v1/prs/{id}/merge", {
-		params: { path: { id: String(pr.number) } },
-		body: { prUrl: pr.url, expectedHeadSha: pr.headSha },
+/**
+ * The Merge button of a run's pull request whose approved head waits for it
+ * (#31): approved only, or one whose merge LADO stopped. In the desktop app
+ * the main process reads the head, runs LADO's check before the merge as a
+ * dry run, asks the developer, then signs the merge; null means the
+ * developer cancelled. LADO merges the head through AO's merge route once it
+ * checked it again. In a browser the call sends the check and then the
+ * merge, which the daemon accepts only in development
+ * (AO_LADO_DEV_PRESENCE=1).
+ */
+export async function mergeLadoIntegration(sessionId: string, pr: { url: string; headSha: string }): Promise<LadoIntegrationMerge | null> {
+	// The bridge answers null when there is no desktop main process to ask.
+	const result = (await aoBridge.lado?.presence?.mergeIntegration({ sessionId, prUrl: pr.url })) ?? null;
+	if (result) {
+		if (result.status === "cancelled") return null;
+		if (result.status === "error") throw new LadoApiError(result.message, result.code, result.details);
+		return result.merge;
+	}
+	await postLadoMerge(sessionId, { prUrl: pr.url, headSha: pr.headSha, dryRun: true });
+	return postLadoMerge(sessionId, { prUrl: pr.url, headSha: pr.headSha });
+}
+
+async function postLadoMerge(sessionId: string, body: { prUrl: string; headSha: string; dryRun?: boolean }): Promise<LadoIntegrationMerge> {
+	const { data, error } = await apiClient.POST("/api/v1/lado/executions/{sessionId}/integration-merge", {
+		params: { path: { sessionId } },
+		body,
 	});
 	if (error) throw ladoError(error, "Could not merge the pull request");
+	return data;
+}
+
+/** The merge states the Merge button queues: approved only, held back or failed. */
+export function ladoMergeRequestable(state: LadoMergeState | undefined): boolean {
+	return state === "waiting" || state === "blocked" || state === "failed";
 }
 
 /** The cap on running executions, their maximum run time and the memory hold. */

@@ -14,6 +14,7 @@ import {
 	LADO_PRESENCE_CHANGE_SETUP_CHANNEL,
 	LADO_PRESENCE_ENABLE_PHONE_APPROVAL_CHANNEL,
 	LADO_PRESENCE_ENROLL_PHONE_PASSKEY_CHANNEL,
+	LADO_PRESENCE_MERGE_INTEGRATION_CHANNEL,
 	LADO_PRESENCE_RESTORE_SETUP_CHANNEL,
 	LADO_PRESENCE_SET_LADO_MODE_CHANNEL,
 	type LadoPresenceAdoptSetupResult,
@@ -27,6 +28,8 @@ import {
 	type LadoPresenceDbChangesResult,
 	type LadoPresenceIntegration,
 	type LadoPresenceIntegrationResult,
+	type LadoPresenceMerge,
+	type LadoPresenceMergeResult,
 	type LadoPresenceModeResult,
 	type LadoPresencePhoneApprovalResult,
 	type LadoPresencePhonePasskeyResult,
@@ -175,7 +178,7 @@ const changedCeiling = ceilingRule({ ceiling: { mode: "bypass-permissions" }, ve
 const NO_COMMANDS_SHA = "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945";
 
 function settingsResponse(ladoMode = true): LadoPresenceProjectSettings {
-	return { projectId: "demo", ladoMode, maxConcurrent: 1, checkCommands: [], checkCommandsSha256: NO_COMMANDS_SHA, checkTimeoutMinutes: 30, overlapWait: true, overlapIgnore: [], overlapIgnoreIsDefault: true, runDirectly: true };
+	return { projectId: "demo", ladoMode, maxConcurrent: 1, checkCommands: [], checkCommandsSha256: NO_COMMANDS_SHA, checkTimeoutMinutes: 30, overlapWait: true, overlapIgnore: [], overlapIgnoreIsDefault: true, runDirectly: true, mergeDeploys: false };
 }
 
 function projectResponse(name = "Demo app"): components["schemas"]["ProjectGetResponse"] {
@@ -410,11 +413,24 @@ const confirmItems: VerifyItem[] = [
 ];
 const confirmCodes = ["commit_messages_unclear", "outside_plan", "unprotected"];
 
-type IntegrationOverrides = { outcome?: "pass" | "wait" | "fail" | "confirm"; items?: VerifyItem[]; confirm?: string[]; headSha?: string };
+type Recommendation = LadoPresenceIntegration["recommendation"];
+type IntegrationOverrides = {
+	outcome?: "pass" | "wait" | "fail" | "confirm";
+	items?: VerifyItem[];
+	confirm?: string[];
+	headSha?: string;
+	recommendation?: Recommendation;
+};
+
+// Nothing holds the merge back: LADO recommends merging now (#31).
+const mergeNow: Recommendation = { mode: "merge_now", fixed: false, reasons: [] };
+// A head with pre-merge SQL merges right after LADO applies it (ADR 0013).
+const dbChangeOnly: Recommendation = { mode: "merge_now", fixed: true, reasons: [{ code: "db_change" }] };
 
 function integrationPreview(overrides: IntegrationOverrides = {}): LadoPresenceIntegration {
 	return {
 		confirm: overrides.confirm ?? confirmCodes,
+		recommendation: overrides.recommendation ?? mergeNow,
 		verification: {
 			computedAt: "2026-10-27T00:05:00Z",
 			evidence: [],
@@ -443,6 +459,21 @@ const integrationApproved: LadoPresenceIntegration = {
 		verificationSha256: VERIFY_SHA,
 	},
 };
+
+// Where LADO's merge of an approved head stands (#31).
+function mergeAnswer(overrides: Partial<LadoPresenceMerge> = {}): LadoPresenceMerge {
+	return {
+		attempts: 0,
+		headSha: HEAD,
+		mode: "approve_only",
+		prUrl: PR_URL,
+		reasons: [],
+		recommendedMode: "merge_now",
+		state: "waiting",
+		updatedAt: "2026-10-27T00:06:00Z",
+		...overrides,
+	};
+}
 
 function pathsRule(globs: string[], overrides: Partial<LadoPresenceRule> = {}): LadoPresenceRule {
 	return ceilingRule({
@@ -591,6 +622,8 @@ type Routes = {
 	execution?: Route;
 	integrationPreview?: Route;
 	integration?: Route;
+	mergePreview?: Route;
+	merge?: Route;
 	chrome?: Route;
 	chromePut?: Route;
 	dbSettings?: Route;
@@ -651,6 +684,12 @@ function setup(overrides: Partial<LadoPresenceDeps> = {}, routes: Routes = {}) {
 			if (dryRun) return routes.changePreview ? routes.changePreview() : json(200, changePreview());
 			return routes.change ? routes.change() : json(200, changePreview({ applied: true, actor: "human" }));
 		}
+		if (pathname.endsWith("/integration-merge")) {
+			if (typeof init.body === "string" && JSON.parse(init.body).dryRun === true) {
+				return routes.mergePreview ? routes.mergePreview() : json(200, mergeAnswer({ state: "waiting" }));
+			}
+			return routes.merge ? routes.merge() : json(200, mergeAnswer({ state: "queued", requestedBy: "human:dev-presence" }));
+		}
 		if (pathname.startsWith("/api/v1/lado/executions/")) {
 			if (init.method === "GET") return routes.execution ? routes.execution() : json(200, executionResponse());
 			if (typeof init.body === "string" && JSON.parse(init.body).dryRun === true) {
@@ -705,6 +744,7 @@ function setup(overrides: Partial<LadoPresenceDeps> = {}, routes: Routes = {}) {
 	const dbApplyHandler = handlers.get(LADO_PRESENCE_APPLY_DB_CHANGES_CHANNEL);
 	const enablePhoneHandler = handlers.get(LADO_PRESENCE_ENABLE_PHONE_APPROVAL_CHANNEL);
 	const enrollPhoneHandler = handlers.get(LADO_PRESENCE_ENROLL_PHONE_PASSKEY_CHANNEL);
+	const mergeHandler = handlers.get(LADO_PRESENCE_MERGE_INTEGRATION_CHANNEL);
 	if (
 		!approveHandler ||
 		!changeRuleHandler ||
@@ -718,7 +758,8 @@ function setup(overrides: Partial<LadoPresenceDeps> = {}, routes: Routes = {}) {
 		!dbChangesHandler ||
 		!dbApplyHandler ||
 		!enablePhoneHandler ||
-		!enrollPhoneHandler
+		!enrollPhoneHandler ||
+		!mergeHandler
 	) {
 		throw new Error("a presence channel is not registered");
 	}
@@ -749,6 +790,8 @@ function setup(overrides: Partial<LadoPresenceDeps> = {}, routes: Routes = {}) {
 			enablePhoneHandler({ sender }, input) as Promise<LadoPresencePhoneApprovalResult>,
 		enrollPhone: (input: unknown, sender: unknown = shell) =>
 			enrollPhoneHandler({ sender }, input) as Promise<LadoPresencePhonePasskeyResult>,
+		mergeIntegration: (input: unknown, sender: unknown = shell) =>
+			mergeHandler({ sender }, input) as Promise<LadoPresenceMergeResult>,
 		calls,
 		dialog,
 		fetch,
@@ -1962,10 +2005,12 @@ describe("approving an integration", () => {
 	const approvePath = `${executionPath}/integration-approve`;
 	const previewBody = JSON.stringify({ prUrl: PR_URL, headSha: HEAD, dryRun: true });
 
-	it("reads the run and its dry run itself, confirms, then signs what the dry run verified", async () => {
+	it("reads the run and its dry run itself, confirms, then signs what the dry run verified and the choice", async () => {
 		const { approveIntegration, calls, dialog, window } = setup();
-		// The renderer cannot name the head, the hash or what it acknowledges.
-		const result = await approveIntegration({ sessionId: "demo-7", headSha: "0".repeat(40), acknowledge: [] });
+		// The human keeps LADO's recommendation, the button selected first.
+		dialog.showMessageBox.mockResolvedValueOnce({ response: 2, checkboxChecked: false });
+		// The renderer cannot name the head, the hash, what it acknowledges or the choice.
+		const result = await approveIntegration({ sessionId: "demo-7", headSha: "0".repeat(40), acknowledge: [], mergeMode: "approve_only" });
 
 		expect(result).toEqual({ status: "approved", integration: integrationApproved });
 		expect(dialog.showMessageBox).toHaveBeenCalledWith(
@@ -1973,8 +2018,9 @@ describe("approving an integration", () => {
 			expect.objectContaining({
 				type: "question",
 				message: "Approve the integration of PR #7 into main?",
-				buttons: ["Cancel", "Approve integration"],
-				defaultId: 0,
+				// Escape cancels; the recommendation is selected when the window opens (#31).
+				buttons: ["Cancel", "Approve only, merge later", "Approve and merge now"],
+				defaultId: 2,
 				cancelId: 0,
 			}),
 		);
@@ -1988,8 +2034,11 @@ describe("approving an integration", () => {
 				// The parts by the words the app shows them with (U1 of #15).
 				"The base branch's rules lack (2): Pull requests required, lado/integration required",
 				"",
-				"On approval, LADO posts the lado/integration status on this head; LADO itself never merges. " +
+				"On approval, LADO posts the lado/integration status on this head. " +
+					"With “Approve and merge now”, LADO checks the head on the host, AO's merge gate and what blocks the merge again, then merges through AO's merge route; with “Approve only”, merge it later with the Merge button in the app. " +
 					"This repository is not protected: LADO only detects a merge without approval.",
+				"",
+				"LADO recommends “Approve and merge now”: nothing holds the merge back.",
 			].join("\n"),
 		);
 		expect(calls.map(({ url, init }) => [init.method, url])).toEqual([
@@ -2002,7 +2051,7 @@ describe("approving an integration", () => {
 		expectSigned(
 			calls[2]!,
 			"POST",
-			JSON.stringify({ prUrl: PR_URL, headSha: HEAD, verificationSha256: VERIFY_SHA, acknowledge: confirmCodes }),
+			JSON.stringify({ prUrl: PR_URL, headSha: HEAD, verificationSha256: VERIFY_SHA, acknowledge: confirmCodes, mergeMode: "merge_now" }),
 		);
 	});
 
@@ -2045,7 +2094,9 @@ describe("approving an integration", () => {
 				"The review reached no conclusion in 3 rounds.",
 				"",
 				// GitLab gets no status.
-				"This repository is not protected: LADO only detects a merge without approval.",
+				"With “Approve and merge now”, LADO checks the head on the host, AO's merge gate and what blocks the merge again, then merges through AO's merge route; with “Approve only”, merge it later with the Merge button in the app. This repository is not protected: LADO only detects a merge without approval.",
+				"",
+				"LADO recommends “Approve and merge now”: nothing holds the merge back.",
 			].join("\n"),
 		);
 		expect(JSON.parse(String(calls[2]!.init.body)).acknowledge).toEqual(codes);
@@ -2090,6 +2141,80 @@ describe("approving an integration", () => {
 		// Only the read and the dry run, which needs no proof.
 		expect(calls.map(({ init }) => init.method)).toEqual(["GET", "POST"]);
 		expectUnsigned(calls[1]!, "POST", previewBody);
+	});
+
+	// #31: LADO's recommendation is selected when the window opens, and the
+	// line beside the choices names the reason that decides.
+	it("selects LADO's recommendation first and names its reason", async () => {
+		const cases: [Recommendation, number, string][] = [
+			[mergeNow, 2, "LADO recommends “Approve and merge now”: nothing holds the merge back."],
+			[
+				{ mode: "approve_only", fixed: false, reasons: [{ code: "earlier_overlap", issue: 26, prNumber: 27, paths: ["src/a.ts"] }] },
+				1,
+				"LADO recommends “Approve only, merge later”: #26 should merge first — an earlier task changing the same paths has not merged.",
+			],
+			[
+				{ mode: "approve_only", fixed: false, reasons: [{ code: "approved_waiting", prNumber: 29 }, { code: "merge_deploys" }] },
+				1,
+				"LADO recommends “Approve only, merge later”: PR #29 is approved and waits to be merged — so this one does not go in before it.",
+			],
+			[
+				{ mode: "approve_only", fixed: false, reasons: [{ code: "earlier_overlap" }] },
+				1,
+				"LADO recommends “Approve only, merge later”: another task should merge first — an earlier task changing the same paths has not merged.",
+			],
+			[
+				{ mode: "approve_only", fixed: false, reasons: [{ code: "merge_deploys" }] },
+				1,
+				"LADO recommends “Approve only, merge later”: a merge into this project's base branch deploys it.",
+			],
+			[
+				{ mode: "approve_only", fixed: false, reasons: [{ code: "unknown" }] },
+				1,
+				"LADO recommends “Approve only, merge later”: LADO could not work out a recommendation.",
+			],
+		];
+		for (const [recommendation, defaultId, line] of cases) {
+			const { approveIntegration, dialog } = setup({}, { integrationPreview: () => json(200, integrationPreview({ recommendation })) });
+			await approveIntegration({ sessionId: "demo-7" });
+			const options = dialogOptions(dialog);
+			expect(options.buttons, line).toEqual(["Cancel", "Approve only, merge later", "Approve and merge now"]);
+			expect(options.defaultId, line).toBe(defaultId);
+			expect(options.cancelId, line).toBe(0);
+			expect(options.detail?.split("\n").at(-1), line).toBe(line);
+		}
+	});
+
+	it("signs the choice the human makes, also against the recommendation", async () => {
+		const overlap: Recommendation = { mode: "approve_only", fixed: false, reasons: [{ code: "earlier_overlap", issue: 26 }] };
+		for (const [response, mergeMode] of [
+			[1, "approve_only"],
+			[2, "merge_now"],
+		] as const) {
+			const { approveIntegration, calls, dialog } = setup({}, { integrationPreview: () => json(200, integrationPreview({ recommendation: overlap })) });
+			dialog.showMessageBox.mockResolvedValueOnce({ response, checkboxChecked: false });
+			await expect(approveIntegration({ sessionId: "demo-7" }), mergeMode).resolves.toMatchObject({ status: "approved" });
+			expectSigned(
+				calls[2]!,
+				"POST",
+				JSON.stringify({ prUrl: PR_URL, headSha: HEAD, verificationSha256: VERIFY_SHA, acknowledge: confirmCodes, mergeMode }),
+			);
+		}
+	});
+
+	it("does not ask when the dry run has no recommendation it can read", async () => {
+		for (const recommendation of [undefined, { mode: "later", fixed: false, reasons: [] }, { mode: "merge_now", reasons: [] }]) {
+			const { approveIntegration, calls, dialog } = setup(
+				{},
+				{ integrationPreview: () => json(200, { ...integrationPreview(), recommendation }) },
+			);
+			await expect(approveIntegration({ sessionId: "demo-7" }), JSON.stringify(recommendation)).resolves.toMatchObject({
+				status: "error",
+				code: UNREADABLE,
+			});
+			expect(dialog.showMessageBox).not.toHaveBeenCalled();
+			expect(calls.map(({ init }) => init.method)).toEqual(["GET", "POST"]);
+		}
 	});
 
 	it("refuses an untrusted sender and an invalid session id", async () => {
@@ -2294,7 +2419,12 @@ describe("approving an integration", () => {
 		const ko = trayCatalogs.ko;
 		const options = dialogOptions(dialog);
 		expect(options.message).toBe(ko["lado.presence.integration.title"].replace("{{number}}", "7").replace("{{branch}}", "main"));
-		expect(options.buttons).toEqual([ko["lado.presence.cancel"], ko["lado.presence.integration.approve"]]);
+		expect(options.buttons).toEqual([
+			ko["lado.presence.cancel"],
+			ko["lado.presence.integration.approveOnly"],
+			ko["lado.presence.integration.approveAndMerge"],
+		]);
+		expect(options.detail?.split("\n").at(-1)).toBe("LADO 추천: «승인하고 바로 병합» — 막을 이유가 없습니다");
 		expect(options.detail?.split("\n")[0]).toBe(ko["lado.presence.integration.task"].replace("{{task}}", "Fix the flaky login test"));
 		expect(options.detail).toContain(ko["lado.presence.integration.nextUnprotected"]);
 	});
@@ -2346,7 +2476,7 @@ describe("approving a task's pull requests together", () => {
 		};
 	}
 	const approval = (headSha: string, sum: string) => ({ ...integrationApproved.approval!, headSha, verificationSha256: sum });
-	const answers = (prs: PRAnswer[]) => json(200, { ...integrationPreview(), prs });
+	const answers = (prs: PRAnswer[], recommendation: Recommendation = mergeNow) => json(200, { ...integrationPreview({ recommendation }), prs });
 
 	it("sends one dry run, lists every open PR in one confirmation, then signs one request naming each head", async () => {
 		const approved = {
@@ -2382,10 +2512,15 @@ describe("approving a task's pull requests together", () => {
 		expect(blocks[1]?.split("\n").slice(0, 3)).toEqual(["PR #3 in back into main", "Head: bbbbbbbbbbbb", "Passed: 3 of 6 verification items"]);
 		expect(blocks[2]?.split("\n").slice(0, 2)).toEqual(["PR #5 in front into main", "Head: cccccccccccc"]);
 		expect(blocks[3]).toBe(
-			"On approval, LADO posts the lado/integration status on each head; LADO itself never merges. Merge them in the order listed. " +
+			"On approval, LADO posts the lado/integration status on each head. " +
+				"With “Approve and merge now”, LADO checks each pull request again and merges them through AO's merge route in the order listed; " +
+				"with “Approve only”, merge them later, in that order, with the Merge button in the app. " +
 				"Some of these repositories are not protected: LADO only detects a merge without approval there.",
 		);
-		// One proof over the bytes that name both heads, in merge order.
+		expect(blocks[4]).toBe("LADO recommends “Approve and merge now”: nothing holds the merge back.");
+		expect(dialogOptions(dialog).buttons).toEqual(["Cancel", "Approve only, merge later", "Approve and merge now"]);
+		expect(dialogOptions(dialog).defaultId).toBe(2);
+		// One proof over the bytes that name both heads, in merge order, and the choice.
 		expectSigned(
 			calls[2]!,
 			"POST",
@@ -2394,6 +2529,7 @@ describe("approving a task's pull requests together", () => {
 					{ prUrl: BACK_URL, headSha: BACK_HEAD, verificationSha256: BACK_SHA, acknowledge: confirmCodes },
 					{ prUrl: FRONT_URL, headSha: FRONT_HEAD, verificationSha256: FRONT_SHA, acknowledge: confirmCodes },
 				],
+				mergeMode: "approve_only",
 			}),
 		);
 	});
@@ -2410,7 +2546,7 @@ describe("approving a task's pull requests together", () => {
 			{},
 			{
 				execution: () => json(200, execution()),
-				integrationPreview: () => answers([answer(FRONT_URL, FRONT_HEAD, FRONT_SHA), backAnswer]),
+				integrationPreview: () => answers([answer(FRONT_URL, FRONT_HEAD, FRONT_SHA), backAnswer], dbChangeOnly),
 				integration: () =>
 					json(200, {
 						...integrationApproved,
@@ -2426,7 +2562,13 @@ describe("approving a task's pull requests together", () => {
 		const blocks = dialogOptions(dialog).detail?.split("\n\n") ?? [];
 		expect(blocks[1]).toContain("SQL before merge: db/001.sql\n    -- a1a1\n    ALTER TABLE users\n    ADD COLUMN age int;");
 		expect(blocks[3]).toBe(`${en["lado.presence.integration.nextDbChangesMany"]} ${en["lado.presence.integration.nextUnprotectedMany"]}`);
-		expect(blocks[3]).not.toContain("never merges");
+		expect(blocks[4]).toBe(
+			"Only “Approve and merge now” is possible: the head has production database SQL, which LADO applies before it merges right away.",
+		);
+		// Merging right after the SQL is the only choice (ADR 0013).
+		expect(dialogOptions(dialog).buttons).toEqual(["Cancel", "Approve and merge now"]);
+		expect(dialogOptions(dialog).defaultId).toBe(1);
+		expect(JSON.parse(String(calls[3]!.init.body)).mergeMode).toBe("merge_now");
 		// The excerpt is read by the blob the approval signs.
 		const file = new URL(calls[2]!.url);
 		expect([calls[2]!.init.method, file.pathname, file.searchParams.get("prUrl"), file.searchParams.get("blobSha")]).toEqual([
@@ -2511,7 +2653,7 @@ describe("approving a task's pull requests together", () => {
 		expectSigned(
 			calls[2]!,
 			"POST",
-			JSON.stringify({ prUrl: FRONT_URL, headSha: FRONT_HEAD, verificationSha256: VERIFY_SHA, acknowledge: confirmCodes }),
+			JSON.stringify({ prUrl: FRONT_URL, headSha: FRONT_HEAD, verificationSha256: VERIFY_SHA, acknowledge: confirmCodes, mergeMode: "approve_only" }),
 		);
 	});
 
@@ -2521,6 +2663,164 @@ describe("approving a task's pull requests together", () => {
 			await expect(approveIntegration({ sessionId: "demo-7" })).resolves.toMatchObject({ status: "error", code: "LADO_PRESENCE_ANSWER_UNREADABLE" });
 			expect(dialog.showMessageBox).not.toHaveBeenCalled();
 		}
+	});
+});
+
+// #31: the Merge button of a head approved only, or one whose merge LADO
+// stopped, asks LADO to merge it through AO's merge route.
+describe("merging an approved head with the Merge button", () => {
+	const executionPath = "/api/v1/lado/executions/demo-7";
+	const mergePath = `${executionPath}/integration-merge`;
+	const approvedOnly = (merge: Partial<LadoPresenceMerge> = {}) =>
+		executionResponse({ state: "integrating", integration: { ...integrationApproved.approval!, merge: mergeAnswer(merge) } });
+
+	it("reads the run itself, sends LADO's check as a dry run, confirms, then signs the merge of the approved head", async () => {
+		const { mergeIntegration, calls, dialog, window } = setup({}, { execution: () => json(200, approvedOnly()) });
+		// The renderer cannot name the head.
+		const result = await mergeIntegration({ sessionId: "demo-7", prUrl: PR_URL, headSha: "0".repeat(40) });
+
+		expect(result).toEqual({ status: "queued", merge: mergeAnswer({ state: "queued", requestedBy: "human:dev-presence" }) });
+		expect(dialog.showMessageBox).toHaveBeenCalledWith(
+			window,
+			expect.objectContaining({ type: "question", message: "Merge PR #7 into main?", buttons: ["Cancel", "Merge"], defaultId: 0, cancelId: 0 }),
+		);
+		expect(dialogOptions(dialog).detail).toBe(
+			[
+				"Task: Fix the flaky login test",
+				"Head: 1234567890ab",
+				"Approved, waiting to be merged",
+				"",
+				"LADO checks the head on the host, AO's merge gate and what blocks the merge again, then merges through AO's merge route. If a check fails, it does not merge.",
+			].join("\n"),
+		);
+		expect(calls.map(({ url, init }) => [init.method, url])).toEqual([
+			["GET", `${BASE}${executionPath}`],
+			["POST", `${BASE}${mergePath}`],
+			["POST", `${BASE}${mergePath}`],
+		]);
+		expectUnsigned(calls[1]!, "POST", JSON.stringify({ prUrl: PR_URL, headSha: HEAD, dryRun: true }));
+		expectSigned(calls[2]!, "POST", JSON.stringify({ prUrl: PR_URL, headSha: HEAD }));
+	});
+
+	it("names the tracked PR's repository and why LADO stopped its merge", async () => {
+		const FRONT_URL = "https://github.com/acme/front/pull/5";
+		const FRONT_HEAD = "c".repeat(40);
+		const run = executionResponse({
+			state: "integrating",
+			trackedPrs: [
+				{
+					url: FRONT_URL,
+					repo: "front",
+					position: 1,
+					number: 5,
+					headSha: FRONT_HEAD,
+					closed: false,
+					merged: false,
+					settled: false,
+					state: "integrating",
+					targetBranch: "main",
+					integration: { headApproved: true, mergeMode: "merge_now", mergeState: "failed", mergeError: "Base branch was\nmodified" },
+				},
+			],
+		});
+		const { mergeIntegration, calls, dialog } = setup(
+			{},
+			{ execution: () => json(200, run), merge: () => json(200, mergeAnswer({ prUrl: FRONT_URL, headSha: FRONT_HEAD, state: "queued" })) },
+		);
+		await expect(mergeIntegration({ sessionId: "demo-7", prUrl: FRONT_URL })).resolves.toMatchObject({ status: "queued" });
+		expect(dialogOptions(dialog).message).toBe("Merge PR #5 into main?");
+		expect(dialogOptions(dialog).detail?.split("\n").slice(0, 4)).toEqual([
+			"Task: Fix the flaky login test",
+			"PR #5 in front into main",
+			"Head: cccccccccccc",
+			"LADO's merge failed: Base branch was modified",
+		]);
+		expectSigned(calls[2]!, "POST", JSON.stringify({ prUrl: FRONT_URL, headSha: FRONT_HEAD }));
+	});
+
+	it("does not ask about a head LADO merges itself, one not approved, another head or a PR it does not track", async () => {
+		const cases: [ExecutionResponse, string][] = [
+			[approvedOnly({ mode: "merge_now", state: "queued" }), "LADO_MERGE_NOT_REQUESTABLE"],
+			[approvedOnly({ state: "merged" }), "LADO_MERGE_NOT_REQUESTABLE"],
+			[approvedOnly({ state: "db_change" }), "LADO_MERGE_NOT_REQUESTABLE"],
+			// The approval is of another head than the PR's.
+			[{ ...approvedOnly(), pr: { ...approvedOnly().pr!, headSha: "e".repeat(40) } }, "LADO_MERGE_NOT_REQUESTABLE"],
+			[executionResponse({ state: "integration_pending" }), "LADO_MERGE_NOT_FOUND"],
+			[{ ...approvedOnly(), pr: { ...approvedOnly().pr!, merged: true } }, "LADO_MERGE_NOT_FOUND"],
+		];
+		for (const [run, code] of cases) {
+			const { mergeIntegration, calls, dialog } = setup({}, { execution: () => json(200, run) });
+			await expect(mergeIntegration({ sessionId: "demo-7", prUrl: PR_URL }), JSON.stringify(run.integration?.merge)).resolves.toMatchObject({
+				status: "error",
+				code,
+			});
+			expect(dialog.showMessageBox).not.toHaveBeenCalled();
+			expect(calls.map(({ init }) => init.method)).toEqual(["GET"]);
+		}
+		const other = setup({}, { execution: () => json(200, approvedOnly()) });
+		await expect(other.mergeIntegration({ sessionId: "demo-7", prUrl: "https://github.com/acme/demo/pull/8" })).resolves.toMatchObject({
+			code: "LADO_MERGE_NOT_FOUND",
+		});
+	});
+
+	it("does not ask when LADO's check refuses the merge, and sends nothing signed when the human cancels", async () => {
+		const blocked = {
+			error: "conflict",
+			code: "LADO_MERGE_PREFLIGHT_BLOCKED",
+			message: "LADO did not merge.",
+			details: { prUrl: PR_URL, reasons: ["head_changed"] },
+		};
+		const refused = setup({}, { execution: () => json(200, approvedOnly()), mergePreview: () => json(409, blocked) });
+		await expect(refused.mergeIntegration({ sessionId: "demo-7", prUrl: PR_URL })).resolves.toEqual({
+			status: "error",
+			code: blocked.code,
+			message: blocked.message,
+			details: blocked.details,
+		});
+		expect(refused.dialog.showMessageBox).not.toHaveBeenCalled();
+
+		const cancelled = setup({}, { execution: () => json(200, approvedOnly({ state: "blocked", error: "not_mergeable" })) });
+		cancelled.dialog.showMessageBox.mockResolvedValueOnce({ response: 0, checkboxChecked: false });
+		await expect(cancelled.mergeIntegration({ sessionId: "demo-7", prUrl: PR_URL })).resolves.toEqual({ status: "cancelled" });
+		expect(dialogOptions(cancelled.dialog).detail).toContain("LADO held the merge back: not_mergeable");
+		expect(cancelled.calls.map(({ init }) => init.method)).toEqual(["GET", "POST"]);
+		expectUnsigned(cancelled.calls[1]!, "POST", JSON.stringify({ prUrl: PR_URL, headSha: HEAD, dryRun: true }));
+	});
+
+	it("returns the daemon's refusal of the merge and does not trust an answer about another PR", async () => {
+		const required = { error: "forbidden", code: "LADO_PRESENCE_REQUIRED", message: "Confirm in the app." };
+		const refused = setup({}, { execution: () => json(200, approvedOnly()), merge: () => json(403, required) });
+		await expect(refused.mergeIntegration({ sessionId: "demo-7", prUrl: PR_URL })).resolves.toMatchObject({ status: "error", code: required.code });
+
+		const another = setup({}, { execution: () => json(200, approvedOnly()), merge: () => json(200, mergeAnswer({ prUrl: "https://github.com/acme/demo/pull/8" })) });
+		await expect(another.mergeIntegration({ sessionId: "demo-7", prUrl: PR_URL })).resolves.toMatchObject({ status: "error", code: UNREADABLE });
+	});
+
+	it("refuses an untrusted sender, an invalid session id and an invalid pull request", async () => {
+		for (const [input, sender, code] of [
+			[{ sessionId: "demo-7", prUrl: PR_URL }, { id: 99 }, "LADO_PRESENCE_UNTRUSTED_SENDER"],
+			[{ sessionId: "../demo", prUrl: PR_URL }, undefined, "LADO_SESSION_ID_INVALID"],
+			[{ sessionId: "demo-7" }, undefined, "LADO_MERGE_INVALID"],
+			[{ sessionId: "demo-7", prUrl: "" }, undefined, "LADO_MERGE_INVALID"],
+			[{ sessionId: "demo-7", prUrl: `https://github.com/${"a".repeat(2050)}` }, undefined, "LADO_MERGE_INVALID"],
+			[null, undefined, "LADO_SESSION_ID_INVALID"],
+		] as const) {
+			const { mergeIntegration, dialog, fetch } = setup();
+			await expect(mergeIntegration(input, sender ?? undefined), code).resolves.toMatchObject({ status: "error", code });
+			expect(fetch).not.toHaveBeenCalled();
+			expect(dialog.showMessageBox).not.toHaveBeenCalled();
+		}
+	});
+
+	it("words the Merge confirmation from main's catalog in the current language", async () => {
+		const { mergeIntegration, dialog } = setup({ locale: () => "ko" }, { execution: () => json(200, approvedOnly()) });
+		await mergeIntegration({ sessionId: "demo-7", prUrl: PR_URL });
+		const ko = trayCatalogs.ko;
+		const options = dialogOptions(dialog);
+		expect(options.message).toBe("병합할까요? PR #7 → main");
+		expect(options.buttons).toEqual([ko["lado.presence.cancel"], ko["lado.presence.merge.merge"]]);
+		expect(options.detail).toContain(ko["lado.presence.merge.waiting"]);
+		expect(options.detail).toContain(ko["lado.presence.merge.next"]);
 	});
 });
 
@@ -2881,10 +3181,13 @@ describe("approving an integration with database changes", () => {
 		];
 		const { approveIntegration, calls, dialog } = setup(
 			{},
-			{ integrationPreview: () => json(200, integrationPreview({ items, confirm: ["db_change_unplanned"] })) },
+			{ integrationPreview: () => json(200, integrationPreview({ items, confirm: ["db_change_unplanned"], recommendation: dbChangeOnly })) },
 		);
 		await expect(approveIntegration({ sessionId: "demo-7" })).resolves.toMatchObject({ status: "approved" });
 		const en = trayCatalogs.en;
+		// Merging right after the SQL is the only choice (ADR 0013, #31).
+		expect(dialogOptions(dialog).buttons).toEqual(["Cancel", "Approve and merge now"]);
+		expect(dialogOptions(dialog).defaultId).toBe(1);
 		expect(dialogOptions(dialog).detail).toBe(
 			[
 				"Task: Fix the flaky login test",
@@ -2901,6 +3204,8 @@ describe("approving an integration with database changes", () => {
 				"Adds SQL files, but the plan's change kinds do not name db_schema.",
 				"",
 				`${en["lado.presence.integration.nextDbChanges"]} ${en["lado.presence.integration.nextAfterDeploy"]}`,
+				"",
+				"Only “Approve and merge now” is possible: the head has production database SQL, which LADO applies before it merges right away.",
 			].join("\n"),
 		);
 		expect(dialogOptions(dialog).detail).not.toContain("never merges");
@@ -2914,7 +3219,7 @@ describe("approving an integration with database changes", () => {
 		expectSigned(
 			calls[4]!,
 			"POST",
-			JSON.stringify({ prUrl: PR_URL, headSha: HEAD, verificationSha256: VERIFY_SHA, acknowledge: ["db_change_unplanned"] }),
+			JSON.stringify({ prUrl: PR_URL, headSha: HEAD, verificationSha256: VERIFY_SHA, acknowledge: ["db_change_unplanned"], mergeMode: "merge_now" }),
 		);
 	});
 
@@ -2946,7 +3251,10 @@ describe("approving an integration with database changes", () => {
 			"SQL after deploy: scripts/migrations/003_drop.sql",
 			"Changes or deletes SQL files LADO applied already (1); LADO never runs them again: scripts/migrations/001_users.sql",
 			"",
-			`${en["lado.presence.integration.nextStatus"]} ${en["lado.presence.integration.nextAfterDeploy"]}`,
+			// Without pre-merge SQL both choices stay (#31).
+			`${en["lado.presence.integration.nextStatus"]} ${en["lado.presence.integration.nextMerge"]} ${en["lado.presence.integration.nextAfterDeploy"]}`,
+			"",
+			"LADO recommends “Approve and merge now”: nothing holds the merge back.",
 		]);
 	});
 
@@ -2976,7 +3284,7 @@ describe("approving an integration with database changes", () => {
 		for (const locale of ["en", "zh-CN", "ja", "ko", "es", "fr", "de", "pt-BR"] as const) {
 			const { approveIntegration, dialog } = setup(
 				{ locale: () => locale },
-				{ integrationPreview: () => json(200, integrationPreview({ items, confirm: [] })) },
+				{ integrationPreview: () => json(200, integrationPreview({ items, confirm: [], recommendation: dbChangeOnly })) },
 			);
 			await approveIntegration({ sessionId: "demo-7" });
 			const catalog = trayCatalogs[locale];
@@ -2984,6 +3292,9 @@ describe("approving an integration with database changes", () => {
 			expect(detail, locale).toContain(catalog["lado.presence.integration.dbFilePreMerge"].replace("{{path}}", preMerge.path));
 			expect(detail, locale).toContain(catalog["lado.presence.integration.nextDbChanges"]);
 			expect(detail, locale).not.toContain(catalog["lado.presence.integration.nextStatus"]);
+			expect(detail, locale).not.toContain(catalog["lado.presence.integration.nextMerge"]);
+			expect(detail, locale).toContain(catalog["lado.presence.integration.reasonDbChange"]);
+			expect(dialogOptions(dialog).buttons, locale).toEqual([catalog["lado.presence.cancel"], catalog["lado.presence.integration.approveAndMerge"]]);
 		}
 	});
 });

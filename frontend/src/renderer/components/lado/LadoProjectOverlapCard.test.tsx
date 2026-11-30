@@ -19,7 +19,7 @@ const settings: lado.LadoProjectSettings = {
 	checkTimeoutMinutes: 30,
 	overlapWait: true,
 	overlapIgnore: ["docs/**", "DESIGN.md"],
-	overlapIgnoreIsDefault: true, runDirectly: true,
+	overlapIgnoreIsDefault: true, runDirectly: true, mergeDeploys: false,
 };
 
 function renderCard(current = settings) {

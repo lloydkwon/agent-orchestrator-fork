@@ -66,7 +66,7 @@ func (s *Service) RequestMerge(ctx context.Context, req domain.LadoMergeRequest,
 	}
 	if blockers := domain.LadoMergeBlockers(exec, req.PRURL); len(blockers) > 0 {
 		return none, apierr.Conflict("LADO_INTEGRATION_MERGE_ORDER", "The pull requests before this one in the plan's order merge first.",
-			map[string]any{"blockedBy": blockerURLs(blockers)})
+			map[string]any{"prUrl": req.PRURL, "waitingFor": blockerURLs(blockers)})
 	}
 	merged, reasons, err := s.preflight(ctx, pr, head)
 	switch {
