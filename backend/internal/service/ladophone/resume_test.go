@@ -299,14 +299,16 @@ func TestResumeStopsWaitingWhenTheDaemonStops(t *testing.T) {
 	}
 }
 
-func TestResumeLeavesPhoneApprovalTurnedOffWhileWaiting(t *testing.T) {
+func TestResumeReadsTheSettingAgainAtEachCheck(t *testing.T) {
 	h, alerts := newResumeHarnessWaiting(t, resumeWait{window: time.Minute, first: time.Millisecond, most: time.Millisecond})
 	var turnedOff error
 	h.ts.mu.Lock()
 	h.ts.starting = -1
 	reads := statusReads(h.ts.calls)
 	h.ts.onStatus = func(n int) {
-		// The developer turns phone approval off while Resume waits.
+		// The setting turns off during the second check. The hook runs
+		// inside that check, under s.mu, so it writes the store directly
+		// rather than calling Disable; the third check must read it.
 		if n == reads+2 {
 			_, _, turnedOff = h.store.DisableLadoPhone(context.Background(), h.s.event(AuditDisabled, "daemon", "phone_approval", map[string]any{}))
 		}
@@ -320,6 +322,77 @@ func TestResumeLeavesPhoneApprovalTurnedOffWhileWaiting(t *testing.T) {
 	}
 	if got := statusReads(h.ts.allCalls()) - reads; got != 2 {
 		t.Fatalf("Resume read tailscale's status %d times after phone approval was turned off at the 2nd", got)
+	}
+	if socketExists(h.socket()) || h.listening() || h.settings().Enabled {
+		t.Fatal("Resume reopened phone approval turned off while it waited")
+	}
+	if kinds := alerts.kinds(); len(kinds) != 0 {
+		t.Fatalf("Resume raised %q", kinds)
+	}
+}
+
+func TestResumeDoesNotHoldTheLockWhileWaiting(t *testing.T) {
+	h, alerts := newResumeHarnessWaiting(t, resumeWait{window: time.Hour, first: time.Hour, most: time.Hour})
+	read := make(chan struct{}, 1)
+	h.ts.mu.Lock()
+	h.ts.starting = -1
+	h.ts.onStatus = func(int) {
+		select {
+		case read <- struct{}{}:
+		default:
+		}
+	}
+	h.ts.mu.Unlock()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	resumed := make(chan error, 1)
+	go func() { resumed <- h.s.Resume(ctx) }()
+	<-read
+
+	// Resume now waits an hour for tailscale. The desktop app's calls must
+	// not wait with it.
+	type answer struct {
+		st  Status
+		err error
+	}
+	call := func(name string, do func() (Status, error)) Status {
+		t.Helper()
+		got := make(chan answer, 1)
+		go func() {
+			st, err := do()
+			got <- answer{st, err}
+		}()
+		select {
+		case a := <-got:
+			if a.err != nil {
+				t.Fatalf("%s while Resume waits: %v", name, a.err)
+			}
+			return a.st
+		case <-time.After(5 * time.Second):
+			t.Fatalf("%s waited for Resume waiting for tailscale", name)
+		}
+		return Status{}
+	}
+	if st := call("Status", func() (Status, error) { return h.s.Status(context.Background()) }); !st.Enabled || st.Listening {
+		t.Fatalf("Status while Resume waits = %+v, want on and closed", st)
+	}
+	if st := call("Disable", func() (Status, error) { return h.s.Disable(context.Background()) }); st.Enabled {
+		t.Fatalf("Disable while Resume waits = %+v, want off", st)
+	}
+	select {
+	case err := <-resumed:
+		t.Fatalf("Resume returned %v before its wait ended", err)
+	default:
+	}
+
+	cancel()
+	select {
+	case err := <-resumed:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("Resume stopped with %v, want %v", err, context.Canceled)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Resume kept waiting for tailscale after its context ended")
 	}
 	if socketExists(h.socket()) || h.listening() || h.settings().Enabled {
 		t.Fatal("Resume reopened phone approval turned off while it waited")
