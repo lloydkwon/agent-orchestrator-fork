@@ -4580,6 +4580,8 @@
 	"lado.verify.base.overlapMore_other": "외 {{count}}개",
 	"lado.alert.conflictUnresolved_one": "해결 워커가 연속 {{count}}번 실패했습니다. 충돌을 직접 해결하세요",
 	"lado.alert.conflictUnresolved_other": "해결 워커가 연속 {{count}}번 실패했습니다. 충돌을 직접 해결하세요",
+	"lado.alert.deliveryFailed_one": "워커에게 CI·리뷰 결과를 {{count}}번 연달아 전하지 못했습니다. 데몬 로그에서 이유를 확인하세요",
+	"lado.alert.deliveryFailed_other": "워커에게 CI·리뷰 결과를 {{count}}번 연달아 전하지 못했습니다. 데몬 로그에서 이유를 확인하세요",
 	"lado.run.resolveFailed_one": "실패 {{count}}/{{max}}회",
 	"lado.run.resolveFailed_other": "실패 {{count}}/{{max}}회",
 	"settings.project.memo": "오케스트레이터 메모",

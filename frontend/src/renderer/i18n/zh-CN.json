@@ -4562,6 +4562,8 @@
 	"lado.verify.base.overlapMore_other": "另有 {{count}} 个",
 	"lado.alert.conflictUnresolved_one": "解决工作者连续失败 {{count}} 次，请自行解决冲突",
 	"lado.alert.conflictUnresolved_other": "解决工作者连续失败 {{count}} 次，请自行解决冲突",
+	"lado.alert.deliveryFailed_one": "连续 {{count}} 次未能把 CI 和评审结果传给工作者，请在守护进程日志中查看原因",
+	"lado.alert.deliveryFailed_other": "连续 {{count}} 次未能把 CI 和评审结果传给工作者，请在守护进程日志中查看原因",
 	"lado.run.resolveFailed_one": "{{max}} 次中失败 {{count}} 次",
 	"lado.run.resolveFailed_other": "{{max}} 次中失败 {{count}} 次",
 	"settings.project.memo": "编排器备忘录",
