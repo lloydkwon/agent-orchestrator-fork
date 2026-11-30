@@ -58,6 +58,9 @@ type LadoController struct {
 	// DBChanges ties the production database SQL of a PR to its
 	// integration approval (#97).
 	DBChanges LadoDBChangeService
+	// Merges is LADO's merge of approved heads (#31): the Merge button of a
+	// head approved only. Nil answers 501 until the daemon wires it.
+	Merges LadoMergeService
 	// Phone is approving plans and integrations with a phone passkey: the
 	// desktop app's routes that turn it on and enroll passkeys. Nil answers
 	// 501 until the daemon wires it.
@@ -126,6 +129,7 @@ func (c *LadoController) Register(r chi.Router) {
 	c.registerAccountLimits(r)
 	c.registerBackground(r)
 	c.registerDBChanges(r)
+	c.registerMerges(r)
 	c.registerPhone(r)
 	c.registerNotices(r)
 }
@@ -165,6 +169,7 @@ func (c *LadoController) putProjectSettings(w http.ResponseWriter, r *http.Reque
 		CheckCommandsBase:     req.CheckCommandsBase,
 		OverlapWait:           req.OverlapWait,
 		RunDirectly:           req.RunDirectly,
+		MergeDeploys:          req.MergeDeploys,
 		OverlapIgnore:         req.OverlapIgnore,
 		OverlapIgnoreDefaults: req.OverlapIgnoreDefaults,
 		Presence:              c.presenceCheck(r, body),
@@ -202,6 +207,7 @@ func ladoProjectSettingsResponse(settings domain.LadoProjectSettings) LadoProjec
 		CheckTimeoutMinutes:    settings.CheckTimeoutMinutes,
 		OverlapWait:            settings.OverlapWait,
 		RunDirectly:            settings.RunDirectly,
+		MergeDeploys:           settings.MergeDeploys,
 		OverlapIgnore:          settings.OverlapIgnoreOrDefault(),
 		OverlapIgnoreIsDefault: settings.OverlapIgnore == nil,
 	}

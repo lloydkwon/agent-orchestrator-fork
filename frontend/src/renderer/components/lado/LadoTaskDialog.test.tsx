@@ -25,7 +25,7 @@ vi.mock("../../lib/lado", async (original) => ({
 	fetchLadoEffective: vi.fn(),
 	fetchLadoRules: vi.fn(),
 	approveLadoIntegration: vi.fn(),
-	mergeLadoPR: vi.fn(),
+	mergeLadoIntegration: vi.fn(),
 	fetchLadoTaskParts: vi.fn(),
 	fetchLadoAccountLimits: vi.fn(),
 }));
@@ -789,7 +789,7 @@ test("a task whose PR LADO verifies says what it waits for, and offers no decisi
 	expect(within(run).getByRole("status")).toHaveTextContent("Validating · Waiting for required checks");
 	expect(run.querySelector("span.rounded-full")).toHaveClass("bg-[var(--color-status-validating)]");
 	expect(within(run).getByRole("link", { name: "Open PR #45" })).toBeInTheDocument();
-	for (const name of ["Approve integration…", "Merge", "Approve plan"]) expect(within(dialog).queryByRole("button", { name })).not.toBeInTheDocument();
+	for (const name of ["Approve integration…", /^Merge/, "Approve plan"]) expect(within(dialog).queryByRole("button", { name })).not.toBeInTheDocument();
 	expect(within(dialog).getByText("Approved")).toBeInTheDocument();
 });
 
@@ -851,7 +851,7 @@ test("a task with a PR in each of two repositories lists both and approves them 
 	cleanup();
 
 	// Both approved and back merged: front merges next; a repository without a PR is named while the task waits for it.
-	vi.mocked(lado.mergeLadoPR).mockResolvedValue(undefined as never);
+	vi.mocked(lado.mergeLadoIntegration).mockResolvedValue(null);
 	mockApproved(
 		approvedTask({
 			state: "integrating",
@@ -860,8 +860,8 @@ test("a task with a PR in each of two repositories lists both and approves them 
 				sessionEnded: true,
 				pr: { url: backPR.url, number: 3, merged: true, closed: false },
 				trackedPrs: [
-					{ ...backPR, merged: true, state: "completed", integration: { headApproved: true } },
-					{ ...frontPR, state: "integrating", integration: { headApproved: true, statusState: "posted" } },
+					{ ...backPR, merged: true, state: "completed", integration: { headApproved: true, mergeState: "merged" } },
+					{ ...frontPR, state: "integrating", integration: { headApproved: true, statusState: "posted", mergeMode: "approve_only", mergeState: "waiting" } },
 				],
 				prRepos: ["back", "front"],
 			},
@@ -869,8 +869,8 @@ test("a task with a PR in each of two repositories lists both and approves them 
 	);
 	renderDialog();
 	const merging = await within(await screen.findByTestId("lado-task-dialog")).findByTestId("lado-run-status");
-	fireEvent.click(within(merging).getByRole("button", { name: "Merge" }));
-	await waitFor(() => expect(lado.mergeLadoPR).toHaveBeenCalledWith({ number: 5, url: frontPR.url, headSha: frontPR.headSha }));
+	fireEvent.click(within(merging).getByRole("button", { name: "Merge…" }));
+	await waitFor(() => expect(lado.mergeLadoIntegration).toHaveBeenCalledWith("demo-7", { url: frontPR.url, headSha: frontPR.headSha }));
 	cleanup();
 
 	mockApproved(
@@ -896,7 +896,7 @@ test("a head waiting for its integration approval is approved from the footer; a
 	const run = await within(dialog).findByTestId("lado-run-status");
 	expect(within(run).getByRole("status")).toHaveTextContent(/^Integration pending$/);
 	expect(run.querySelector("span.rounded-full")).toHaveClass("bg-[var(--color-status-needs-you)]");
-	expect(within(run).queryByRole("button", { name: "Merge" })).not.toBeInTheDocument();
+	expect(within(run).queryByRole("button", { name: /^Merge/ })).not.toBeInTheDocument();
 	const approve = within(run).getByRole("button", { name: "Approve integration…" });
 	// The decision is a control, not status text.
 	expect(within(run).getByRole("status")).not.toContainElement(approve);
@@ -906,9 +906,21 @@ test("a head waiting for its integration approval is approved from the footer; a
 	expect(within(run).queryByRole("alert")).not.toBeInTheDocument();
 });
 
+// The one PR LADO tracks, approved; only one approved only waits for the Merge button (#31).
+function trackedOpenPR(integration: lado.LadoExecutionTrackedPR["integration"]): lado.LadoExecutionTrackedPR[] {
+	return [trackedPR({ url: openPR.url, repo: "", position: 0, number: 45, headSha: prHead, state: "integrating", integration })];
+}
+const waitingForMerge = { headApproved: true, statusState: "posted" as const, mergeMode: "approve_only" as const, mergeState: "waiting" as const };
+
 test("an approved head merges from the footer, and one LADO could not post a status for says so in the caution color", async () => {
-	vi.mocked(lado.mergeLadoPR).mockRejectedValueOnce(new lado.LadoApiError("LADO could not check this merge", "LADO_MERGE_GATE_FAILED"));
-	mockApproved(approvedTask({ state: "integrating", stateReason: "status_not_posted", execution: { ...execution, sessionEnded: true, pr: openPR } }));
+	vi.mocked(lado.mergeLadoIntegration).mockRejectedValueOnce(new lado.LadoApiError("LADO could not check this merge", "LADO_MERGE_GATE_FAILED"));
+	mockApproved(
+		approvedTask({
+			state: "integrating",
+			stateReason: "status_not_posted",
+			execution: { ...execution, sessionEnded: true, pr: openPR, trackedPrs: trackedOpenPR({ ...waitingForMerge, statusState: "failed" }) },
+		}),
+	);
 	renderDialog();
 	const dialog = await screen.findByTestId("lado-task-dialog");
 
@@ -920,17 +932,44 @@ test("an approved head merges from the footer, and one LADO could not post a sta
 	expect(line).toHaveClass("text-[var(--color-status-in-review)]");
 	expect(within(run).getByRole("status")).not.toContainElement(line);
 	expect(within(run).queryByRole("button", { name: "Approve integration…" })).not.toBeInTheDocument();
-	fireEvent.click(within(run).getByRole("button", { name: "Merge" }));
-	await waitFor(() => expect(lado.mergeLadoPR).toHaveBeenCalledWith({ number: 45, url: openPR.url, headSha: prHead }));
+	fireEvent.click(within(run).getByRole("button", { name: "Merge…" }));
+	await waitFor(() => expect(lado.mergeLadoIntegration).toHaveBeenCalledWith("demo-7", { url: openPR.url, headSha: prHead }));
 	expect(await within(run).findByRole("alert")).toHaveTextContent("LADO could not check this merge's approval, so it refused the merge. Try again.");
 	cleanup();
 
 	// A posted status needs no line.
-	mockApproved(approvedTask({ state: "integrating", execution: { ...execution, sessionEnded: true, pr: openPR } }));
+	mockApproved(approvedTask({ state: "integrating", execution: { ...execution, sessionEnded: true, pr: openPR, trackedPrs: trackedOpenPR(waitingForMerge) } }));
 	renderDialog();
 	const posted = await within(await screen.findByTestId("lado-task-dialog")).findByTestId("lado-run-status");
 	expect(within(posted).queryByTestId("lado-run-not-posted")).not.toBeInTheDocument();
-	expect(within(posted).getByRole("button", { name: "Merge" })).toBeEnabled();
+	expect(within(posted).getByRole("button", { name: "Merge…" })).toBeEnabled();
+	cleanup();
+
+	// Approved to merge now, LADO merges it itself: no Merge button (#31).
+	mockApproved(
+		approvedTask({
+			state: "integrating",
+			stateReason: "merging",
+			execution: { ...execution, sessionEnded: true, pr: openPR, trackedPrs: trackedOpenPR({ ...waitingForMerge, mergeMode: "merge_now", mergeState: "merging" }) },
+		}),
+	);
+	renderDialog();
+	const merging = await within(await screen.findByTestId("lado-task-dialog")).findByTestId("lado-run-status");
+	expect(within(merging).getByRole("status")).toHaveTextContent("Integrating · LADO is merging");
+	expect(within(merging).queryByRole("button", { name: /^Merge/ })).not.toBeInTheDocument();
+	cleanup();
+
+	// Approved only: the card says it waits to be merged.
+	mockApproved(
+		approvedTask({
+			state: "integrating",
+			stateReason: "merge_waiting",
+			execution: { ...execution, sessionEnded: true, pr: openPR, trackedPrs: trackedOpenPR(waitingForMerge) },
+		}),
+	);
+	renderDialog();
+	const waiting = await within(await screen.findByTestId("lado-task-dialog")).findByTestId("lado-run-status");
+	expect(within(waiting).getByRole("status")).toHaveTextContent("Integrating · Approved, waiting to be merged");
 });
 
 test("work merged without an integration approval says so and takes no decision", async () => {
@@ -941,7 +980,7 @@ test("work merged without an integration approval says so and takes no decision"
 	const run = await within(dialog).findByTestId("lado-run-status");
 	expect(within(run).getByRole("status")).toHaveTextContent("Completed · Merged without an integration approval");
 	expect(run.querySelector("span.rounded-full")).toHaveClass("bg-[var(--color-status-needs-you)]");
-	for (const name of ["Approve integration…", "Merge"]) expect(within(run).queryByRole("button", { name })).not.toBeInTheDocument();
+	for (const name of ["Approve integration…", /^Merge/]) expect(within(run).queryByRole("button", { name })).not.toBeInTheDocument();
 });
 
 // LADO fork: the incident of a task the production log watch created (issue #87).

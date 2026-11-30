@@ -1,11 +1,13 @@
 package ladophone
 
-// Approving one plan or integration from the phone, each with its own
-// passkey assertion over exactly what it approves:
+// Approving one plan or integration, or merging an approved head, from the
+// phone, each with its own passkey assertion over exactly what it approves:
 //
-//  1. The detail (approvals.go) gives the binding: a plan's revision, its
-//     sha256 and the rules' sha256; an integration's open PRs, each head with
-//     its record's sha256 and the codes to confirm.
+//  1. The detail (approvals.go, merges.go) gives the binding: a plan's
+//     revision, its sha256 and the rules' sha256; an integration's open PRs,
+//     each head with its record's sha256 and the codes to confirm, and the
+//     developer's choice, merge now or approve only (#31), which the phone
+//     selects as LADO recommends; a merge's PR and approved head.
 //  2. begin checks, as finish does, that tailscale serve still points at
 //     the socket, then reads the state again and refuses a binding that no
 //     longer matches it, one with production database SQL and one the phone may
@@ -65,6 +67,8 @@ const maxBindingPRs = 32
 const (
 	kindPlan        = "plan"
 	kindIntegration = "integration"
+	// kindMerge is the Merge button of an approved head (#31).
+	kindMerge = "merge"
 )
 
 var (
@@ -82,10 +86,19 @@ type planBinding struct {
 
 // integrationBinding is exactly what an integration approval from the phone
 // approves: each open PR's head with its record's hash and the codes to
-// confirm, in merge order.
+// confirm, in merge order, and what the developer chose (#31).
 type integrationBinding struct {
 	SessionID string                 `json:"sessionId"`
 	PRs       []integrationPRBinding `json:"prs"`
+	MergeMode string                 `json:"mergeMode"`
+}
+
+// mergeBinding is exactly what a merge from the phone merges: an approved
+// head of one of the execution's PRs.
+type mergeBinding struct {
+	SessionID string `json:"sessionId"`
+	PRURL     string `json:"prUrl"`
+	Head      string `json:"head"`
 }
 
 type integrationPRBinding struct {
@@ -100,6 +113,7 @@ type boundApproval struct {
 	kind        string
 	plan        planBinding
 	integration integrationBinding
+	merge       mergeBinding
 	sha256      string
 }
 
@@ -107,8 +121,11 @@ type boundApproval struct {
 // the fields in the order the binding types declare them.
 func (b boundApproval) canonical() []byte {
 	var binding any = b.plan
-	if b.kind == kindIntegration {
+	switch b.kind {
+	case kindIntegration:
 		binding = b.integration
+	case kindMerge:
+		binding = b.merge
 	}
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
@@ -152,7 +169,8 @@ func decodeBinding(kind string, raw json.RawMessage) (boundApproval, error) {
 			return boundApproval{}, err
 		}
 		in := &b.integration
-		if !idSegment.MatchString(in.SessionID) || len(in.PRs) == 0 || len(in.PRs) > maxBindingPRs {
+		if !idSegment.MatchString(in.SessionID) || len(in.PRs) == 0 || len(in.PRs) > maxBindingPRs ||
+			!domain.LadoMergeMode(in.MergeMode).Valid() {
 			return boundApproval{}, errors.New("malformed integration binding")
 		}
 		for i := range in.PRs {
@@ -169,6 +187,14 @@ func decodeBinding(kind string, raw json.RawMessage) (boundApproval, error) {
 					return boundApproval{}, errors.New("malformed confirm code")
 				}
 			}
+		}
+	case kindMerge:
+		if err := dec.Decode(&b.merge); err != nil {
+			return boundApproval{}, err
+		}
+		m := b.merge
+		if !idSegment.MatchString(m.SessionID) || !validPRURL(m.PRURL) || !gitSHA.MatchString(m.Head) {
+			return boundApproval{}, errors.New("malformed merge binding")
 		}
 	default:
 		return boundApproval{}, errors.New("unknown approval kind")
@@ -188,26 +214,26 @@ func validPRURL(url string) bool {
 }
 
 // integrationSubject is the presence subject of an integration binding:
-// the session and the heads in the binding's (merge) order, as
-// ladoverify.ApproveIntegration asks for it.
+// the session, the heads in the binding's (merge) order and the developer's
+// choice, as ladoverify.ApproveIntegration asks for it.
 func integrationSubject(b integrationBinding) string {
 	heads := make([]string, 0, len(b.PRs))
 	for _, pr := range b.PRs {
-		heads = append(heads, strings.ToLower(strings.TrimSpace(pr.Head)))
+		heads = append(heads, strings.TrimSpace(pr.Head))
 	}
-	return b.SessionID + "@" + strings.Join(heads, ",")
+	return domain.LadoIntegrationApproveSubject(domain.SessionID(b.SessionID), heads, domain.LadoMergeMode(b.MergeMode))
 }
 
-// oncePresence is the Presence of an integration approval from the phone:
-// it gives proof once, for integration.approve on subject, and refuses
-// anything else.
-func oncePresence(proof domain.LadoPresenceProof, subject string) func(action, subject string) (domain.LadoPresenceProof, error) {
+// oncePresence is the Presence of an approval from the phone: it gives
+// proof once, for want on subject, and refuses anything else. An
+// approve-only integration's proof therefore never merges.
+func oncePresence(proof domain.LadoPresenceProof, want, subject string) func(action, subject string) (domain.LadoPresenceProof, error) {
 	var mu sync.Mutex
 	used := false
 	return func(action, asked string) (domain.LadoPresenceProof, error) {
 		mu.Lock()
 		defer mu.Unlock()
-		if used || action != domain.LadoPresenceIntegrationApprove || asked != subject {
+		if used || action != want || asked != subject {
 			return domain.LadoPresenceProof{}, apierr.Forbidden("LADO_PHONE_PROOF_MISMATCH", "The phone's signature does not cover this approval.")
 		}
 		used = true
@@ -369,7 +395,20 @@ func (s *Service) currentApproval(ctx context.Context, w http.ResponseWriter, ph
 			s.writeServiceError(w, "read an integration", err)
 			return false
 		}
+		// The choice is the developer's: either mode matches, unless only
+		// merging now is possible (pre-merge database SQL, which the phone
+		// leaves to the desktop anyway).
 		current.integration, approvable, desktop = f.binding, f.approvable, f.desktopOnly
+		if !f.recommendation.Fixed || bound.integration.MergeMode == string(f.recommendation.Mode) {
+			current.integration.MergeMode = bound.integration.MergeMode
+		}
+	case kindMerge:
+		f, err := s.mergeFacts(ctx, phone, domain.SessionID(bound.merge.SessionID))
+		if err != nil {
+			s.writeServiceError(w, "read a merge", err)
+			return false
+		}
+		current.merge, approvable = f.binding, f.approvable
 	}
 	switch {
 	case !bytes.Equal(current.canonical(), bound.canonical()):
@@ -475,8 +514,20 @@ func (s *Service) approve(ctx context.Context, w http.ResponseWriter, now time.T
 			prs = append(prs, ladoverify.ApprovePR{PRURL: pr.URL, HeadSHA: pr.Head, VerificationSHA256: pr.VerificationSHA256, Acknowledge: pr.Confirm})
 		}
 		_, err = s.integrations.ApproveIntegration(ctx, ladoverify.ApproveInput{
-			SessionID: domain.SessionID(b.SessionID), PRs: prs, Presence: oncePresence(proof, subject), Allow: refuseDBSQL,
+			SessionID: domain.SessionID(b.SessionID), PRs: prs, MergeMode: domain.LadoMergeMode(b.MergeMode),
+			Presence: oncePresence(proof, domain.LadoPresenceIntegrationApprove, subject), Allow: refuseDBSQL,
 		})
+	case kindMerge:
+		b := bound.merge
+		subject := domain.LadoIntegrationMergeSubject(domain.SessionID(b.SessionID), b.Head)
+		proof.Action, proof.SubjectID = domain.LadoPresenceIntegrationMerge, subject
+		subjectKind, subjectID = "lado_execution", b.SessionID
+		if s.merges == nil {
+			err = approvalsUnavailable()
+			break
+		}
+		_, err = s.merges.RequestMerge(ctx, domain.LadoMergeRequest{SessionID: domain.SessionID(b.SessionID), PRURL: b.PRURL, HeadSHA: b.Head},
+			oncePresence(proof, domain.LadoPresenceIntegrationMerge, subject))
 	}
 	if err != nil {
 		s.log.Warn("lado phone: LADO refused an approval from the phone", "kind", bound.kind, "subject", subjectID, "fingerprint", pk.Fingerprint, "error", err)

@@ -7,8 +7,9 @@
 // (issue #87), and the production database changes (issue #97).
 // The daemon refuses turning the mode on while tracker intake is on; turning
 // it off asks the desktop app to confirm, and a cancelled confirmation leaves
-// it on. The cap, and whether New Task starts with Run without plan review on,
-// save at once, also while the mode is off.
+// it on. The cap, whether New Task starts with Run without plan review on, and
+// whether a merge into the base branch is a deploy (#31), save at once, also
+// while the mode is off.
 import { useTranslation } from "react-i18next";
 import { useLadoProjectSettings, useSetLadoMode, useUpdateLadoProjectSettings } from "../../hooks/useLado";
 import { LadoApiError } from "../../lib/lado";
@@ -32,12 +33,14 @@ export function LadoProjectSection({ projectId }: { projectId: string }) {
 	const setMode = useSetLadoMode(projectId);
 	const setCap = useUpdateLadoProjectSettings(projectId);
 	const setRunDirectly = useUpdateLadoProjectSettings(projectId);
+	const setMergeDeploys = useUpdateLadoProjectSettings(projectId);
 	const data = settings.data;
-	const busy = setMode.isPending || setCap.isPending || setRunDirectly.isPending;
+	const busy = setMode.isPending || setCap.isPending || setRunDirectly.isPending || setMergeDeploys.isPending;
 	// The switch shows only the mode the daemon holds, so it stays on while the
 	// desktop app asks and after a cancel. The cap shows a change while it saves.
 	const cap = setCap.isPending && setCap.variables ? setCap.variables.maxConcurrent : data?.maxConcurrent;
 	const runDirectly = setRunDirectly.isPending && setRunDirectly.variables ? setRunDirectly.variables.runDirectly : data?.runDirectly;
+	const mergeDeploys = setMergeDeploys.isPending && setMergeDeploys.variables ? setMergeDeploys.variables.mergeDeploys : data?.mergeDeploys;
 
 	const changeMode = (on: boolean) => {
 		if (busy) return;
@@ -61,13 +64,22 @@ export function LadoProjectSection({ projectId }: { projectId: string }) {
 		if (busy || maxConcurrent === data?.maxConcurrent) return;
 		setMode.reset();
 		setRunDirectly.reset();
+		setMergeDeploys.reset();
 		setCap.mutate({ maxConcurrent });
 	};
 	const changeRunDirectly = (on: boolean) => {
 		if (busy || on === data?.runDirectly) return;
 		setMode.reset();
 		setCap.reset();
+		setMergeDeploys.reset();
 		setRunDirectly.mutate({ runDirectly: on });
+	};
+	const changeMergeDeploys = (on: boolean) => {
+		if (busy || on === data?.mergeDeploys) return;
+		setMode.reset();
+		setCap.reset();
+		setRunDirectly.reset();
+		setMergeDeploys.mutate({ mergeDeploys: on });
 	};
 
 	if (settings.isPending) {
@@ -134,6 +146,26 @@ export function LadoProjectSection({ projectId }: { projectId: string }) {
 					}
 				>
 					<Switch aria-label={t("lado.project.runDirectly")} checked={runDirectly === true} disabled={busy} onCheckedChange={changeRunDirectly} />
+				</SettingsRow>
+				<SettingsRow
+					label={t("lado.project.mergeDeploys")}
+					description={
+						<>
+							{t("lado.project.mergeDeploysHint")}
+							{setMergeDeploys.isError ? (
+								<span role="alert" className="block text-error">
+									{ladoErrorText(t, setMergeDeploys.error)}
+								</span>
+							) : null}
+						</>
+					}
+				>
+					<Switch
+						aria-label={t("lado.project.mergeDeploys")}
+						checked={mergeDeploys === true}
+						disabled={busy}
+						onCheckedChange={changeMergeDeploys}
+					/>
 				</SettingsRow>
 			</SettingsSection>
 			<LadoProjectOverlapCard projectId={projectId} settings={data} />

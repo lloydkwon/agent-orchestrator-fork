@@ -16,7 +16,7 @@ func TestApproveIntegrationRecordsPasskeyActor(t *testing.T) {
 	const want = "human:passkey:3f9a1c0d2b4e5f60"
 	desktop := presenceProof("pk-approve-1", false)
 
-	result, err := f.svc.ApproveIntegration(f.ctx, ApproveInput{
+	result, err := f.svc.ApproveIntegration(f.ctx, ApproveInput{MergeMode: domain.LadoMergeApproveOnly,
 		SessionID: exec.SessionID, PRURL: exec.PR.URL, HeadSHA: exec.PR.HeadSHA,
 		VerificationSHA256: preview.SHA256, Acknowledge: preview.Confirm,
 		Presence: func(action, subject string) (domain.LadoPresenceProof, error) {

@@ -34,7 +34,11 @@ type LadoProjectSettings struct {
 	// the project: on until the project turns it off. Each run is still
 	// approved in the desktop app.
 	RunDirectly bool
-	UpdatedAt   time.Time
+	// MergeDeploys marks a merge into the project's base branch as a deploy
+	// (#31): LADO then recommends approving an integration without merging
+	// it. Off for a new project.
+	MergeDeploys bool
+	UpdatedAt    time.Time
 }
 
 // OverlapIgnoreOrDefault returns the project's ignore globs, or the defaults

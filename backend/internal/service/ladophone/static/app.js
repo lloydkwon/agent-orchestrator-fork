@@ -5,7 +5,9 @@
 // Approving takes two taps: «승인» asks the server to read the approval
 // again and prepare a signature over exactly what is shown (which can take
 // a few seconds for an integration), then «Face ID 로 서명해 승인» opens the
-// passkey sheet right at the tap, as Safari wants.
+// passkey sheet right at the tap, as Safari wants. An integration also
+// signs the developer's choice, merge now or approve only, which starts as
+// LADO recommends (#31); a merge signs the approved head it merges.
 "use strict";
 (() => {
   const W = window.LadoWebAuthn;
@@ -37,12 +39,21 @@
     LADO_INTEGRATION_PRS_CHANGED: "PR 목록이 바뀌었습니다 — 다시 읽기를 누르세요.",
     LADO_INTEGRATION_NOT_READY: "LADO 가 아직 검증 중이거나 검사가 실패했습니다.",
     LADO_INTEGRATION_ALREADY_APPROVED: "이미 승인된 통합입니다.",
+    LADO_INTEGRATION_MERGE_MODE_FIXED: "운영 DB SQL 이 있어 «승인하고 바로 병합»만 고를 수 있습니다.",
+    LADO_INTEGRATION_DB_CHANGE_UNREADABLE: "LADO 가 운영 DB SQL 이 있는지 읽지 못해 승인하지 않았습니다. 잠시 뒤 다시 하세요.",
+    LADO_MERGE_PREFLIGHT_BLOCKED: "병합 전 확인이 어긋나 병합하지 않았습니다. 다시 읽어 이유를 확인하세요.",
+    LADO_MERGE_PREFLIGHT_UNAVAILABLE: "LADO 가 호스트에서 PR 을 읽지 못했습니다. 잠시 뒤 다시 하세요.",
+    LADO_MERGE_NOT_REQUESTABLE: "LADO 가 이 head 를 직접 병합하거나 이미 병합했습니다.",
+    LADO_MERGE_HEAD_CHANGED: "PR 의 head 가 바뀌었습니다 — 다시 읽기를 누르세요.",
+    LADO_INTEGRATION_MERGE_ORDER: "계획 순서상 앞 PR 이 먼저 병합돼야 합니다.",
   };
   // Refusals that mean what was shown is out of date.
   const REREAD = new Set([
     "LADO_PHONE_STALE", "LADO_PHONE_NOT_APPROVABLE", "LADO_PLAN_SUPERSEDED", "LADO_PLAN_CHANGED", "LADO_RULES_CHANGED",
     "LADO_INTEGRATION_HEAD_CHANGED", "LADO_INTEGRATION_VERIFICATION_CHANGED", "LADO_INTEGRATION_PRS_CHANGED",
+    "LADO_MERGE_PREFLIGHT_BLOCKED", "LADO_MERGE_NOT_REQUESTABLE", "LADO_MERGE_HEAD_CHANGED",
   ]);
+  const KIND_WORDS = { plan: "계획 승인", integration: "통합 승인", merge: "병합" };
 
   const LOGIN_RESULTS = {
     none: "등록된 패스키가 없습니다. 데스크톱 앱에서 이 폰을 먼저 등록하세요.",
@@ -190,7 +201,7 @@
     const button = document.createElement("button");
     button.type = "button";
     button.append(
-      span("kind", item.kind === "plan" ? "계획 승인" : "통합 승인"),
+      span("kind", KIND_WORDS[item.kind] || item.kind),
       span("item-title", item.title || "(제목 없음)"),
       span("item-line", item.line || ""),
       span("item-where", `${item.project} · ${item.issue}`),
@@ -208,7 +219,7 @@
   async function openDetail(kind, id) {
     current = null;
     signing = null;
-    say(kind === "integration" ? "LADO 가 PR 을 다시 확인하는 중입니다…" : "읽는 중입니다…", "");
+    say(kind === "plan" ? "읽는 중입니다…" : "LADO 가 PR 을 다시 확인하는 중입니다…", "");
     let res;
     try {
       res = await W.send("GET", `/api/approvals/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`);
@@ -253,10 +264,33 @@
     $("reason").textContent = d.desktopOnly ? "" : d.reason || "";
     $("reason").hidden = d.desktopOnly || !d.reason;
     $("desktop-only").hidden = !d.desktopOnly;
+    renderChoice(d);
+    const merge = d.kind === "merge";
+    $("approve").textContent = merge ? "병합" : "승인";
+    $("sign").textContent = merge ? "Face ID 로 서명해 병합" : "Face ID 로 서명해 승인";
     $("approve").hidden = !d.approvable;
     $("approve").disabled = false;
     $("sign").hidden = true;
     $("reread").hidden = d.approvable;
+  }
+
+  // renderChoice shows an integration's two choices with LADO's
+  // recommendation selected and its reason beside it. Picking the other one
+  // changes the binding the signature covers.
+  function renderChoice(d) {
+    const rec = d.recommendation;
+    $("choice").hidden = !rec;
+    if (!rec) return;
+    for (const input of document.querySelectorAll('input[name="merge-mode"]')) {
+      input.checked = input.value === rec.mode;
+      input.disabled = !d.approvable || (rec.fixed && input.value !== rec.mode);
+    }
+    $("choice-line").textContent = `LADO 추천: ${rec.mode === "merge_now" ? "승인하고 바로 병합" : "승인만"} — ${rec.line || ""}`;
+  }
+
+  function pickMode(event) {
+    if (!current || current.kind !== "integration" || !event.target.checked) return;
+    current = { ...current, binding: { ...current.binding, mergeMode: event.target.value } };
   }
 
   function refused(res) {
@@ -277,7 +311,7 @@
     if (working || !current) return;
     working = true;
     $("approve").disabled = true;
-    say(current.kind === "integration" ? "LADO 가 PR 을 다시 확인하고 서명을 준비하는 중입니다…" : "서명을 준비하는 중입니다…", "");
+    say(current.kind === "plan" ? "서명을 준비하는 중입니다…" : "LADO 가 PR 을 다시 확인하고 서명을 준비하는 중입니다…", "");
     try {
       const res = await W.send("POST", "/api/approve/begin", { kind: current.kind, binding: current.binding });
       if (res.status !== 200 || !res.body || res.body.result !== "ok") {
@@ -288,7 +322,8 @@
       signing = { ceremony: res.body.ceremony, publicKey: W.requestOptions(res.body.options) };
       $("approve").hidden = true;
       $("sign").hidden = false;
-      say("위 내용 그대로 승인합니다. 2분 안에 Face ID 로 서명하세요.", "");
+      for (const input of document.querySelectorAll('input[name="merge-mode"]')) input.disabled = true;
+      say(current.kind === "merge" ? "위 head 를 병합합니다. 2분 안에 Face ID 로 서명하세요." : "위 내용 그대로 승인합니다. 2분 안에 Face ID 로 서명하세요.", "");
     } catch (e) {
       $("approve").disabled = false;
       say(e.message, "stop");
@@ -319,7 +354,7 @@
       const res = await W.send("POST", "/api/approve/finish", { ceremony: s.ceremony, credential: W.assertionJSON(cred) });
       if (res.status === 200 && res.body && res.body.result === "ok") {
         say("", "");
-        $("done-text").textContent = `${$("detail-title").textContent} — 폰의 패스키로 승인했습니다.`;
+        $("done-text").textContent = doneText();
         show("done");
         return;
       }
@@ -336,6 +371,16 @@
     }
   }
 
+  function doneText() {
+    const title = $("detail-title").textContent;
+    if (current && current.kind === "merge") return `${title} — 병합을 요청했습니다. LADO 가 확인을 거쳐 병합합니다.`;
+    if (current && current.kind === "integration") {
+      const now = current.binding && current.binding.mergeMode === "merge_now";
+      return `${title} — 폰의 패스키로 승인했습니다. ${now ? "LADO 가 확인을 거쳐 병합합니다." : "병합은 나중에 병합 버튼으로 합니다."}`;
+    }
+    return `${title} — 폰의 패스키로 승인했습니다.`;
+  }
+
   if (!W.supported()) {
     say("이 브라우저는 패스키를 지원하지 않습니다.", "stop");
     return;
@@ -346,6 +391,7 @@
   $("done-back").addEventListener("click", () => loadList());
   $("approve").addEventListener("click", pressApprove);
   $("sign").addEventListener("click", pressSign);
+  for (const input of document.querySelectorAll('input[name="merge-mode"]')) input.addEventListener("change", pickMode);
   $("reread").addEventListener("click", () => {
     if (current) openDetail(current.kind, current.id);
   });

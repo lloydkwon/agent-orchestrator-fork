@@ -51,6 +51,18 @@ type approvalDetail struct {
 	DesktopOnly bool   `json:"desktopOnly,omitempty"`
 	Reason      string `json:"reason,omitempty"`
 	Binding     any    `json:"binding,omitempty"`
+	// Recommendation is LADO's merge recommendation of an integration
+	// (#31): the phone selects its mode first and shows its line beside it.
+	Recommendation *recommendationView `json:"recommendation,omitempty"`
+}
+
+// recommendationView is LADO's merge recommendation as the phone shows it.
+type recommendationView struct {
+	Mode string `json:"mode"`
+	// Line is the reason that decides, in one line.
+	Line string `json:"line"`
+	// Fixed says only Mode is possible.
+	Fixed bool `json:"fixed,omitempty"`
 }
 
 // apiError is a refusal of an /api route.
@@ -194,6 +206,9 @@ func (s *Service) pendingApprovals(ctx context.Context) ([]approvalItem, error) 
 					item.Line += " · CI 결과 없음"
 				}
 			default:
+				if merge, ok := s.mergeItem(task, item); ok {
+					items = append(items, merge)
+				}
 				continue
 			}
 			items = append(items, item)
@@ -372,6 +387,8 @@ type integrationFacts struct {
 	approvable  bool
 	desktopOnly bool
 	reason      string
+	// recommendation is the dry run's merge recommendation (#31).
+	recommendation domain.LadoMergeRecommendation
 }
 
 // integrationFacts reads the execution and, when its open PRs are verified
@@ -413,6 +430,11 @@ func (s *Service) integrationFacts(ctx context.Context, phone string, session do
 		return integrationFacts{}, apierr.Internal("LADO_PHONE_FAILED", "LADO's dry run of this approval could not be read.")
 	}
 	f.results = dry.PRs
+	f.recommendation = dry.Recommendation
+	if !f.recommendation.Mode.Valid() {
+		f.recommendation.Mode = domain.LadoMergeNow
+	}
+	f.binding.MergeMode = string(f.recommendation.Mode)
 	notReady := false
 	for _, result := range f.results {
 		confirm := slices.Clone(result.Confirm)
@@ -455,10 +477,16 @@ func hasDBSQL(v domain.LadoVerification) bool {
 
 func (f integrationFacts) detail() approvalDetail {
 	sum := integrationSummary(f.view, f.prs, f.results)
-	return approvalDetail{
+	d := approvalDetail{
 		Kind: kindIntegration, ID: f.binding.SessionID, Title: sum.Title, Lines: sum.Lines, Next: sum.Next,
 		Approvable: f.approvable, DesktopOnly: f.desktopOnly, Reason: f.reason, Binding: f.binding,
 	}
+	if f.binding.MergeMode != "" {
+		d.Recommendation = &recommendationView{
+			Mode: string(f.recommendation.Mode), Line: recommendationLine(f.recommendation), Fixed: f.recommendation.Fixed,
+		}
+	}
+	return d
 }
 
 func (s *Service) handleIntegrationDetail(w http.ResponseWriter, r *http.Request) {

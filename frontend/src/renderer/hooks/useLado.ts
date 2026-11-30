@@ -72,7 +72,7 @@ import {
 	markLadoAlertSeen,
 	planLadoTaskFromIssue,
 	releaseLadoAccountLimit,
-	mergeLadoPR,
+	mergeLadoIntegration,
 	repostLadoIntegrationStatus,
 	requestLadoPlan,
 	runLadoChecks,
@@ -168,11 +168,11 @@ export function useSetLadoMode(projectId: string) {
 	});
 }
 
-/** Changes how many executions run at once in the project. */
+/** Changes how many executions run at once in the project, Run without plan review, or merge deploys. */
 export function useUpdateLadoProjectSettings(projectId: string) {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: (input: { maxConcurrent?: number; runDirectly?: boolean }) => updateLadoProjectSettings(projectId, input),
+		mutationFn: (input: { maxConcurrent?: number; runDirectly?: boolean; mergeDeploys?: boolean }) => updateLadoProjectSettings(projectId, input),
 		onSuccess: (settings) => queryClient.setQueryData(ladoProjectSettingsQueryKey(projectId), settings),
 		retry: false,
 	});
@@ -582,13 +582,20 @@ export function useRunLadoChecks(projectId: string, sessionId: string) {
 	});
 }
 
-/** Merges the run's pull request at its approved head through AO's merge route. */
-export function useMergeLadoPR(projectId: string, sessionId: string) {
+/**
+ * The Merge button of the run's pull request whose approved head waits for
+ * it (#31): LADO checks the head again and merges it through AO's merge
+ * route. Resolves to null when the developer cancelled the desktop
+ * confirmation.
+ */
+export function useMergeLadoIntegration(projectId: string, sessionId: string) {
 	const invalidate = useInvalidateLadoRun(projectId, sessionId);
 	return useMutation({
-		mutationFn: (pr: { number: number; url: string; headSha: string }) => mergeLadoPR(pr),
-		onSuccess: () => invalidate(true),
-		// AO or LADO's gate refused: what the panel shows is out of date.
+		mutationFn: (pr: { url: string; headSha: string }) => mergeLadoIntegration(sessionId, pr),
+		onSuccess: (merge) => {
+			if (merge) invalidate(true);
+		},
+		// LADO's check refused: what the panel shows is out of date.
 		onError: () => invalidate(),
 		retry: false,
 	});

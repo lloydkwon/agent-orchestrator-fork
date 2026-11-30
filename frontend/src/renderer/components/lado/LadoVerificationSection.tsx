@@ -14,20 +14,22 @@ import {
 	useApproveLadoIntegration,
 	useLadoCheckLog,
 	useLadoPlan,
-	useMergeLadoPR,
+	useMergeLadoIntegration,
 	useRepostLadoIntegrationStatus,
 	useRunLadoChecks,
 } from "../../hooks/useLado";
 import type { MessageKey } from "../../i18n/messages";
-import type {
-	LadoEvidenceCriterion,
-	LadoExecution,
-	LadoExecutionTrackedPR,
-	LadoVerification,
-	LadoVerifyCommandRun,
-	LadoVerifyItem,
-	LadoVerifyKind,
-	LadoVerifyOutcome,
+import {
+	type LadoEvidenceCriterion,
+	type LadoExecution,
+	type LadoExecutionTrackedPR,
+	type LadoIntegrationMerge,
+	ladoMergeRequestable,
+	type LadoVerification,
+	type LadoVerifyCommandRun,
+	type LadoVerifyItem,
+	type LadoVerifyKind,
+	type LadoVerifyOutcome,
 } from "../../lib/lado";
 import { LADO_PROTECTION_ANY_SOURCE, ladoErrorText, ladoProtectionPartText, ladoReasonText } from "../../lib/lado-errors";
 import { cn } from "../../lib/utils";
@@ -123,10 +125,11 @@ export function LadoVerificationSection({ execution, projectId }: { execution: L
 						))}
 					</ul>
 				) : null}
+				<MergeStopped merge={open ? integration?.merge : undefined} />
 				<LadoDBChangePanel execution={execution} projectId={projectId} />
 				{run.state === "integration_pending" ? (
 					<LadoIntegrationAction projectId={projectId} sessionId={execution.sessionId} action="approve" pr={pr} />
-				) : run.state === "integrating" && integration ? (
+				) : run.state === "integrating" && integration && ladoMergeRequestable(integration.merge?.state) ? (
 					<LadoIntegrationAction projectId={projectId} sessionId={execution.sessionId} action="merge" pr={pr} headSha={integration.headSha} />
 				) : null}
 			</div>
@@ -248,6 +251,7 @@ function TrackedPRVerification({
 					{t(revoked === "sibling_revoked" ? "lado.verify.revoked.sibling" : "lado.verify.revoked.baseOverlap")}
 				</p>
 			) : null}
+			<MergeStopped merge={open ? pr.approval?.merge : undefined} />
 			{pr.approval?.statusState === "failed" && open ? (
 				<div className="flex min-w-0 flex-col items-start gap-0.5 pl-3.5">
 					{pr.approval.statusError ? (
@@ -287,6 +291,20 @@ function TrackedPRVerification({
 				/>
 			) : null}
 		</li>
+	);
+}
+
+/**
+ * Why LADO stopped merging an approved head (#31): held back by its check
+ * before the merge, or refused by the host for too long. The run's reason
+ * names the state; this line is LADO's one-line cause, without secrets.
+ */
+function MergeStopped({ merge }: { merge?: LadoIntegrationMerge }) {
+	if (!merge?.error || (merge.state !== "blocked" && merge.state !== "failed")) return null;
+	return (
+		<p className="w-full truncate pl-3.5 text-xs text-muted-foreground" title={merge.error} data-testid="lado-merge-stopped">
+			{merge.error}
+		</p>
 	);
 }
 
@@ -868,9 +886,11 @@ function EvidenceRefValue({ kind, value }: { kind: string; value: string }): Rea
 
 /**
  * The developer's next decision on a run's pull request head: approve its
- * integration, which the desktop app confirms, or merge the approved head
- * through AO's merge route. A cancelled confirmation changes nothing; a
- * refusal shows the daemon's reason under the control.
+ * integration, which the desktop app confirms with the choice to merge now or
+ * approve only, or press Merge for a head approved only or one whose merge
+ * LADO stopped (#31), which LADO checks and merges through AO's merge route.
+ * A cancelled confirmation changes nothing; a refusal shows the daemon's
+ * reason under the control.
  */
 export function LadoIntegrationAction({
 	projectId,
@@ -894,11 +914,10 @@ export function LadoIntegrationAction({
 }) {
 	const { t } = useTranslation();
 	const approve = useApproveLadoIntegration(projectId, sessionId);
-	const merge = useMergeLadoPR(projectId, sessionId);
-	// A merge that went through leaves the button off until the PR shows it
-	// merged and the action leaves (U6 of #15); AO sees the merge on its next
-	// read of the PR.
-	const merged = action === "merge" && merge.isSuccess;
+	const merge = useMergeLadoIntegration(projectId, sessionId);
+	// A merge LADO queued leaves the button off until the run shows LADO
+	// merging it and the action leaves (U6 of #15). A cancel leaves it on.
+	const merged = action === "merge" && merge.isSuccess && merge.data !== null;
 	const busy = approve.isPending || merge.isPending || merged;
 	const error = action === "approve" ? approve.error : merge.error;
 	const label =
@@ -911,8 +930,8 @@ export function LadoIntegrationAction({
 			: merge.isPending
 				? t("lado.verify.merging")
 				: merged
-					? t("lado.verify.mergeSent")
-					: t("lado.verify.merge");
+					? t("lado.verify.mergeQueued")
+					: t("lado.verify.mergeLado");
 	const footer = variant === "footer-primary";
 	return (
 		<div className={cn("flex min-w-0 flex-col gap-1", footer ? "items-end" : "items-start")}>
@@ -924,7 +943,7 @@ export function LadoIntegrationAction({
 				disabled={busy || (action === "merge" && !headSha)}
 				onClick={() => {
 					if (action === "approve") approve.mutate();
-					else if (headSha) merge.mutate({ number: pr.number, url: pr.url, headSha });
+					else if (headSha) merge.mutate({ url: pr.url, headSha });
 				}}
 			>
 				{/* The app styles buttons outside Tailwind's layers, so the type sits on the span. */}

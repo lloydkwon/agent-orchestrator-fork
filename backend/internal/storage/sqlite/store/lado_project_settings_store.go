@@ -218,6 +218,7 @@ func ladoProjectSettingsFromGen(row gen.LadoProjectSetting) (domain.LadoProjectS
 		OverlapWait:         row.OverlapWait == 1,
 		OverlapIgnore:       ignore,
 		RunDirectly:         row.RunDirectly == 1,
+		MergeDeploys:        row.MergeDeploys == 1,
 		UpdatedAt:           row.UpdatedAt,
 	}, nil
 }

@@ -36,16 +36,17 @@ type ladoModeHook interface {
 // base branches again.
 func wireLadoVerify(store *sqlite.Store, blobs *ladoblob.Store, clients *ladoRepoClients, work ladoWorkDeps, log *slog.Logger) *ladoverify.Service {
 	deps := ladoverify.Deps{
-		Store:     store,
-		Tasks:     store,
-		Plans:     ladoApprovedPlans{store: store, blobs: blobs},
-		Snapshots: store,
-		Projects:  store,
-		Sessions:  store,
-		Clients:   ladoVerifyClients{clients: clients},
-		Blobs:     blobs,
-		Branches:  work.branches,
-		Log:       log,
+		Store:        store,
+		Tasks:        store,
+		ProjectTasks: store,
+		Plans:        ladoApprovedPlans{store: store, blobs: blobs},
+		Snapshots:    store,
+		Projects:     store,
+		Sessions:     store,
+		Clients:      ladoVerifyClients{clients: clients},
+		Blobs:        blobs,
+		Branches:     work.branches,
+		Log:          log,
 	}
 	if work.reviews != nil {
 		deps.Reviews = ladoReviews{manager: work.reviews, runs: store}

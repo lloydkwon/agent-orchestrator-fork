@@ -141,6 +141,12 @@ END`,
 	ladoExecutionChildCDCTrigger("lado_cdc_integration_approvals_insert", "AFTER INSERT ON lado_integration_approvals", ""),
 	ladoExecutionChildCDCTrigger("lado_cdc_integration_approvals_update", "AFTER UPDATE ON lado_integration_approvals",
 		"WHEN OLD.status_state IS NOT NEW.status_state OR OLD.revoked_at IS NOT NEW.revoked_at"),
+	// An approval's merge (#31) publishes its execution's change when it is
+	// made and when its mode, state or error changes: the run panel and the
+	// task's state read them.
+	ladoExecutionChildCDCTrigger("lado_cdc_integration_merges_insert", "AFTER INSERT ON lado_integration_merges", ""),
+	ladoExecutionChildCDCTrigger("lado_cdc_integration_merges_update", "AFTER UPDATE ON lado_integration_merges",
+		"WHEN OLD.mode IS NOT NEW.mode OR OLD.state IS NOT NEW.state OR OLD.error IS NOT NEW.error"),
 	ladoExecutionChildCDCTrigger("lado_cdc_check_runs_insert", "AFTER INSERT ON lado_check_runs", ""),
 	ladoExecutionChildCDCTrigger("lado_cdc_check_runs_update", "AFTER UPDATE ON lado_check_runs",
 		"WHEN OLD.status IS NOT NEW.status"),

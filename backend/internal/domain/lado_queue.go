@@ -484,6 +484,12 @@ type LadoExecutionIntegration struct {
 	// the merge (#75). Without the host's merge time a revoked approval does
 	// not count. Settling audits execution.merged_without_approval by it.
 	MergedHeadApproved bool
+	// MergeMode, MergeState and MergeError are the approval's merge (#31):
+	// the mode the developer chose, where LADO's merge stands and why it
+	// stopped. Empty for an approval recorded before #31.
+	MergeMode  LadoMergeMode
+	MergeState LadoMergeState
+	MergeError string
 }
 
 // LadoDispatchSettings are the dispatcher's settings for every project

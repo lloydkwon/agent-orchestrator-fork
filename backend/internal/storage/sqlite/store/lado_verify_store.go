@@ -618,7 +618,9 @@ func (s *Store) SettleLadoExecutionsAwaitingRepos(ctx context.Context) (int64, e
 // recomputed first. An approval LADO revoked because a sibling PR's base
 // moved (domain.LadoIntegrationSiblingRevoked) is renewed in place instead:
 // its row takes the new approval's facts and nonce and holds again, keeping
-// its id. When any part fails, nothing is kept.
+// its id. Each approval's merge (#31), when it has one, is written with it,
+// a renewed approval's over its old one. When any part fails, nothing is
+// kept.
 func (s *Store) ApproveLadoIntegrations(ctx context.Context, approvals []domain.LadoIntegrationApproval, proof domain.LadoPresenceProof, audit domain.LadoAuditEvent) error {
 	if len(approvals) == 0 {
 		return errors.New("approve LADO integration: an approval is required")
@@ -652,6 +654,9 @@ func (s *Store) ApproveLadoIntegrations(ctx context.Context, approvals []domain.
 				}
 			}
 			if err := approveLadoIntegrationTx(ctx, q, a, acknowledged[i], nonce); err != nil {
+				return err
+			}
+			if err := upsertLadoIntegrationMergeTx(ctx, q, a); err != nil {
 				return err
 			}
 		}
@@ -807,7 +812,8 @@ func (s *Store) SetLadoIntegrationStatus(ctx context.Context, id string, state d
 }
 
 // ListLadoIntegrationApprovals returns the integration approvals of an
-// execution's PR at one head, one per target branch, oldest first.
+// execution's PR at one head, one per target branch, oldest first, each with
+// its merge (#31).
 func (s *Store) ListLadoIntegrationApprovals(ctx context.Context, session domain.SessionID, prURL, headSHA string) ([]domain.LadoIntegrationApproval, error) {
 	rows, err := s.qr.ListLadoIntegrationApprovalsForHead(ctx, gen.ListLadoIntegrationApprovalsForHeadParams{
 		ExecutionSessionID: string(session), PRURL: prURL, HeadSha: headSHA,
@@ -815,17 +821,31 @@ func (s *Store) ListLadoIntegrationApprovals(ctx context.Context, session domain
 	if err != nil {
 		return nil, fmt.Errorf("list LADO integration approvals: %w", err)
 	}
-	return ladoIntegrationApprovalsFromGen(rows)
+	return s.ladoIntegrationApprovalsWithMerges(ctx, rows)
 }
 
 // ListLadoIntegrationApprovalsForPR returns the integration approvals of a PR
-// at one head, whatever execution holds them, oldest first.
+// at one head, whatever execution holds them, oldest first, each with its
+// merge (#31).
 func (s *Store) ListLadoIntegrationApprovalsForPR(ctx context.Context, prURL, headSHA string) ([]domain.LadoIntegrationApproval, error) {
 	rows, err := s.qr.ListLadoIntegrationApprovalsForPRHead(ctx, gen.ListLadoIntegrationApprovalsForPRHeadParams{PRURL: prURL, HeadSha: headSHA})
 	if err != nil {
 		return nil, fmt.Errorf("list LADO integration approvals of a PR: %w", err)
 	}
-	return ladoIntegrationApprovalsFromGen(rows)
+	return s.ladoIntegrationApprovalsWithMerges(ctx, rows)
+}
+
+// ladoIntegrationApprovalsWithMerges decodes approval rows with their merges
+// (#31).
+func (s *Store) ladoIntegrationApprovalsWithMerges(ctx context.Context, rows []gen.LadoIntegrationApproval) ([]domain.LadoIntegrationApproval, error) {
+	approvals, err := ladoIntegrationApprovalsFromGen(rows)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.attachLadoIntegrationMerges(ctx, approvals); err != nil {
+		return nil, err
+	}
+	return approvals, nil
 }
 
 // LadoSessionsNamingPR returns the executions whose verification records or
