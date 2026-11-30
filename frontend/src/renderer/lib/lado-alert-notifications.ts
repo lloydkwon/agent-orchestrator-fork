@@ -22,6 +22,16 @@ export const LADO_ALERT_RING_SIZE = 512;
  */
 export const LADO_ALERT_FRESH_MS = 15 * 60_000;
 
+/**
+ * LADO fork (2026-11-30, owner's decision): the alert kinds that ask nothing
+ * of the owner — a cost threshold crossed, and LADO's own resume, nudge and
+ * restart messages. They raise no desktop notification; the task's Usage tab,
+ * the board's badge and the orchestrator still show them. Every other kind, a
+ * newer daemon's included, shows, so a new kind cannot silently lose its
+ * notification.
+ */
+const QUIET_ALERT_KINDS: ReadonlySet<string> = new Set(["task_cost", "session_cost", "limit_resumed", "stall_nudged", "restart_resumed"]);
+
 /** A new alert as its INSERT event names it. */
 export type LadoAlertEvent = { alertId: number; projectId: string; taskId: string };
 
@@ -120,7 +130,7 @@ export async function showLadoAlertNotifications(events: readonly LadoAlertEvent
 		}
 		// Oldest first, so the newest alert's toast lands on top.
 		for (const alert of [...alerts].reverse()) {
-			if (!group.ids.has(alert.id) || alert.seenAt) continue;
+			if (!group.ids.has(alert.id) || alert.seenAt || QUIET_ALERT_KINDS.has(alert.kind)) continue;
 			if (deps.now() - Date.parse(alert.createdAt) > LADO_ALERT_FRESH_MS) continue;
 			if (!claimLadoAlert({ id: alert.id, projectId: alert.projectId, taskId: alert.taskId })) continue;
 			const locale = appI18n.language;

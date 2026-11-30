@@ -37,11 +37,11 @@ function alert(change: Partial<LadoAlert> = {}): LadoAlert {
 		taskId: "lado-task-1",
 		sessionId: "demo-3",
 		issueRef: "github:acme/demo#12",
-		kind: "session_cost",
+		kind: "stalled",
 		level: 1,
-		value: 31_00,
-		threshold: 30_00,
-		line: "LADO 알림: #12 세션 demo-3 비용 추정 $31, 기준 $30 넘음",
+		value: 125,
+		threshold: 120,
+		line: "LADO 알림: #12 세션 demo-3 보고 없이 125분 넘게 멈춤",
 		notificationId: `lado-alert:${id}`,
 		seenAt: null,
 		createdAt: "2026-11-04T09:00:00Z",
@@ -78,11 +78,34 @@ describe("showLadoAlertNotifications", () => {
 		expect(d.show).toHaveBeenCalledWith({
 			id: "lado-alert:7",
 			title: "LADO alert · acme/demo#12",
-			body: "Session cost estimate $31, past the $30 threshold",
+			body: "Worker quiet for over 125 min",
 			type: "lado_alert",
 		});
 		expect(ladoAlertShown(7)).toBe(true);
 	});
+
+	// LADO fork (2026-11-30, owner's decision): a desktop notification means
+	// the owner has something to do.
+	it.each(["task_cost", "session_cost", "limit_resumed", "stall_nudged", "restart_resumed"] as const)(
+		"shows nothing for a %s alert, which asks nothing of the owner",
+		async (kind) => {
+			const d = deps([alert({ kind })]);
+			await showLadoAlertNotifications([event(7)], d);
+			expect(d.show).not.toHaveBeenCalled();
+			expect(ladoAlertShown(7)).toBe(false);
+		},
+	);
+
+	it.each(["session_compactions", "limited", "stalled", "agent_unavailable", "conflict_unresolved", "background_overdue", "delivery_failed"])(
+		"shows a %s alert, which the owner has to look at",
+		async (kind) => {
+			// delivery_failed stands for a kind a newer daemon adds: it must not
+			// silently lose its notification.
+			const d = deps([alert({ kind: kind as LadoAlert["kind"] })]);
+			await showLadoAlertNotifications([event(7)], d);
+			expect(d.show).toHaveBeenCalledTimes(1);
+		},
+	);
 
 	it("shows nothing again for a replay, a reload or a second window sharing the ring", async () => {
 		const d = deps([alert()]);

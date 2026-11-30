@@ -73,16 +73,23 @@ describe("ladoNoticeToastType", () => {
 		expect(ladoNoticeToastType(key)).toBe("lado_notice_urgent");
 	});
 
+	// LADO fork (2026-11-30, owner's decision): a line that only reports
+	// progress asks nothing of the owner, so it raises no desktop notification.
 	it.each([
 		"request:lado-plan-request-1",
+		"parts_started:water_ai-21",
 		"started:water_ai-21",
 		"pr:water_ai-21:https://gitlab.codegurus.co.kr/si/water_ai/-/merge_requests/5",
 		"completed:water_ai-21",
 		"account_limit:water_ai:claude:1:1764000000",
 		"account_released:water_ai:claude:1:1764000000",
-		"some_future_kind:x",
-	])("keeps %s in the list", (key) => {
-		expect(ladoNoticeToastType(key)).toBe("lado_notice");
+	])("shows no notification for %s, which only reports progress", (key) => {
+		expect(ladoNoticeToastType(key)).toBeNull();
+	});
+
+	// A newer daemon's kind must not silently lose its notification.
+	it("shows a kind it does not know as a normal toast", () => {
+		expect(ladoNoticeToastType("some_future_kind:x")).toBe("lado_notice");
 	});
 
 	// A watch alert shows as its own notification (lado-alert-notifications).
@@ -107,12 +114,17 @@ describe("showLadoNoticeNotifications", () => {
 		expect(d.fetchNotice).toHaveBeenCalledTimes(1);
 	});
 
-	it("shows an informational notice with its own type, oldest first", async () => {
-		const d = deps([notice({ id: 9, key: "completed:water_ai-21", text: "LADO 알림: #9 완료" }), notice({ id: 8, key: "started:water_ai-21", text: "LADO 알림: #9 실행 시작" })]);
-		await showLadoNoticeNotifications([event(9), event(8)], d);
+	it("shows the notices that ask something of the owner oldest first, and none of the progress lines", async () => {
+		const d = deps([
+			notice({ id: 9, key: "integration:water_ai-21:aaa", text: "LADO 알림: #9 통합 승인 대기 — 칸반에서 승인" }),
+			notice({ id: 8, key: "some_future_kind:x", text: "LADO 알림: #9 새 종류" }),
+			notice({ id: 10, key: "completed:water_ai-21", text: "LADO 알림: #9 완료" }),
+			notice({ id: 11, key: "started:water_ai-21", text: "LADO 알림: #9 실행 시작" }),
+		]);
+		await showLadoNoticeNotifications([event(9), event(8), event(10), event(11)], d);
 		expect(d.show.mock.calls.map(([n]) => [n.id, n.body, n.type])).toEqual([
-			["lado-notice:8", "#9 실행 시작", "lado_notice"],
-			["lado-notice:9", "#9 완료", "lado_notice"],
+			["lado-notice:8", "#9 새 종류", "lado_notice"],
+			["lado-notice:9", "#9 통합 승인 대기 — 칸반에서 승인", "lado_notice_urgent"],
 		]);
 	});
 
