@@ -4580,6 +4580,8 @@
 	"lado.verify.base.overlapMore_other": "und {{count}} weitere Dateien",
 	"lado.alert.conflictUnresolved_one": "Ein Lösungs-Worker ist {{count}}-mal gescheitert; löse den Konflikt selbst",
 	"lado.alert.conflictUnresolved_other": "Lösungs-Worker sind {{count}}-mal in Folge gescheitert; löse den Konflikt selbst",
+	"lado.alert.deliveryFailed_one": "CI- und Review-Ergebnisse konnten dem Worker {{count}}-mal nicht übermittelt werden; prüfe das Daemon-Log",
+	"lado.alert.deliveryFailed_other": "CI- und Review-Ergebnisse konnten dem Worker {{count}}-mal in Folge nicht übermittelt werden; prüfe das Daemon-Log",
 	"lado.run.resolveFailed_one": "{{count}} von {{max}} Versuchen gescheitert",
 	"lado.run.resolveFailed_other": "{{count}} von {{max}} Versuchen gescheitert",
 	"settings.project.memo": "Orchestrator-Notiz",

@@ -71,6 +71,10 @@ describe("LADO usage text", () => {
 		expect(ladoAlertText(t, ladoAlert({ kind: "background_overdue", value: 361 }), "en")).toBe(
 			"Background command still running after 361 min",
 		);
+		// LADO fork (issue #27): AO kept failing to tell the worker of its PR's changes.
+		expect(ladoAlertText(t, ladoAlert({ kind: "delivery_failed", value: 11 }), "en")).toBe(
+			"AO could not pass the PR's CI and review results to the worker 11 times in a row; check the daemon log",
+		);
 		// A kind from a newer daemon reads as its own line.
 		expect(ladoAlertText(t, ladoAlert({ kind: "future" as LadoAlert["kind"] }), "en")).toBe(ladoAlert().line);
 	});
