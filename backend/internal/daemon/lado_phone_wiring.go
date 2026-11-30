@@ -66,25 +66,35 @@ func wireLadoPhone(cfg config.Config, store *sqlite.Store, deps ladoPhoneDeps, l
 	})
 }
 
+// ladoPhoneResume is startLadoPhone's Resume running in the background.
+type ladoPhoneResume struct {
+	cancel context.CancelFunc
+	done   <-chan struct{}
+}
+
 // startLadoPhone reopens phone approval when it was left on, in the
-// background, since it asks tailscale and must not hold up the daemon's
-// start. A refusal is logged; the daemon keeps starting either way.
-func startLadoPhone(ctx context.Context, phone *ladophone.Service, log *slog.Logger) <-chan struct{} {
+// background, since it asks tailscale, waits for a tailscale that has not
+// answered yet after a reboot, and must not hold up the daemon's start. A
+// refusal is logged; the daemon keeps starting either way.
+func startLadoPhone(ctx context.Context, phone *ladophone.Service, log *slog.Logger) ladoPhoneResume {
+	ctx, cancel := context.WithCancel(ctx)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
 		err := phone.Resume(ctx)
-		if err != nil && !errors.Is(err, ladophone.ErrResumeRefused) {
+		if err != nil && !errors.Is(err, ladophone.ErrResumeRefused) && ctx.Err() == nil {
 			log.Warn("LADO could not reopen phone approval", "err", err)
 		}
 	}()
-	return done
+	return ladoPhoneResume{cancel: cancel, done: done}
 }
 
-// stopLadoPhone waits for startLadoPhone, then closes phone approval's socket
-// for the daemon's shutdown. The setting and tailscale serve stay, so the
-// next daemon reopens it.
-func stopLadoPhone(phone *ladophone.Service, started <-chan struct{}) {
-	<-started
+// stopLadoPhone stops startLadoPhone's Resume waiting for tailscale and waits
+// for it to return, then closes phone approval's socket for the daemon's
+// shutdown. The setting and tailscale serve stay, so the next daemon reopens
+// it.
+func stopLadoPhone(phone *ladophone.Service, resume ladoPhoneResume) {
+	resume.cancel()
+	<-resume.done
 	phone.Close()
 }
