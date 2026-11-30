@@ -3,14 +3,8 @@ name: Go
 on:
   push:
     branches: [main]
+  # LADO fork: 필수 검사 build-test 가 모든 PR 에서 결과를 내도록 paths 조건을 빼고, Go 경로가 바뀌었는지는 go-changes 작업이 판정한다(#38).
   pull_request:
-    paths:
-      - "backend/**"
-      - "cloud/**"
-      - "pricing/**"
-      - "frontend/src/api/schema.ts"
-      - "package.json"
-      - ".github/workflows/go.yml"
 
 permissions:
   contents: read
@@ -20,7 +14,46 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # LADO fork: Go 경로가 바뀌었는지 판정한다(#38). 경로 목록은 원본의 on.pull_request.paths 그대로다.
+  # PR 에서는 병합 커밋의 첫 부모(기준 브랜치)와 비교하고, push 에서는 늘 true 다.
+  go-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.go.outputs.go }}
+    steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 2
+
+      - id: go
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          GO_PATHS: '^(backend/|cloud/|pricing/|frontend/src/api/schema\.ts$|package\.json$|\.github/workflows/go\.yml$)'
+        run: |
+          if [ "$EVENT_NAME" != pull_request ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # 이름 바꾸기는 옛 경로와 새 경로를 모두 센다. git 이 실패하면 이 작업이 실패한다.
+          changed=$(git -c core.quotePath=false diff --name-only --no-renames HEAD^1 HEAD)
+          # 줄마다 접두어를 붙여, PR 의 파일 이름이 워크플로 명령(::…)으로 읽히지 않게 한다.
+          echo "바뀐 파일:"
+          sed 's/^/- /' <<<"$changed"
+          if grep -qE "$GO_PATHS" <<<"$changed"; then
+            go=true
+          else
+            status=$?
+            [ "$status" -eq 1 ] || exit "$status"
+            go=false
+          fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+
   backend-core:
+    # LADO fork: Go 경로가 바뀐 PR 과 push 에서만 돈다(#38).
+    needs: go-changes
+    if: needs.go-changes.outputs.go == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -77,6 +110,9 @@ jobs:
           printf '%s\n' "$selected" | xargs go test -race -count=1 -timeout=20m
 
   chat-race:
+    # LADO fork: Go 경로가 바뀐 PR 과 push 에서만 돈다(#38).
+    needs: go-changes
+    if: needs.go-changes.outputs.go == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -101,6 +137,9 @@ jobs:
           go test -race -count=1 -timeout=20m -run "^($selected)$" ./internal/service/chat
 
   session-store-race:
+    # LADO fork: Go 경로가 바뀐 PR 과 push 에서만 돈다(#38).
+    needs: go-changes
+    if: needs.go-changes.outputs.go == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -124,6 +163,9 @@ jobs:
   # correct, only less even. When a shard nears 15m again, regenerate the
   # weights file with the command at its top.
   sqlite-race:
+    # LADO fork: Go 경로가 바뀐 PR 과 push 에서만 돈다(#38).
+    needs: go-changes
+    if: needs.go-changes.outputs.go == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -148,21 +190,39 @@ jobs:
           go test -race -count=1 -timeout=20m -run "^($selected)$" ./internal/storage/sqlite
 
   # Keep the existing required check as the gate for every backend race test.
+  # LADO fork: build-test 는 모든 PR 에서 성공이나 실패로 끝난다(#38). Go 경로가 바뀌지 않았으면 바로 성공하고,
+  # 바뀌었으면 원본처럼 네 작업이 모두 성공해야 성공한다. go-changes 가 성공하지 못하면 실패한다.
   build-test:
     if: always()
-    needs: [backend-core, chat-race, session-store-race, sqlite-race]
+    needs: [go-changes, backend-core, chat-race, session-store-race, sqlite-race]
     runs-on: ubuntu-latest
     steps:
       - name: Check backend results
+        env:
+          CHANGES_RESULT: ${{ needs.go-changes.result }}
+          GO_CHANGED: ${{ needs.go-changes.outputs.go }}
+          BACKEND_CORE: ${{ needs.backend-core.result }}
+          CHAT_RACE: ${{ needs.chat-race.result }}
+          SESSION_STORE_RACE: ${{ needs.session-store-race.result }}
+          SQLITE_RACE: ${{ needs.sqlite-race.result }}
         run: |
-          test '${{ needs.backend-core.result }}' = success
-          test '${{ needs.chat-race.result }}' = success
-          test '${{ needs.session-store-race.result }}' = success
-          test '${{ needs.sqlite-race.result }}' = success
+          test "$CHANGES_RESULT" = success
+          if [ "$GO_CHANGED" = false ]; then
+            echo "이 PR 은 Go 경로를 바꾸지 않아 backend 작업을 건너뛰었다."
+            exit 0
+          fi
+          test "$GO_CHANGED" = true
+          test "$BACKEND_CORE" = success
+          test "$CHAT_RACE" = success
+          test "$SESSION_STORE_RACE" = success
+          test "$SQLITE_RACE" = success
 
   # LADO fork: 리눅스 전용이라 macOS·Windows 작업을 뺀다(#38). 원본의 windows-workspace 작업을 지웠다.
 
   cloud-build-test:
+    # LADO fork: Go 경로가 바뀐 PR 과 push 에서만 돈다(#38).
+    needs: go-changes
+    if: needs.go-changes.outputs.go == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -202,6 +262,9 @@ jobs:
             --build-arg EXPAT_BUILD_IMAGE=mirror.gcr.io/library/debian:trixie-slim .
 
   lint:
+    # LADO fork: Go 경로가 바뀐 PR 과 push 에서만 돈다(#38).
+    needs: go-changes
+    if: needs.go-changes.outputs.go == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -226,6 +289,9 @@ jobs:
           # any new issue fails CI rather than being grandfathered.
 
   sqlc-drift:
+    # LADO fork: Go 경로가 바뀐 PR 과 push 에서만 돈다(#38).
+    needs: go-changes
+    if: needs.go-changes.outputs.go == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -248,6 +314,9 @@ jobs:
           test -z "$(git ls-files --others --exclude-standard -- backend/internal/storage/sqlite/gen)"
 
   api-drift:
+    # LADO fork: Go 경로가 바뀐 PR 과 push 에서만 돈다(#38).
+    needs: go-changes
+    if: needs.go-changes.outputs.go == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
