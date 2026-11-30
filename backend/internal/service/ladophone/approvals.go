@@ -157,6 +157,13 @@ func (s *Service) pendingApprovals(ctx context.Context) ([]approvalItem, error) 
 	now := s.now()
 	for _, project := range projects {
 		tasks, err := s.tasks.List(ctx, project, false)
+		if projectGone(err) {
+			// An archived or removed project keeps its LADO mode setting, so
+			// it stays in the list. Nothing of it waits for an approval, which
+			// is no problem to warn of (agent-orchestrator-fork#28).
+			s.log.Debug("lado phone: skip a project that is archived or removed", "project", project)
+			continue
+		}
 		if err != nil {
 			s.log.Warn("lado phone: list a project's tasks", "project", project, "error", err)
 			continue
@@ -193,6 +200,14 @@ func (s *Service) pendingApprovals(ctx context.Context) ([]approvalItem, error) 
 		}
 	}
 	return items, nil
+}
+
+// projectGone reports whether reading a project's tasks failed because the
+// project is not in the project list any more: ladotask.Service.List answers
+// PROJECT_NOT_FOUND for a project that is archived or removed.
+func projectGone(err error) bool {
+	var e *apierr.Error
+	return errors.As(err, &e) && e.Kind == apierr.KindNotFound && e.Code == "PROJECT_NOT_FOUND"
 }
 
 // noCIResult reports whether one of the open PRs waits at its current head
