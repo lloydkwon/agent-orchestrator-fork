@@ -18,6 +18,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/config"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/notify"
+	scmobserve "github.com/aoagents/agent-orchestrator/backend/internal/observe/scm"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 	reviewcore "github.com/aoagents/agent-orchestrator/backend/internal/review"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/agentaccounts"
@@ -60,6 +61,9 @@ var (
 	_ ladowatch.Identities = (*agentaccounts.Service)(nil)
 	// AO's notification writer tells the owner a worker waits on them.
 	_ ladowatch.Notifier = (*notify.Manager)(nil)
+	// The SCM observer tells the watch of a worker it keeps failing to tell
+	// of its PR's changes (issue #27).
+	_ scmobserve.DeliveryAlerter = (*ladowatch.Service)(nil)
 	// Chat controllers record a session's background tasks in the store, and
 	// the watch reads them (LADO fork, 2026-11-27).
 	_ chatsvc.BackgroundTaskWriter = (*sqlite.Store)(nil)

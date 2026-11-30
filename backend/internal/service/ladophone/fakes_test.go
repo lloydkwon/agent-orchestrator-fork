@@ -25,6 +25,8 @@ type fakeLado struct {
 
 	projects []domain.ProjectID
 	tasks    map[domain.ProjectID][]domain.LadoTask
+	// listErrs are what reading a project's tasks fails with, by project.
+	listErrs map[domain.ProjectID]error
 	plans    map[domain.LadoPlanRevisionID]ladotask.PlanView
 	rules    map[domain.LadoTaskID]ladopolicy.EffectiveView
 	execs    map[domain.SessionID]ladoqueue.ExecutionView
@@ -97,6 +99,7 @@ type integrationApproved struct {
 func newFakeLado() *fakeLado {
 	return &fakeLado{
 		tasks:      map[domain.ProjectID][]domain.LadoTask{},
+		listErrs:   map[domain.ProjectID]error{},
 		plans:      map[domain.LadoPlanRevisionID]ladotask.PlanView{},
 		rules:      map[domain.LadoTaskID]ladopolicy.EffectiveView{},
 		execs:      map[domain.SessionID]ladoqueue.ExecutionView{},
@@ -126,6 +129,9 @@ func (f *fakeLado) ListLadoModeProjectIDs(context.Context) ([]domain.ProjectID, 
 func (f *fakeLado) List(_ context.Context, projectID domain.ProjectID, _ bool) ([]domain.LadoTask, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if err := f.listErrs[projectID]; err != nil {
+		return nil, err
+	}
 	return slices.Clone(f.tasks[projectID]), nil
 }
 

@@ -866,7 +866,9 @@ func Run() error {
 		}()
 		lcStack.LCM.SetUsageFinalizer(usageCollector)
 	}
-	lcStack.scmDone = startSCMObserver(ctx, store, lcStack.LCM, sessionSvc, cfg.GitLab, log)
+	// LADO fork (issue #27): a LADO worker the observer keeps failing to
+	// tell of its PR's CI and review changes raises the watch's alert.
+	lcStack.scmDone = startSCMObserver(ctx, store, lcStack.LCM, sessionSvc, lado.watch.watch, cfg.GitLab, log)
 	var prActions prsvc.ActionManager
 	prReader := newMultiSCMProvider(cfg.GitLab, log)
 	prMerger := newMultiSCMMerger(cfg.GitLab, log)

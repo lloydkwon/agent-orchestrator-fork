@@ -4585,6 +4585,8 @@
 	"lado.verify.base.overlapMore_other": "ほか {{count}} 個",
 	"lado.alert.conflictUnresolved_one": "解消ワーカーが {{count}} 回続けて失敗しました。コンフリクトを自分で解消してください",
 	"lado.alert.conflictUnresolved_other": "解消ワーカーが {{count}} 回続けて失敗しました。コンフリクトを自分で解消してください",
+	"lado.alert.deliveryFailed_one": "ワーカーに CI・レビュー結果を {{count}} 回続けて届けられませんでした。デーモンのログで理由を確認してください",
+	"lado.alert.deliveryFailed_other": "ワーカーに CI・レビュー結果を {{count}} 回続けて届けられませんでした。デーモンのログで理由を確認してください",
 	"lado.run.resolveFailed_one": "{{max}} 回中 {{count}} 回失敗",
 	"lado.run.resolveFailed_other": "{{max}} 回中 {{count}} 回失敗",
 	"settings.project.memo": "オーケストレーターのメモ",

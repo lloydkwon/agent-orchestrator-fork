@@ -173,6 +173,10 @@ type Config struct {
 	// (LADO: executions not settled yet). It is read once per discovery. Nil
 	// observes live sessions only.
 	RetainedSessions RetainedSessionsFunc
+	// DeliveryAlerts hears once of each run of lifecycle failures that
+	// passes the threshold (LADO fork, issue #27: delivery.go). Nil only
+	// logs.
+	DeliveryAlerts DeliveryAlerter
 }
 
 // RetainedSessionsFunc lists terminated sessions whose open PRs the observer
@@ -267,12 +271,16 @@ type Observer struct {
 	branchStates BranchStateReconciler
 	// retainedSessions lists terminated sessions whose open PRs stay observed.
 	retainedSessions RetainedSessionsFunc
+	// deliveryAlerts and deliveryRuns count and tell the runs of lifecycle
+	// failures, by session and PR (LADO fork, delivery.go).
+	deliveryAlerts DeliveryAlerter
+	deliveryRuns   map[string]deliveryRun
 }
 
 // New constructs an Observer with default cadence/cache settings for zero
 // values in cfg.
 func New(provider Provider, store Store, lifecycle Lifecycle, cfg Config) *Observer {
-	o := &Observer{provider: provider, store: store, lifecycle: lifecycle, tick: cfg.Tick, reviewInterval: cfg.ReviewInterval, clock: cfg.Clock, logger: cfg.Logger, scopedIdentityResolver: cfg.ScopedIdentityResolver, Cache: newCache(cfg.CacheMax), rateLimitUntil: map[string]time.Time{}, branchStates: cfg.BranchStates, retainedSessions: cfg.RetainedSessions}
+	o := &Observer{provider: provider, store: store, lifecycle: lifecycle, tick: cfg.Tick, reviewInterval: cfg.ReviewInterval, clock: cfg.Clock, logger: cfg.Logger, scopedIdentityResolver: cfg.ScopedIdentityResolver, Cache: newCache(cfg.CacheMax), rateLimitUntil: map[string]time.Time{}, branchStates: cfg.BranchStates, retainedSessions: cfg.RetainedSessions, deliveryAlerts: cfg.DeliveryAlerts, deliveryRuns: map[string]deliveryRun{}}
 	if o.tick <= 0 {
 		o.tick = DefaultTickInterval
 	}
@@ -592,6 +600,7 @@ func (o *Observer) Poll(ctx context.Context) error {
 			preserveLocalReviewDecision: reviewStale[key],
 		}
 		prepared := o.prepareForPersistence(obs, local, opts, now)
+		prURL := firstNonEmpty(prepared.PR.URL, prepared.PR.HTMLURL, local.URL)
 		if !prepared.Changed.Metadata && !prepared.Changed.CI && !prepared.Changed.Review {
 			prRefreshOK[key] = true
 			continue
@@ -618,6 +627,8 @@ func (o *Observer) Poll(ctx context.Context) error {
 				pendingOpts.preserveLocalReviewHash = true
 			}
 			pr, checks, reviews, threads, comments = domainFromObservation(subj.session.ID, subj.session, prepared, local, pendingOpts, now)
+		} else {
+			o.deliveryNoReaction(subj.session.ID, key, prURL)
 		}
 		if err := o.store.WriteSCMObservation(ctx, pr, checks, reviews, threads, comments, reviewMode); err != nil {
 			o.logger.Error("scm observer: DB write failed", "session", subj.session.ID, "pr", pr.URL, "err", err)
@@ -626,10 +637,13 @@ func (o *Observer) Poll(ctx context.Context) error {
 		}
 		if react {
 			if err := o.lifecycle.ApplySCMObservation(ctx, subj.session.ID, prepared); err != nil {
-				o.logger.Error("scm observer: lifecycle notification failed", "session", subj.session.ID, "pr", firstNonEmpty(prepared.PR.URL, prepared.PR.HTMLURL, local.URL), "err", err)
+				// LADO fork (issue #27): counted and logged by the run, not
+				// at ERROR on every poll (delivery.go).
+				o.deliveryFailed(ctx, subj.session.ID, key, prURL, err, now)
 				markRepoRefreshFailed(subj.repo)
 				continue
 			}
+			o.deliveryDelivered(subj.session.ID, key, prURL, now)
 			if err := o.store.WriteSCMObservation(ctx, finalPR, finalChecks, nil, nil, nil, ports.ReviewWritePreserve); err != nil {
 				o.logger.Error("scm observer: DB lifecycle acknowledgement failed", "session", subj.session.ID, "pr", finalPR.URL, "err", err)
 				markRepoRefreshFailed(subj.repo)
@@ -645,6 +659,7 @@ func (o *Observer) Poll(ctx context.Context) error {
 		markRepoRefreshOK(subj.repo)
 		prRefreshOK[key] = true
 	}
+	o.expireDeliveryRuns(now)
 	for key, ok := range prRefreshOK {
 		if !ok {
 			continue

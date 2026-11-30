@@ -4566,6 +4566,8 @@
 	"lado.verify.base.overlapMore_other": "and {{count}} more files",
 	"lado.alert.conflictUnresolved_one": "A resolve worker failed {{count}} time; resolve the conflict yourself",
 	"lado.alert.conflictUnresolved_other": "Resolve workers failed {{count}} times in a row; resolve the conflict yourself",
+	"lado.alert.deliveryFailed_one": "AO could not pass the PR's CI and review results to the worker {{count}} time; check the daemon log",
+	"lado.alert.deliveryFailed_other": "AO could not pass the PR's CI and review results to the worker {{count}} times in a row; check the daemon log",
 	"lado.run.resolveFailed_one": "{{count}} of {{max}} attempts failed",
 	"lado.run.resolveFailed_other": "{{count}} of {{max}} attempts failed",
 	"settings.project.memo": "Orchestrator memo",

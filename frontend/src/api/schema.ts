@@ -7508,8 +7508,8 @@ export interface components {
             id: number;
             issueRef: string;
             /** @enum {string} */
-            kind: "task_cost" | "session_cost" | "session_compactions" | "limited" | "limit_resumed" | "stall_nudged" | "stalled" | "agent_unavailable" | "conflict_unresolved" | "background_overdue" | "restart_resumed";
-            /** @description 1 past a cost threshold, 2 past twice it; the resume's number for limit_resumed, the stop's for limited and the stall's for stalled; otherwise 1. */
+            kind: "task_cost" | "session_cost" | "session_compactions" | "limited" | "limit_resumed" | "stall_nudged" | "stalled" | "agent_unavailable" | "conflict_unresolved" | "background_overdue" | "restart_resumed" | "delivery_failed";
+            /** @description 1 past a cost threshold, 2 past twice it; the resume's number for limit_resumed, the stop's for limited, the stall's for stalled and the failure run's for delivery_failed; otherwise 1. */
             level: number;
             /** @description The alert's one line, as the orchestrator gets it. */
             line: string;
@@ -7531,7 +7531,7 @@ export interface components {
             threshold: number;
             /**
              * Format: int64
-             * @description Cents for a cost, a count for compactions, minutes for a stall, the reset's Unix seconds for limited, the failed resolve workers in a row for conflict_unresolved.
+             * @description Cents for a cost, a count for compactions, minutes for a stall, the reset's Unix seconds for limited, the failed resolve workers in a row for conflict_unresolved, the failed deliveries of PR changes in a row for delivery_failed.
              */
             value: number;
         };
