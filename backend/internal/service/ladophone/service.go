@@ -82,6 +82,9 @@ type Options struct {
 	// goos and selfUID stand in for runtime.GOOS and os.Getuid in tests.
 	goos    string
 	selfUID func() int
+	// resumeWait stands in for defaultResumeWait in tests when its window
+	// is set.
+	resumeWait resumeWait
 }
 
 // Service is phone approval.
@@ -95,6 +98,7 @@ type Service struct {
 	port          int
 	goos          string
 	selfUID       func() int
+	resumeWait    resumeWait
 
 	// mu serializes turning on and off and guards the server and its gate.
 	mu       sync.Mutex
@@ -154,6 +158,7 @@ func New(opts Options) *Service {
 		port:          opts.Port,
 		goos:          opts.goos,
 		selfUID:       opts.selfUID,
+		resumeWait:    opts.resumeWait,
 		ceremonies:    newCeremonyTable(),
 		sessions:      newSessionTable(),
 		guard:         &loginGuard{},
@@ -185,6 +190,9 @@ func New(opts Options) *Service {
 	}
 	if s.selfUID == nil {
 		s.selfUID = os.Getuid
+	}
+	if s.resumeWait.window == 0 {
+		s.resumeWait = defaultResumeWait
 	}
 	s.enroll = &enrollment{ceremonies: s.ceremonies}
 	return s
