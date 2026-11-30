@@ -587,7 +587,7 @@ func TestTrackFollowUpPRAfterAMerge(t *testing.T) {
 		t.Fatalf("execution PR = %s, untracked %v; want the follow-up tracked", got.PR.URL, got.UntrackedPRs)
 	}
 	pr := f.previewPR(exec, second, verifyHead2)
-	result, err := f.svc.ApproveIntegration(f.ctx, ApproveInput{
+	result, err := f.svc.ApproveIntegration(f.ctx, ApproveInput{MergeMode: domain.LadoMergeApproveOnly,
 		SessionID: exec.SessionID, PRURL: second.URL, HeadSHA: verifyHead2,
 		VerificationSHA256: pr.VerificationSHA256, Acknowledge: pr.Acknowledge, Presence: presenceProof("nonce-follow-up", false),
 	})
@@ -666,7 +666,7 @@ func TestGitLabRelativeRootMRIsVerifiedInItsChildRepository(t *testing.T) {
 // recording the proof's subject.
 func (f *approveFixture) approveTask(exec domain.LadoExecution, nonce string, subject *string, prs ...ApprovePR) (ApproveResult, error) {
 	presence := presenceProof(nonce, false)
-	return f.svc.ApproveIntegration(f.ctx, ApproveInput{
+	return f.svc.ApproveIntegration(f.ctx, ApproveInput{MergeMode: domain.LadoMergeApproveOnly,
 		SessionID: exec.SessionID, PRs: prs,
 		Presence: func(action, s string) (domain.LadoPresenceProof, error) {
 			if subject != nil {
@@ -680,7 +680,7 @@ func (f *approveFixture) approveTask(exec domain.LadoExecution, nonce string, su
 // previewPR is the dry run of one PR of a task.
 func (f *approveFixture) previewPR(exec domain.LadoExecution, pr domain.LadoExecutionPR, head string) ApprovePR {
 	f.t.Helper()
-	result, err := f.svc.ApproveIntegration(f.ctx, ApproveInput{SessionID: exec.SessionID, PRURL: pr.URL, HeadSHA: head, DryRun: true})
+	result, err := f.svc.ApproveIntegration(f.ctx, ApproveInput{MergeMode: domain.LadoMergeApproveOnly, SessionID: exec.SessionID, PRURL: pr.URL, HeadSHA: head, DryRun: true})
 	if err != nil {
 		f.t.Fatalf("dry run of %s = %v", pr.URL, err)
 	}
@@ -708,7 +708,7 @@ func TestApproveTaskApprovesEveryPRWithOneProof(t *testing.T) {
 	if err != nil {
 		t.Fatalf("approve the task = %v", err)
 	}
-	if want := string(exec.SessionID) + "@" + verifyHead1 + "," + verifyHead2; subject != want {
+	if want := string(exec.SessionID) + "@" + verifyHead1 + "," + verifyHead2 + "#approve_only"; subject != want {
 		t.Errorf("presence subject = %q, want %q", subject, want)
 	}
 	if len(result.PRs) != 2 || result.PRs[0].PRURL != back.URL || result.PRs[1].PRURL != front.URL {

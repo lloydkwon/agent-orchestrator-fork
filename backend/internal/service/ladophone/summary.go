@@ -260,8 +260,8 @@ func nextLine(records []domain.LadoVerification, many bool) string {
 			"승인하면 LADO가 각 PR을 병합할 수 있는지 확인하고, 병합 전 SQL을 경로 순서로 적용한 뒤 lado/integration을 게시하고 적힌 순서대로 직접 병합합니다. 파일 하나라도 실패하면 병합하지 않습니다."))
 	case posts:
 		next = append(next, pick(
-			"승인하면 LADO가 이 head에 lado/integration 상태를 게시합니다. LADO는 직접 병합하지 않습니다.",
-			"승인하면 LADO가 각 head에 lado/integration 상태를 게시합니다. LADO는 직접 병합하지 않습니다. 적힌 순서대로 병합하세요."))
+			"승인하면 LADO가 이 head에 lado/integration 상태를 게시합니다. «승인하고 바로 병합»이면 LADO가 병합 전 확인을 거쳐 병합하고, «승인만»이면 나중에 병합 버튼으로 병합합니다.",
+			"승인하면 LADO가 각 head에 lado/integration 상태를 게시합니다. «승인하고 바로 병합»이면 LADO가 병합 전 확인을 거쳐 적힌 순서대로 병합하고, «승인만»이면 나중에 병합 버튼으로 병합합니다."))
 	}
 	if afterDeploy {
 		next = append(next, "배포 뒤 SQL은 병합 뒤 앱에서 적용할 때까지 기다립니다.")

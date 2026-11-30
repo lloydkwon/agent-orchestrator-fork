@@ -1,6 +1,7 @@
 // LADO fork: plan approval, permission ceiling and protected path changes,
 // turning LADO mode off, changing a project's check commands, adopting,
-// restoring and changing local setup, approving a run's integration,
+// restoring and changing local setup, approving a run's integration and
+// merging its approved pull request with the Merge button (#31),
 // turning Claude in Chrome on, changing a repository's production
 // database change settings or applying a pull request's SQL by hand (#97),
 // and turning phone approval on or enrolling a phone's passkey
@@ -33,6 +34,7 @@ import {
 	LADO_PRESENCE_CHANGE_SETUP_CHANNEL,
 	LADO_PRESENCE_ENABLE_PHONE_APPROVAL_CHANNEL,
 	LADO_PRESENCE_ENROLL_PHONE_PASSKEY_CHANNEL,
+	LADO_PRESENCE_MERGE_INTEGRATION_CHANNEL,
 	LADO_PRESENCE_RESTORE_SETUP_CHANNEL,
 	LADO_PRESENCE_SET_LADO_MODE_CHANNEL,
 	normalizeLadoPhoneCode,
@@ -53,6 +55,8 @@ import {
 	type LadoPresenceFailure,
 	type LadoPresenceIntegration,
 	type LadoPresenceIntegrationResult,
+	type LadoPresenceMerge,
+	type LadoPresenceMergeResult,
 	type LadoPresenceModeResult,
 	type LadoPresencePhoneApprovalResult,
 	type LadoPresencePhonePasskey,
@@ -299,6 +303,25 @@ type VerifiedSubject = {
 	items: VerifyItem[];
 };
 
+// What the developer chooses for approved heads (#31): LADO merges them right
+// away, or the developer merges them later with the Merge button.
+type MergeMode = "merge_now" | "approve_only";
+// LADO's recommendation for the heads a dry run verified: the mode selected
+// first, whether it is the only one, and the reason that decides, if any.
+type Recommendation = { mode: MergeMode; fixed: boolean; reason: Record<string, unknown> | null };
+
+const MERGE_MODE_KEYS: Record<MergeMode, PresenceMessageKey> = {
+	merge_now: "lado.presence.integration.approveAndMerge",
+	approve_only: "lado.presence.integration.approveOnly",
+};
+
+// The approved head the Merge button merges, from the run: its pull request,
+// target, head and where LADO's merge of it stands.
+type MergeSubject = { number: number; url: string; headSha: string; branch: string; repo: string; state: string; error: string };
+
+// The merge states the Merge button queues (domain.LadoMergeState.Requestable).
+const MERGE_REQUESTABLE_STATES: readonly unknown[] = ["waiting", "blocked", "failed"];
+
 const MODE_KEYS: Record<LadoCeilingMode, PresenceMessageKey> = {
 	"accept-edits": "lado.presence.mode.acceptEdits",
 	auto: "lado.presence.mode.auto",
@@ -386,6 +409,7 @@ export function registerLadoPresenceIpc(deps: LadoPresenceDeps): void {
 	handle(LADO_PRESENCE_RESTORE_SETUP_CHANNEL, restoreSetup, "The restore failed.");
 	handle(LADO_PRESENCE_CHANGE_SETUP_CHANNEL, changeSetup, "The setup change failed.");
 	handle(LADO_PRESENCE_APPROVE_INTEGRATION_CHANNEL, approveIntegration, "The integration approval failed.");
+	handle(LADO_PRESENCE_MERGE_INTEGRATION_CHANNEL, mergeIntegration, "The merge failed.");
 	handle(LADO_PRESENCE_CHANGE_PROJECT_CHECKS_CHANNEL, changeProjectChecks, "The check commands change failed.");
 	handle(LADO_PRESENCE_CHANGE_CLAUDE_CHROME_CHANNEL, changeClaudeChrome, "Turning on Claude in Chrome failed.");
 	handle(LADO_PRESENCE_CHANGE_DB_CHANGES_CHANNEL, changeDbChanges, "The database change settings change failed.");
@@ -851,7 +875,8 @@ async function approveIntegration(
 	);
 	if (!preview.ok) return preview.failure;
 	const verified = verifiedSubject(preview.body, pr);
-	if (!verified) return failure(ANSWER_UNREADABLE, "The AO daemon's dry run of this approval could not be read.");
+	const advice = recommendation(preview.body);
+	if (!verified || !advice) return failure(ANSWER_UNREADABLE, "The AO daemon's dry run of this approval could not be read.");
 	if (verified.outcome === "wait" || verified.outcome === "fail") {
 		return failure("LADO_INTEGRATION_NOT_READY", "LADO is still verifying this head, or a check on it failed.", {
 			reasons: verified.reasons,
@@ -860,18 +885,18 @@ async function approveIntegration(
 	const excerpts = await dbExcerpts(deps, sessionId, [verified]);
 	const t = await translator(deps);
 	const title = t("lado.presence.integration.title", { number: pr.number, branch: pr.branch || "—" });
-	if (!(await confirm(deps, t, title, integrationDetail(t, run.title, verified, excerpts), t("lado.presence.integration.approve")))) {
-		return { status: "cancelled" };
-	}
+	const mergeMode = await chooseMergeMode(deps, t, title, integrationDetail(t, run.title, verified, excerpts, advice), advice);
+	if (!mergeMode) return { status: "cancelled" };
 
 	// The daemon reads the head and verifies it again, and approves only when
 	// the head, the verification's hash and what needs confirming still match
-	// these bytes; it checks the proof against them.
+	// these bytes; it checks the proof, which names the choice, against them.
 	const body = JSON.stringify({
 		prUrl: verified.prUrl,
 		headSha: verified.headSha,
 		verificationSha256: verified.sha256,
 		acknowledge: verified.confirm,
+		mergeMode,
 	});
 	const sent = await callDaemon(deps, approvePath, signed(deps, "POST", approvePath, body), INTEGRATION_TIMEOUT_MS);
 	if (!sent.ok) return sent.failure;
@@ -907,7 +932,8 @@ async function approveIntegrations(
 	);
 	if (!preview.ok) return preview.failure;
 	const verified = verifiedSubjects(preview.body, run.prs);
-	if (!verified) return failure(ANSWER_UNREADABLE, "The AO daemon's dry run of this approval could not be read.");
+	const advice = recommendation(preview.body);
+	if (!verified || !advice) return failure(ANSWER_UNREADABLE, "The AO daemon's dry run of this approval could not be read.");
 	const held = verified.filter((one) => one.outcome === "wait" || one.outcome === "fail");
 	if (held.length > 0) {
 		return failure("LADO_INTEGRATION_NOT_READY", "LADO is still verifying a head, or a check on one failed.", {
@@ -917,9 +943,8 @@ async function approveIntegrations(
 	const excerpts = await dbExcerpts(deps, sessionId, verified);
 	const t = await translator(deps);
 	const title = t("lado.presence.integration.titleMany", { count: run.prs.length });
-	if (!(await confirm(deps, t, title, integrationsDetail(t, run, verified, excerpts), t("lado.presence.integration.approve")))) {
-		return { status: "cancelled" };
-	}
+	const mergeMode = await chooseMergeMode(deps, t, title, integrationsDetail(t, run, verified, excerpts, advice), advice);
+	if (!mergeMode) return { status: "cancelled" };
 
 	// Each head with its record's hash and the codes confirmed, in merge
 	// order, the heads approved already too: the daemon leaves those as they
@@ -931,6 +956,7 @@ async function approveIntegrations(
 			verificationSha256: one.sha256,
 			acknowledge: one.confirm,
 		})),
+		mergeMode,
 	});
 	const sent = await callDaemon(deps, approvePath, signed(deps, "POST", approvePath, body), INTEGRATION_TIMEOUT_MS);
 	if (!sent.ok) return sent.failure;
@@ -940,6 +966,107 @@ async function approveIntegrations(
 		return failure(ANSWER_UNREADABLE, "The approval was sent, but the AO daemon's answer could not be read.");
 	}
 	return { status: "approved", integration: integration as LadoPresenceIntegration };
+}
+
+// The Merge button of a head approved only, or one whose merge LADO stopped
+// (#31): LADO merges it through AO's merge route, so only the human may ask.
+// Main reads the run for the head, sends LADO's check before the merge as a
+// dry run and does not ask when it refuses, names the pull request, its head
+// and where LADO's merge stands, then signs the merge of that head. The
+// daemon checks again before it queues the merge and once more before LADO
+// merges.
+async function mergeIntegration(deps: LadoPresenceDeps, sender: WebContents, input: unknown): Promise<LadoPresenceMergeResult> {
+	if (!deps.isTrustedSender(sender)) {
+		return failure("LADO_PRESENCE_UNTRUSTED_SENDER", "Only the AO app window can merge a pull request.");
+	}
+	// The session and the pull request are all the renderer gives; main reads the head.
+	const request = record(input);
+	const sessionId = request?.sessionId;
+	const prUrl = request?.prUrl;
+	if (typeof sessionId !== "string" || !SESSION_ID.test(sessionId) || sessionId.includes("..")) {
+		return failure("LADO_SESSION_ID_INVALID", "Invalid session id.");
+	}
+	if (typeof prUrl !== "string" || prUrl === "" || prUrl.length > 2048) return failure("LADO_MERGE_INVALID", "Invalid pull request.");
+	const executionPath = `/api/v1/lado/executions/${encodeURIComponent(sessionId)}`;
+	const read = await callDaemon(deps, executionPath, { method: "GET", headers: { accept: "application/json" } });
+	if (!read.ok) return read.failure;
+	if (record(read.body)?.sessionId !== sessionId) return failure(ANSWER_UNREADABLE, "The AO daemon's answer about this run could not be read.");
+	const title = text(record(record(read.body)?.task)?.title) ?? "";
+	const pr = mergeSubject(read.body, prUrl);
+	if (!pr) return failure("LADO_MERGE_NOT_FOUND", "LADO tracks no such pull request for this run.", { sessionId, prUrl });
+	if (!pr.headSha || !MERGE_REQUESTABLE_STATES.includes(pr.state)) {
+		return failure("LADO_MERGE_NOT_REQUESTABLE", "LADO merges this head itself, or merged it already.", { mergeState: pr.state });
+	}
+	const mergePath = `${executionPath}/integration-merge`;
+	const preview = await callDaemon(
+		deps,
+		mergePath,
+		jsonRequest("POST", JSON.stringify({ prUrl: pr.url, headSha: pr.headSha, dryRun: true })),
+		INTEGRATION_TIMEOUT_MS,
+	);
+	if (!preview.ok) return preview.failure;
+	const t = await translator(deps);
+	const reason = excerpt(oneLine(pr.error), MAX_EXAMPLE_CHARS) || "—";
+	const state =
+		pr.state === "blocked"
+			? t("lado.presence.merge.blocked", { reason })
+			: pr.state === "failed"
+				? t("lado.presence.merge.failed", { reason })
+				: t("lado.presence.merge.waiting");
+	const lines = [
+		t("lado.presence.integration.task", { task: oneLine(title) }),
+		...(pr.repo ? [t("lado.presence.integration.prLine", { number: pr.number, repo: excerpt(pr.repo, MAX_EXAMPLE_CHARS), branch: pr.branch || "—" })] : []),
+		t("lado.presence.integration.head", { head: pr.headSha.slice(0, 12) }),
+		state,
+	];
+	const detail = [lines.join("\n"), t("lado.presence.merge.next")].join("\n\n");
+	const message = t("lado.presence.merge.title", { number: pr.number, branch: pr.branch || "—" });
+	if (!(await confirm(deps, t, message, detail, t("lado.presence.merge.merge")))) return { status: "cancelled" };
+
+	// The daemon refuses another head and checks the proof against these bytes.
+	const body = JSON.stringify({ prUrl: pr.url, headSha: pr.headSha });
+	const sent = await callDaemon(deps, mergePath, signed(deps, "POST", mergePath, body), INTEGRATION_TIMEOUT_MS);
+	if (!sent.ok) return sent.failure;
+	const merge = record(sent.body);
+	if (typeof merge?.state !== "string" || merge.prUrl !== pr.url) {
+		return failure(ANSWER_UNREADABLE, "The merge was sent, but the AO daemon's answer could not be read.");
+	}
+	return { status: "queued", merge: merge as LadoPresenceMerge };
+}
+
+// The open pull request prUrl names among the run's, from
+// LadoExecutionResponse: its tracked entry when LADO tracks several, else
+// the run's PR with its approval's merge. null when the run has none open.
+function mergeSubject(body: unknown, prUrl: string): MergeSubject | null {
+	const run = record(body);
+	if (!run) return null;
+	for (const value of Array.isArray(run.trackedPrs) ? run.trackedPrs : []) {
+		const entry = record(value);
+		if (entry?.url !== prUrl) continue;
+		const parsed = integrationPR(entry);
+		const integration = record(entry.integration);
+		// headApproved: an approval holds for the PR's current head.
+		if (!parsed?.open || integration?.headApproved !== true) return null;
+		return {
+			...parsed.pr,
+			repo: oneLine(text(entry.repo) ?? ""),
+			state: text(integration.mergeState) ?? "",
+			error: text(integration.mergeError) ?? "",
+		};
+	}
+	const pr = record(run.pr);
+	const approval = record(run.integration);
+	const merge = record(approval?.merge);
+	if (!pr || pr.url !== prUrl || !approval) return null;
+	const parsed = integrationPR(pr);
+	if (!parsed?.open) return null;
+	const approved = text(approval.headSha)?.toLowerCase() ?? "";
+	return {
+		...parsed.pr,
+		headSha: approved !== "" && approved === parsed.pr.headSha ? approved : "",
+		state: text(merge?.state) ?? "",
+		error: text(merge?.error) ?? "",
+	};
 }
 
 // A project's check commands run in every run's worktree outside any agent
@@ -1338,6 +1465,30 @@ async function showDialog(deps: LadoPresenceDeps, options: MessageBoxOptions): P
 	} finally {
 		openDialogs.delete(deps);
 	}
+}
+
+// The integration approval's choice (#31): cancel, approve only, or approve
+// and merge now, with LADO's recommendation selected when the dialog opens;
+// a head LADO merges right after it applies its SQL offers merging now
+// alone. Escape cancels. null is a cancel.
+async function chooseMergeMode(
+	deps: LadoPresenceDeps,
+	t: Translate,
+	message: string,
+	detail: string,
+	advice: Recommendation,
+): Promise<MergeMode | null> {
+	const modes: MergeMode[] = advice.fixed ? [advice.mode] : ["approve_only", "merge_now"];
+	const response = await showDialog(deps, {
+		type: "question",
+		message,
+		detail,
+		buttons: [t("lado.presence.cancel"), ...modes.map((mode) => t(MERGE_MODE_KEYS[mode]))],
+		defaultId: 1 + modes.indexOf(advice.mode),
+		cancelId: 0,
+		noLink: true,
+	});
+	return response >= 1 && response <= modes.length ? modes[response - 1]! : null;
 }
 
 // The daemon base URL is read for each call, so a daemon restarted while the
@@ -1942,18 +2093,68 @@ function verifiedSubject(body: unknown, pr: { url: string; headSha: string }): V
 	return { prUrl: pr.url, headSha, sha256, outcome, confirm: confirmed, reasons, items: parsed };
 }
 
+// LADO's recommendation from a dry run's LadoIntegrationApproveResponse, or
+// null when the answer has none it can read.
+function recommendation(body: unknown): Recommendation | null {
+	const advice = record(record(body)?.recommendation);
+	const mode = advice?.mode;
+	if (!advice || (mode !== "merge_now" && mode !== "approve_only") || typeof advice.fixed !== "boolean" || !Array.isArray(advice.reasons)) {
+		return null;
+	}
+	return { mode, fixed: advice.fixed, reason: record(advice.reasons[0]) };
+}
+
+// The line beside the choices: what LADO recommends and the reason that
+// decides, as domain.LadoMergeReasonLine words it.
+function recommendationLine(t: Translate, advice: Recommendation): string {
+	return t(advice.fixed ? "lado.presence.integration.recommendFixed" : "lado.presence.integration.recommend", {
+		choice: t(MERGE_MODE_KEYS[advice.mode]),
+		reason: recommendationReason(t, advice.reason),
+	});
+}
+
+function recommendationReason(t: Translate, reason: Record<string, unknown> | null): string {
+	if (!reason) return t("lado.presence.integration.reasonNone");
+	switch (reason.code) {
+		case "earlier_overlap":
+			return t("lado.presence.integration.reasonEarlierOverlap", { ref: otherTaskRef(t, reason) });
+		case "approved_waiting":
+			return t("lado.presence.integration.reasonApprovedWaiting", { ref: otherTaskRef(t, reason) });
+		case "merge_deploys":
+			return t("lado.presence.integration.reasonMergeDeploys");
+		case "db_change":
+			return t("lado.presence.integration.reasonDbChange");
+		default:
+			return t("lado.presence.integration.reasonUnknown");
+	}
+}
+
+// The other task a reason names: its issue, else its pull request.
+function otherTaskRef(t: Translate, reason: Record<string, unknown>): string {
+	const { issue, prNumber } = reason;
+	if (typeof issue === "number" && Number.isInteger(issue) && issue > 0) return `#${issue}`;
+	if (typeof prNumber === "number" && Number.isInteger(prNumber) && prNumber > 0) return `PR #${prNumber}`;
+	return t("lado.presence.integration.otherTask");
+}
+
 // The integration's confirmation: the task, the head, how many items passed,
 // one line for each thing to confirm, and what happens next. Each line is
 // cleaned on its own.
-function integrationDetail(t: Translate, task: string, verified: VerifiedSubject, excerpts: DbExcerpts): string {
+function integrationDetail(t: Translate, task: string, verified: VerifiedSubject, excerpts: DbExcerpts, advice: Recommendation): string {
 	const lines = [t("lado.presence.integration.task", { task }), ...headLines(t, verified, excerpts)];
-	return [lines.join("\n"), nextLines(t, [verified], false)].join("\n\n");
+	return [lines.join("\n"), nextLines(t, [verified], false, advice), recommendationLine(t, advice)].join("\n\n");
 }
 
 // The confirmation of a task's pull requests approved together: the task,
 // then each pull request with its repository, target, head and what to
 // confirm about it, then what happens next.
-function integrationsDetail(t: Translate, run: IntegrationRun, verified: readonly VerifiedSubject[], excerpts: DbExcerpts): string {
+function integrationsDetail(
+	t: Translate,
+	run: IntegrationRun,
+	verified: readonly VerifiedSubject[],
+	excerpts: DbExcerpts,
+	advice: Recommendation,
+): string {
 	const blocks = [t("lado.presence.integration.task", { task: run.title })];
 	verified.forEach((one, index) => {
 		const pr = run.prs[index]!;
@@ -1969,7 +2170,7 @@ function integrationsDetail(t: Translate, run: IntegrationRun, verified: readonl
 			].join("\n"),
 		);
 	});
-	return [...blocks, nextLines(t, verified, true)].join("\n\n");
+	return [...blocks, nextLines(t, verified, true, advice), recommendationLine(t, advice)].join("\n\n");
 }
 
 // The head, how many of its items passed, the SQL files the approval signs
@@ -2054,8 +2255,9 @@ async function dbExcerpts(deps: LadoPresenceDeps, sessionId: string, verified: r
 //
 // A head with pre-merge SQL makes the approval apply it and LADO merge the
 // run's pull requests itself (ADR 0013, #97); after-deploy SQL waits for the
-// developer's button after the merge.
-function nextLines(t: Translate, verified: readonly VerifiedSubject[], many: boolean): string {
+// developer's button after the merge. Otherwise the choice says who merges
+// (#31): LADO right away, or the developer with the Merge button.
+function nextLines(t: Translate, verified: readonly VerifiedSubject[], many: boolean, advice: Recommendation): string {
 	const protections = verified.map((one) => one.items.find((item) => item.kind === "protection"));
 	// Rules LADO could not read may well protect the branch (U4 of #15).
 	const unprotected = protections.some((protection) => protection?.code === "unprotected" || protection?.code === "unprotected_gitlab");
@@ -2070,6 +2272,7 @@ function nextLines(t: Translate, verified: readonly VerifiedSubject[], many: boo
 			: [];
 	const next = [
 		...status,
+		...(advice.fixed ? [] : [t(many ? "lado.presence.integration.nextMergeMany" : "lado.presence.integration.nextMerge")]),
 		...(afterDeploy ? [t("lado.presence.integration.nextAfterDeploy")] : []),
 		...(unprotected ? [t(many ? "lado.presence.integration.nextUnprotectedMany" : "lado.presence.integration.nextUnprotected")] : []),
 	];

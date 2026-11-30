@@ -36,6 +36,7 @@ import {
 	LadoApiError,
 	ladoEffectiveQueryKey,
 	ladoIssueLabel,
+	ladoMergeRequestable,
 	type LadoIssueComment,
 	type LadoPlan,
 	type LadoRepository,
@@ -549,7 +550,9 @@ function RunStatus({ task, onClose }: { task: LadoTask; onClose: () => void }) {
 		: execution?.pr && !execution.pr.merged && !execution.pr.closed
 			? execution.pr
 			: undefined;
-	const action = !pr ? null : task.state === "integration_pending" ? "approve" : task.state === "integrating" ? "merge" : null;
+	// The Merge button only for a head that waits for it (#31); LADO merges the others.
+	const waitsForMerge = many ? next !== undefined : ladoMergeRequestable(tracked.find((one) => one.url === pr?.url)?.integration.mergeState);
+	const action = !pr ? null : task.state === "integration_pending" ? "approve" : task.state === "integrating" && waitsForMerge ? "merge" : null;
 	// The open PR whose approved head's status LADO could not post.
 	const notPostedPR = tracked.find((one) => !one.merged && !one.closed && one.integration.statusState === "failed");
 	// Spaces for the text read aloud; the flex gap lays the row out.

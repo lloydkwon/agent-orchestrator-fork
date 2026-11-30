@@ -629,10 +629,19 @@ func ladoOperations() []operation {
 		},
 		{
 			method: http.MethodPost, path: "/api/v1/lado/executions/{sessionId}/integration-approve", id: "approveLadoIntegration", tag: "lado",
-			summary:    "Approve the integration of the heads of an execution's open PRs together with one human-presence proof, or preview it with dryRun; LADO then posts each lado/integration status and never merges, except a task whose approved heads have pre-merge production database SQL: LADO applies the SQL first, then posts the status and merges through AO's merge path (ADR 0013)",
+			summary:    "Approve the integration of the heads of an execution's open PRs together with one human-presence proof, or preview it with dryRun and LADO's merge recommendation; LADO then posts each lado/integration status and, when the developer chose merge_now, merges the heads in merge order through AO's merge path once the check before the merge passes; approve_only leaves the merge to the Merge button. A task whose approved heads have pre-merge production database SQL merges now only: LADO applies the SQL first, then posts the status and merges (ADR 0013, ADR 0015)",
 			pathParams: []any{controllers.LadoSessionIDParam{}, controllers.LadoPresenceHeaderParam{}},
 			reqBody:    controllers.ApproveLadoIntegrationRequest{},
 			resps:      ladoResps(http.StatusOK, controllers.LadoIntegrationApproveResponse{}, http.StatusBadRequest, http.StatusForbidden, http.StatusNotFound, http.StatusConflict, http.StatusServiceUnavailable),
+		},
+		{
+			method: http.MethodPost, path: "/api/v1/lado/executions/{sessionId}/integration-merge", id: "mergeLadoIntegration", tag: "lado",
+			summary:    "Merge an approved head with one human-presence proof: the Merge button of a head approved only, or of one whose merge LADO stopped. LADO runs the check before the merge first (the host's head is the approved head, AO's merge gate holds, no merge blocker LADO's status does not explain) and refuses without queuing when it fails; a dryRun runs the check only. 202 queues the merge, which LADO's merge loop then takes (ADR 0015)",
+			pathParams: []any{controllers.LadoSessionIDParam{}, controllers.LadoPresenceHeaderParam{}},
+			reqBody:    controllers.MergeLadoIntegrationRequest{},
+			// 200 answers a dryRun's check, 202 a queued merge.
+			resps: append([]respUnit{{http.StatusOK, controllers.LadoIntegrationMergeResponse{}}},
+				ladoResps(http.StatusAccepted, controllers.LadoIntegrationMergeResponse{}, http.StatusBadRequest, http.StatusForbidden, http.StatusNotFound, http.StatusConflict, http.StatusServiceUnavailable)...),
 		},
 		{
 			method: http.MethodPost, path: "/api/v1/lado/executions/{sessionId}/integration-status", id: "repostLadoIntegrationStatus", tag: "lado",

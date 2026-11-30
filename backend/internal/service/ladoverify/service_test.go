@@ -927,6 +927,9 @@ type verifyStore struct {
 	// ladoModes the projects in LADO mode (approve_test.go).
 	proofs    []domain.LadoPresenceProof
 	ladoModes map[domain.ProjectID]bool
+	// mergeDeploys are the projects whose base merge deploys (#31,
+	// recommend_test.go).
+	mergeDeploys map[domain.ProjectID]bool
 	// timings holds the stage times and session metrics the loop records
 	// (timings_test.go).
 	timings verifyTimings

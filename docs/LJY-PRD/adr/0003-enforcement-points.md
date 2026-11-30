@@ -1,7 +1,7 @@
 # LADO 3. Where LADO enforces approval
 
 Date: 2026-10-19
-Status: Accepted. Item 6 amended 2026-10-19 after measurement; item 5 amended the same day while building step 3; items 1, 2, 3 and 7 amended 2026-10-27 while building step 8, items 1, 2 and 3 again 2026-11-04 for #53, item 4 2026-11-05 for #49, items 1 and 2 2026-11-06 for #21, and item 1 2026-11-11 for #97 (end of this record).
+Status: Accepted. Item 6 amended 2026-10-19 after measurement; item 5 amended the same day while building step 3; items 1, 2, 3 and 7 amended 2026-10-27 while building step 8, items 1, 2 and 3 again 2026-11-04 for #53, item 4 2026-11-05 for #49, items 1 and 2 2026-11-06 for #21, item 1 2026-11-11 for #97, and items 1 and 2 2026-11-30 for #31 (end of this record).
 
 ## Context
 
@@ -76,3 +76,10 @@ GitLab projects get remote merge control, with commit statuses instead of the ex
 - **Item 1: GitLab's block leans on LADO's post.** GitHub enforces a required check itself. GitLab stops a passing merge request only while LADO's `pending` is on its pipeline. So LADO also judges whether it can post: a token below Developer, a token whose scopes are known and lack `api`, or a failed last post on the repository is the missing part `integration_status`, and the branch reads as `unprotected` (confirm), as an unreadable protection reads as `protection_unknown`. A false "protected" is worse than a false "unprotected".
 - **Item 2: a head with no pipeline.** AO's merge refused a GitLab head no pipeline runs for (CI unknown), even after LADO's approval. AO now tells that case apart (no pipeline, and the merge request's version for the head is 5 minutes old or more) and merges it only when that is the one blocker and LADO approved that head into its current target and did not revoke it. The rule for which PR is LADO's is the merge gate's own function. Refusals name their blockers.
 - **What remains.** A CI pipeline that starts and passes within the 2 minutes before LADO's next waiting post can be merged on GitLab; LADO records `merged_without_approval` as before. LADO's last post is kept in memory, so after a restart only the token's standing counts until LADO posts again. Group-level protected branches (Premium) are not read, so a branch guarded only that way reads as unprotected. GitLab's behaviour with these statuses (a `pending` joined to a pipeline that already succeeded, `pending` after `success`, which pipeline a status joins) is from GitLab's documentation, not measured; the owner checks it on a temporary project (TDD §7.1).
+
+## Amended 2026-11-30 (#31)
+
+The integration approval chooses who merges ([adr/0015](0015-merge-on-integration-approval.md), TDD §7.7):
+
+- **Item 1: LADO merges.** "LADO never merges" no longer holds. For "approve and merge now" LADO posts `lado/integration` and then merges the approved head through AO's merge route, in the plan's order, after the check the database change service makes before it applies SQL (the host's head, the merge gate, the merge blockers its status does not explain); a refusal is tried again for 15 minutes. For "approve only" it posts the status and waits for the developer's Merge button, which needs presence (`integration.merge`). GitHub's own merge still works once the status is posted.
+- **Item 2: the merge gate is unchanged.** LADO's merges go through `Merge` and its gate like any other, so only an approved head of the PR's current target merges. The app no longer offers AO's own Merge for a PR a LADO run tracks; it offers LADO's Merge only for a head approved only or one whose merge LADO stopped.

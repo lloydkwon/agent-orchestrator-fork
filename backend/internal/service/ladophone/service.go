@@ -76,6 +76,9 @@ type Options struct {
 	Rules        Rules
 	Executions   Executions
 	Integrations Integrations
+	// Merges is the Merge button of an approved head (#31); without it the
+	// phone lists no merges.
+	Merges Merges
 	// Notifier raises alerts on the desktop; nil only logs them.
 	Notifier Notifier
 
@@ -117,6 +120,7 @@ type Service struct {
 	rules        Rules
 	executions   Executions
 	integrations Integrations
+	merges       Merges
 	notifier     Notifier
 }
 
@@ -168,6 +172,7 @@ func New(opts Options) *Service {
 		rules:         opts.Rules,
 		executions:    opts.Executions,
 		integrations:  opts.Integrations,
+		merges:        opts.Merges,
 		notifier:      opts.Notifier,
 	}
 	if s.tailscaledUID == nil {

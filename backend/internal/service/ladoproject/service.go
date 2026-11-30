@@ -38,6 +38,9 @@ type Store interface {
 	// SetLadoProjectRunDirectly stores whether New Task starts with "Run
 	// without plan review" on.
 	SetLadoProjectRunDirectly(ctx context.Context, projectID domain.ProjectID, on bool, event domain.LadoAuditEvent) error
+	// SetLadoProjectMergeDeploys stores whether a merge into the project's
+	// base branch is a deploy (#31).
+	SetLadoProjectMergeDeploys(ctx context.Context, projectID domain.ProjectID, on bool, event domain.LadoAuditEvent) error
 }
 
 // Projects reads AO's project registry.
@@ -140,6 +143,10 @@ type UpdateInput struct {
 	// the project. Each run is still approved in the desktop app, so it
 	// changes without presence.
 	RunDirectly *bool
+	// MergeDeploys marks a merge into the project's base branch as a deploy
+	// (#31): LADO then recommends approving only. The developer still
+	// chooses with presence in the approval window, so it changes without.
+	MergeDeploys *bool
 	// Presence checks the request's human-presence proof for an action. The
 	// service calls it only when the change turns LADO mode off or changes
 	// the check commands, which the daemon runs outside any agent sandbox
@@ -164,8 +171,8 @@ func (s *Service) Settings(ctx context.Context, projectID domain.ProjectID) (dom
 // without presence, audited as the API's.
 func (s *Service) UpdateSettings(ctx context.Context, projectID domain.ProjectID, in UpdateInput) (domain.LadoProjectSettings, error) {
 	if in.LadoMode == nil && in.MaxConcurrent == nil && in.CheckCommands == nil && in.CheckTimeoutMinutes == nil &&
-		in.OverlapWait == nil && in.OverlapIgnore == nil && !in.OverlapIgnoreDefaults && in.RunDirectly == nil {
-		return domain.LadoProjectSettings{}, apierr.Invalid("LADO_SETTINGS_EMPTY", "Send ladoMode, maxConcurrent, checkTimeoutMinutes, checkCommands, overlapWait, overlapIgnore or runDirectly.", nil)
+		in.OverlapWait == nil && in.OverlapIgnore == nil && !in.OverlapIgnoreDefaults && in.RunDirectly == nil && in.MergeDeploys == nil {
+		return domain.LadoProjectSettings{}, apierr.Invalid("LADO_SETTINGS_EMPTY", "Send ladoMode, maxConcurrent, checkTimeoutMinutes, checkCommands, overlapWait, overlapIgnore, runDirectly or mergeDeploys.", nil)
 	}
 	if err := validate(in); err != nil {
 		return domain.LadoProjectSettings{}, err
@@ -232,6 +239,15 @@ func (s *Service) UpdateSettings(ctx context.Context, projectID domain.ProjectID
 		event := s.apiEvent(projectID, "project.run_directly_changed", 0, 0)
 		event.Payload = payload
 		if err := s.deps.Store.SetLadoProjectRunDirectly(ctx, projectID, *in.RunDirectly, event); err != nil {
+			return domain.LadoProjectSettings{}, apierr.Internal("LADO_SETTINGS_UPDATE_FAILED", "Failed to update LADO project settings")
+		}
+		wrote = true
+	}
+	if in.MergeDeploys != nil && *in.MergeDeploys != current.MergeDeploys {
+		payload, _ := json.Marshal(map[string]any{"from": current.MergeDeploys, "to": *in.MergeDeploys})
+		event := s.apiEvent(projectID, "project.merge_deploys_changed", 0, 0)
+		event.Payload = payload
+		if err := s.deps.Store.SetLadoProjectMergeDeploys(ctx, projectID, *in.MergeDeploys, event); err != nil {
 			return domain.LadoProjectSettings{}, apierr.Internal("LADO_SETTINGS_UPDATE_FAILED", "Failed to update LADO project settings")
 		}
 		wrote = true

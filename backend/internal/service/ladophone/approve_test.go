@@ -417,11 +417,14 @@ func TestApproveRecordsPasskeyActorAndBindingAudit(t *testing.T) {
 			t.Fatalf("integrations %+v, Allow asked %d", f.integrated, f.allowAsked)
 		}
 		p := f.integrated[0].proof
-		if p.Nonce != "pk-"+bi.Ceremony || p.Action != domain.LadoPresenceIntegrationApprove || p.SubjectID != string(testSession)+"@"+testHead ||
+		if p.Nonce != "pk-"+bi.Ceremony || p.Action != domain.LadoPresenceIntegrationApprove || p.SubjectID != string(testSession)+"@"+testHead+"#merge_now" ||
 			p.Actor() != "human:passkey:"+fp {
 			t.Fatalf("integration proof = %+v", p)
 		}
 		in := f.approveCalls[0]
+		if in.MergeMode != domain.LadoMergeNow {
+			t.Fatalf("merge mode = %q, want the recommended merge_now", in.MergeMode)
+		}
 		if len(in.PRs) != 1 || in.PRs[0].PRURL != testPRURL || in.PRs[0].HeadSHA != testHead ||
 			in.PRs[0].VerificationSHA256 != f.records[testSession][0].SHA256 || !slices.Equal(in.PRs[0].Acknowledge, []string{domain.LadoCodeOutsidePlan}) {
 			t.Fatalf("approval input = %+v", in)
@@ -436,15 +439,20 @@ func TestApproveRecordsPasskeyActorAndBindingAudit(t *testing.T) {
 
 func TestIntegrationPresenceRefusesAnotherSubject(t *testing.T) {
 	proof := domain.LadoPresenceProof{Nonce: "pk-x", Action: domain.LadoPresenceIntegrationApprove}
-	presence := oncePresence(proof, string(testSession)+"@"+testHead)
+	presence := oncePresence(proof, domain.LadoPresenceIntegrationApprove, string(testSession)+"@"+testHead)
 	if _, err := presence(domain.LadoPresencePlanApprove, string(testSession)+"@"+testHead); err == nil {
 		t.Fatal("presence gave a proof for another action")
 	}
-	presence = oncePresence(proof, string(testSession)+"@"+testHead)
+	// An integration approval's proof never merges (#31).
+	presence = oncePresence(proof, domain.LadoPresenceIntegrationApprove, string(testSession)+"@"+testHead)
+	if _, err := presence(domain.LadoPresenceIntegrationMerge, string(testSession)+"@"+testHead); err == nil {
+		t.Fatal("presence gave an approval's proof for a merge")
+	}
+	presence = oncePresence(proof, domain.LadoPresenceIntegrationApprove, string(testSession)+"@"+testHead)
 	if _, err := presence(domain.LadoPresenceIntegrationApprove, string(testSession)+"@"+strings.Repeat("d", 40)); err == nil {
 		t.Fatal("presence gave a proof for another head")
 	}
-	presence = oncePresence(proof, string(testSession)+"@"+testHead)
+	presence = oncePresence(proof, domain.LadoPresenceIntegrationApprove, string(testSession)+"@"+testHead)
 	got, err := presence(domain.LadoPresenceIntegrationApprove, string(testSession)+"@"+testHead)
 	if err != nil || got.Nonce != "pk-x" || got.SubjectID != string(testSession)+"@"+testHead {
 		t.Fatalf("presence = %+v, %v", got, err)
@@ -478,7 +486,7 @@ func TestApproveChallengeBindsBinding(t *testing.T) {
 	bi := h.beginOK(cookie, di)
 	rec := h.lado.records[testSession][0]
 	wantI := sha256Hex(`{"kind":"integration","binding":{"sessionId":"sess-int","prs":[{"url":"` + testPRURL + `","head":"` + testHead +
-		`","verificationSha256":"` + rec.SHA256 + `","confirm":["outside_plan"]}]}}`)
+		`","verificationSha256":"` + rec.SHA256 + `","confirm":["outside_plan"]}],"mergeMode":"merge_now"}}`)
 	if bi.BindingSHA256 != wantI || bi.Options.PublicKey.Challenge != challenge(bi.Ceremony, wantI) || bi.Options.PublicKey.Challenge == pk.Challenge {
 		t.Fatalf("integration begin = %+v, want binding %s", bi, wantI)
 	}
