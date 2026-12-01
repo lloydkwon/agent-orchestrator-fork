@@ -4,8 +4,9 @@ package lifecycle
 // working (#2879) ends once the agent stops. The SCM observer acknowledges a
 // merge it delivered and does not deliver it again, so the deferred end is
 // remembered here, for the launch it was deferred in, and checked when the
-// agent's activity comes to rest. Memory only: after a daemon restart the
-// session stays live, as it did before.
+// agent's activity comes to rest. The memory does not survive a daemon
+// restart: at startup merge_end_restart.go finds the same sessions again from
+// stored facts (LADO fork, #60).
 
 import (
 	"context"

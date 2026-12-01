@@ -8,6 +8,14 @@ package daemon
 // (ladowatch/restart.go), and the reaper waits for the pass before it takes a
 // dead runtime for a reason to terminate a session
 // (lifecycle/lado_startup_hold.go).
+//
+// LADO fork (#60): the restore is refused to a session owed its end on merge
+// (lifecycle/merge_end_restart.go). A restore starts a new launch and clears
+// its first signal, as a person's Restore or Resume does, so the merge end
+// could no longer tell it from someone keeping the session. Left stopped, the
+// session is recorded exited and the daemon's look for merged sessions ends
+// it. The price: a last turn the reboot cut off is not carried on, and the
+// worker watch is not told to go on with it; its PR has merged already.
 
 import (
 	"context"
@@ -94,6 +102,12 @@ type ladoRuntimeDeathHolder interface {
 	SetLadoRuntimeDeathHold(hold func() bool)
 }
 
+// ladoStartupMergeEnds tells which sessions are owed their end on merge
+// (*lifecycle.Manager).
+type ladoStartupMergeEnds interface {
+	MergeEndOwed(ctx context.Context, id domain.SessionID) (bool, error)
+}
+
 // A signature that drifts fails the build rather than leaving the restore
 // out at run time.
 var (
@@ -102,6 +116,9 @@ var (
 	_ ladoStartupRestoreListener   = (*ladowatch.Service)(nil)
 	_ ladoStartupRestoreExecutions = (*sqlite.Store)(nil)
 	_ ladoRuntimeDeathHolder       = (*lifecycle.Manager)(nil)
+	_ ladoStartupMergeEnds         = (*lifecycle.Manager)(nil)
+	// The look for merged sessions after a restart needs every session.
+	_ lifecycle.AllSessionsLister = (*sqlite.Store)(nil)
 )
 
 // installLadoStartupHold makes the reaper wait for the startup restore from
@@ -117,9 +134,10 @@ func installLadoStartupHold(reaper ladoRuntimeDeathHolder, clock func() time.Tim
 // after, because the reaper already runs and reads the session manager
 // through the hold. A session manager that takes no restore, as in tests of
 // other parts, holds nothing. Settings or an execution that cannot be read
-// start nothing, which is upstream behavior.
+// start nothing, which is upstream behavior. Nil mergeEnds refuses nothing on
+// account of a merge.
 func wireLadoStartupRestore(sessions any, settings ladoStartupRestoreSettings, listener ladoStartupRestoreListener,
-	executions ladoStartupRestoreExecutions, hold *ladoStartupHold, log *slog.Logger) {
+	executions ladoStartupRestoreExecutions, mergeEnds ladoStartupMergeEnds, hold *ladoStartupHold, log *slog.Logger) {
 	manager, ok := sessions.(ladoStartupRestoreSessions)
 	if !ok || sessions == nil {
 		if sessions != nil {
@@ -138,7 +156,10 @@ func wireLadoStartupRestore(sessions any, settings ladoStartupRestoreSettings, l
 			return current.RestoreOnStart.On()
 		},
 		Refuse: func(ctx context.Context, id domain.SessionID) string {
-			return ladoStartupRefusal(ctx, executions, id, hold.clock().UTC(), log)
+			if reason := ladoStartupRefusal(ctx, executions, id, hold.clock().UTC(), log); reason != "" {
+				return reason
+			}
+			return ladoStartupMergeEndRefusal(ctx, mergeEnds, id, log)
 		},
 		Restored: func(id domain.SessionID, interrupted bool) {
 			if listener != nil {
@@ -168,6 +189,25 @@ func ladoStartupRefusal(ctx context.Context, executions ladoStartupRestoreExecut
 	}
 	if !exec.DeadlineAt.IsZero() && !now.Before(exec.DeadlineAt) && exec.PR.URL == "" {
 		return "its LADO execution is past its maximum run time"
+	}
+	return ""
+}
+
+// ladoStartupMergeEndRefusal names why a session owed its end on merge stays
+// stopped at startup, "" when it is not owed. A judgment that cannot be read
+// keeps the session stopped, as an execution that cannot be read does; a
+// person can still resume it.
+func ladoStartupMergeEndRefusal(ctx context.Context, mergeEnds ladoStartupMergeEnds, id domain.SessionID, log *slog.Logger) string {
+	if mergeEnds == nil {
+		return ""
+	}
+	owed, err := mergeEnds.MergeEndOwed(ctx, id)
+	if err != nil {
+		log.Warn("LADO could not tell whether a session ends on its merged pull request at startup; the session stays stopped", "session", id, "err", err)
+		return "whether its pull request merged could not be read"
+	}
+	if owed {
+		return "its pull request merged and it ends on merge"
 	}
 	return ""
 }
