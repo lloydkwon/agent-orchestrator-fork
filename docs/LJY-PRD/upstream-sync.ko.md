@@ -2,7 +2,7 @@
 
 - 대상: 원본 저장소 `OrchestratorInc/agent-orchestrator` 의 정식판을 이 포크(`lloydkwon/agent-orchestrator-fork`)에 받는 사람과, 그 일을 하는 LADO 워커
 - 관련: [TDD.md §1.4](TDD.md#14-upstream-sync)(영어 요약), 이슈 #62(LADO 가 동기화 PR 을 알아보고 merge commit 으로 병합한다), 이슈 #63(첫 동기화 v0.15.8)
-- 사실을 확인한 날: 2026-12-01. 무엇으로 확인했는지는 맨 끝 «확인 기록»에 적었다.
+- 사실을 확인한 날: 2026-12-01. 무엇으로 확인했는지는 맨 끝 «확인 기록»에 적었다. 첫 동기화(v0.15.8, 2026-12-02)에서 정한 규칙(i18n, 워크플로)과 그 기록은 §3·§5·§11 에 더했다.
 
 ## 한눈에 보기
 
@@ -13,6 +13,8 @@
 - 동기화 PR 은 squash·rebase 하지 않는다. squash 하면 main 의 역사에 원본 커밋이 부모로 남지 않아, 다음 동기화 때 같은 충돌을 처음부터 다시 푼다.
 - 검토는 전체 diff 가 아니라 세 가지로 한다: 우리 커밋, 우리 merge 의 충돌 해결, 마지막 동기화 병합 뒤의 diff(§4.4).
 - 다른 작업을 먼저 병합하고, 동기화 PR 은 마지막에 승인한다(§4.7).
+- 원본 워크플로의 작업은 지우지 않는다. 이 포크에서 돌리지 않을 작업은 `if:` 앞에 `false && ` 를 붙여 끄고, 필수 검사 `build-test` 는 `go.yml` 이 직접 돌아 낸다(§3 의 6단계).
+- i18n 은 키 단위 3방향 합치기다. 원본이 지운 키는 우리 코드가 더 부르지 않을 때만 지우고, 모든 로캘이 en 의 키를 다 갖춘다(§3 의 5단계).
 
 ## 1. 기준: 원본 정식판 태그
 
@@ -105,33 +107,62 @@ git config --get-regexp '^remote\.inc\.'
    - `frontend/src/api/schema.ts`
    - `frontend/src/renderer/routeTree.gen.ts`
    - `backend/internal/storage/sqlite/gen/*`
+   - `frontend/src/main/tray-catalog.generated.ts`(로캘 JSON 에서 만든 트레이·확인 창 글 목록)
 
    ```bash
    git checkout --theirs -- <생성 파일>   # 또는 --ours, 어느 쪽이든 된다
    npm run sqlc && npm run api
+   (cd frontend && node scripts/sync-tray-catalog.mjs)   # 5단계의 i18n 을 합친 뒤에
    ```
 
-   `routeTree.gen.ts` 는 렌더러 빌드 때 TanStack 라우터 플러그인이 다시 만든다(`frontend/vite.renderer.config.ts` 의 `generatedRouteTree`).
+   `routeTree.gen.ts` 는 렌더러 빌드 때 TanStack 라우터 플러그인이 다시 만든다(`frontend/vite.renderer.config.ts` 의 `generatedRouteTree`). 트레이 목록은 로캘 JSON 에서 만드므로 5단계 뒤에 만든다. 어긋나면 `tray-catalog.test.ts` 가 실패한다. 다시 만든 결과는 merge commit 과 따로 우리 커밋으로 남긴다.
 
-5. **i18n JSON 은 두 쪽 키의 합집합으로 만든다.** 대상은 `frontend/src/renderer/i18n/*.json` 이다.
-   - LADO 키(`lado.` 로 시작)는 우리 쪽 값을 쓴다.
-   - 한쪽에만 있는 키는 그 값을 그대로 넣는다.
-   - 원본 키의 값이 두 쪽에서 다르면 원본 값을 기본으로 한다. 다만 `ko.json` 은 우리가 기존 값을 손봤으므로(TDD §1.2 의 i18n 행, §11) 두 값을 비교해 고른다.
-   - 원본은 로캘을 늘린다. 우리 `main` 에는 8개(de·en·es·fr·ja·ko·pt-BR·zh-CN)가 있고, v0.15.8 에는 `ru.json`·`tr.json` 이 더해져 10개다. 새 로캘 파일에도 LADO 키를 넣어야 하는지는 렌더러 i18n 시험(TDD §1.5)으로 확인한다.
+5. **i18n JSON 은 키 단위 3방향 합치기로 만든다(두 쪽 키의 합집합).** 대상은 `frontend/src/renderer/i18n/*.json` 이다. 글자 충돌을 손으로 풀지 않고, 로캘 파일마다 base(merge-base), 우리(`origin/main`), 원본(태그) 세 판을 `git show` 로 읽어 키마다 정한다.
+   - LADO 키(`lado.` 로 시작)는 우리 값을 쓴다.
+   - 두 쪽 값이 같으면 그 값이다. 한쪽만 바꾸거나 더한 키는 그쪽 값이다.
+   - 두 쪽이 서로 다르게 바꾼 키는 원본 값이다. 다만 `ko.json` 은 우리가 한국어 기본으로 값을 손봤으므로(TDD §1.2 의 i18n 행, §11) 두 값을 비교해 고르고 목록을 남긴다. v0.15.8 에서는 66개였고, 대부분은 원본이 제품 이름(«Agent Orchestrator»·«AO» → «Orchestrator»)만 바꾼 키라 우리 한국어 값에 같은 이름 바꾸기를 했다.
+   - **원본이 지운 키**(base·우리에 있고 원본에 없음)는 우리 코드가 더 부르지 않을 때만 따라 지운다. 작업 트리의 `frontend/src`(로캘 JSON 밖)·`frontend/scripts` 에서 키 글 그대로, 복수형 꼬리(`_one`·`_other` 등)를 뗀 이름으로, 키를 글자로 이어 만드는 곳이 있으니 앞부분(접두어)으로도 찾는다. 찾으면 우리 값으로 남긴다. 원본 코드가 더 쓰지 않는 키를 남기면 로캘마다 죽은 키가 쌓이고, 원본 시험은 모든 로캘이 en 의 키를 갖출 것만 요구해 지워도 결과가 같다. 코드 충돌을 다 푼 뒤 한 번 더 돌린다. 코드가 바뀌어 남길 키가 줄어든다. v0.15.8 에서는 처음에 지운 키 320개·남긴 키 15개였고, 코드 충돌을 푼 뒤 5개가 더 빠져 지운 키 325개·남긴 키 10개가 됐다.
+   - 우리가 지운 키를 원본이 갖고 있으면 원본 값이다.
+   - 키 순서는 원본 순서, 그 뒤에 원본에 없는 우리 키, 마지막에 LADO 키다. 들여쓰기는 탭이다.
+   - **로캘은 원본을 따른다.** 우리 `main` 에는 8개(de·en·es·fr·ja·ko·pt-BR·zh-CN)가 있었고, v0.15.8 에서 `ru.json`·`tr.json` 이 더해져 10개다. 원본 `frontend/src/renderer/i18n/instance.test.ts` 는 모든 로캘이 en 의 모든 키를 비지 않은 값으로 갖고, 복수형 키는 그 로캘의 복수형 범주(`Intl.PluralRules(<로캘>).resolvedOptions().pluralCategories`)를 모두 갖출 것을 요구한다. 그래서 합친 en 에 있는데 로캘에 없는 키(새 로캘의 LADO 키와 우리가 더한 다른 키)는 en 값으로 채운다. 빠진 복수형 범주는 en 의 `_other` 값으로 채운다(ru 는 `_one`·`_few`·`_many`·`_other`, es·fr·pt-BR 의 `_many` 와 같은 관례). v0.15.8 에서 ru 에 2,020개, tr 에 1,912개를 채웠다. LADO 키는 ko 밖의 로캘에서 영어 값이다.
+   - 자리표시자(`{{이름}}`)는 모든 로캘에서 en 과 같아야 한다(복수형 키는 `count` 를 더해도 된다).
+   - v0.15.8 에서는 이 규칙을 저장소 밖 Node 스크립트로 적용했다. 스크립트는 잰 로캘 수(10이 아니면 실패)와 키 수, 지운 키·남긴 키·고른 키 수를 출력하고, 세 목록은 PR 설명에 적는다.
 
 6. **우리 CI 와 LADO 연결 줄을 지킨다.**
-   - `.github/workflows/go.yml` 의 필수 검사 `build-test` 작업과, `cli-e2e.yml`·`frontend.yml`·`go.yml` 의 `LADO fork` 수정을 지킨다(TDD §1.2 의 `.github/workflows/*` 행).
+   - `.github/workflows/go.yml` 의 필수 검사 `build-test` 작업과, `ci.yml`·`cli-e2e.yml`·`frontend.yml`·`go.yml` 의 `LADO fork` 수정을 지킨다(TDD §1.2 의 `.github/workflows/*` 행).
    - 원본 파일 안의 LADO 연결 줄(훅)을 지킨다. 목록은 [TDD.md §1.2](TDD.md#12-hook-lines-in-shared-files) 표다. 충돌은 대개 이 줄에서 난다.
    - 원본이 새로 더한 워크플로는 §5 의 규칙을 따른다.
-   - 주의(v0.15.8 에서 확인): 원본의 `go.yml`·`cli-e2e.yml`·`frontend.yml`·`mobile.yml` 은 v0.15.8 에서 `on: workflow_call` 만 가진 재사용 워크플로가 됐고, 새 `ci.yml` 이 이들을 부른다. 원본 `go.yml` 에는 `build-test` 작업이 없다. 원본 쪽을 택하면 `build-test` 가 사라져 main 규칙셋이 모든 PR 의 병합을 막는다. 이 네 파일을 어떻게 맞출지는 #63 에서 정한다.
+   - **워크플로 파일은 원본 판 위에 우리 수정을 얹는다. 원본 작업은 지우지 않고, 돌리지 않을 작업은 `if:` 의 원본 조건 앞에 `false && ` 를 붙여 끈다.** 원본 조건 글이 남아 있어 다음 동기화의 충돌이 작다. 지우지 않는 까닭은 원본의 `config` 차선 시험이 워크플로 글을 읽기 때문이다. `scripts/ci-lanes.test.mjs` 는 `ci.yml`·`frontend.yml` 에 차선마다 `'<차선>')` 글이 있는지, `scripts/ci-sharding.test.mjs` 는 `go.yml` 의 `backend-core`·`storage-race` 와 `frontend.yml` 의 `vitest` 덩어리(조각 수, `timeout-minutes`, Test 단계)를 본다. 작업을 지우면 이 시험이 실패해 `ci-ok` 가 늘 빨갛다.
+   - v0.15.8 부터 원본의 `go.yml`·`cli-e2e.yml`·`frontend.yml`·`mobile.yml` 은 `on: workflow_call` 만 가진 재사용 워크플로이고, 새 `ci.yml` 이 `scripts/ci-lanes.mjs` 로 차선을 골라 이들을 부른 뒤 `ci-ok` 가 결과를 모은다. 원본 `go.yml` 에는 `build-test` 가 없다. 재사용 워크플로 안의 작업은 검사 이름이 `go / build-test` 가 되어 필수 검사 `build-test` 와 맞지 않으므로, 이 포크는 네 파일을 이렇게 맞춘다.
 
-7. **시험을 돌린다.**
+     | 파일 | 이 포크의 수정 |
+     |---|---|
+     | `go.yml` | `workflow_call` 옆에 push(`main`)·pull_request 트리거와 `concurrency` 를 더해 직접 돈다. 첫 작업 `go-changes` 가 PR 의 Go 경로 변경을 판정한다(`git diff --name-only --no-renames HEAD^1 HEAD`, 경로는 `scripts/ci-lanes.mjs` 의 `LANES.go` 에 `go.yml`·`.github/actions/` 를 더한 것, push 에서는 늘 참). `backend-core`·`storage-race`·`lint`·`codegen-drift` 에 `needs: go-changes` 와 `if` 를 단다. `windows-workspace` 는 `if: false && inputs.windows`. `build-test` 는 `if: always()`, `needs: [go-changes, backend-core, storage-race, lint, codegen-drift]` 로, Go 가 안 바뀌었으면 넷이 모두 skipped, 바뀌었으면 넷이 모두 success 일 때 성공한다. ci-lanes 결과로 판정하지 않는 것은 초안 PR 에서 차선이 비어 `build-test` 가 시험 없이 통과할 수 있기 때문이다 |
+     | `ci.yml` | `go` 작업만 `if: false && contains(…, 'go')` 로 끈다(같은 시험이 두 번 돌지 않게). `ci-ok` 의 `needs` 에는 남긴다(skipped 는 통과로 센다). 나머지 차선(frontend·cli-e2e·mobile·config)은 원본 그대로 돈다 |
+     | `frontend.yml` | macOS 작업 `mac-update-helper`·`mac-dmg-layout` 을 `if: false && …` 로 끈다(#38) |
+     | `cli-e2e.yml` | `native` 의 `os` 를 `[ubuntu-latest]` 하나로 둔다. 원본은 `inputs.native`(main push 의 `full=true`)이면 세 OS 를 고른다 |
+     | `mobile.yml` | 원본 그대로(ubuntu 하나) |
+
+     `.github/actionlint.yaml` 은 우리 파일이다. actionlint v1.7.7 이 원본의 러너 이름 `macos-26-intel` 을 몰라서 `self-hosted-runner.labels` 로 적었다.
+   - 이 구조 때문에 CI 검사 이름이 v0.15.8 동기화에서 바뀌었다: `chat-race`·`session-store-race`·`sqlite-race` → `storage-race`, `sqlc-drift`·`api-drift` → `codegen-drift`, Frontend 의 `test` → `frontend / typecheck`·`frontend / vitest` 등, 그리고 `ci-ok`. 필수 검사 `build-test`·`lado/integration` 의 이름은 그대로다. 원본이 gofmt·build·vet 를 `lint` 작업으로 옮겨서 `build-test` 가 `lint` 를 묶고, 그래서 golangci-lint 와 생성 파일 drift 실패도 병합을 막는다.
+   - 원본이 지운 우리 CI 파일(v0.15.8 에서는 `cloud-build-test` 작업, `.github/scripts/sqlite-race-shard.sh`, `.github/sqlite-race-weights.tsv`)은 다시 들이지 않는다. `cloud/` 는 원본이 비공개 저장소로 옮겼고, sqlite race 조각 나누기는 원본 `storage-race`(`.github/scripts/go-test-parallel.sh`)가 맡는다.
+
+7. **시험을 돌린다.** 기준은 PR head 의 CI(`build-test`, `ci-ok`, `public-boundary`)이고, 로컬에서도 같은 명령을 돈다.
 
    ```bash
-   npm run lint                 # backend go test ./... + golangci-lint
+   # backend: 세션의 AO_*·CLAUDE* 환경변수를 지우고 돈다. -json 으로 통과·실패·skip 수를 센다.
+   (cd backend && env $(env | grep -oE '^(AO_|CLAUDE)[A-Za-z0-9_]*' | sed 's/^/-u /') go test -count=1 -json ./... > /tmp/go-test.json)
+   (cd backend && go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.14.0 run ./...)
+   npm run sqlc && npm run api && git diff --exit-code   # 생성 파일 drift
    npm run frontend:typecheck
-   npm --prefix frontend test   # vitest
+   LC_ALL=C.UTF-8 LANG=C.UTF-8 npm --prefix frontend test   # vitest
+   node --test scripts/ci-lanes.test.mjs scripts/ci-sharding.test.mjs scripts/create-migration.test.mjs
+   bash scripts/check-public-boundary.sh
    ```
+
+   - 로컬 실패는 `origin/main` 사본(`git worktree add --detach "$(mktemp -d)" origin/main`)과 태그 사본의 같은 명령 결과와 시험 이름으로 맞대, 이 기계의 환경 탓인 실패와 동기화가 만든 실패를 나눈다.
+   - vitest 는 한국어 로캘 셸에서 날짜·통화 표시를 검사하는 시험이 실패하므로 `LC_ALL=C.UTF-8` 를 붙인다.
+   - `npm run lint` 는 go test 와 golangci-lint 를 이어 돌아 어느 쪽이 실패했는지 가리기 어렵다. 나눠 돈다.
 
 8. **PR 을 연다.**
    - PR 설명 머리말의 변경 수는 원본에서 온 변경을 세지 않는다. 셈 방법은 `.agents/skills/pr-description/SKILL.md` 의 «Upstream sync PRs» 절이다.
@@ -278,21 +309,21 @@ GitHub 에 그 워크플로가 보여야 끌 수 있다. 끄기 전에 동기화
 2. 원본 조직의 비밀값·변수가 없어도 돈다.
 3. 우리 코드의 회귀를 잡는다.
 
-v0.15.8 에 있고 우리 `main` 에 없는 워크플로 9개는 다음과 같다. `git show refs/remotes/inc/tags/v0.15.8:.github/workflows/<파일>` 로 읽었다. 이 포크에서 켤지는 #63 에서 정한다.
+v0.15.8 에 있고 우리 `main` 에 없던 워크플로 9개는 다음과 같다. `git show refs/remotes/inc/tags/v0.15.8:.github/workflows/<파일>` 로 읽었다. 켤지는 v0.15.8 동기화(#63)에서 정했다. 맨 오른쪽 칸이 그 결정이다.
 
-| 파일 | 트리거 | 러너 | 비밀값·변수 | 하는 일 |
-|---|---|---|---|---|
-| `ci.yml` | push(`main`), pull_request(opened·synchronize·reopened·ready_for_review·converted_to_draft) | `ubuntu-latest` | 없음(`github.token`) | `scripts/ci-lanes.mjs` 로 바뀐 영역을 골라 `go.yml`·`cli-e2e.yml`·`frontend.yml`·`mobile.yml` 을 재사용 워크플로로 부르고, `ci-ok` 가 결과를 모은다 |
-| `ci-retarget.yml` | pull_request(edited) | `ubuntu-latest` | 없음(`github.token`, `actions: write`) | PR 의 base 가 `main`·`stable` 로 바뀌면 그 head 의 `ci.yml` 실행을 다시 돌린다 |
-| `cloud-contract-compat.yml` | pull_request(paths: `contracts/cloud/openapi.yaml` 등) | `ubuntu-latest` | 없음 | oasdiff 로 AO Cloud 계약의 깨지는 변경을 막는다(`contract-breaking-change` 라벨이면 통과) |
-| `contributor-project.yml` | workflow_dispatch, schedule(15분마다), pull_request(paths: `.github/scripts/contributor-project/**` 등) | `ubuntu-latest` | `secrets.AO_CONTRIBUTOR_APP_PRIVATE_KEY`, `vars.AO_CONTRIBUTOR_PROJECT_URL` | 원본의 기여자 GitHub Project 를 맞춘다. `owners`·`sync` 작업은 `github.repository == 'OrchestratorInc/agent-orchestrator'` 일 때만 돌고, PR 에서는 스크립트 시험만 돈다 |
-| `harness-proof-build.yml` | workflow_dispatch | `ubuntu-latest` | 없음 | 손으로 부를 때 리눅스 데몬을 빌드해 artifact 로 올린다 |
-| `linux-arm64-host.yml` | workflow_call(`build-artifacts.yml` 이 부름), pull_request(paths: `backend/**` 등) | `ubuntu-22.04-arm` | `vars.VITE_WORKOS_CLIENT_ID`(릴리스 빌드에서만 필수) | arm64 리눅스 호스트 패키지(데몬, Node ACP 런타임, tmux)를 빌드한다 |
-| `open-interpreter-conformance.yml` | pull_request(paths: `backend/internal/adapters/agent/openinterpreter/**`, `backend/internal/cli/hooks*.go` 등), workflow_dispatch | `ubuntu-latest` | 없음 | 배포된 Open Interpreter 바이너리로 어댑터를 시험한다 |
-| `public-boundary.yml` | push(`main`), pull_request | `ubuntu-latest` | 없음 | `scripts/check-public-boundary.sh` 로 비공개 경로·import 가 들어오지 않았는지 본다 |
-| `tau-conformance.yml` | pull_request(paths: `backend/internal/adapters/agent/tau/**` 등), workflow_dispatch | `ubuntu-latest` | 없음 | 해시를 고정한 Tau 휠로 어댑터를 시험한다 |
+| 파일 | 트리거 | 러너 | 비밀값·변수 | 하는 일 | 이 포크 |
+|---|---|---|---|---|---|
+| `ci.yml` | push(`main`), pull_request(opened·synchronize·reopened·ready_for_review·converted_to_draft) | `ubuntu-latest` | 없음(`github.token`) | `scripts/ci-lanes.mjs` 로 바뀐 영역을 골라 `go.yml`·`cli-e2e.yml`·`frontend.yml`·`mobile.yml` 을 재사용 워크플로로 부르고, `ci-ok` 가 결과를 모은다 | 켬. `go` 작업만 `false &&` 로 끈다(§3 의 6단계). 리눅스만 돌고 비밀값이 없고 frontend·cli-e2e·config 회귀를 잡는다 |
+| `ci-retarget.yml` | pull_request(edited) | `ubuntu-latest` | 없음(`github.token`, `actions: write`) | PR 의 base 가 `main`·`stable` 로 바뀌면 그 head 의 `ci.yml` 실행을 다시 돌린다 | 끔. PR base 가 바뀔 때 `ci.yml` 을 다시 돌릴 뿐이고, LADO PR 의 base 는 늘 `main` 이다 |
+| `cloud-contract-compat.yml` | pull_request(paths: `contracts/cloud/openapi.yaml` 등) | `ubuntu-latest` | 없음 | oasdiff 로 AO Cloud 계약의 깨지는 변경을 막는다(`contract-breaking-change` 라벨이면 통과) | 끔. 우리 코드는 `contracts/cloud/` 를 바꾸지 않는다 |
+| `contributor-project.yml` | workflow_dispatch, schedule(15분마다), pull_request(paths: `.github/scripts/contributor-project/**` 등) | `ubuntu-latest` | `secrets.AO_CONTRIBUTOR_APP_PRIVATE_KEY`, `vars.AO_CONTRIBUTOR_PROJECT_URL` | 원본의 기여자 GitHub Project 를 맞춘다. `owners`·`sync` 작업은 `github.repository == 'OrchestratorInc/agent-orchestrator'` 일 때만 돌고, PR 에서는 스크립트 시험만 돈다 | 끔. 원본 조직의 비밀값·변수가 필요하고 15분마다 예약 실행된다 |
+| `harness-proof-build.yml` | workflow_dispatch | `ubuntu-latest` | 없음 | 손으로 부를 때 리눅스 데몬을 빌드해 artifact 로 올린다 | 끔. 손으로만 부르는 빌드이고 회귀를 잡지 않는다 |
+| `linux-arm64-host.yml` | workflow_call(`build-artifacts.yml` 이 부름), pull_request(paths: `backend/**` 등) | `ubuntu-22.04-arm` | `vars.VITE_WORKOS_CLIENT_ID`(릴리스 빌드에서만 필수) | arm64 리눅스 호스트 패키지(데몬, Node ACP 런타임, tmux)를 빌드한다 | 끔. arm64 패키지를 배포하지 않는다. 우리 코드의 빌드는 `go.yml` 이 본다 |
+| `open-interpreter-conformance.yml` | pull_request(paths: `backend/internal/adapters/agent/openinterpreter/**`, `backend/internal/cli/hooks*.go` 등), workflow_dispatch | `ubuntu-latest` | 없음 | 배포된 Open Interpreter 바이너리로 어댑터를 시험한다 | 끔. `cli/hooks*.go` 변경에도 돌지만 openinterpreter 어댑터만 시험해 LADO 훅을 검사하지 않고, 바깥 바이너리를 내려받는다 |
+| `public-boundary.yml` | push(`main`), pull_request | `ubuntu-latest` | 없음 | `scripts/check-public-boundary.sh` 로 비공개 경로·import 가 들어오지 않았는지 본다 | 켬. 리눅스, 비밀값 없음. `cloud/` 가 다시 추적되거나 비공개 모듈을 부르면 잡는다 |
+| `tau-conformance.yml` | pull_request(paths: `backend/internal/adapters/agent/tau/**` 등), workflow_dispatch | `ubuntu-latest` | 없음 | 해시를 고정한 Tau 휠로 어댑터를 시험한다 | 끔. tau 어댑터만 보고 우리 코드가 닿지 않는다 |
 
-9개 모두 리눅스 러너다(`linux-arm64-host.yml` 만 arm64). 기존 워크플로 네 개가 재사용 워크플로로 바뀐 것은 §3 의 6단계 주의를 본다.
+9개 모두 리눅스 러너다(`linux-arm64-host.yml` 만 arm64). 기존 워크플로 네 개가 재사용 워크플로로 바뀐 것과 그 파일의 포크 수정은 §3 의 6단계를 본다. «끔» 으로 정한 7개는 파일을 고치지 않고, 동기화 PR 에서 한 번 돌아 GitHub 에 보이면 위 `gh workflow disable` 로 끈다. 보이지 않으면 PR 설명의 «병합 뒤 할 일» 에 명령을 적는다.
 
 ## 6. 급한 수정
 
@@ -383,6 +414,22 @@ LADO 의 보호 경로는 `.github/**`, `.gitlab-ci.yml`, `.gitlab/**`, `**/CLAU
   마지막 줄에 `ok` 가 나와야 한다.
 - 설치본 자동 업데이트(`lado-autoupdate`, 저장소 밖 도구)도 교체 전에 `ao.db.bak-auto-<시각>` 을 만들지만, 최근 3개만 남기고 지운다. 동기화 설치의 백업은 위처럼 이름을 붙여 따로 남긴다. 손으로 설치본을 바꿀 때의 순서는 `AGENTS.md` 의 «이 기계의 설치본 바꾸기 (LADO fork)» 절을 따른다.
 - 되돌릴 때는 앱과 데몬을 멈추고, 옛 빌드로 바꾸고, 지금의 `ao.db`·`ao.db-wal`·`ao.db-shm` 을 다른 이름으로 옮긴 뒤 백업을 `ao.db` 로 복사한다.
+
+## 11. 동기화 기록
+
+| 날짜 | 태그(커밋) | 이슈 | 충돌 | 원본 마이그레이션 | 원본 변경에 맞춘 LADO 기능 |
+|---|---|---|---|---|---|
+| 2026-12-02 | v0.15.8 (`5e44c43ff`) | #63 | 157개 파일(내용 145, 두 쪽 추가 5, 지움/고침 7), 덩어리 567개 | 82개 더함(186 → 268), LADO 트랙 변화 없음(`0001`~`0029`) | 아래 목록 |
+
+v0.15.8 에서 원본이 코드를 옮기거나 지워 LADO 훅의 자리가 바뀐 것:
+
+- 에이전트 바꾸기(`agent_switching.go`·`agent_switching_chat.go`)를 원본이 provider 전환으로 다시 만들었다(원본 #6588). LADO 관문은 `SwitchTUIProvider` 와 Chat 의 provider 전환 맨 앞으로, 대상 하네스의 LADO 지시문과 Chat 의 도구 서버는 `LadoChatSwitchTarget` 으로 옮겼다. `ladoSafeNativeTranscriptPath` 는 원본이 그 경로를 지워 버렸다.
+- 워크스페이스 자산 복사(#22)를 원본이 없앴다(원본 #8701). 걸 곳이 없어 LADO 의 자산 정책(제외 목록, 절대 경로 링크 유지)을 은퇴시켰다. #60 의 `ReuseExistingBranch` 는 남는다.
+- Chat 의 자율 턴(#6)은 원본의 provider cycle(`chat.provider.running`·`idle` 활동)이 맡는다. 우리 ACP 쪽 구현은 걷었다.
+- 새 작업 창(`GlobalNewTaskDialog.tsx`)을 원본이 `NewTaskNavigator`·새 chat 페이지(`/new`)로 바꿨다(원본 #6733). LADO 모드 프로젝트는 New Task 대화상자로 넘겨 이슈 작업을 만든다.
+- 문제 신고는 원본이 `ao triage`(에이전트로 신고)로 다시 썼다. 신고는 포크 저장소로 간다(TDD §11).
+- 원본이 가격 매니페스트를 없애고 LiteLLM 목록을 직접 읽는다(원본 #7148). `cloud/` 는 비공개 저장소로 옮겼다(원본 #7352).
+- 원본의 타임스탬프 수선이 LADO 표도 돈다. LADO 는 UTC 로 쓰므로 고칠 값이 없다(TDD §4.1).
 
 ## 확인 기록
 
