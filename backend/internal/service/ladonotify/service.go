@@ -198,13 +198,14 @@ func (s *Service) collectRun(ctx context.Context, task domain.LadoTask, since, n
 	if e.PR.URL != "" {
 		s.add(ctx, task.ProjectID, "pr:"+run+":"+e.PR.URL, domain.LadoNoticePROpened(n, e.PR.URL), now, now)
 	}
+	prs := trackedURLs(e)
 	switch state, reason := e.State(); state {
 	case domain.LadoTaskIntegrationPending:
-		s.add(ctx, task.ProjectID, "integration:"+run+":"+trackedHeads(e), domain.LadoNoticeIntegrationPending(n, noCIResult(e)), now, now)
+		s.add(ctx, task.ProjectID, "integration:"+run+":"+trackedHeads(e), domain.LadoNoticeIntegrationPending(n, noCIResult(e), prs...), now, now)
 	case domain.LadoTaskCompleted:
-		s.add(ctx, task.ProjectID, "completed:"+run, domain.LadoNoticeCompleted(n), now, now)
+		s.add(ctx, task.ProjectID, "completed:"+run, domain.LadoNoticeCompleted(n, prs...), now, now)
 	case domain.LadoTaskFailed:
-		s.add(ctx, task.ProjectID, "failed:"+run, domain.LadoNoticeRunFailed(n, reason), now, now)
+		s.add(ctx, task.ProjectID, "failed:"+run, domain.LadoNoticeRunFailed(n, reason, prs...), now, now)
 	}
 }
 
@@ -218,6 +219,17 @@ func noCIResult(e domain.LadoExecution) bool {
 		}
 	}
 	return false
+}
+
+// trackedURLs lists the URL of each PR the run tracks, in merge order, so a
+// notice names the task's PRs beside its issue (agent-orchestrator-fork#47).
+func trackedURLs(e domain.LadoExecution) []string {
+	prs := e.TrackedPRs()
+	urls := make([]string, 0, len(prs))
+	for _, pr := range prs {
+		urls = append(urls, pr.PR.URL)
+	}
+	return urls
 }
 
 // trackedHeads names the head of each PR the run tracks, in merge order.

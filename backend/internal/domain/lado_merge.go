@@ -238,23 +238,25 @@ type LadoMergeRequest struct {
 	DryRun    bool
 }
 
-// The merge notice lines, after LadoNoticePrefix. Reasons come from the host,
-// so they are cleaned to one line without backticks before they go in.
+// The merge notice lines, after LadoNoticePrefix, each starting with the task
+// and its PR as ladoNoticeRef names them. Reasons come from the host, so they
+// are cleaned to one line without backticks before they go in.
 const (
 	ladoNoticeMergeFailed  = "%s병합 실패 — %s, 앱에서 확인"
 	ladoNoticeMergeBlocked = "%s병합 보류 — %s. LADO가 병합하지 않았습니다, 앱에서 확인"
 )
 
-// LadoNoticeMergeFailed is the line for an approved head the host kept
-// refusing to merge.
-func LadoNoticeMergeFailed(issue int, reason string) string {
-	return ladoNoticeLine(ladoNoticeMergeFailed, ladoDBNoticeRef(issue), ladoMergeNoticeReasons([]string{reason}))
+// LadoNoticeMergeFailed is the line for an approved head of the PR at prURL
+// the host kept refusing to merge.
+func LadoNoticeMergeFailed(issue int, prURL, reason string) string {
+	return ladoNoticeLine(ladoNoticeMergeFailed, ladoNoticeRef(issue, prURL), ladoMergeNoticeReasons([]string{reason}))
 }
 
-// LadoNoticeMergeBlocked is the line for an approved head LADO did not merge
-// because the check before the merge failed, with its reasons.
-func LadoNoticeMergeBlocked(issue int, reasons []string) string {
-	return ladoNoticeLine(ladoNoticeMergeBlocked, ladoDBNoticeRef(issue), ladoMergeNoticeReasons(reasons))
+// LadoNoticeMergeBlocked is the line for an approved head of the PR at prURL
+// LADO did not merge because the check before the merge failed, with its
+// reasons.
+func LadoNoticeMergeBlocked(issue int, prURL string, reasons []string) string {
+	return ladoNoticeLine(ladoNoticeMergeBlocked, ladoNoticeRef(issue, prURL), ladoMergeNoticeReasons(reasons))
 }
 
 // ladoMergeNoticeReasons joins reasons, each cleaned to one line, "알 수 없는

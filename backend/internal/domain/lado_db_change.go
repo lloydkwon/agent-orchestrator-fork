@@ -656,9 +656,10 @@ const (
 	LadoAuditDBChangeFailed   = "lado.db_change_failed"
 )
 
-// The database change notice lines, after LadoNoticePrefix. Paths and
-// reasons come from the repository and the host, so they are cleaned to one
-// line without backticks before they go in.
+// The database change notice lines, after LadoNoticePrefix, each starting
+// with the task and its PR as ladoNoticeRef names them. Paths and reasons
+// come from the repository and the host, so they are cleaned to one line
+// without backticks before they go in.
 const (
 	ladoNoticeDBChangeFailed           = "%s운영 DB SQL 적용 실패 — %s, 병합하지 않았습니다. 앱에서 확인 후 다시 시도"
 	ladoNoticeDBChangeMergeFailed      = "%s운영 DB SQL 은 적용됐지만 병합 실패 — 앱에서 병합하거나 다시 시도"
@@ -668,30 +669,21 @@ const (
 	ladoNoticeDBChangeUnknown          = "%s운영 DB SQL 적용 여부 확인 불가 — 앱에서 확인"
 )
 
-// ladoDBNoticeRef is the "#<issue> " that starts a notice, "" without an
-// issue number.
-func ladoDBNoticeRef(issue int) string {
-	if issue <= 0 {
-		return ""
-	}
-	return fmt.Sprintf("#%d ", issue)
-}
-
-// LadoNoticeDBChangeFailed is the line for a SQL file whose application
-// failed, so LADO did not merge.
-func LadoNoticeDBChangeFailed(issue int, path string) string {
-	return ladoNoticeLine(ladoNoticeDBChangeFailed, ladoDBNoticeRef(issue), ladoLogNoticeText(path))
+// LadoNoticeDBChangeFailed is the line for a SQL file of the PR at prURL
+// whose application failed, so LADO did not merge.
+func LadoNoticeDBChangeFailed(issue int, prURL, path string) string {
+	return ladoNoticeLine(ladoNoticeDBChangeFailed, ladoNoticeRef(issue, prURL), ladoLogNoticeText(path))
 }
 
 // LadoNoticeDBChangeMergeFailed is the line for a PR whose pre-merge SQL was
 // applied but whose merge failed.
-func LadoNoticeDBChangeMergeFailed(issue int) string {
-	return ladoNoticeLine(ladoNoticeDBChangeMergeFailed, ladoDBNoticeRef(issue))
+func LadoNoticeDBChangeMergeFailed(issue int, prURL string) string {
+	return ladoNoticeLine(ladoNoticeDBChangeMergeFailed, ladoNoticeRef(issue, prURL))
 }
 
 // LadoNoticeDBChangePreflightBlocked is the line for a run the preflight
 // stopped before any SQL ran, with its reasons, such as merge blockers.
-func LadoNoticeDBChangePreflightBlocked(issue int, reasons []string) string {
+func LadoNoticeDBChangePreflightBlocked(issue int, prURL string, reasons []string) string {
 	cleaned := make([]string, 0, len(reasons))
 	for _, reason := range reasons {
 		if reason = ladoLogNoticeText(reason); reason != "" {
@@ -702,25 +694,25 @@ func LadoNoticeDBChangePreflightBlocked(issue int, reasons []string) string {
 	if text == "" {
 		text = "알 수 없는 이유"
 	}
-	return ladoNoticeLine(ladoNoticeDBChangePreflightBlocked, ladoDBNoticeRef(issue), text)
+	return ladoNoticeLine(ladoNoticeDBChangePreflightBlocked, ladoNoticeRef(issue, prURL), text)
 }
 
 // LadoNoticeDBChangeAfterDeploy is the line for a merged PR whose
 // after-deploy SQL waits for the developer.
-func LadoNoticeDBChangeAfterDeploy(issue, files int) string {
-	return ladoNoticeLine(ladoNoticeDBChangeAfterDeploy, ladoDBNoticeRef(issue), files)
+func LadoNoticeDBChangeAfterDeploy(issue int, prURL string, files int) string {
+	return ladoNoticeLine(ladoNoticeDBChangeAfterDeploy, ladoNoticeRef(issue, prURL), files)
 }
 
 // LadoNoticeDBChangeMergedOutside is the line for a PR merged outside LADO
 // with pre-merge SQL not applied.
-func LadoNoticeDBChangeMergedOutside(issue, files int) string {
-	return ladoNoticeLine(ladoNoticeDBChangeMergedOutside, ladoDBNoticeRef(issue), files)
+func LadoNoticeDBChangeMergedOutside(issue int, prURL string, files int) string {
+	return ladoNoticeLine(ladoNoticeDBChangeMergedOutside, ladoNoticeRef(issue, prURL), files)
 }
 
 // LadoNoticeDBChangeUnknown is the line for a merged PR whose SQL LADO could
 // not check for an hour.
-func LadoNoticeDBChangeUnknown(issue int) string {
-	return ladoNoticeLine(ladoNoticeDBChangeUnknown, ladoDBNoticeRef(issue))
+func LadoNoticeDBChangeUnknown(issue int, prURL string) string {
+	return ladoNoticeLine(ladoNoticeDBChangeUnknown, ladoNoticeRef(issue, prURL))
 }
 
 // LadoDBChangeMergeStoppers returns the blockers of a readiness that stop

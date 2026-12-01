@@ -43,7 +43,8 @@ func TestSettledMergedOutsideLADO(t *testing.T) {
 	if got := f.noticeKeys(); !slices.Equal(got, []string{"db_merged_unapplied", "db_after_deploy"}) {
 		t.Fatalf("notices = %v", got)
 	}
-	if !strings.Contains(f.store.notices[0].Text, "2개") || !strings.Contains(f.store.notices[1].Text, "1개") {
+	if !strings.Contains(f.store.notices[0].Text, "2개") || !strings.Contains(f.store.notices[1].Text, "1개") ||
+		!strings.Contains(f.store.notices[0].Text, "PR #7 ") || !strings.Contains(f.store.notices[1].Text, "PR #7 ") {
 		t.Fatalf("notices = %+v", f.store.notices)
 	}
 	summaries, err := f.s.ProjectDBChanges(ctx, testProject)

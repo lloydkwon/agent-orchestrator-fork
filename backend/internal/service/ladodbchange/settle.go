@@ -45,7 +45,7 @@ func (s *Service) Settled(ctx context.Context, exec domain.LadoExecution, record
 	project, perr := s.projectOf(ctx, exec.SessionID)
 	if perr == nil {
 		now := s.now()
-		s.addNotice(ctx, project, "db_unknown:"+exec.PR.URL+":"+exec.PR.HeadSHA, domain.LadoNoticeDBChangeUnknown(s.issueOf(ctx, exec.TaskID)), now)
+		s.addNotice(ctx, project, "db_unknown:"+exec.PR.URL+":"+exec.PR.HeadSHA, domain.LadoNoticeDBChangeUnknown(s.issueOf(ctx, exec.TaskID), exec.PR.URL), now)
 	}
 	s.forgetUnknown(key)
 	return nil
@@ -100,7 +100,7 @@ func (s *Service) settled(ctx context.Context, exec domain.LadoExecution, record
 	}
 	if len(preMerge) > 0 {
 		if err := s.settleRun(ctx, exec, project, details.Repo, domain.LadoDBChangeRunPreMerge, domain.LadoDBChangeTriggerMergedUnapplied,
-			"db_merged_unapplied", domain.LadoNoticeDBChangeMergedOutside(issue, len(preMerge))); err != nil {
+			"db_merged_unapplied", domain.LadoNoticeDBChangeMergedOutside(issue, exec.PR.URL, len(preMerge))); err != nil {
 			return err
 		}
 	}
@@ -110,7 +110,7 @@ func (s *Service) settled(ctx context.Context, exec domain.LadoExecution, record
 	}
 	if len(afterDeploy) > 0 {
 		if err := s.settleRun(ctx, exec, project, details.Repo, domain.LadoDBChangeRunAfterDeploy, domain.LadoDBChangeTriggerAfterMerge,
-			"db_after_deploy", domain.LadoNoticeDBChangeAfterDeploy(issue, len(afterDeploy))); err != nil {
+			"db_after_deploy", domain.LadoNoticeDBChangeAfterDeploy(issue, exec.PR.URL, len(afterDeploy))); err != nil {
 			return err
 		}
 	}

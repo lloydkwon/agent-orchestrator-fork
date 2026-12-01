@@ -424,7 +424,9 @@ func TestFailedFileStopsTheMergeAndARetrySkipsAppliedFiles(t *testing.T) {
 	if f.applied() != "ALTER TABLE a ADD b int;\n" || f.merger.merges != 0 || f.statuses.reposts != 0 || !f.held() {
 		t.Fatalf("applied %q, merges %d, reposts %d, held %v", f.applied(), f.merger.merges, f.statuses.reposts, f.held())
 	}
-	if got := f.noticeKeys(); !slices.Equal(got, []string{"db_failed"}) || !strings.Contains(f.store.notices[0].Text, "db/004_boom.sql") {
+	// The notice names the PR beside the task (agent-orchestrator-fork#47).
+	if got := f.noticeKeys(); !slices.Equal(got, []string{"db_failed"}) || !strings.Contains(f.store.notices[0].Text, "db/004_boom.sql") ||
+		!strings.Contains(f.store.notices[0].Text, "PR #7 ") {
 		t.Fatalf("notices = %v %+v", got, f.store.notices)
 	}
 	if got := f.auditActions(); slices.Index(got, domain.LadoAuditDBChangeFailed) < 0 {

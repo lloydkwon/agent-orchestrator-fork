@@ -390,7 +390,7 @@ func (s *Service) block(ctx context.Context, m domain.LadoIntegrationMerge, exec
 	moved, err := s.transition(ctx, m, []domain.LadoMergeState{domain.LadoMergeQueued, domain.LadoMergeMerging}, domain.LadoMergeBlocked, strings.Join(reasons, ", "), time.Time{})
 	if err == nil && moved {
 		s.deps.Log.Warn("LADO did not merge an approved pull request: the check before the merge failed", "pr", m.PRURL, "reasons", reasons)
-		s.notice(ctx, m, exec, "merge_blocked", domain.LadoNoticeMergeBlocked(s.issueOf(ctx, exec.TaskID), reasons))
+		s.notice(ctx, m, exec, "merge_blocked", domain.LadoNoticeMergeBlocked(s.issueOf(ctx, exec.TaskID), m.PRURL, reasons))
 	}
 	return err
 }
@@ -401,7 +401,7 @@ func (s *Service) fail(ctx context.Context, m domain.LadoIntegrationMerge, exec 
 	moved, err := s.transition(ctx, m, []domain.LadoMergeState{domain.LadoMergeMerging}, domain.LadoMergeFailed, reason, time.Time{})
 	if err == nil && moved {
 		s.deps.Log.Warn("LADO could not merge an approved pull request", "pr", m.PRURL, "reason", reason)
-		s.notice(ctx, m, exec, "merge_failed", domain.LadoNoticeMergeFailed(s.issueOf(ctx, exec.TaskID), shortReason(reason)))
+		s.notice(ctx, m, exec, "merge_failed", domain.LadoNoticeMergeFailed(s.issueOf(ctx, exec.TaskID), m.PRURL, shortReason(reason)))
 	}
 	return err
 }

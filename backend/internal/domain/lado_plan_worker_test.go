@@ -276,25 +276,25 @@ func TestLadoNoticeLines(t *testing.T) {
 		domain.LadoNoticePlanFailed(27, domain.LadoPlanWorkerTimedOut),
 		domain.LadoNoticeStarted(27),
 		domain.LadoNoticePROpened(27, "https://github.com/acme/demo/pull/41"),
-		domain.LadoNoticeCompleted(27),
+		domain.LadoNoticeCompleted(27, "https://github.com/acme/demo/pull/41"),
 		domain.LadoNoticeRunFailed(27, domain.LadoFailedEndedWithoutPR),
 	}
 	want := []string{
-		"LADO 알림: #27 계획 요청 접수 — 계획 워커가 씁니다",
-		"LADO 알림: #27 계획 리비전 2 — 칸반에서 확인",
-		"LADO 알림: #27 계획 실패: 시간 초과",
-		"LADO 알림: #27 실행 시작",
-		"LADO 알림: #27 PR #41 열림",
-		"LADO 알림: #27 완료",
-		"LADO 알림: #27 실행 실패: PR 없이 끝남",
+		"LADO 알림: 이슈 #27 계획 요청 접수 — 계획 워커가 씁니다",
+		"LADO 알림: 이슈 #27 계획 리비전 2 — 칸반에서 확인",
+		"LADO 알림: 이슈 #27 계획 실패: 시간 초과",
+		"LADO 알림: 이슈 #27 실행 시작",
+		"LADO 알림: 이슈 #27 PR #41 열림",
+		"LADO 알림: 이슈 #27 (PR #41) 완료",
+		"LADO 알림: 이슈 #27 실행 실패: PR 없이 끝남",
 	}
 	if !slices.Equal(lines, want) {
 		t.Fatalf("lines =\n%s\nwant\n%s", strings.Join(lines, "\n"), strings.Join(want, "\n"))
 	}
-	if got := domain.LadoNoticePROpened(3, "https://gitlab.com/g/p/-/merge_requests/9"); got != "LADO 알림: #3 PR #9 열림" {
+	if got := domain.LadoNoticePROpened(3, "https://gitlab.com/g/p/-/merge_requests/9"); got != "LADO 알림: 이슈 #3 MR !9 열림" {
 		t.Fatalf("GitLab MR line = %q", got)
 	}
-	if got := domain.LadoNoticePROpened(3, "https://example.com/review"); got != "LADO 알림: #3 PR 열림" {
+	if got := domain.LadoNoticePROpened(3, "https://example.com/review"); got != "LADO 알림: 이슈 #3 PR 열림" {
 		t.Fatalf("URL without a number = %q", got)
 	}
 	if got := domain.LadoNoticePlanFailed(1, "something_new"); !strings.HasSuffix(got, "알 수 없는 이유") {

@@ -35,7 +35,7 @@ func TestLadoDeliveryAlertIsRaisedOnceARunInTheStore(t *testing.T) {
 	if len(alerts) != 1 {
 		t.Fatalf("delivery alerts of one run = %+v, want one", alerts)
 	}
-	want := "LADO 알림: #12 세션 " + string(worker) + " 에게 CI·리뷰 결과를 11번 연달아 전하지 못함 — 데몬 로그에서 이유를 확인하세요"
+	want := "LADO 알림: 이슈 #12 세션 " + string(worker) + " 에게 CI·리뷰 결과를 11번 연달아 전하지 못함 — 데몬 로그에서 이유를 확인하세요"
 	if got := alerts[0].Line(12); got != want || alerts[0].SessionID != worker || alerts[0].Level != 1 {
 		t.Fatalf("alert = %+v line %q, want level 1 of %s with %q", alerts[0], got, worker, want)
 	}

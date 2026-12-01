@@ -704,25 +704,98 @@ const (
 
 // The notice lines (docs/LJY-PRD/TDD.md §5.1), in one place so their wording
 // can change without touching what sends them. They never carry plan text.
+// Each starts with the task as ladoNoticeRef names it, "이슈 #41 (PR #42) ",
+// never a bare "#41" (agent-orchestrator-fork#47).
 const (
-	ladoNoticeRequested   = "#%d 계획 요청 접수 — 계획 워커가 씁니다"
-	ladoNoticeRevision    = "#%d 계획 리비전 %d — 칸반에서 확인"
-	ladoNoticePlanFailed  = "#%d 계획 실패: %s"
-	ladoNoticeStarted     = "#%d 실행 시작"
-	ladoNoticePartsStart  = "#%d 실행 시작 (파트 %d개)"
-	ladoNoticePartsSplit  = "#%d 실행 시작 (파트로 나눔)"
-	ladoNoticeIntegration = "#%d 통합 시작"
-	ladoNoticePROpened    = "#%d PR #%d 열림"
-	ladoNoticePROpenedURL = "#%d PR 열림"
-	ladoNoticeCompleted   = "#%d 완료"
-	ladoNoticeRunFailed   = "#%d 실행 실패: %s"
+	ladoNoticeRequested   = "%s계획 요청 접수 — 계획 워커가 씁니다"
+	ladoNoticeRevision    = "%s계획 리비전 %d — 칸반에서 확인"
+	ladoNoticePlanFailed  = "%s계획 실패: %s"
+	ladoNoticeStarted     = "%s실행 시작"
+	ladoNoticePartsStart  = "%s실행 시작 (파트 %d개)"
+	ladoNoticePartsSplit  = "%s실행 시작 (파트로 나눔)"
+	ladoNoticeIntegration = "%s통합 시작"
+	ladoNoticePROpened    = "%s%s 열림"
+	ladoNoticeCompleted   = "%s완료"
+	ladoNoticeRunFailed   = "%s실행 실패: %s"
 	// ladoNoticeIntegrationPending is LADO fork's: a verified head waits for
 	// the integration approval, which only a person gives in the app.
-	ladoNoticeIntegrationPending = "#%d 통합 승인 대기 — 칸반에서 승인"
+	ladoNoticeIntegrationPending = "%s통합 승인 대기 — 칸반에서 승인"
 	// ladoNoticeIntegrationNoCI is that line for a head of a repository that
 	// runs CI with no CI result recorded (agent-orchestrator-fork#22).
-	ladoNoticeIntegrationNoCI = "#%d 통합 승인 대기 (CI 결과 없음) — 칸반에서 확인 후 승인"
+	ladoNoticeIntegrationNoCI = "%s통합 승인 대기 (CI 결과 없음) — 칸반에서 확인 후 승인"
 )
+
+// ladoNoticeRef names a task at the start of a notice line, followed by a
+// space: its issue as "이슈 #41" and, when they are known, its pull or merge
+// requests in brackets, "이슈 #41 (PR #42) ". Without an issue it is the
+// requests alone, "PR #42 ", and with neither it is "". A bare "#41" could be
+// the issue or the PR, and the board's cards do not show issue numbers
+// (agent-orchestrator-fork#47).
+func ladoNoticeRef(issue int, prURLs ...string) string {
+	ref := ladoTaskRef(issue, ladoChangeRequestRefs(prURLs))
+	if ref == "" {
+		return ""
+	}
+	return ref + " "
+}
+
+// ladoTaskRef is "이슈 #41 (PR #42, PR #43)", "이슈 #41", "PR #42" or "".
+func ladoTaskRef(issue int, changes []string) string {
+	switch {
+	case issue > 0 && len(changes) > 0:
+		return fmt.Sprintf("이슈 #%d (%s)", issue, strings.Join(changes, ", "))
+	case issue > 0:
+		return fmt.Sprintf("이슈 #%d", issue)
+	}
+	return strings.Join(changes, ", ")
+}
+
+// ladoChangeRequestRefs names each pull or merge request URL that ends in its
+// number once, in order; a URL without a number is left out.
+func ladoChangeRequestRefs(prURLs []string) []string {
+	refs := make([]string, 0, len(prURLs))
+	for _, prURL := range prURLs {
+		n := ladoTrailingNumber(prURL)
+		if n <= 0 {
+			continue
+		}
+		if ref := ladoChangeRequestRef(prURL, n); !slices.Contains(refs, ref) {
+			refs = append(refs, ref)
+		}
+	}
+	return refs
+}
+
+// ladoChangeRequestRef is "PR #42", or "MR !42" for a GitLab merge request,
+// which GitLab writes with "!".
+func ladoChangeRequestRef(prURL string, number int) string {
+	return fmt.Sprintf("%s %s%d", ladoChangeRequestWord(prURL), ladoChangeRequestSign(prURL), number)
+}
+
+// ladoChangeRequestWord is "MR" for a GitLab merge request URL
+// (".../-/merge_requests/42" or "group/project!42"), else "PR".
+func ladoChangeRequestWord(prURL string) string {
+	if ladoIsMergeRequest(prURL) {
+		return "MR"
+	}
+	return "PR"
+}
+
+func ladoChangeRequestSign(prURL string) string {
+	if ladoIsMergeRequest(prURL) {
+		return "!"
+	}
+	return "#"
+}
+
+func ladoIsMergeRequest(prURL string) bool {
+	prURL = strings.TrimRight(prURL, "/")
+	if strings.Contains(prURL, "/merge_requests/") {
+		return true
+	}
+	at := strings.LastIndexAny(prURL, "/!")
+	return at >= 0 && prURL[at] == '!'
+}
 
 // ladoNoticeReasons are the short reasons a notice gives, by code.
 var ladoNoticeReasons = map[string]string{
@@ -743,61 +816,70 @@ func ladoNoticeReason(code string) string {
 }
 
 // LadoNoticeRequested is the line for a plan request LADO took.
-func LadoNoticeRequested(issue int) string { return ladoNoticeLine(ladoNoticeRequested, issue) }
+func LadoNoticeRequested(issue int) string {
+	return ladoNoticeLine(ladoNoticeRequested, ladoNoticeRef(issue))
+}
 
 // LadoNoticeRevision is the line for a pinned revision.
 func LadoNoticeRevision(issue, number int) string {
-	return ladoNoticeLine(ladoNoticeRevision, issue, number)
+	return ladoNoticeLine(ladoNoticeRevision, ladoNoticeRef(issue), number)
 }
 
 // LadoNoticePlanFailed is the line for a plan request that failed with code.
 func LadoNoticePlanFailed(issue int, code string) string {
-	return ladoNoticeLine(ladoNoticePlanFailed, issue, ladoNoticeReason(code))
+	return ladoNoticeLine(ladoNoticePlanFailed, ladoNoticeRef(issue), ladoNoticeReason(code))
 }
 
 // LadoNoticeStarted is the line for a worker LADO started.
-func LadoNoticeStarted(issue int) string { return ladoNoticeLine(ladoNoticeStarted, issue) }
+func LadoNoticeStarted(issue int) string {
+	return ladoNoticeLine(ladoNoticeStarted, ladoNoticeRef(issue))
+}
 
 // LadoNoticePartsStarted is the line for a parts run LADO started, with its
 // number of parts when they are known.
 func LadoNoticePartsStarted(issue, parts int) string {
 	if parts > 0 {
-		return ladoNoticeLine(ladoNoticePartsStart, issue, parts)
+		return ladoNoticeLine(ladoNoticePartsStart, ladoNoticeRef(issue), parts)
 	}
-	return ladoNoticeLine(ladoNoticePartsSplit, issue)
+	return ladoNoticeLine(ladoNoticePartsSplit, ladoNoticeRef(issue))
 }
 
 // LadoNoticeIntegrationStarted is the line for the integration worker of a
 // parts run, which opens the task's pull request.
 func LadoNoticeIntegrationStarted(issue int) string {
-	return ladoNoticeLine(ladoNoticeIntegration, issue)
+	return ladoNoticeLine(ladoNoticeIntegration, ladoNoticeRef(issue))
 }
 
-// LadoNoticePROpened is the line for a worker's PR, numbered when its URL
-// ends in one.
+// LadoNoticePROpened is the line for a worker's PR, "PR #42" or "MR !42"
+// when its URL ends in its number, else "PR" or "MR".
 func LadoNoticePROpened(issue int, prURL string) string {
-	if n := ladoTrailingNumber(prURL); n > 0 {
-		return ladoNoticeLine(ladoNoticePROpened, issue, n)
+	change := ladoChangeRequestWord(prURL)
+	if refs := ladoChangeRequestRefs([]string{prURL}); len(refs) > 0 {
+		change = refs[0]
 	}
-	return ladoNoticeLine(ladoNoticePROpenedURL, issue)
+	return ladoNoticeLine(ladoNoticePROpened, ladoNoticeRef(issue), change)
 }
 
-// LadoNoticeCompleted is the line for a task whose work merged.
-func LadoNoticeCompleted(issue int) string { return ladoNoticeLine(ladoNoticeCompleted, issue) }
+// LadoNoticeCompleted is the line for a task whose work merged, with the
+// PRs it tracked.
+func LadoNoticeCompleted(issue int, prURLs ...string) string {
+	return ladoNoticeLine(ladoNoticeCompleted, ladoNoticeRef(issue, prURLs...))
+}
 
-// LadoNoticeIntegrationPending is the line for a run whose PR head waits
-// for its integration approval. noCI says a head waits with no CI result
-// though its repository runs CI (LadoCodeCINotReported).
-func LadoNoticeIntegrationPending(issue int, noCI bool) string {
+// LadoNoticeIntegrationPending is the line for a run whose PR heads wait
+// for their integration approval, with those PRs. noCI says a head waits
+// with no CI result though its repository runs CI (LadoCodeCINotReported).
+func LadoNoticeIntegrationPending(issue int, noCI bool, prURLs ...string) string {
 	if noCI {
-		return ladoNoticeLine(ladoNoticeIntegrationNoCI, issue)
+		return ladoNoticeLine(ladoNoticeIntegrationNoCI, ladoNoticeRef(issue, prURLs...))
 	}
-	return ladoNoticeLine(ladoNoticeIntegrationPending, issue)
+	return ladoNoticeLine(ladoNoticeIntegrationPending, ladoNoticeRef(issue, prURLs...))
 }
 
-// LadoNoticeRunFailed is the line for a run that failed with code.
-func LadoNoticeRunFailed(issue int, code string) string {
-	return ladoNoticeLine(ladoNoticeRunFailed, issue, ladoNoticeReason(code))
+// LadoNoticeRunFailed is the line for a run that failed with code, with the
+// PRs it had opened.
+func LadoNoticeRunFailed(issue int, code string, prURLs ...string) string {
+	return ladoNoticeLine(ladoNoticeRunFailed, ladoNoticeRef(issue, prURLs...), ladoNoticeReason(code))
 }
 
 // ladoNoticeLine formats a notice and cuts it to LadoNoticeMaxRunes.
