@@ -9,12 +9,18 @@
  */
 
 /** The notification types defined by `backend/internal/domain/notification.go`. */
-export type NotificationType = "needs_input" | "ready_to_merge" | "pr_merged" | "pr_closed_unmerged";
+export type NotificationType =
+	| "needs_input"
+	| "ready_to_merge"
+	| "pr_merged"
+	| "pr_closed_unmerged"
+	| "review_completed"
+	| "review_changes_requested";
 
 /**
  * Whether to fire the Windows/Linux taskbar flash. Restricted to the
- * actionable types: a merged or closed PR is worth a toast, but should not
- * demand attention as insistently as an agent blocked waiting on the user.
+ * actionable types: nothing else should demand attention as insistently as an
+ * agent blocked waiting on the user.
  *
  * The macOS dock bounce is deliberately NOT gated by this allowlist — every
  * notification bounces there, with urgency carried by {@link dockBounceType}.
@@ -37,11 +43,20 @@ export function shouldReplaceBounce(pending: { critical: boolean } | null): bool
 }
 
 /**
- * Whether to fire an OS toast. Deliberately independent of the type list: every
- * backend notification type gets a toast, so adding a new type in
- * `notification.go` can never silently drop its toast (the bug this replaced).
+ * LADO fork (2026-11-30, owner's decision): the types that only tell of
+ * something already done — a PR merged or closed, a review that asked for no
+ * changes. They stay in the notification list but raise no OS toast, so a
+ * toast always means the owner has something to do.
  */
-export function shouldToast(notification: { title?: string }, isSupported: boolean): boolean {
+const QUIET_TYPES: ReadonlySet<string> = new Set<NotificationType>(["pr_merged", "pr_closed_unmerged", "review_completed"]);
+
+/**
+ * Whether to fire an OS toast. A deny list rather than an allow list: every
+ * other type, a new one in `notification.go` included, gets a toast, so adding
+ * a type can never silently drop its toast (the bug this replaced).
+ */
+export function shouldToast(notification: { title?: string; type?: string }, isSupported: boolean): boolean {
+	if (notification.type !== undefined && QUIET_TYPES.has(notification.type)) return false;
 	return Boolean(notification.title) && isSupported;
 }
 

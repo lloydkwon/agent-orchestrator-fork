@@ -2982,8 +2982,9 @@ ipcMain.handle(
 		if (playsSound) playNotificationSound();
 		if (looking) return;
 		// OS toast: a native banner the user can click to jump straight back to the
-		// session. Fires for every backend notification type (see shouldToast), so a
-		// new type in notification.go never silently loses its toast.
+		// session. Fires for every type except the ones that only tell of something
+		// done (see shouldToast), so a new type in notification.go never silently
+		// loses its toast.
 		if (shouldToast(notification, ElectronNotification.isSupported())) {
 			const toast = new ElectronNotification({
 				title: notification.title,

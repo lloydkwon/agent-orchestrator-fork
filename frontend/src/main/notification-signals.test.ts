@@ -11,13 +11,33 @@ import {
 	type NotificationType,
 } from "./notification-signals";
 
-const ALL_TYPES: NotificationType[] = ["needs_input", "ready_to_merge", "pr_merged", "pr_closed_unmerged"];
+const ALL_TYPES: NotificationType[] = [
+	"needs_input",
+	"ready_to_merge",
+	"pr_merged",
+	"pr_closed_unmerged",
+	"review_completed",
+	"review_changes_requested",
+];
 
 describe("shouldToast", () => {
-	it("fires a toast for every backend notification type", () => {
-		for (const type of ALL_TYPES) {
-			expect(shouldToast({ title: `${type} title` }, true)).toBe(true);
-		}
+	// LADO fork (2026-11-30, owner's decision): a toast means the owner has
+	// something to do.
+	it.each(["needs_input", "ready_to_merge", "review_changes_requested", "lado_alert", "lado_notice_urgent", "lado_notice"])(
+		"fires a toast for %s, which asks something of the owner",
+		(type) => {
+			expect(shouldToast({ title: `${type} title`, type }, true)).toBe(true);
+		},
+	);
+
+	it.each(["pr_merged", "pr_closed_unmerged", "review_completed"])("fires no toast for %s, which only tells of something done", (type) => {
+		expect(shouldToast({ title: `${type} title`, type }, true)).toBe(false);
+	});
+
+	// A type added later must not silently lose its toast.
+	it("fires a toast for an unknown or missing type", () => {
+		expect(shouldToast({ title: "future", type: "some_future_type" }, true)).toBe(true);
+		expect(shouldToast({ title: "no type" }, true)).toBe(true);
 	});
 
 	it("does not toast without a title or when notifications are unsupported", () => {
