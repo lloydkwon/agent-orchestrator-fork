@@ -1,6 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { newChatDraftScope, readChatSessionDraft } from "../lib/chat-drafts";
+import { ladoProjectSettingsQueryKey } from "../lib/lado";
 import { useUiStore } from "../stores/ui-store";
 import { CLOUD_PROJECT_KIND, CLOUD_STANDALONE_WORKSPACE_ID, STANDALONE_WORKSPACE_ID } from "../types/workspace";
 import { CLOUD_CLASSIFY_WAIT_MS, NewTaskNavigator } from "./NewTaskNavigator";
@@ -8,7 +10,13 @@ import { CLOUD_CLASSIFY_WAIT_MS, NewTaskNavigator } from "./NewTaskNavigator";
 const { navigateMock, route, dialog, cloudLists } = vi.hoisted(() => ({
 	navigateMock: vi.fn(),
 	route: { onNewChat: false },
-	dialog: { props: undefined as { open: boolean; projectId?: string } | undefined },
+	dialog: { props: undefined as {
+		open: boolean;
+		projectId?: string;
+		initialPrompt?: string;
+		ladoProjectId?: string;
+		onIssueTasksCreated?: (projectId: string) => void;
+	} | undefined },
 	// The Cloud lists: answered, on their first read, or not started yet (as
 	// right after start-up); and whether the person is signed in to Cloud.
 	cloudLists: { state: "answered" as "answered" | "loading" | "notStarted", session: "authenticated" as "loading" | "authenticated" | "unauthenticated" },
@@ -51,7 +59,7 @@ vi.mock("../lib/cloud-offering", async (importOriginal) => ({
 	projectSandboxProvider: (config: { sandboxProvider?: string } | undefined) => config?.sandboxProvider ?? "coder",
 }));
 vi.mock("./NewTaskDialog", () => ({
-	NewTaskDialog: (props: { open: boolean; projectId?: string }) => {
+	NewTaskDialog: (props: NonNullable<typeof dialog.props>) => {
 		dialog.props = props;
 		return null;
 	},
@@ -69,6 +77,7 @@ beforeEach(() => {
 	cloudLists.state = "answered";
 	cloudLists.session = "authenticated";
 	useUiStore.setState({ newTaskRequest: null, provisioningProjectIds: new Set() });
+	window.localStorage.clear();
 });
 
 describe("NewTaskNavigator", () => {
@@ -189,6 +198,32 @@ describe("NewTaskNavigator", () => {
 		act(() => useUiStore.getState().requestNewTask("coder-1"));
 		expect(navigateMock).not.toHaveBeenCalled();
 		expect(dialog.props).toMatchObject({ open: true, projectId: "coder-1" });
+	});
+
+	// LADO fork (#63): a project in LADO mode makes issue tasks in the New Task
+	// dialog, which upstream v0.15.8 keeps for Coder projects only.
+	it("opens the New Task dialog with the prompt for a project in LADO mode, and its issue tasks open the board", () => {
+		const client = new QueryClient();
+		client.setQueryData(ladoProjectSettingsQueryKey("proj-1"), { ladoMode: true, runDirectly: false });
+		renderNavigator(client);
+		act(() => useUiStore.getState().requestNewTask("proj-1", undefined, { prompt: "Fix the flaky test" }));
+		expect(navigateMock).not.toHaveBeenCalled();
+		expect(dialog.props).toMatchObject({ open: true, projectId: "proj-1", initialPrompt: "Fix the flaky test", ladoProjectId: "proj-1" });
+
+		act(() => dialog.props?.onIssueTasksCreated?.("proj-1"));
+		expect(navigateMock).toHaveBeenCalledWith({ to: "/projects/$projectId", params: { projectId: "proj-1" } });
+	});
+
+	it("puts a request's prompt in the new chat page's draft for a project not in LADO mode", () => {
+		const client = new QueryClient();
+		client.setQueryData(ladoProjectSettingsQueryKey("proj-1"), { ladoMode: false, runDirectly: false });
+		renderNavigator(client);
+		const revision = useUiStore.getState().newChatDraftRevision;
+		act(() => useUiStore.getState().requestNewTask("proj-1", undefined, { prompt: "Fix the flaky test" }));
+		expect(navigateMock).toHaveBeenCalledWith({ to: "/new", search: { project: "proj-1", host: undefined }, replace: false });
+		expect(dialog.props).toMatchObject({ open: false });
+		expect(readChatSessionDraft(newChatDraftScope()).composer.text).toBe("Fix the flaky test");
+		expect(useUiStore.getState().newChatDraftRevision).toBe(revision + 1);
 	});
 
 	it("does not replay a request raised before it mounted", () => {

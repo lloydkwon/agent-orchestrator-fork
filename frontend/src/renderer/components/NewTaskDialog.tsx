@@ -40,10 +40,12 @@ type NewTaskDialogProps = {
 	onCreated: (sessionId: string) => void;
 	/** LADO fork: a LADO project's composer created or imported issue-backed tasks. */
 	onIssueTasksCreated?: (projectId: string) => void;
+	/** LADO fork (#63): a local project in LADO mode this dialog also serves, for its issue tasks. */
+	ladoProjectId?: string;
 	onOpenChange: (open: boolean) => void;
 };
 
-export function NewTaskDialog({ open, projectId, hostId, initialPrompt, onProjectChange, onCreated, onIssueTasksCreated, onOpenChange }: NewTaskDialogProps) {
+export function NewTaskDialog({ open, projectId, hostId, initialPrompt, onProjectChange, onCreated, onIssueTasksCreated, ladoProjectId, onOpenChange }: NewTaskDialogProps) {
 	const { t } = useTranslation();
 	// Settings opens as a page in the center pane; step aside so it is not hidden behind this modal.
 	const settingsOpen = useUiStore((state) => state.settingsModal?.scope === "global");
@@ -53,7 +55,8 @@ export function NewTaskDialog({ open, projectId, hostId, initialPrompt, onProjec
 	// This dialog serves cloud projects only for now; every other project starts
 	// from the new chat page.
 	// Cloud standalone agents are the Scratchpad's, not projects to start a task in.
-	const projects = useMemo(() => workspaces.filter((workspace) => workspace.kind === CLOUD_PROJECT_KIND && !isScratchpadWorkspace(workspace)), [workspaces]);
+	const projects = useMemo(() => workspaces.filter((workspace) =>
+		(workspace.kind === CLOUD_PROJECT_KIND && !isScratchpadWorkspace(workspace)) || (!hostId && workspace.id === ladoProjectId)), [hostId, ladoProjectId, workspaces]);
 	const localProjects = useMemo(() => hostId ? [] : projects.filter((project) => project.kind !== CLOUD_PROJECT_KIND), [hostId, projects]);
 	const localProjectDetails = useQueries({
 		queries: localProjects.map((project) => ({

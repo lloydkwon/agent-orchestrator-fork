@@ -20,6 +20,7 @@ const h = vi.hoisted(() => ({
 	launchFallback: vi.fn(),
 	fallbackAction: undefined as string | undefined,
 	isCloudProject: false,
+	ladoMode: false,
 	error: undefined as string | undefined,
 	status: undefined as string | undefined,
 	errorAction: undefined as { label: string; onClick: () => void; input?: { label: string; value: string; onChange: (value: string) => void } } | undefined,
@@ -72,6 +73,7 @@ vi.mock("./TaskComposer", () => ({
 		remoteLoadErrorAction: h.remoteLoadErrorAction,
 		submitMode: undefined,
 		isCloudProject: h.isCloudProject,
+		lado: { mode: h.ladoMode },
 		canSubmit: h.canSubmit,
 		catalogProjectId: "proj-1",
 		launchSnapshot: () => ({ ...h.replay }),
@@ -116,6 +118,7 @@ beforeEach(() => {
 	h.launchFallback.mockReset();
 	h.fallbackAction = undefined;
 	h.isCloudProject = false;
+	h.ladoMode = false;
 	h.error = undefined;
 	h.status = undefined;
 	h.errorAction = undefined;
@@ -138,6 +141,25 @@ beforeEach(() => {
 });
 
 describe("NewChatPage", () => {
+	// LADO fork (#63): a project in LADO mode makes issue tasks in the New Task
+	// dialog; the page hands over to it with what its composer holds.
+	it("hands a project in LADO mode over to the New Task dialog with its draft", () => {
+		h.ladoMode = true;
+		writeChatComposerText(draftScope, "Fix the flaky test");
+		useUiStore.setState({ newTaskRequest: null });
+		renderPage();
+		expect(h.navigate).toHaveBeenCalledWith({ to: "/new", search: { host: undefined }, replace: true });
+		expect(useUiStore.getState().newTaskRequest).toMatchObject({ projectId: "proj-1", prompt: "Fix the flaky test" });
+		expect(h.launch).not.toHaveBeenCalled();
+	});
+
+	it("stays the new chat page for a project not in LADO mode", () => {
+		useUiStore.setState({ newTaskRequest: null });
+		renderPage();
+		expect(h.navigate).not.toHaveBeenCalledWith(expect.objectContaining({ to: "/new", replace: true }));
+		expect(useUiStore.getState().newTaskRequest).toBeNull();
+	});
+
 	it("moves off a Cloud standalone agent's project once it knows it: a shared one to the Scratchpad, the person's own to a new agent", () => {
 		h.workspaces = [
 			{ id: "proj-1", name: "Project", kind: "project", sessions: [] },

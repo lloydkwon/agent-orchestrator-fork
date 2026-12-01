@@ -280,6 +280,16 @@ export function NewChatPage({ projectId, hostId, report }: { projectId: string; 
 		useUiStore.getState().requestNewTask(projectId, hostId);
 	}, [hostId, navigate, projectId, task.isCoderCloudProject]);
 
+	// LADO fork (#63): a project in LADO mode makes issue tasks in the New Task
+	// dialog (lib/lado-new-task.ts); the page hands over to it with what its
+	// composer holds, as it does for a Coder project.
+	useEffect(() => {
+		if (!task.lado.mode) return;
+		const prompt = readChatSessionDraft(draftScope).composer.text.trim();
+		void navigate({ to: "/new", search: { host: hostId }, replace: true });
+		useUiStore.getState().requestNewTask(projectId, hostId, prompt ? { prompt } : undefined);
+	}, [draftScope, hostId, navigate, projectId, task.lado.mode]);
+
 	// Load the session page's code now: a first visit otherwise renders the
 	// router's empty pending frame between this page and the session.
 	useEffect(() => {

@@ -7,6 +7,7 @@ import { useCloudOrg } from "../hooks/useCloudOrg";
 import { useCloudSession } from "../lib/cloud-session";
 import { useCloudProjectsQuery, useSharedCloudWorkspacesQuery, workspaceQueryKey, workspaceQueryKeyForHost } from "../hooks/useWorkspaceQuery";
 import { CODER_PROVIDER, projectSandboxProvider } from "../lib/cloud-offering";
+import { ladoModeKnownOn, writeNewChatPrompt } from "../lib/lado-new-task";
 import { sessionNavigateTarget } from "../lib/navigate-to-session";
 import { useUiStore } from "../stores/ui-store";
 import { CLOUD_STANDALONE_WORKSPACE_ID, STANDALONE_WORKSPACE_ID, type WorkspaceSummary } from "../types/workspace";
@@ -20,14 +21,16 @@ export const CLOUD_CLASSIFY_WAIT_MS = 4000;
 // mounted on every route, so this opens the new chat page from anywhere; the
 // nonce lets a repeat request for the same project fire again. Cloud projects
 // open the same page, except Coder ones, which keep the New Task dialog and
-// their own start-up.
+// their own start-up. LADO fork (#63): so does a project in LADO mode, whose
+// composer makes issue tasks, and a request's prompt fills the composer that
+// opens (lib/lado-new-task.ts).
 export function NewTaskNavigator() {
 	const navigate = useNavigate();
 	const router = useRouter();
 	const queryClient = useQueryClient();
 	const newTaskRequest = useUiStore((state) => state.newTaskRequest);
 	const lastNonce = useRef(newTaskRequest?.nonce ?? 0);
-	const [dialog, setDialog] = useState<{ open: boolean; projectId?: string; hostId?: string }>({ open: false });
+	const [dialog, setDialog] = useState<{ open: boolean; projectId?: string; hostId?: string; prompt?: string; ladoProjectId?: string }>({ open: false });
 	const cloudProjectsQuery = useCloudProjectsQuery();
 	const sharedWorkspacesQuery = useSharedCloudWorkspacesQuery();
 	const cloudProjects = cloudProjectsQuery.data;
@@ -53,7 +56,7 @@ export function NewTaskNavigator() {
 
 	useEffect(() => {
 		if (!newTaskRequest || newTaskRequest.nonce === lastNonce.current) return;
-		const { projectId, hostId, report } = newTaskRequest;
+		const { projectId, hostId, report, prompt } = newTaskRequest;
 		const cloudProject = hostId ? undefined : cloudProjects?.find((project) => project.id === projectId);
 		// A request for a project the lists can't place yet waits for them, so it
 		// never opens a new task in an agent (the shortcut on an agent's session
@@ -85,9 +88,16 @@ export function NewTaskNavigator() {
 		const target = cloudProject?.standaloneAgent ? CLOUD_STANDALONE_WORKSPACE_ID : sharedAgent ? STANDALONE_WORKSPACE_ID : projectId;
 		if (cloudProject && !cloudProject.standaloneAgent && projectSandboxProvider(cloudProject.config, cloudOffering) === CODER_PROVIDER) {
 			// An open dialog keeps its form rather than retargeting to another project.
-			setDialog((current) => current.open ? current : { open: true, projectId, hostId });
+			setDialog((current) => current.open ? current : { open: true, projectId, hostId, prompt });
 			return;
 		}
+		// LADO fork (#63): a project known to be in LADO mode makes issue tasks in
+		// the dialog. One not known yet opens the page, which hands over once it knows.
+		if (!hostId && !cloudProject && target === projectId && projectId !== STANDALONE_WORKSPACE_ID && ladoModeKnownOn(queryClient, projectId)) {
+			setDialog((current) => current.open ? current : { open: true, projectId, hostId, prompt, ladoProjectId: projectId });
+			return;
+		}
+		if (prompt) writeNewChatPrompt(hostId, prompt);
 		void navigate({
 			to: "/new",
 			search: {
@@ -111,8 +121,12 @@ export function NewTaskNavigator() {
 			open={dialog.open}
 			projectId={dialog.projectId}
 			hostId={dialog.hostId}
+			initialPrompt={dialog.prompt}
+			ladoProjectId={dialog.ladoProjectId}
 			onProjectChange={(projectId) => setDialog((current) => ({ ...current, projectId }))}
 			onCreated={(sessionId) => void handleCreated(sessionId)}
+			// LADO fork: issue tasks wait on the project's board.
+			onIssueTasksCreated={(createdIn) => void navigate({ to: "/projects/$projectId", params: { projectId: createdIn } })}
 			onOpenChange={(open) => setDialog((current) => ({ ...current, open }))}
 		/>
 	);
