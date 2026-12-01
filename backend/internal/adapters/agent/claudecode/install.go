@@ -16,15 +16,6 @@ func (p *Plugin) ResolveBinary(ctx context.Context) (string, error) {
 	return p.claudeBinary(ctx)
 }
 
-// InvalidateBinaryResolution makes the next operation resolve Claude Code
-// again (LADO fork, issue #42). Installers can replace the CLI in place or
-// move it, as the npm to native move of 2026-10-30 did.
-func (p *Plugin) InvalidateBinaryResolution() {
-	p.binaryMu.Lock()
-	p.resolvedBinary = ""
-	p.binaryMu.Unlock()
-}
-
 // claudeBinaryUsable reports whether a cached Claude path can still run: the
 // file is there, and it is not an npm install whose native binary is gone.
 func claudeBinaryUsable(path string) bool {

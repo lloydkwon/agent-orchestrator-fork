@@ -11,10 +11,8 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 )
 
-// SCMMergeMerge requests a merge commit from the provider: the PR's commits
-// stay as they are and a new commit with two parents joins them to the
-// target branch.
-const SCMMergeMerge SCMMergeMethod = "merge"
+// SCMMergeMerge, the merge commit an upstream sync uses, is upstream's own
+// constant since v0.15.8 (scm_actions.go); #63 dropped the fork's copy.
 
 // LadoMergeMethods is an optional interface of a LadoMergeGate (#62). AO's
 // merge asks it how to merge only after the gate allowed the merge; a gate
