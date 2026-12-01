@@ -315,6 +315,7 @@ func (s *ActionService) MergeStack(ctx context.Context, request StackMergeReques
 	}
 	numbers := make([]int, 0, len(layers))
 	landing := make([]ports.SCMObservation, 0, len(layers))
+	named := make([]ports.SCMMergeMethod, 0, len(layers)) // LADO fork
 	for _, layer := range layers {
 		fresh, review, err := s.fetchMergeReadiness(ctx, ports.SCMPRRef{Repo: repo, Number: layer.Number})
 		if err != nil {
@@ -326,10 +327,19 @@ func (s *ActionService) MergeStack(ctx context.Context, request StackMergeReques
 		if !readyToMerge(fresh, review, request.AllowNoChecks && s.noChecksSettled(ctx, repo, fresh)) {
 			return StackMergeResult{}, fmt.Errorf("%w: #%d", ErrPRPreconditions, layer.Number)
 		}
+		// LADO fork (#63): each layer asks LADO's merge gate (lado_merge_stack.go).
+		layerMethod, err := s.ladoStackLayer(ctx, repo, fresh, layer.HeadSHA)
+		if err != nil {
+			return StackMergeResult{}, err
+		}
+		named = append(named, layerMethod)
 		landing = append(landing, fresh)
 		numbers = append(numbers, layer.Number)
 	}
 
+	if method, err = ladoStackMethod(method, named); err != nil { // LADO fork (#63)
+		return StackMergeResult{}, err
+	}
 	status, err := s.stacker.MergeStack(ctx, ports.SCMStackMergeRequest{PR: ref, ExpectedHeadSHA: target.HeadSHA, Method: method})
 	if err != nil {
 		switch {
