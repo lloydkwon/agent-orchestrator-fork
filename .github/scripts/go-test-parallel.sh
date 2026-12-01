@@ -47,11 +47,14 @@ done
 
 # go test runs a test binary from its package directory; testdata paths
 # depend on that. xargs exits non-zero if any group fails.
+# LADO fork (#63): GO_TEST_PARALLEL_TIMEOUT sets each group's -test.timeout
+# (default 10m, upstream's); go.yml's storage-race gives the fork's larger
+# SQLite package 20m.
 # shellcheck disable=SC2016 # expanded by the inner bash, per group
 printf '%s\n' "${groups[@]}" | xargs -P "$procs" -L 1 bash -c '
 	set -o pipefail
 	label=$1 dir=$2 bin=$3 run=$4
-	cd "$dir" && "$bin" -test.timeout=10m -test.run "$run" 2>&1 | sed -u "s/^/[$label] /" && exit
+	cd "$dir" && "$bin" -test.timeout="${GO_TEST_PARALLEL_TIMEOUT:-10m}" -test.run "$run" 2>&1 | sed -u "s/^/[$label] /" && exit
 	echo "FAIL [$label]"
 	exit 1
 ' _

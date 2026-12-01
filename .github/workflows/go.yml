@@ -127,6 +127,12 @@ jobs:
           name: storage-race
 
       - name: Test SQLite, chat, session manager and SQLite store
+        # LADO fork (#63): the fork's SQLite package carries about 210 more tests
+        # (LADO migrations and store), and its four groups ran 7.4 to 9.8 minutes
+        # under -race, against upstream's 10-minute limit per group. 20 minutes,
+        # the limit this fork's sqlite-race shards had before the sync.
+        env:
+          GO_TEST_PARALLEL_TIMEOUT: 20m
         run: ../.github/scripts/go-test-parallel.sh 4 ./internal/storage/sqlite ./internal/service/chat ./internal/session_manager ./internal/storage/sqlite/store
 
   # The suite above only ever runs on Linux, so the packages whose behaviour is
