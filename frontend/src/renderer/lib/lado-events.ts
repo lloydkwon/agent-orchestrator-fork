@@ -23,6 +23,7 @@ import {
 } from "./lado";
 import type { LadoAlertEvent } from "./lado-alert-notifications";
 import type { LadoNoticeEvent } from "./lado-notice-notifications";
+import type { LadoRelayEvent } from "./lado-relay-notifications";
 import { ladoDBChangeExecutionQueryKey, ladoDBChangeProjectQueryKey } from "./lado-db-changes";
 import { ladoBackgroundQueryKey } from "./lado-background";
 import { ladoLogWatchProjectQueryKey } from "./lado-log-watch";
@@ -38,6 +39,7 @@ type LadoEventPayload =
 			fromSession?: unknown;
 			alertId?: unknown;
 			noticeId?: unknown;
+			relayId?: unknown;
 			op?: unknown;
 	  }
 	| undefined;
@@ -79,6 +81,8 @@ export type LadoEventBatchOptions = {
 	onNewAlerts?: (alerts: LadoAlertEvent[]) => void;
 	/** The orchestrator notices queued since the last flush, from their INSERT events; a replay can name one again. */
 	onNewNotices?: (notices: LadoNoticeEvent[]) => void;
+	/** The relays recorded as awaiting the developer since the last flush (issue #41); a replay can name one again. */
+	onAwaitingRelays?: (relays: LadoRelayEvent[]) => void;
 };
 
 /**
@@ -119,6 +123,10 @@ export function createLadoEventBatch(queryClient: Pick<QueryClient, "getQueryDat
 	// Orchestrator notices queued, for their desktop notifications; they
 	// refresh no view.
 	const newNotices = new Map<number, LadoNoticeEvent>();
+	// Terminal orchestrators' relays that wait for the developer (issue #41),
+	// for their desktop notifications; the task's lado_task event refreshes
+	// its Relays tab.
+	const awaitingRelays = new Map<string, LadoRelayEvent>();
 	return {
 		note(payload: LadoEventPayload, event?: LadoEventEnvelope): boolean {
 			if (payload?.kind === "lado_background") {
@@ -144,6 +152,13 @@ export function createLadoEventBatch(queryClient: Pick<QueryClient, "getQueryDat
 			if (payload?.kind === "lado_notice" && typeof payload.projectId === "string" && payload.projectId) {
 				if (payload.op === "insert" && typeof payload.noticeId === "number") {
 					newNotices.set(payload.noticeId, { noticeId: payload.noticeId, projectId: payload.projectId });
+				}
+				return true;
+			}
+			// A relay was recorded as awaiting the developer: its desktop notification.
+			if (payload?.kind === "lado_relay" && typeof payload.projectId === "string" && payload.projectId) {
+				if (payload.op === "awaiting" && typeof payload.relayId === "string" && payload.relayId && typeof payload.taskId === "string" && payload.taskId) {
+					awaitingRelays.set(payload.relayId, { relayId: payload.relayId, projectId: payload.projectId, taskId: payload.taskId });
 				}
 				return true;
 			}
@@ -278,6 +293,11 @@ export function createLadoEventBatch(queryClient: Pick<QueryClient, "getQueryDat
 				const queued = [...newNotices.values()];
 				newNotices.clear();
 				options.onNewNotices?.(queued);
+			}
+			if (awaitingRelays.size > 0) {
+				const awaiting = [...awaitingRelays.values()];
+				awaitingRelays.clear();
+				options.onAwaitingRelays?.(awaiting);
 			}
 		},
 	};

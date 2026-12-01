@@ -5,8 +5,9 @@
 // adoption to restore, the setup change, the run whose integration to
 // approve or whose approved pull request to merge (#31), the Claude in Chrome
 // setting, or a repository's production
-// database change settings and a pull request's SQL to apply (#97), and
-// nothing else.
+// database change settings and a pull request's SQL to apply (#97), or the
+// relay of a terminal orchestrator to send to a worker (#41), and nothing
+// else.
 // Main reads the subject from the daemon, asks the human in a native dialog,
 // and signs the request itself, so the renderer never holds the key.
 import type { components } from "../api/schema";
@@ -19,6 +20,7 @@ export const LADO_PRESENCE_RESTORE_SETUP_CHANNEL = "lado:presence:restoreSetup";
 export const LADO_PRESENCE_CHANGE_SETUP_CHANNEL = "lado:presence:changeSetup";
 export const LADO_PRESENCE_APPROVE_INTEGRATION_CHANNEL = "lado:presence:approveIntegration";
 export const LADO_PRESENCE_MERGE_INTEGRATION_CHANNEL = "lado:presence:mergeIntegration";
+export const LADO_PRESENCE_CONFIRM_RELAY_CHANNEL = "lado:presence:confirmRelay";
 export const LADO_PRESENCE_CHANGE_PROJECT_CHECKS_CHANNEL = "lado:presence:changeProjectChecks";
 export const LADO_PRESENCE_CHANGE_CLAUDE_CHROME_CHANNEL = "lado:presence:changeClaudeChrome";
 export const LADO_PRESENCE_CHANGE_DB_CHANGES_CHANNEL = "lado:presence:changeDbChanges";
@@ -145,6 +147,22 @@ export type LadoPresenceMerge = components["schemas"]["ControllersLadoIntegratio
 
 export type LadoPresenceMergeResult =
 	| { status: "queued"; merge: LadoPresenceMerge }
+	| { status: "cancelled" }
+	| LadoPresenceFailure;
+
+/**
+ * A terminal orchestrator's relay that waits for the developer (#41,
+ * docs/LJY-PRD/adr/0011-worker-relay.md). Main reads the relay itself, shows
+ * its task, worker, whole instruction, the developer's sentence the
+ * orchestrator quoted and the outside-plan reasons, then signs the worker and
+ * the sha256 of the instruction it showed; LADO sends it to the worker.
+ */
+export type LadoPresenceRelayRequest = { relayId: string };
+
+export type LadoPresenceRelay = components["schemas"]["LadoRelayResponse"];
+
+export type LadoPresenceRelayResult =
+	| { status: "sent"; relay: LadoPresenceRelay }
 	| { status: "cancelled" }
 	| LadoPresenceFailure;
 

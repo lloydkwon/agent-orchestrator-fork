@@ -174,7 +174,16 @@ export const TRAY_MESSAGE_KEYS = [
 	"lado.presence.phone.enrollTitle",
 	"lado.presence.phone.enrollDetail",
 	"lado.presence.phone.deviceUnknown",
-	"lado.presence.phone.enroll"
+	"lado.presence.phone.enroll",
+	"lado.presence.relay.title",
+	"lado.presence.relay.task",
+	"lado.presence.relay.worker",
+	"lado.presence.relay.instruction",
+	"lado.presence.relay.evidence",
+	"lado.presence.relay.outsidePlan",
+	"lado.presence.relay.confirmBy",
+	"lado.presence.relay.next",
+	"lado.presence.relay.send"
 ] as const;
 
 export type TrayMessageKey = (typeof TRAY_MESSAGE_KEYS)[number];
@@ -353,7 +362,16 @@ export const trayCatalogs: Record<AppLocale, Record<TrayMessageKey, string>> = {
 		"lado.presence.phone.enrollTitle": "Enroll this phone's passkey?",
 		"lado.presence.phone.enrollDetail": "Device: {{device}}\nTailnet login: {{login}}\nMade: {{time}}\nFingerprint: {{fingerprint}}\n\nCheck that the phone shows the same fingerprint. Once enrolled, this passkey can approve plans and integrations.",
 		"lado.presence.phone.deviceUnknown": "Unknown device",
-		"lado.presence.phone.enroll": "Enroll"
+		"lado.presence.phone.enroll": "Enroll",
+		"lado.presence.relay.title": "Send this instruction to the worker?",
+		"lado.presence.relay.task": "Task: {{issue}} {{title}}",
+		"lado.presence.relay.worker": "Worker: {{worker}}",
+		"lado.presence.relay.instruction": "Instruction:",
+		"lado.presence.relay.evidence": "The developer's words, as the orchestrator quoted them:",
+		"lado.presence.relay.outsidePlan": "May leave the approved plan:",
+		"lado.presence.relay.confirmBy": "Expires unconfirmed at {{time}}",
+		"lado.presence.relay.next": "LADO checks the worker again, then delivers this instruction as it is, marked as confirmed by you in the app.",
+		"lado.presence.relay.send": "Send"
 	},
 	"zh-CN": {
 		"tray.untitledSession": "未命名会话",
@@ -528,7 +546,16 @@ export const trayCatalogs: Record<AppLocale, Record<TrayMessageKey, string>> = {
 		"lado.presence.phone.enrollTitle": "Enroll this phone's passkey?",
 		"lado.presence.phone.enrollDetail": "Device: {{device}}\nTailnet login: {{login}}\nMade: {{time}}\nFingerprint: {{fingerprint}}\n\nCheck that the phone shows the same fingerprint. Once enrolled, this passkey can approve plans and integrations.",
 		"lado.presence.phone.deviceUnknown": "Unknown device",
-		"lado.presence.phone.enroll": "Enroll"
+		"lado.presence.phone.enroll": "Enroll",
+		"lado.presence.relay.title": "要把这条指示发送给工作者吗？",
+		"lado.presence.relay.task": "任务：{{issue}} {{title}}",
+		"lado.presence.relay.worker": "接收的工作者：{{worker}}",
+		"lado.presence.relay.instruction": "指示原文：",
+		"lado.presence.relay.evidence": "编排器引用的开发者原话：",
+		"lado.presence.relay.outsidePlan": "可能超出已批准的计划：",
+		"lado.presence.relay.confirmBy": "确认期限：{{time}}",
+		"lado.presence.relay.next": "发送后，LADO 会再次检查工作者，然后附上“开发者已在应用中确认”原样送达此指示。",
+		"lado.presence.relay.send": "发送"
 	},
 	"ja": {
 		"tray.untitledSession": "無題のセッション",
@@ -703,7 +730,16 @@ export const trayCatalogs: Record<AppLocale, Record<TrayMessageKey, string>> = {
 		"lado.presence.phone.enrollTitle": "Enroll this phone's passkey?",
 		"lado.presence.phone.enrollDetail": "Device: {{device}}\nTailnet login: {{login}}\nMade: {{time}}\nFingerprint: {{fingerprint}}\n\nCheck that the phone shows the same fingerprint. Once enrolled, this passkey can approve plans and integrations.",
 		"lado.presence.phone.deviceUnknown": "Unknown device",
-		"lado.presence.phone.enroll": "Enroll"
+		"lado.presence.phone.enroll": "Enroll",
+		"lado.presence.relay.title": "この指示をワーカーに送信しますか？",
+		"lado.presence.relay.task": "タスク: {{issue}} {{title}}",
+		"lado.presence.relay.worker": "送信先ワーカー: {{worker}}",
+		"lado.presence.relay.instruction": "指示の原文:",
+		"lado.presence.relay.evidence": "オーケストレーターが引用した開発者の言葉:",
+		"lado.presence.relay.outsidePlan": "承認済みの計画の範囲外の可能性:",
+		"lado.presence.relay.confirmBy": "確認期限: {{time}}",
+		"lado.presence.relay.next": "送信すると、LADO はワーカーを再確認したうえで「開発者がアプリで確認済み」と付けてこの指示をそのまま届けます。",
+		"lado.presence.relay.send": "送信"
 	},
 	"ko": {
 		"tray.untitledSession": "제목 없는 세션",
@@ -878,7 +914,16 @@ export const trayCatalogs: Record<AppLocale, Record<TrayMessageKey, string>> = {
 		"lado.presence.phone.enrollTitle": "이 폰의 패스키를 등록할까요?",
 		"lado.presence.phone.enrollDetail": "기기: {{device}}\ntailnet 로그인: {{login}}\n만든 시각: {{time}}\n지문: {{fingerprint}}\n\n폰에 뜬 지문과 같은지 확인하세요. 등록하면 이 패스키로 계획·통합을 승인할 수 있습니다.",
 		"lado.presence.phone.deviceUnknown": "알 수 없는 기기",
-		"lado.presence.phone.enroll": "등록"
+		"lado.presence.phone.enroll": "등록",
+		"lado.presence.relay.title": "워커에게 이 지시를 보낼까요?",
+		"lado.presence.relay.task": "작업: {{issue}} {{title}}",
+		"lado.presence.relay.worker": "받을 워커: {{worker}}",
+		"lado.presence.relay.instruction": "지시 원문:",
+		"lado.presence.relay.evidence": "오케스트레이터가 인용한 개발자 말:",
+		"lado.presence.relay.outsidePlan": "승인된 계획 밖일 수 있음:",
+		"lado.presence.relay.confirmBy": "확인 기한: {{time}}",
+		"lado.presence.relay.next": "보내면 LADO가 워커를 다시 확인한 뒤, «개발자가 앱에서 확인함»을 붙여 이 지시를 그대로 전달합니다.",
+		"lado.presence.relay.send": "보내기"
 	},
 	"es": {
 		"tray.untitledSession": "Sesión sin título",
@@ -1053,7 +1098,16 @@ export const trayCatalogs: Record<AppLocale, Record<TrayMessageKey, string>> = {
 		"lado.presence.phone.enrollTitle": "Enroll this phone's passkey?",
 		"lado.presence.phone.enrollDetail": "Device: {{device}}\nTailnet login: {{login}}\nMade: {{time}}\nFingerprint: {{fingerprint}}\n\nCheck that the phone shows the same fingerprint. Once enrolled, this passkey can approve plans and integrations.",
 		"lado.presence.phone.deviceUnknown": "Unknown device",
-		"lado.presence.phone.enroll": "Enroll"
+		"lado.presence.phone.enroll": "Enroll",
+		"lado.presence.relay.title": "¿Enviar esta instrucción al trabajador?",
+		"lado.presence.relay.task": "Tarea: {{issue}} {{title}}",
+		"lado.presence.relay.worker": "Trabajador: {{worker}}",
+		"lado.presence.relay.instruction": "Instrucción:",
+		"lado.presence.relay.evidence": "Las palabras del desarrollador, tal como las citó el orquestador:",
+		"lado.presence.relay.outsidePlan": "Puede salirse del plan aprobado:",
+		"lado.presence.relay.confirmBy": "Caduca sin confirmar a las {{time}}",
+		"lado.presence.relay.next": "LADO vuelve a comprobar el trabajador y entrega esta instrucción tal cual, marcada como confirmada por ti en la app.",
+		"lado.presence.relay.send": "Enviar"
 	},
 	"fr": {
 		"tray.untitledSession": "Session sans titre",
@@ -1228,7 +1282,16 @@ export const trayCatalogs: Record<AppLocale, Record<TrayMessageKey, string>> = {
 		"lado.presence.phone.enrollTitle": "Enroll this phone's passkey?",
 		"lado.presence.phone.enrollDetail": "Device: {{device}}\nTailnet login: {{login}}\nMade: {{time}}\nFingerprint: {{fingerprint}}\n\nCheck that the phone shows the same fingerprint. Once enrolled, this passkey can approve plans and integrations.",
 		"lado.presence.phone.deviceUnknown": "Unknown device",
-		"lado.presence.phone.enroll": "Enroll"
+		"lado.presence.phone.enroll": "Enroll",
+		"lado.presence.relay.title": "Envoyer cette instruction au worker ?",
+		"lado.presence.relay.task": "Tâche : {{issue}} {{title}}",
+		"lado.presence.relay.worker": "Worker : {{worker}}",
+		"lado.presence.relay.instruction": "Instruction :",
+		"lado.presence.relay.evidence": "Les mots du développeur, tels que l'orchestrateur les a cités :",
+		"lado.presence.relay.outsidePlan": "Peut sortir du plan approuvé :",
+		"lado.presence.relay.confirmBy": "Expire sans confirmation à {{time}}",
+		"lado.presence.relay.next": "LADO vérifie à nouveau le worker, puis remet cette instruction telle quelle, marquée comme confirmée par vous dans l'app.",
+		"lado.presence.relay.send": "Envoyer"
 	},
 	"de": {
 		"tray.untitledSession": "Unbenannte Sitzung",
@@ -1403,7 +1466,16 @@ export const trayCatalogs: Record<AppLocale, Record<TrayMessageKey, string>> = {
 		"lado.presence.phone.enrollTitle": "Enroll this phone's passkey?",
 		"lado.presence.phone.enrollDetail": "Device: {{device}}\nTailnet login: {{login}}\nMade: {{time}}\nFingerprint: {{fingerprint}}\n\nCheck that the phone shows the same fingerprint. Once enrolled, this passkey can approve plans and integrations.",
 		"lado.presence.phone.deviceUnknown": "Unknown device",
-		"lado.presence.phone.enroll": "Enroll"
+		"lado.presence.phone.enroll": "Enroll",
+		"lado.presence.relay.title": "Diese Anweisung an den Worker senden?",
+		"lado.presence.relay.task": "Aufgabe: {{issue}} {{title}}",
+		"lado.presence.relay.worker": "Worker: {{worker}}",
+		"lado.presence.relay.instruction": "Anweisung:",
+		"lado.presence.relay.evidence": "Die Worte des Entwicklers, wie der Orchestrator sie zitiert hat:",
+		"lado.presence.relay.outsidePlan": "Kann den genehmigten Plan verlassen:",
+		"lado.presence.relay.confirmBy": "Läuft ohne Bestätigung um {{time}} ab",
+		"lado.presence.relay.next": "LADO prüft den Worker erneut und übermittelt diese Anweisung unverändert, markiert als von dir in der App bestätigt.",
+		"lado.presence.relay.send": "Senden"
 	},
 	"pt-BR": {
 		"tray.untitledSession": "Sessão sem título",
@@ -1578,6 +1650,15 @@ export const trayCatalogs: Record<AppLocale, Record<TrayMessageKey, string>> = {
 		"lado.presence.phone.enrollTitle": "Enroll this phone's passkey?",
 		"lado.presence.phone.enrollDetail": "Device: {{device}}\nTailnet login: {{login}}\nMade: {{time}}\nFingerprint: {{fingerprint}}\n\nCheck that the phone shows the same fingerprint. Once enrolled, this passkey can approve plans and integrations.",
 		"lado.presence.phone.deviceUnknown": "Unknown device",
-		"lado.presence.phone.enroll": "Enroll"
+		"lado.presence.phone.enroll": "Enroll",
+		"lado.presence.relay.title": "Enviar esta instrução ao worker?",
+		"lado.presence.relay.task": "Tarefa: {{issue}} {{title}}",
+		"lado.presence.relay.worker": "Worker: {{worker}}",
+		"lado.presence.relay.instruction": "Instrução:",
+		"lado.presence.relay.evidence": "As palavras do desenvolvedor, como o orquestrador as citou:",
+		"lado.presence.relay.outsidePlan": "Pode sair do plano aprovado:",
+		"lado.presence.relay.confirmBy": "Expira sem confirmação às {{time}}",
+		"lado.presence.relay.next": "O LADO verifica o worker de novo e entrega esta instrução como está, marcada como confirmada por você no app.",
+		"lado.presence.relay.send": "Enviar"
 	}
 };

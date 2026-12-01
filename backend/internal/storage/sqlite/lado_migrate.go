@@ -177,6 +177,22 @@ END`,
 	// tab follows (issue #49).
 	ladoPlanCDCTrigger("lado_cdc_relays_insert", "AFTER INSERT ON lado_relays", ""),
 	ladoPlanCDCTrigger("lado_cdc_relays_update", "AFTER UPDATE ON lado_relays", "WHEN OLD.state IS NOT NEW.state"),
+	// A relay that waits for the developer's confirmation in the app (issue
+	// #41) also publishes a lado_relay change when it is recorded, so the
+	// desktop shows a notification that opens it. The change names the relay
+	// and its task only: the event stream also reaches the LAN, and the
+	// instruction stays on LADO's loopback routes.
+	`CREATE TRIGGER lado_cdc_relays_awaiting_insert
+AFTER INSERT ON lado_relays
+WHEN NEW.state = 'awaiting_confirmation'
+BEGIN
+    INSERT INTO change_log (project_id, session_id, event_type, payload, created_at)
+    SELECT projects.id, NULL, 'session_updated',
+        json_object('kind', 'lado_relay', 'relayId', NEW.id, 'taskId', NEW.task_id, 'op', 'awaiting', 'projectId', projects.id),
+        datetime('now')
+    FROM projects
+    WHERE projects.id = NEW.project_id;
+END`,
 	// Rules apply in every LADO project, so a rule, a new version or a Global
 	// binding publishes a lado_rules change in each project with LADO mode on.
 	// Versions never change, and their deletes follow the rule's.

@@ -2156,8 +2156,59 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Relay a developer's instruction from a LADO project's Chat orchestrator to a running execution worker of a task; LADO checks the caller, the task, the worker and that the evidence is a sentence the developer typed in the orchestrator's conversation, marks an instruction beyond that evidence or outside the approved plan, sends it as LADO and records the relay */
+        /** Relay a developer's instruction from a LADO project's orchestrator to a running execution worker of a task; LADO checks the caller, the task and the worker and marks an instruction outside the approved plan. A Chat orchestrator's evidence must be a sentence the developer typed in its conversation; LADO marks an instruction beyond it, sends it as LADO and answers 201. A terminal orchestrator's relay is recorded as awaiting_confirmation and answers 202: nothing reaches the worker until the developer sends it in the AO app or on the phone (issue #41) */
         post: operations["createLadoRelay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/relays/{relayId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one relay with its task's issue, what the confirmation window shows */
+        get: operations["getLadoRelay"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/relays/{relayId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a terminal orchestrator's relay that awaits the developer's confirmation, with one human-presence proof (relay.confirm on the relay id) over a body naming the worker and the instruction's sha256 as the developer saw them. LADO checks the worker again and delivers; it refuses without a proof, with a used one, past the deadline or for another worker or instruction */
+        post: operations["confirmLadoRelay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/relays/{relayId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject a relay that awaits the developer's confirmation: LADO closes it without sending anything and tells the orchestrator; needs no presence proof */
+        post: operations["rejectLadoRelay"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6486,6 +6537,12 @@ export interface components {
              */
             totalTokens: number;
         };
+        ConfirmLadoRelayRequest: {
+            /** @description The sha256 (lowercase hex) of the instruction's UTF-8 bytes as the window showed it. */
+            instructionSha256: string;
+            /** @description The worker the confirmation window showed. */
+            workerSessionId: string;
+        };
         ConsumeAgentAccountResetCreditRequest: {
             idempotencyKey: string;
         };
@@ -7025,13 +7082,13 @@ export interface components {
             sourceCommentId?: string;
         };
         CreateLadoRelayRequest: {
-            /** @description The developer's sentence the instruction rests on, quoted as the developer typed it in the orchestrator's conversation. */
+            /** @description The developer's sentence the instruction rests on, quoted as the developer typed it in the orchestrator's conversation. LADO matches it against a Chat orchestrator's conversation; a terminal orchestrator's quote is shown to the developer as it is. */
             evidence: string;
             /** @description The instruction the worker receives; best the developer's own words. */
             message: string;
             /** @description The orchestrator marks the instruction as leaving the approved plan (a new step or another path). */
             outsidePlan?: boolean;
-            /** @description The orchestrator asking (AO_SESSION_ID); it must be a live Chat orchestrator of a project in LADO mode. */
+            /** @description The orchestrator asking (AO_SESSION_ID); it must be a live orchestrator of a project in LADO mode. A Chat orchestrator's relay is delivered at once; a terminal orchestrator's waits until the developer sends it in the AO app or on the phone. */
             sessionId: string;
             /** @description The task: its id (lado-task-…), an issue number (#49 or 49) or a canonical issue id of the orchestrator's project. */
             task: string;
@@ -8924,12 +8981,38 @@ export interface components {
             /** @description The reflog entry's message. */
             subject: string;
         };
+        LadoRelayDetailResponse: {
+            /** @description The task's canonical issue id. */
+            issueRef: string;
+            /** @description The issue's title as LADO last read it. */
+            issueTitle: string;
+            relay: components["schemas"]["LadoRelayResponse"];
+        };
         LadoRelayListResponse: {
             relays: components["schemas"]["LadoRelayResponse"][];
         };
         LadoRelayResponse: {
             /** @description The instruction is not part of the developer's message; the worker was told to judge by the developer's words. */
             beyondEvidence: boolean;
+            /**
+             * Format: date-time
+             * @description When a relay was rejected or expired.
+             */
+            closedAt?: null | string;
+            /** @description Who rejected it (api for the desktop app, human:passkey:<fingerprint> for the phone), or lado when it expired. */
+            closedBy?: string;
+            /**
+             * Format: date-time
+             * @description Until when the developer can send a relay that needs a confirmation; omitted for a Chat orchestrator's relay.
+             */
+            confirmBy?: null | string;
+            /**
+             * Format: date-time
+             * @description When the developer sent it in the app.
+             */
+            confirmedAt?: null | string;
+            /** @description Who confirmed it: the presence proof's actor (human, human:passkey:<fingerprint>). */
+            confirmedBy?: string;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -8938,15 +9021,15 @@ export interface components {
             evidence: string;
             /**
              * Format: date-time
-             * @description When the developer wrote that message.
+             * @description When the developer wrote that message; omitted for a terminal orchestrator's relay.
              */
-            evidenceAt: string;
-            /** @description The developer's message of the orchestrator's conversation that contains the evidence. */
+            evidenceAt?: null | string;
+            /** @description The developer's message of the orchestrator's conversation that contains the evidence; empty for a terminal orchestrator's relay, which the developer confirms instead. */
             evidenceMessageId: string;
             /** @description Why a failed relay was not delivered. */
             failure?: string;
             id: string;
-            /** @description What the worker was told. */
+            /** @description What the worker is told. */
             instruction: string;
             /** @description The orchestrator that asked for the relay. */
             orchestratorSessionId: string;
@@ -8956,15 +9039,18 @@ export interface components {
             /** @description The part of a part or merge worker. */
             partId?: string;
             projectId: string;
-            /** @enum {string} */
-            state: "sending" | "delivered" | "failed";
+            /**
+             * @description awaiting_confirmation: a terminal orchestrator's relay waits until the developer sends it in the AO app or on the phone; rejected: the developer rejected it; expired: nobody confirmed it before confirmBy.
+             * @enum {string}
+             */
+            state: "sending" | "delivered" | "failed" | "awaiting_confirmation" | "rejected" | "expired";
             taskId: string;
             /**
              * @description What the worker does in a task split into parts; omitted for a task's one worker.
              * @enum {string}
              */
             workerRole?: "part" | "merge" | "integration";
-            /** @description The execution worker that received it. */
+            /** @description The execution worker it is for. */
             workerSessionId: string;
         };
         LadoRepositoryFailureResponse: {
@@ -19979,6 +20065,15 @@ export interface operations {
                     "application/json": components["schemas"]["LadoRelayResponse"];
                 };
             };
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoRelayResponse"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -19995,6 +20090,199 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getLadoRelay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description LADO relay id (lado-relay-…). */
+                relayId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoRelayDetailResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    confirmLadoRelay: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Human-presence proof v1.<nonce>.<expires>.<mac>, signed by the AO desktop app over the method, path and body. */
+                "X-LADO-Presence"?: string;
+            };
+            path: {
+                /** @description LADO relay id (lado-relay-…). */
+                relayId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmLadoRelayRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoRelayResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    rejectLadoRelay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description LADO relay id (lado-relay-…). */
+                relayId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoRelayResponse"];
                 };
             };
             /** @description Not Found */

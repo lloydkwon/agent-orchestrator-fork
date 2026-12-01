@@ -46,15 +46,20 @@ export function LadoLanes({ projectId }: { projectId: string }) {
 	const repositories = useLadoRepositories(projectId);
 	const cancelTask = useCancelLadoTask(projectId);
 	const [cancelling, setCancelling] = useState<LadoTask | null>(null);
-	const [opened, setOpened] = useState<{ taskId: string; tab: LadoTaskTab } | null>(null);
+	const [opened, setOpened] = useState<{ taskId: string; tab: LadoTaskTab; relayId?: string } | null>(null);
 	const watchOf = useLadoBoardWatch(projectId);
-	// A click on a LADO alert's notification asks for its task, here or once
-	// this board shows. The task need not be in the lanes: its run's card is
-	// on the board then.
+	// A click on a LADO alert's notification, or on a relay's awaiting the
+	// developer, asks for its task, here or once this board shows. The task
+	// need not be in the lanes: its run's card is on the board then.
 	useEffect(() => {
 		const take = () => {
 			const request = takeLadoTaskOpenRequest(projectId);
-			if (request) setOpened({ taskId: request.taskId, tab: request.tab });
+			if (!request) return;
+			setOpened(
+				request.tab === "relays"
+					? { taskId: request.taskId, tab: request.tab, relayId: request.relayId }
+					: { taskId: request.taskId, tab: request.tab },
+			);
 		};
 		take();
 		return subscribeLadoTaskOpenRequests(take);
@@ -108,6 +113,7 @@ export function LadoLanes({ projectId }: { projectId: string }) {
 							projectId={projectId}
 							taskId={opened?.taskId ?? null}
 							initialTab={opened?.tab}
+							openRelayId={opened?.relayId}
 							repositories={repositories.data ?? []}
 							onOpenChange={(open) => {
 								if (!open) setOpened(null);

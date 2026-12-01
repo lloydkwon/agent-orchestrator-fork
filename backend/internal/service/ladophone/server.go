@@ -46,6 +46,7 @@ func (s *Service) phoneHandler(gate GateConfig) http.Handler {
 		"GET /api/approvals/plan/{id}":        http.HandlerFunc(s.handlePlanDetail),
 		"GET /api/approvals/integration/{id}": http.HandlerFunc(s.handleIntegrationDetail),
 		"GET /api/approvals/merge/{id}":       http.HandlerFunc(s.handleMergeDetail),
+		"GET /api/approvals/relay/{id}":       http.HandlerFunc(s.handleRelayDetail),
 		"POST /api/approve/begin":             http.HandlerFunc(s.handleApproveBegin),
 		"POST /api/approve/finish":            http.HandlerFunc(s.handleApproveFinish),
 	})

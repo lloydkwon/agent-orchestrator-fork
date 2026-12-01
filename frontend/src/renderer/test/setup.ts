@@ -452,6 +452,7 @@ if (typeof window !== "undefined") {
 				changeSetup: async () => null,
 				approveIntegration: async () => null,
 				mergeIntegration: async () => null,
+				confirmRelay: async () => null,
 				changeProjectChecks: async () => null,
 				changeClaudeChrome: async () => null,
 				changeDbChanges: async () => null,
