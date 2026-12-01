@@ -57,6 +57,25 @@ type LadoVerifyTextResponse struct {
 	Result string `json:"result" enum:"ok,not_korean,unclear"`
 }
 
+// LadoUpstreamSyncResponse is how a head takes in releases of the upstream
+// repository (LADO fork #62, docs/LJY-PRD/upstream-sync.ko.md): such a PR
+// merges with a merge commit after its integration approval.
+type LadoUpstreamSyncResponse struct {
+	Remote    string                      `json:"remote" description:"The git remote LADO read the release tags of."`
+	URL       string                      `json:"url" description:"That remote's fetch URL, without credentials."`
+	Base      string                      `json:"base" description:"The merge-base of the head and the target branch."`
+	Merges    []LadoUpstreamMergeResponse `json:"merges" description:"The sync merges on the head's first-parent chain, oldest first; a sync has at least one."`
+	OwnMerges []string                    `json:"ownMerges" description:"Every merge commit of ours between the base and the head, the sync merges included and upstream history left out, oldest first."`
+	Commits   int                         `json:"commits" description:"How many upstream commits the commit_messages item left out."`
+}
+
+// LadoUpstreamMergeResponse is one sync merge of a head.
+type LadoUpstreamMergeResponse struct {
+	Commit    string `json:"commit" description:"The merge commit of ours."`
+	Tag       string `json:"tag" description:"The release tag whose commit the merge takes in; the release name even when the merge named another tag of the same commit, as an rc."`
+	TagCommit string `json:"tagCommit" description:"The commit that tag points to."`
+}
+
 // LadoReflogEntryResponse is one entry of the local base branch's reflog
 // that the remote base branch does not hold.
 type LadoReflogEntryResponse struct {
@@ -96,6 +115,8 @@ type LadoVerifyItemDetailsResponse struct {
 	// commit_messages
 	Commits []LadoVerifyCommitResponse `json:"commits,omitempty" description:"commit_messages: the commits after the merge-base."`
 	PRTitle *LadoVerifyTextResponse    `json:"prTitle,omitempty" description:"commit_messages: the PR title."`
+	// LADO fork (#62)
+	Upstream *LadoUpstreamSyncResponse `json:"upstream,omitempty" description:"commit_messages: present when the head takes in upstream releases; commits then holds only the commits of ours. Kept while the item is not_required."`
 	// paths
 	Protected    []string `json:"protected,omitempty" description:"paths: changed paths a protected glob matches that the plan does not name."`
 	OutsidePlan  []string `json:"outsidePlan,omitempty" description:"paths: the first 50 changed paths no affected_paths entry matches."`

@@ -28,6 +28,7 @@ import {
 	type LadoVerification,
 	type LadoVerifyCommandRun,
 	type LadoVerifyItem,
+	type LadoVerifyItemDetails,
 	type LadoVerifyKind,
 	type LadoVerifyOutcome,
 } from "../../lib/lado";
@@ -404,6 +405,7 @@ function VerifyItemRow({
 			{item.kind === "protection" && (item.details.missing ?? []).includes(LADO_PROTECTION_ANY_SOURCE) ? (
 				<p className="pl-3.5 text-xs text-muted-foreground">{t("lado.protection.anySourceGuide")}</p>
 			) : null}
+			{item.kind === "commit_messages" && item.details.upstream ? <UpstreamSync upstream={item.details.upstream} head={verification.headSha} /> : null}
 			{item.kind === "base_branch" && item.code === "base_overlap" ? <OverlapFiles item={item} /> : null}
 			{item.kind === "commands" && item.code === "worktree_dirty" ? <DirtyFiles item={item} /> : null}
 			{runs.length > 0 ? <CommandRuns projectId={projectId} sessionId={execution.sessionId} runs={runs} canRun={canRun} /> : null}
@@ -432,6 +434,71 @@ function OverlapFiles({ item }: { item: LadoVerifyItem }) {
 			))}
 			{rest > 0 ? <li>{t("lado.verify.base.overlapMore", { count: rest })}</li> : null}
 		</ul>
+	);
+}
+
+type LadoUpstreamSync = NonNullable<LadoVerifyItemDetails["upstream"]>;
+
+/** A review command: what the row shows, with short commits, and the whole command for its title. */
+interface UpstreamReviewCommand {
+	short: string;
+	full: string;
+}
+
+const shortCommit = (commit: string) => commit.slice(0, 7);
+
+/**
+ * LADO fork (#62): the commands that review an upstream sync head instead of
+ * its whole diff with the base, the same ones AO's reviewer gets
+ * (backend/internal/service/ladoverify/review_note.go): every commit of ours
+ * before and after the sync merges, how each merge of ours resolved its
+ * conflicts, and what changed after the last sync merge.
+ */
+function ladoUpstreamReviewCommands(upstream: LadoUpstreamSync, head: string): UpstreamReviewCommand[] {
+	const command = (parts: (string | { commit: string })[]): UpstreamReviewCommand => ({
+		short: parts.map((part) => (typeof part === "string" ? part : shortCommit(part.commit))).join(" "),
+		full: parts.map((part) => (typeof part === "string" ? part : part.commit)).join(" "),
+	});
+	const tagCommits = [...new Set(upstream.merges.map((merge) => merge.tagCommit))];
+	const last = upstream.merges.at(-1);
+	return [
+		command(["git", "log", "-p", "--no-merges", { commit: head }, "--not", { commit: upstream.base }, ...tagCommits.map((commit) => ({ commit }))]),
+		...upstream.ownMerges.map((merge) => command(["git", "show", "--remerge-diff", { commit: merge }])),
+		...(last ? [command(["git", "diff", { commit: last.commit }, { commit: head }])] : []),
+	];
+}
+
+/**
+ * LADO fork (#62): the head takes in a release of the upstream repository.
+ * The commit_messages item left the upstream commits out, and LADO merges
+ * the PR with a merge commit after its approval. Shown when the item does
+ * not apply too: the merge method and the review commands still hold.
+ */
+function UpstreamSync({ upstream, head }: { upstream: LadoUpstreamSync; head: string }) {
+	const { t } = useTranslation();
+	const last = upstream.merges.at(-1);
+	if (!last) return null;
+	const summary = t("lado.verify.upstream.summary", { tag: last.tag, count: upstream.commits });
+	const commands = ladoUpstreamReviewCommands(upstream, head);
+	return (
+		<div className="flex min-w-0 flex-col gap-0.5 pl-3.5 text-xs text-muted-foreground" data-testid="lado-verify-upstream">
+			<p className="truncate" title={summary}>
+				{summary}
+			</p>
+			{upstream.url ? (
+				<p className="truncate" title={upstream.url} data-testid="lado-verify-upstream-remote">
+					{t("lado.verify.upstream.remote", { remote: upstream.remote })} <span className="font-mono">{upstream.url}</span>
+				</p>
+			) : null}
+			<p>{t("lado.verify.upstream.review")}</p>
+			<ul className="flex min-w-0 flex-col" data-testid="lado-verify-upstream-commands">
+				{commands.map((entry) => (
+					<li key={entry.full} className="truncate font-mono" title={entry.full}>
+						{entry.short}
+					</li>
+				))}
+			</ul>
+		</div>
 	);
 }
 
