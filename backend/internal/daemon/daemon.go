@@ -1814,6 +1814,7 @@ func Run(buildVersion string) (retErr error) {
 	// LADO fork: the merge loop of approved heads.
 	ladoMerges.Wait()
 	// LADO fork: the loop that closes relays nobody confirmed in time.
+	lado.relay.Wait()
 	// Daemon replacement detaches providers. Desktop exit stops processes
 	// while keeping the sessions and worktrees available for resume.
 	chatStopTimeout := cfg.ShutdownTimeout
