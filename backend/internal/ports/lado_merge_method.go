@@ -16,11 +16,13 @@ import (
 
 // LadoMergeMethods is an optional interface of a LadoMergeGate (#62). AO's
 // merge asks it how to merge only after the gate allowed the merge; a gate
-// without it, or no gate, merges with a squash.
+// without it, or no gate, merges with the method the merge request asked for.
 type LadoMergeMethods interface {
 	// MergeMethod returns how pr merges at headSHA: SCMMergeMerge for an
 	// upstream sync whose integration the developer approved, SCMMergeSquash
-	// for any other PR. An error stops the merge; it is an *apierr.Error
-	// when LADO refuses, which the merge route renders as it is.
+	// for any other head LADO approved, and "" for a PR LADO has no say in,
+	// which merges with the requested method (#63). An error stops the merge;
+	// it is an *apierr.Error when LADO refuses, which the merge route renders
+	// as it is.
 	MergeMethod(ctx context.Context, pr domain.PullRequest, headSHA string) (SCMMergeMethod, error)
 }

@@ -6,7 +6,9 @@ package pr
 // buttons merge a LADO execution's PR only at a head the developer approved,
 // into the branch it was approved into. Last, it asks the gate how to merge
 // (#62): an upstream sync LADO approved merges with a merge commit, every
-// other PR with a squash.
+// other LADO PR with a squash, and a PR the gate has no say on with the
+// method its caller asked for (#63: upstream's merge takes squash, merge or
+// rebase).
 
 import (
 	"context"
@@ -88,22 +90,27 @@ func (m *ladoMergeGate) waive(ctx context.Context, tracked domain.PullRequest, f
 
 // method returns how pr merges at headSHA (#62), asked once the merge passed
 // every gate and the live read: a gate that is a ports.LadoMergeMethods
-// answers for pr as it merges into the branch it has on the host; no gate, or
-// one without the interface, merges with a squash as AO does. The gate's
-// error is returned as it is, and AO does not merge.
-func (m *ladoMergeGate) method(ctx context.Context, tracked domain.PullRequest, fresh ports.SCMPRObservation, headSHA string) (ports.SCMMergeMethod, error) {
+// answers for pr as it merges into the branch it has on the host. No gate, one
+// without the interface, and a gate with no answer ("") leave the requested
+// method, which upstream v0.15.8 lets the person pick (#63). The gate's error
+// is returned as it is, and AO does not merge.
+func (m *ladoMergeGate) method(ctx context.Context, tracked domain.PullRequest, fresh ports.SCMPRObservation, headSHA string, requested ports.SCMMergeMethod) (ports.SCMMergeMethod, error) {
 	gate := m.gate.Load()
 	if gate == nil {
-		return ports.SCMMergeSquash, nil
+		return requested, nil
 	}
 	methods, ok := (*gate).(ports.LadoMergeMethods)
 	if !ok {
-		return ports.SCMMergeSquash, nil
+		return requested, nil
 	}
 	if target := strings.TrimSpace(fresh.TargetBranch); target != "" {
 		tracked.TargetBranch = target
 	}
-	return methods.MergeMethod(ctx, tracked, headSHA)
+	method, err := methods.MergeMethod(ctx, tracked, headSHA)
+	if err != nil || method != "" {
+		return method, err
+	}
+	return requested, nil
 }
 
 // LadoSCMRef is the reference AO's merge reads pr through, for LADO's read of

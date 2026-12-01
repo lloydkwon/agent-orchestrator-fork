@@ -125,8 +125,9 @@ func TestMergeMethodSquashesOtherPRs(t *testing.T) {
 	mergeMethodWant(t, r.f, exec, head, ports.SCMMergeSquash)
 
 	other := domain.PullRequest{URL: "https://github.com/acme/demo/pull/9", SessionID: "outside-1", Number: 9, HeadSHA: head, TargetBranch: "main"}
-	if got, err := r.f.svc.MergeMethod(r.f.ctx, other, head); err != nil || got != ports.SCMMergeSquash {
-		t.Errorf("MergeMethod of a PR that is not LADO's = %q, %v; want squash", got, err)
+	// #63: a PR LADO has no say in merges with the method the person picked.
+	if got, err := r.f.svc.MergeMethod(r.f.ctx, other, head); err != nil || got != "" {
+		t.Errorf("MergeMethod of a PR that is not LADO's = %q, %v; want no answer", got, err)
 	}
 }
 
