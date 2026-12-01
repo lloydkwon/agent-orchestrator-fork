@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
@@ -19,6 +20,9 @@ var _ ports.SCMMerger = (*Provider)(nil)
 // MergePullRequest performs a GitLab squash merge guarded by the reviewed head
 // SHA. GitLab's sha query parameter is a compare-and-swap precondition: if the
 // live head has advanced, GitLab responds 409 and the merge is rejected.
+// LADO fork (#62): ports.SCMMergeMerge sends squash=false, for an upstream
+// sync MR, so the MR's commits stay ancestors of the target branch whatever
+// merge method the project uses.
 func (p *Provider) MergePullRequest(ctx context.Context, request ports.SCMMergeRequest) (ports.SCMMergeResult, error) {
 	if p == nil || p.client == nil {
 		return ports.SCMMergeResult{}, fmt.Errorf("gitlab scm: merge provider is not configured")
@@ -29,7 +33,7 @@ func (p *Provider) MergePullRequest(ctx context.Context, request ports.SCMMergeR
 	if strings.TrimSpace(request.PR.Repo.Owner) == "" || strings.TrimSpace(request.PR.Repo.Name) == "" {
 		return ports.SCMMergeResult{}, fmt.Errorf("gitlab scm: invalid repository owner/name")
 	}
-	if request.Method != ports.SCMMergeSquash {
+	if request.Method != ports.SCMMergeSquash && request.Method != ports.SCMMergeMerge { // LADO fork (#62)
 		return ports.SCMMergeResult{}, fmt.Errorf("gitlab scm: unsupported merge method %q", request.Method)
 	}
 	expectedHead := strings.TrimSpace(request.ExpectedHeadSHA)
@@ -46,7 +50,7 @@ func (p *Provider) MergePullRequest(ctx context.Context, request ports.SCMMergeR
 		projectPath(request.PR.Repo.Owner, request.PR.Repo.Name), request.PR.Number)
 	q := url.Values{}
 	q.Set("sha", expectedHead)
-	q.Set("squash", "true")
+	q.Set("squash", strconv.FormatBool(request.Method == ports.SCMMergeSquash)) // LADO fork (#62)
 
 	resp, err := client.doMERGE(ctx, path, q, nil)
 	if err != nil {

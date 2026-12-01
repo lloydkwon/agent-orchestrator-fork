@@ -53,6 +53,44 @@ func TestMergePullRequest_UsesSquashAndExpectedHead(t *testing.T) {
 	_ = srv
 }
 
+// LADO fork (#62): an upstream sync MR merges without a squash, guarded by the
+// same expected head.
+func TestMergePullRequest_MergeCommitSendsNoSquash(t *testing.T) {
+	calls := 0
+	_, p := testServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if r.Method != http.MethodPut {
+			t.Fatalf("method = %s, want PUT", r.Method)
+		}
+		wantPath := "/api/v4/projects/myorg%2Fmyrepo/merge_requests/42/merge"
+		if r.URL.EscapedPath() != wantPath {
+			t.Fatalf("path = %s, want %s", r.URL.EscapedPath(), wantPath)
+		}
+		q := r.URL.Query()
+		if q.Get("sha") != "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" {
+			t.Fatalf("sha query = %q", q.Get("sha"))
+		}
+		if got := q["squash"]; len(got) != 1 || got[0] != "false" {
+			t.Fatalf("squash query = %q, want [false]", got)
+		}
+		if len(q) != 2 {
+			t.Fatalf("query = %v, want only sha and squash", q)
+		}
+		w.WriteHeader(http.StatusOK)
+		_ = json.NewEncoder(w).Encode(map[string]string{"merge_commit_sha": "feedface"})
+	}))
+
+	request := validMergeRequest()
+	request.Method = ports.SCMMergeMerge
+	got, err := p.MergePullRequest(ctx(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.MergeCommitSHA != "feedface" || calls != 1 {
+		t.Fatalf("result = %#v after %d calls", got, calls)
+	}
+}
+
 func TestMergePullRequest_MapsGitLabFailures(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
@@ -99,8 +137,13 @@ func TestMergePullRequest_RejectsInvalidArgs(t *testing.T) {
 			modify: func(r ports.SCMMergeRequest) ports.SCMMergeRequest { r.ExpectedHeadSHA = "abc"; return r },
 		},
 		{
+			// LADO fork (#62): merge is supported now; rebase is not.
 			name:   "unsupported method",
-			modify: func(r ports.SCMMergeRequest) ports.SCMMergeRequest { r.Method = "merge"; return r },
+			modify: func(r ports.SCMMergeRequest) ports.SCMMergeRequest { r.Method = "rebase"; return r },
+		},
+		{
+			name:   "empty method",
+			modify: func(r ports.SCMMergeRequest) ports.SCMMergeRequest { r.Method = ""; return r },
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

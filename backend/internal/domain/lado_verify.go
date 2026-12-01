@@ -222,6 +222,14 @@ func normalizeLadoVerifyDetails(details any) (LadoVerifyKind, any) {
 		return LadoVerifyCommands, d
 	case LadoCommitMessagesDetails:
 		d.Commits = ladoOrEmpty(d.Commits)
+		if d.Upstream != nil {
+			// LADO fork (#62): copy the sync and its lists, so the caller's
+			// stay as they were.
+			upstream := *d.Upstream
+			upstream.Merges = ladoOrEmpty(slices.Clone(upstream.Merges))
+			upstream.OwnMerges = ladoOrEmpty(slices.Clone(upstream.OwnMerges))
+			d.Upstream = &upstream
+		}
 		return LadoVerifyCommitMessages, d
 	case LadoPathsDetails:
 		d.Protected, d.OutsidePlan = ladoOrEmpty(d.Protected), ladoOrEmpty(d.OutsidePlan)
@@ -365,9 +373,15 @@ func LadoCheckCommandSHA256(command string) string {
 // LadoCommitMessagesDetails are the details of commit_messages: the verdict
 // on each commit after the merge-base and on the PR's title, which becomes a
 // squash commit's subject.
+//
+// LADO fork (#62): Upstream says the head takes in upstream releases
+// (LadoUpstreamSync); Commits then holds only the commits of ours. It comes
+// last and is left out while nil, so the records before it keep their
+// hashes.
 type LadoCommitMessagesDetails struct {
-	Commits []LadoVerifyCommit `json:"commits"`
-	PRTitle LadoVerifyText     `json:"prTitle"`
+	Commits  []LadoVerifyCommit `json:"commits"`
+	PRTitle  LadoVerifyText     `json:"prTitle"`
+	Upstream *LadoUpstreamSync  `json:"upstream,omitempty"`
 }
 
 // LadoVerifyCommit is one commit with the validator's result.
