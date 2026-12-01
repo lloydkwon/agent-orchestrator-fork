@@ -3832,6 +3832,17 @@ describe("/clear", () => {
 		expect(option).toHaveTextContent("Orchestrator");
 	});
 
+	// LADO fork (#50, #63): a dormant chat shows its saved copy first and gets
+	// onClear only when the live page arrives; onCompact can stay undefined and
+	// the skills list keeps its identity, as the skills query's data does.
+	it("offers clear once onClear arrives after the first render", async () => {
+		const onSend = vi.fn();
+		const view = render(<ChatComposer onSend={onSend} skills={SKILLS} />);
+		view.rerender(<ChatComposer onSend={onSend} skills={SKILLS} onClear={vi.fn()} />);
+		await typeInComposer(screen.getByLabelText("Message the agent"), "/");
+		expect(screen.getByRole("option", { name: /clear/i })).toBeInTheDocument();
+	});
+
 	it("does not offer clear without onClear and explains it like any terminal-only command", async () => {
 		const { onSend, field } = renderComposer({ skills: SKILLS });
 		await typeInComposer(field, "/cl");

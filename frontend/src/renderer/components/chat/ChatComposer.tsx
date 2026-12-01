@@ -939,7 +939,7 @@ export const ChatComposer = memo(function ChatComposer({
 		];
 		if (own.length === 0) return skills;
 		return [...own, ...skills.filter((skill) => !own.some((command) => command.name === skill.name))];
-	}, [compactUnavailable, offersModelCommand, onCompact, skills]);
+	}, [compactUnavailable, offersModelCommand, onClear, onCompact, skills]);
 
 	// After the key or click that chose /model has finished, so it cannot also
 	// act on the menu that opens.
