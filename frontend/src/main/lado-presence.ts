@@ -95,10 +95,16 @@ const INTEGRATION_TIMEOUT_MS = 60_000;
 const REVISION_ID = /^[A-Za-z0-9_-]{1,128}$/;
 // Relays have uuid-like ids too (lado-relay-…, #41).
 const RELAY_ID = REVISION_ID;
-// A relay's instruction is at most 8,000 characters and its evidence 2,000
-// (backend/internal/domain/lado_relay.go); the dialog shows them whole.
-const MAX_RELAY_INSTRUCTION = 8000;
-const MAX_RELAY_EVIDENCE = 2000;
+// The daemon caps a relay's instruction at 8,000 and its evidence at 2,000
+// characters after it trims them and folds each run of white space into one
+// space (LadoRelayTextLen in backend/internal/domain/lado_relay.go), but it
+// stores them as sent, so a text with many line breaks or indents is longer
+// as stored. Both arrived in one relay request of at most 128 KiB
+// (maxLadoRelayBody in backend/internal/httpd/controllers/lado_relay.go),
+// and a character takes at least one byte, so a stored text is never longer
+// than that; an answer that is, is not the daemon's. The dialog shows them
+// whole.
+const MAX_RELAY_TEXT = 128 * 1024;
 // Setup items, adoptions and tasks have uuid-like ids, as plan revisions do.
 const SETUP_ID = REVISION_ID;
 // AO's project id alphabet (backend/internal/service/project), within a
@@ -1072,8 +1078,8 @@ async function confirmRelay(deps: LadoPresenceDeps, sender: WebContents, input: 
 		relay?.id !== relayId ||
 		!SESSION_ID.test(worker) ||
 		instruction.trim() === "" ||
-		Array.from(instruction).length > MAX_RELAY_INSTRUCTION ||
-		Array.from(evidence).length > MAX_RELAY_EVIDENCE
+		Array.from(instruction).length > MAX_RELAY_TEXT ||
+		Array.from(evidence).length > MAX_RELAY_TEXT
 	) {
 		return failure(ANSWER_UNREADABLE, "The AO daemon's answer about this instruction could not be read.");
 	}

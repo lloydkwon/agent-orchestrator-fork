@@ -3933,6 +3933,32 @@ describe("confirming a terminal orchestrator's relay", () => {
 		expect(detail).toContain("  · touches docs/ which the plan does not name");
 	});
 
+	it("sends a long instruction with many line breaks that the daemon took", async () => {
+		// The daemon counts 5,999 characters once it folds white space, and
+		// stored 8,998 as sent; the quote likewise counts 1,999 and is 3,997.
+		const instruction = Array.from({ length: 3000 }, () => "x").join("\n\n");
+		const evidence = Array.from({ length: 1000 }, () => "y").join(" \n\t");
+		expect(Array.from(instruction).length).toBeGreaterThan(8000);
+		expect(Array.from(evidence).length).toBeGreaterThan(2000);
+		const { confirmRelay, calls, dialog } = setup({}, { relay: () => json(200, relayDetail({ instruction, evidence })) });
+
+		await expect(confirmRelay({ relayId: RELAY_ID })).resolves.toMatchObject({ status: "sent" });
+		expect(dialog.showMessageBox).toHaveBeenCalledTimes(1);
+		expect(calls.map(({ init }) => init.method)).toEqual(["GET", "POST"]);
+		const sha = createHash("sha256").update(instruction, "utf8").digest("hex");
+		expectSigned(calls[1]!, "POST", `{"workerSessionId":"demo-7","instructionSha256":"${sha}"}`);
+	});
+
+	it("refuses an answer longer than any relay request the daemon takes", async () => {
+		const tooLong = "x".repeat(128 * 1024 + 1);
+		for (const answer of [relayDetail({ instruction: tooLong }), relayDetail({ evidence: tooLong })]) {
+			const { confirmRelay, calls, dialog } = setup({}, { relay: () => json(200, answer) });
+			await expect(confirmRelay({ relayId: RELAY_ID })).resolves.toMatchObject({ status: "error", code: UNREADABLE });
+			expect(dialog.showMessageBox).not.toHaveBeenCalled();
+			expect(calls).toHaveLength(1);
+		}
+	});
+
 	it("signs nothing for a relay that no longer waits or whose deadline passed", async () => {
 		for (const state of ["delivered", "rejected", "expired", "failed", "sending"] as const) {
 			const { confirmRelay, calls, dialog } = setup({}, { relay: () => json(200, relayDetail({ state })) });
