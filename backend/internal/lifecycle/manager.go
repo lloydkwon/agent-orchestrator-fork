@@ -1018,7 +1018,10 @@ retryProjection:
 	if s.Valid {
 		s = m.applyToolPrecedenceLocked(id, rec.Activity.State, s)
 	}
-	if !s.Valid && !metadataChanged {
+	// LADO fork (#48): a resumed terminal's SessionStart is its first signal
+	// (resume_first_signal.go).
+	resumeFirstSignal := resumeConfirmedFirstSignal(rec, mode, s)
+	if !s.Valid && !metadataChanged && !resumeFirstSignal {
 		m.mu.Unlock()
 		return nil
 	}
@@ -1053,6 +1056,9 @@ retryProjection:
 	if !s.Valid {
 		rec.Metadata = checkpoint
 		applyActivityMetadata(&rec.Metadata, s)
+		if resumeFirstSignal {
+			rec.FirstSignalAt = timeOr(s.Timestamp, now)
+		}
 		rec.UpdatedAt = now
 		_, retry, err := project(rec)
 		if err != nil {
