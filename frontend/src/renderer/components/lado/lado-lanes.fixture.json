@@ -1,0 +1,1082 @@
+{
+	"comment": "Written by backend TestLadoLanesFixture (agent-orchestrator-fork#46); do not edit. LADO_UPDATE_FIXTURES=1 go test ./internal/httpd/controllers -run TestLadoLanesFixture writes it again.",
+	"cases": [
+		{
+			"name": "draft without a plan request",
+			"lane": "plan",
+			"task": {
+				"id": "lado-task-1",
+				"projectId": "demo",
+				"repository": "",
+				"state": "draft",
+				"issue": {
+					"ref": "github:acme/demo#1",
+					"number": 1,
+					"title": "작업 1",
+					"state": "open",
+					"url": "https://github.com/acme/demo/issues/1",
+					"observedAt": "2026-11-28T03:00:00Z"
+				},
+				"plan": {
+					"requestPending": false
+				},
+				"createdAt": "2026-11-28T03:00:00Z"
+			}
+		},
+		{
+			"name": "plan worker waits for a slot",
+			"lane": "plan_review",
+			"task": {
+				"id": "lado-task-2",
+				"projectId": "demo",
+				"repository": "",
+				"state": "draft",
+				"issue": {
+					"ref": "github:acme/demo#2",
+					"number": 2,
+					"title": "작업 2",
+					"state": "open",
+					"url": "https://github.com/acme/demo/issues/2",
+					"observedAt": "2026-11-28T03:00:00Z"
+				},
+				"plan": {
+					"requestPending": true,
+					"requestedAt": "2026-11-30T02:20:00Z",
+					"worker": {
+						"requestId": "lado-plan-request-2",
+						"phase": "waiting",
+						"waitingReason": "plan_worker_capacity"
+					}
+				},
+				"createdAt": "2026-11-28T03:00:00Z"
+			}
+		},
+		{
+			"name": "plan worker writes",
+			"lane": "plan_review",
+			"task": {
+				"id": "lado-task-3",
+				"projectId": "demo",
+				"repository": "",
+				"state": "draft",
+				"issue": {
+					"ref": "github:acme/demo#3",
+					"number": 3,
+					"title": "작업 3",
+					"state": "open",
+					"url": "https://github.com/acme/demo/issues/3",
+					"observedAt": "2026-11-28T03:00:00Z"
+				},
+				"plan": {
+					"requestPending": true,
+					"requestedAt": "2026-11-30T02:20:00Z",
+					"worker": {
+						"requestId": "lado-plan-request-3",
+						"phase": "designing",
+						"designerSessionId": "demo-plan-3",
+						"startedAt": "2026-11-30T02:30:00Z"
+					}
+				},
+				"createdAt": "2026-11-28T03:00:00Z"
+			}
+		},
+		{
+			"name": "plan request failed",
+			"lane": "plan",
+			"task": {
+				"id": "lado-task-4",
+				"projectId": "demo",
+				"repository": "",
+				"state": "draft",
+				"issue": {
+					"ref": "github:acme/demo#4",
+					"number": 4,
+					"title": "작업 4",
+					"state": "open",
+					"url": "https://github.com/acme/demo/issues/4",
+					"observedAt": "2026-11-28T03:00:00Z"
+				},
+				"plan": {
+					"requestPending": false,
+					"requestedAt": "2026-11-30T02:20:00Z",
+					"worker": {
+						"requestId": "lado-plan-request-4",
+						"phase": "failed",
+						"failureCode": "plan_worker_spawn_failed"
+					}
+				},
+				"createdAt": "2026-11-28T03:00:00Z"
+			}
+		},
+		{
+			"name": "plan waits for its approval",
+			"lane": "plan_review",
+			"task": {
+				"id": "lado-task-5",
+				"projectId": "demo",
+				"repository": "",
+				"state": "planned",
+				"issue": {
+					"ref": "github:acme/demo#5",
+					"number": 5,
+					"title": "작업 5",
+					"state": "open",
+					"url": "https://github.com/acme/demo/issues/5",
+					"observedAt": "2026-11-28T03:00:00Z"
+				},
+				"plan": {
+					"requestPending": false,
+					"requestedAt": "2026-11-30T02:20:00Z",
+					"worker": {
+						"requestId": "lado-plan-request-5",
+						"phase": "done",
+						"designerSessionId": "demo-plan-5",
+						"startedAt": "2026-11-30T02:30:00Z"
+					},
+					"latest": {
+						"id": "lado-plan-5",
+						"number": 1,
+						"sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+						"source": "",
+						"valid": true,
+						"createdAt": "2026-11-30T02:40:00Z"
+					}
+				},
+				"createdAt": "2026-11-28T03:00:00Z"
+			}
+		},
+		{
+			"name": "issue edited after the plan",
+			"lane": "plan_review",
+			"task": {
+				"id": "lado-task-6",
+				"projectId": "demo",
+				"repository": "",
+				"state": "review_required",
+				"stateReason": "issue_edited",
+				"issue": {
+					"ref": "github:acme/demo#6",
+					"number": 6,
+					"title": "작업 6",
+					"state": "open",
+					"url": "https://github.com/acme/demo/issues/6",
+					"observedAt": "2026-11-28T03:00:00Z"
+				},
+				"plan": {
+					"requestPending": false,
+					"latest": {
+						"id": "lado-plan-6",
+						"number": 1,
+						"sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+						"source": "",
+						"valid": true,
+						"createdAt": "2026-11-30T02:40:00Z"
+					},
+					"approvedRevisionId": "lado-plan-6"
+				},
+				"queue": {
+					"state": "review_required",
+					"reason": "issue_edited",
+					"attempts": 0,
+					"enqueuedAt": "2026-11-30T01:30:00Z"
+				},
+				"createdAt": "2026-11-28T03:00:00Z"
+			}
+		},
+		{
+			"name": "blocked by its rules",
+			"lane": "plan_review",
+			"task": {
+				"id": "lado-task-7",
+				"projectId": "demo",
+				"repository": "",
+				"state": "blocked",
+				"stateReason": "blocking_snapshot",
+				"issue": {
+					"ref": "github:acme/demo#7",
+					"number": 7,
+					"title": "작업 7",
+					"state": "open",
+					"url": "https://github.com/acme/demo/issues/7",
+					"observedAt": "2026-11-28T03:00:00Z"
+				},
+				"plan": {
+					"requestPending": false,
+					"latest": {
+						"id": "lado-plan-7",
+						"number": 1,
+						"sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+						"source": "",
+						"valid": true,
+						"createdAt": "2026-11-30T02:40:00Z"
+					},
+					"approvedRevisionId": "lado-plan-7"
+				},
+				"queue": {
+					"state": "queued",
+					"attempts": 0,
+					"enqueuedAt": "2026-11-30T01:30:00Z"
+				},
+				"createdAt": "2026-11-28T03:00:00Z"
+			}
+		},
+		{
+			"name": "worker never started",
+			"lane": "plan_review",
+			"task": {
+				"id": "lado-task-8",
+				"projectId": "demo",
+				"repository": "",
+				"state": "failed",
+				"stateReason": "attempts_exhausted",
+				"issue": {
+					"ref": "github:acme/demo#8",
+					"number": 8,
+					"title": "작업 8",
+					"state": "open",
+					"url": "https://github.com/acme/demo/issues/8",
+					"observedAt": "2026-11-28T03:00:00Z"
+				},
+				"plan": {
+					"requestPending": false,
+					"latest": {
+						"id": "lado-plan-8",
+						"number": 1,
+						"sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+						"source": "",
+						"valid": true,
+						"createdAt": "2026-11-30T02:40:00Z"
+					},
+					"approvedRevisionId": "lado-plan-8"
+				},
+				"queue": {
+					"state": "failed",
+					"attempts": 0,
+					"enqueuedAt": "2026-11-30T01:30:00Z"
+				},
+				"createdAt": "2026-11-28T03:00:00Z"
+			}
+		},
+		{
+			"name": "queued, waiting for a slot",
+			"lane": "queued",
+			"task": {
+				"id": "lado-task-9",
+				"projectId": "demo",
+				"repository": "",
+				"state": "queued",
+				"stateReason": "slot_project",
+				"issue": {
+					"ref": "github:acme/demo#9",
+					"number": 9,
+					"title": "작업 9",
+					"state": "open",
+					"url": "https://github.com/acme/demo/issues/9",
+					"observedAt": "2026-11-28T03:00:00Z"
+				},
+				"plan": {
+					"requestPending": false,
+					"latest": {
+						"id": "lado-plan-9",
+						"number": 1,
+						"sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+						"source": "",
+						"valid": true,
+						"createdAt": "2026-11-30T02:40:00Z"
+					},
+					"approvedRevisionId": "lado-plan-9"
+				},
+				"queue": {
+					"state": "waiting",
+					"reason": "slot_project",
+					"attempts": 0,
+					"enqueuedAt": "2026-11-30T01:30:00Z"
+				},
+				"createdAt": "2026-11-28T03:00:00Z"
+			}
+		},
+		{
+			"name": "dispatching",
+			"lane": "queued",
+			"task": {
+				"id": "lado-task-10",
+				"projectId": "demo",
+				"repository": "",
+				"state": "dispatching",
+				"issue": {
+					"ref": "github:acme/demo#10",
+					"number": 10,
+					"title": "작업 10",
+					"state": "open",
+					"url": "https://github.com/acme/demo/issues/10",
+					"observedAt": "2026-11-28T03:00:00Z"
+				},
+				"plan": {
+					"requestPending": false,
+					"latest": {
+						"id": "lado-plan-10",
+						"number": 1,
+						"sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+						"source": "",
+						"valid": true,
+						"createdAt": "2026-11-30T02:40:00Z"
+					},
+					"approvedRevisionId": "lado-plan-10"
+				},
+				"queue": {
+					"state": "dispatching",
+					"attempts": 0,
+					"enqueuedAt": "2026-11-30T01:30:00Z"
+				},
+				"createdAt": "2026-11-28T03:00:00Z"
+			}
+		},
+		{
+			"name": "running",
+			"lane": "board",
+			"task": {
+				"id": "lado-task-11",
+				"projectId": "demo",
+				"repository": "",
+				"state": "running",
+				"issue": {
+					"ref": "github:acme/demo#11",
+					"number": 11,
+					"title": "작업 11",
+					"state": "open",
+					"url": "https://github.com/acme/demo/issues/11",
+					"observedAt": "2026-11-28T03:00:00Z"
+				},
+				"plan": {
+					"requestPending": false,
+					"latest": {
+						"id": "lado-plan-11",
+						"number": 1,
+						"sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+						"source": "",
+						"valid": true,
+						"createdAt": "2026-11-30T02:40:00Z"
+					},
+					"approvedRevisionId": "lado-plan-11"
+				},
+				"queue": {
+					"state": "dispatched",
+					"attempts": 1,
+					"enqueuedAt": "2026-11-30T01:30:00Z"
+				},
+				"execution": {
+					"sessionId": "demo-11",
+					"planRevisionId": "lado-plan-11",
+					"planRevisionNumber": 1,
+					"policySha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+					"startedAt": "2026-11-30T02:00:00Z",
+					"deadlineAt": "2026-11-30T10:00:00Z",
+					"timedOut": false,
+					"sessionEnded": false
+				},
+				"createdAt": "2026-11-28T03:00:00Z"
+			}
+		},
+		{
+			"name": "parts running",
+			"lane": "queued",
+			"task": {
+				"id": "lado-task-12",
+				"projectId": "demo",
+				"repository": "",
+				"state": "running",
+				"issue": {
+					"ref": "github:acme/demo#12",
+					"number": 12,
+					"title": "작업 12",
+					"state": "open",
+					"url": "https://github.com/acme/demo/issues/12",
+					"observedAt": "2026-11-28T03:00:00Z"
+				},
+				"plan": {
+					"requestPending": false,
+					"latest": {
+						"id": "lado-plan-12",
+						"number": 1,
+						"sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+						"source": "",
+						"valid": true,
+						"createdAt": "2026-11-30T02:40:00Z"
+					},
+					"approvedRevisionId": "lado-plan-12"
+				},
+				"queue": {
+					"state": "running_parts",
+					"attempts": 0,
+					"enqueuedAt": "2026-11-30T01:30:00Z"
+				},
+				"parts": {
+					"total": 3,
+					"merged": 1
+				},
+				"createdAt": "2026-11-28T03:00:00Z"
+			}
+		},
+		{
+			"name": "verifying",
+			"lane": "board",
+			"task": {
+				"id": "lado-task-13",
+				"projectId": "demo",
+				"repository": "",
+				"state": "validating",
+				"stateReason": "checks_pending",
+				"issue": {
+					"ref": "github:acme/demo#13",
+					"number": 13,
+					"title": "작업 13",
+					"state": "open",
+					"url": "https://github.com/acme/demo/issues/13",
+					"observedAt": "2026-11-28T03:00:00Z"
+				},
+				"plan": {
+					"requestPending": false,
+					"latest": {
+						"id": "lado-plan-13",
+						"number": 1,
+						"sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+						"source": "",
+						"valid": true,
+						"createdAt": "2026-11-30T02:40:00Z"
+					},
+					"approvedRevisionId": "lado-plan-13"
+				},
+				"queue": {
+					"state": "dispatched",
+					"attempts": 1,
+					"enqueuedAt": "2026-11-30T01:30:00Z"
+				},
+				"execution": {
+					"sessionId": "demo-13",
+					"planRevisionId": "lado-plan-13",
+					"planRevisionNumber": 1,
+					"policySha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+					"startedAt": "2026-11-30T02:00:00Z",
+					"deadlineAt": "2026-11-30T10:00:00Z",
+					"timedOut": false,
+					"sessionEnded": false,
+					"pr": {
+						"url": "https://github.com/acme/demo/pull/113",
+						"number": 113,
+						"merged": false,
+						"closed": false,
+						"headSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+						"targetBranch": "main",
+						"title": "작업 13"
+					},
+					"trackedPrs": [
+						{
+							"url": "https://github.com/acme/demo/pull/113",
+							"number": 113,
+							"merged": false,
+							"closed": false,
+							"headSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+							"targetBranch": "main",
+							"title": "작업 13",
+							"repo": "",
+							"position": 0,
+							"state": "validating",
+							"stateReason": "checks_pending",
+							"settled": false,
+							"verification": {
+								"headSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+								"outcome": "wait",
+								"reason": "checks_pending"
+							},
+							"integration": {
+								"headApproved": false
+							}
+						}
+					]
+				},
+				"createdAt": "2026-11-28T03:00:00Z"
+			}
+		},
+		{
+			"name": "conflict left to the developer",
+			"lane": "board",
+			"task": {
+				"id": "lado-task-14",
+				"projectId": "demo",
+				"repository": "",
+				"state": "validating",
+				"stateReason": "conflict_unresolved",
+				"issue": {
+					"ref": "github:acme/demo#14",
+					"number": 14,
+					"title": "작업 14",
+					"state": "open",
+					"url": "https://github.com/acme/demo/issues/14",
+					"observedAt": "2026-11-28T03:00:00Z"
+				},
+				"plan": {
+					"requestPending": false,
+					"latest": {
+						"id": "lado-plan-14",
+						"number": 1,
+						"sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+						"source": "",
+						"valid": true,
+						"createdAt": "2026-11-30T02:40:00Z"
+					},
+					"approvedRevisionId": "lado-plan-14"
+				},
+				"queue": {
+					"state": "dispatched",
+					"attempts": 1,
+					"enqueuedAt": "2026-11-30T01:30:00Z"
+				},
+				"execution": {
+					"sessionId": "demo-14",
+					"planRevisionId": "lado-plan-14",
+					"planRevisionNumber": 1,
+					"policySha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+					"startedAt": "2026-11-30T02:00:00Z",
+					"deadlineAt": "2026-11-30T10:00:00Z",
+					"timedOut": false,
+					"sessionEnded": false,
+					"pr": {
+						"url": "https://github.com/acme/demo/pull/114",
+						"number": 114,
+						"merged": false,
+						"closed": false,
+						"headSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+						"targetBranch": "main",
+						"title": "작업 14",
+						"mergeability": "conflicting"
+					},
+					"trackedPrs": [
+						{
+							"url": "https://github.com/acme/demo/pull/114",
+							"number": 114,
+							"merged": false,
+							"closed": false,
+							"headSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+							"targetBranch": "main",
+							"title": "작업 14",
+							"mergeability": "conflicting",
+							"repo": "",
+							"position": 0,
+							"state": "validating",
+							"stateReason": "conflict_unresolved",
+							"settled": false,
+							"verification": {
+								"headSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+								"outcome": "wait",
+								"reason": "checks_pending"
+							},
+							"integration": {
+								"headApproved": false
+							}
+						}
+					]
+				},
+				"createdAt": "2026-11-28T03:00:00Z"
+			}
+		},
+		{
+			"name": "integration approval without a CI result",
+			"lane": "board",
+			"task": {
+				"id": "lado-task-15",
+				"projectId": "demo",
+				"repository": "",
+				"state": "integration_pending",
+				"issue": {
+					"ref": "github:acme/demo#15",
+					"number": 15,
+					"title": "작업 15",
+					"state": "open",
+					"url": "https://github.com/acme/demo/issues/15",
+					"observedAt": "2026-11-28T03:00:00Z"
+				},
+				"plan": {
+					"requestPending": false,
+					"latest": {
+						"id": "lado-plan-15",
+						"number": 1,
+						"sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+						"source": "",
+						"valid": true,
+						"createdAt": "2026-11-30T02:40:00Z"
+					},
+					"approvedRevisionId": "lado-plan-15"
+				},
+				"queue": {
+					"state": "dispatched",
+					"attempts": 1,
+					"enqueuedAt": "2026-11-30T01:30:00Z"
+				},
+				"execution": {
+					"sessionId": "demo-15",
+					"planRevisionId": "lado-plan-15",
+					"planRevisionNumber": 1,
+					"policySha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+					"startedAt": "2026-11-30T02:00:00Z",
+					"deadlineAt": "2026-11-30T10:00:00Z",
+					"timedOut": false,
+					"sessionEnded": false,
+					"pr": {
+						"url": "https://github.com/acme/demo/pull/115",
+						"number": 115,
+						"merged": false,
+						"closed": false,
+						"headSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+						"targetBranch": "main",
+						"title": "작업 15"
+					},
+					"trackedPrs": [
+						{
+							"url": "https://github.com/acme/demo/pull/115",
+							"number": 115,
+							"merged": false,
+							"closed": false,
+							"headSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+							"targetBranch": "main",
+							"title": "작업 15",
+							"repo": "",
+							"position": 0,
+							"state": "integration_pending",
+							"settled": false,
+							"verification": {
+								"headSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+								"outcome": "confirm"
+							},
+							"integration": {
+								"headApproved": false
+							}
+						}
+					]
+				},
+				"createdAt": "2026-11-28T03:00:00Z"
+			}
+		},
+		{
+			"name": "approved only",
+			"lane": "board",
+			"task": {
+				"id": "lado-task-16",
+				"projectId": "demo",
+				"repository": "",
+				"state": "integrating",
+				"stateReason": "merge_waiting",
+				"issue": {
+					"ref": "github:acme/demo#16",
+					"number": 16,
+					"title": "작업 16",
+					"state": "open",
+					"url": "https://github.com/acme/demo/issues/16",
+					"observedAt": "2026-11-28T03:00:00Z"
+				},
+				"plan": {
+					"requestPending": false,
+					"latest": {
+						"id": "lado-plan-16",
+						"number": 1,
+						"sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+						"source": "",
+						"valid": true,
+						"createdAt": "2026-11-30T02:40:00Z"
+					},
+					"approvedRevisionId": "lado-plan-16"
+				},
+				"queue": {
+					"state": "dispatched",
+					"attempts": 1,
+					"enqueuedAt": "2026-11-30T01:30:00Z"
+				},
+				"execution": {
+					"sessionId": "demo-16",
+					"planRevisionId": "lado-plan-16",
+					"planRevisionNumber": 1,
+					"policySha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+					"startedAt": "2026-11-30T02:00:00Z",
+					"deadlineAt": "2026-11-30T10:00:00Z",
+					"timedOut": false,
+					"sessionEnded": false,
+					"pr": {
+						"url": "https://github.com/acme/demo/pull/116",
+						"number": 116,
+						"merged": false,
+						"closed": false,
+						"headSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+						"targetBranch": "main",
+						"title": "작업 16"
+					},
+					"trackedPrs": [
+						{
+							"url": "https://github.com/acme/demo/pull/116",
+							"number": 116,
+							"merged": false,
+							"closed": false,
+							"headSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+							"targetBranch": "main",
+							"title": "작업 16",
+							"repo": "",
+							"position": 0,
+							"state": "integrating",
+							"stateReason": "merge_waiting",
+							"settled": false,
+							"verification": {
+								"headSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+								"outcome": "pass"
+							},
+							"integration": {
+								"headApproved": true,
+								"statusState": "posted",
+								"mergeState": "waiting"
+							}
+						}
+					]
+				},
+				"createdAt": "2026-11-28T03:00:00Z"
+			}
+		},
+		{
+			"name": "LADO merges",
+			"lane": "board",
+			"task": {
+				"id": "lado-task-17",
+				"projectId": "demo",
+				"repository": "",
+				"state": "integrating",
+				"stateReason": "merging",
+				"issue": {
+					"ref": "github:acme/demo#17",
+					"number": 17,
+					"title": "작업 17",
+					"state": "open",
+					"url": "https://github.com/acme/demo/issues/17",
+					"observedAt": "2026-11-28T03:00:00Z"
+				},
+				"plan": {
+					"requestPending": false,
+					"latest": {
+						"id": "lado-plan-17",
+						"number": 1,
+						"sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+						"source": "",
+						"valid": true,
+						"createdAt": "2026-11-30T02:40:00Z"
+					},
+					"approvedRevisionId": "lado-plan-17"
+				},
+				"queue": {
+					"state": "dispatched",
+					"attempts": 1,
+					"enqueuedAt": "2026-11-30T01:30:00Z"
+				},
+				"execution": {
+					"sessionId": "demo-17",
+					"planRevisionId": "lado-plan-17",
+					"planRevisionNumber": 1,
+					"policySha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+					"startedAt": "2026-11-30T02:00:00Z",
+					"deadlineAt": "2026-11-30T10:00:00Z",
+					"timedOut": false,
+					"sessionEnded": false,
+					"pr": {
+						"url": "https://github.com/acme/demo/pull/117",
+						"number": 117,
+						"merged": false,
+						"closed": false,
+						"headSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+						"targetBranch": "main",
+						"title": "작업 17"
+					},
+					"trackedPrs": [
+						{
+							"url": "https://github.com/acme/demo/pull/117",
+							"number": 117,
+							"merged": false,
+							"closed": false,
+							"headSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+							"targetBranch": "main",
+							"title": "작업 17",
+							"repo": "",
+							"position": 0,
+							"state": "integrating",
+							"stateReason": "merging",
+							"settled": false,
+							"verification": {
+								"headSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+								"outcome": "pass"
+							},
+							"integration": {
+								"headApproved": true,
+								"statusState": "posted",
+								"mergeState": "merging"
+							}
+						}
+					]
+				},
+				"createdAt": "2026-11-28T03:00:00Z"
+			}
+		},
+		{
+			"name": "merged an hour ago",
+			"lane": "board",
+			"task": {
+				"id": "lado-task-18",
+				"projectId": "demo",
+				"repository": "",
+				"state": "completed",
+				"issue": {
+					"ref": "github:acme/demo#18",
+					"number": 18,
+					"title": "작업 18",
+					"state": "open",
+					"url": "https://github.com/acme/demo/issues/18",
+					"observedAt": "2026-11-28T03:00:00Z"
+				},
+				"plan": {
+					"requestPending": false,
+					"latest": {
+						"id": "lado-plan-18",
+						"number": 1,
+						"sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+						"source": "",
+						"valid": true,
+						"createdAt": "2026-11-30T02:40:00Z"
+					},
+					"approvedRevisionId": "lado-plan-18"
+				},
+				"queue": {
+					"state": "dispatched",
+					"attempts": 1,
+					"enqueuedAt": "2026-11-30T01:30:00Z"
+				},
+				"execution": {
+					"sessionId": "demo-18",
+					"planRevisionId": "lado-plan-18",
+					"planRevisionNumber": 1,
+					"policySha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+					"startedAt": "2026-11-30T02:00:00Z",
+					"deadlineAt": "2026-11-30T10:00:00Z",
+					"timedOut": false,
+					"sessionEnded": false,
+					"pr": {
+						"url": "https://github.com/acme/demo/pull/118",
+						"number": 118,
+						"merged": true,
+						"closed": false,
+						"headSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+						"targetBranch": "main",
+						"title": "작업 18"
+					},
+					"trackedPrs": [
+						{
+							"url": "https://github.com/acme/demo/pull/118",
+							"number": 118,
+							"merged": true,
+							"closed": false,
+							"headSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+							"targetBranch": "main",
+							"title": "작업 18",
+							"repo": "",
+							"position": 0,
+							"state": "completed",
+							"settled": true,
+							"verification": {
+								"headSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+								"outcome": "pass"
+							},
+							"integration": {
+								"headApproved": true,
+								"statusState": "posted",
+								"mergeState": "merged"
+							}
+						}
+					]
+				},
+				"createdAt": "2026-11-28T03:00:00Z"
+			}
+		},
+		{
+			"name": "closed without a merge",
+			"lane": "board",
+			"task": {
+				"id": "lado-task-19",
+				"projectId": "demo",
+				"repository": "",
+				"state": "closed_unmerged",
+				"issue": {
+					"ref": "github:acme/demo#19",
+					"number": 19,
+					"title": "작업 19",
+					"state": "open",
+					"url": "https://github.com/acme/demo/issues/19",
+					"observedAt": "2026-11-28T03:00:00Z"
+				},
+				"plan": {
+					"requestPending": false,
+					"latest": {
+						"id": "lado-plan-19",
+						"number": 1,
+						"sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+						"source": "",
+						"valid": true,
+						"createdAt": "2026-11-30T02:40:00Z"
+					},
+					"approvedRevisionId": "lado-plan-19"
+				},
+				"queue": {
+					"state": "dispatched",
+					"attempts": 1,
+					"enqueuedAt": "2026-11-30T01:30:00Z"
+				},
+				"execution": {
+					"sessionId": "demo-19",
+					"planRevisionId": "lado-plan-19",
+					"planRevisionNumber": 1,
+					"policySha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+					"startedAt": "2026-11-30T02:00:00Z",
+					"deadlineAt": "2026-11-30T10:00:00Z",
+					"timedOut": false,
+					"sessionEnded": false,
+					"pr": {
+						"url": "https://github.com/acme/demo/pull/119",
+						"number": 119,
+						"merged": false,
+						"closed": true,
+						"headSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+						"targetBranch": "main",
+						"title": "작업 19"
+					},
+					"trackedPrs": [
+						{
+							"url": "https://github.com/acme/demo/pull/119",
+							"number": 119,
+							"merged": false,
+							"closed": true,
+							"headSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+							"targetBranch": "main",
+							"title": "작업 19",
+							"repo": "",
+							"position": 0,
+							"state": "closed_unmerged",
+							"settled": false,
+							"verification": {
+								"headSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+								"outcome": "pass"
+							},
+							"integration": {
+								"headApproved": false
+							}
+						}
+					]
+				},
+				"createdAt": "2026-11-28T03:00:00Z"
+			}
+		},
+		{
+			"name": "issue closed before any run",
+			"lane": "plan",
+			"task": {
+				"id": "lado-task-20",
+				"projectId": "demo",
+				"repository": "",
+				"state": "closed_unmerged",
+				"issue": {
+					"ref": "github:acme/demo#20",
+					"number": 20,
+					"title": "작업 20",
+					"state": "done",
+					"url": "https://github.com/acme/demo/issues/20",
+					"observedAt": "2026-11-28T03:00:00Z"
+				},
+				"plan": {
+					"requestPending": false
+				},
+				"createdAt": "2026-11-28T03:00:00Z"
+			}
+		},
+		{
+			"name": "run timed out",
+			"lane": "plan_review",
+			"task": {
+				"id": "lado-task-21",
+				"projectId": "demo",
+				"repository": "",
+				"state": "failed",
+				"stateReason": "timed_out",
+				"issue": {
+					"ref": "github:acme/demo#21",
+					"number": 21,
+					"title": "작업 21",
+					"state": "open",
+					"url": "https://github.com/acme/demo/issues/21",
+					"observedAt": "2026-11-28T03:00:00Z"
+				},
+				"plan": {
+					"requestPending": false,
+					"latest": {
+						"id": "lado-plan-21",
+						"number": 1,
+						"sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+						"source": "",
+						"valid": true,
+						"createdAt": "2026-11-30T02:40:00Z"
+					},
+					"approvedRevisionId": "lado-plan-21"
+				},
+				"queue": {
+					"state": "dispatched",
+					"attempts": 1,
+					"enqueuedAt": "2026-11-30T01:30:00Z"
+				},
+				"execution": {
+					"sessionId": "demo-21",
+					"planRevisionId": "lado-plan-21",
+					"planRevisionNumber": 1,
+					"policySha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+					"startedAt": "2026-11-30T02:00:00Z",
+					"deadlineAt": "2026-11-30T10:00:00Z",
+					"timedOut": true,
+					"sessionEnded": false
+				},
+				"createdAt": "2026-11-28T03:00:00Z"
+			}
+		},
+		{
+			"name": "a new plan is on its way after a revision",
+			"lane": "plan_review",
+			"task": {
+				"id": "lado-task-22",
+				"projectId": "demo",
+				"repository": "",
+				"state": "planned",
+				"issue": {
+					"ref": "github:acme/demo#22",
+					"number": 22,
+					"title": "작업 22",
+					"state": "open",
+					"url": "https://github.com/acme/demo/issues/22",
+					"observedAt": "2026-11-28T03:00:00Z"
+				},
+				"plan": {
+					"requestPending": true,
+					"requestedAt": "2026-11-30T02:20:00Z",
+					"worker": {
+						"requestId": "lado-plan-request-23",
+						"phase": "waiting"
+					},
+					"latest": {
+						"id": "lado-plan-22",
+						"number": 1,
+						"sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+						"source": "",
+						"valid": true,
+						"createdAt": "2026-11-30T02:40:00Z"
+					}
+				},
+				"createdAt": "2026-11-28T03:00:00Z"
+			}
+		}
+	]
+}

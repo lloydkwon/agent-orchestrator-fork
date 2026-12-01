@@ -678,6 +678,10 @@ type LadoPlanRequestNoticeFact struct {
 	RequestedAt time.Time
 	FailedAt    time.Time
 	FailureCode string
+	// WorkerStartedAt is when its designer started, zero while it waits for
+	// its turn, and WaitingReason why it waits (LadoPlanWaiting*).
+	WorkerStartedAt time.Time
+	WaitingReason   string
 }
 
 // LadoPlanRevisionNoticeFact is a pinned revision a notice may tell of.
@@ -707,16 +711,22 @@ const (
 // Each starts with the task as ladoNoticeRef names it, "이슈 #41 (PR #42) ",
 // never a bare "#41" (agent-orchestrator-fork#47).
 const (
-	ladoNoticeRequested   = "%s계획 요청 접수 — 계획 워커가 씁니다"
-	ladoNoticeRevision    = "%s계획 리비전 %d — 칸반에서 확인"
-	ladoNoticePlanFailed  = "%s계획 실패: %s"
-	ladoNoticeStarted     = "%s실행 시작"
-	ladoNoticePartsStart  = "%s실행 시작 (파트 %d개)"
-	ladoNoticePartsSplit  = "%s실행 시작 (파트로 나눔)"
-	ladoNoticeIntegration = "%s통합 시작"
-	ladoNoticePROpened    = "%s%s 열림"
-	ladoNoticeCompleted   = "%s완료"
-	ladoNoticeRunFailed   = "%s실행 실패: %s"
+	ladoNoticeRequested = "%s계획 요청 접수 — 계획 워커가 씁니다"
+	// ladoNoticeRequestedWaiting is LADO fork's (agent-orchestrator-fork#46):
+	// a request whose plan worker waits for its turn, so nobody writes yet.
+	ladoNoticeRequestedWaiting = "%s계획 요청 접수 — 자리 대기%s, 계획 워커는 아직 안 뜸"
+	// ladoNoticeRequestedOnly is the line for a request that failed before
+	// its plan worker started; the failure has its own line.
+	ladoNoticeRequestedOnly = "%s계획 요청 접수"
+	ladoNoticeRevision      = "%s계획 리비전 %d — 칸반에서 확인"
+	ladoNoticePlanFailed    = "%s계획 실패: %s"
+	ladoNoticeStarted       = "%s실행 시작"
+	ladoNoticePartsStart    = "%s실행 시작 (파트 %d개)"
+	ladoNoticePartsSplit    = "%s실행 시작 (파트로 나눔)"
+	ladoNoticeIntegration   = "%s통합 시작"
+	ladoNoticePROpened      = "%s%s 열림"
+	ladoNoticeCompleted     = "%s완료"
+	ladoNoticeRunFailed     = "%s실행 실패: %s"
 	// ladoNoticeIntegrationPending is LADO fork's: a verified head waits for
 	// the integration approval, which only a person gives in the app.
 	ladoNoticeIntegrationPending = "%s통합 승인 대기 — 칸반에서 승인"
@@ -815,9 +825,34 @@ func ladoNoticeReason(code string) string {
 	return "알 수 없는 이유"
 }
 
-// LadoNoticeRequested is the line for a plan request LADO took.
+// LadoNoticeRequested is the line for a plan request LADO took whose plan
+// worker started.
 func LadoNoticeRequested(issue int) string {
 	return ladoNoticeLine(ladoNoticeRequested, ladoNoticeRef(issue))
+}
+
+// ladoPlanWaitingReasons say why a plan worker waits for its turn.
+var ladoPlanWaitingReasons = map[string]string{
+	LadoPlanWaitingCapacity:     "계획 작업 자리가 모두 참",
+	LadoPlanWaitingMemory:       "메모리 부족",
+	LadoWaitingAccountLimited:   "계정 사용 한도",
+	LadoWaitingAgentUnavailable: "에이전트를 띄울 수 없음",
+}
+
+// LadoNoticeRequestedWaiting is the line for a plan request LADO took whose
+// plan worker waits for its turn, with why when LADO recorded it.
+func LadoNoticeRequestedWaiting(issue int, waitingReason string) string {
+	reason := ""
+	if text, ok := ladoPlanWaitingReasons[waitingReason]; ok {
+		reason = "(" + text + ")"
+	}
+	return ladoNoticeLine(ladoNoticeRequestedWaiting, ladoNoticeRef(issue), reason)
+}
+
+// LadoNoticeRequestedOnly is the line for a plan request that failed before
+// its plan worker started.
+func LadoNoticeRequestedOnly(issue int) string {
+	return ladoNoticeLine(ladoNoticeRequestedOnly, ladoNoticeRef(issue))
 }
 
 // LadoNoticeRevision is the line for a pinned revision.

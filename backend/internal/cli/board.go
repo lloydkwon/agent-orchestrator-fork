@@ -44,7 +44,10 @@ func newBoardCommand(ctx *commandContext) *cobra.Command {
 		Long: "Show every project with its session counts per kanban column, and open a project " +
 			"to see its live worker sessions as the same kanban the desktop app shows. " +
 			"Read-only: it never changes a session. Updates live from the daemon event stream. " +
-			"Without a terminal (or with --print) it prints one snapshot and exits.",
+			"Without a terminal (or with --print) it prints one snapshot and exits. " +
+			"It shows AO sessions only: for what a LADO project's tasks need from the developer now " +
+			"(plans and integrations to approve, merges, workers waiting for an answer) and what runs, " +
+			"run `ao lado todo` (LADO fork).",
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return ctx.runBoard(cmd.Context(), opts)

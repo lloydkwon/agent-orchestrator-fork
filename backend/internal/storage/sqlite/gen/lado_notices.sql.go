@@ -133,7 +133,8 @@ func (q *Queries) ListLadoOrchestratorNoticesByProject(ctx context.Context, proj
 }
 
 const listLadoPlanRequestNoticeFacts = `-- name: ListLadoPlanRequestNoticeFacts :many
-SELECT r.id, t.project_id, t.issue_ref, r.kind, r.requested_at, r.failed_at, r.failure_code
+SELECT r.id, t.project_id, t.issue_ref, r.kind, r.requested_at, r.failed_at, r.failure_code,
+    r.worker_started_at, r.waiting_reason
 FROM lado_plan_requests r
 JOIN lado_tasks t ON t.id = r.task_id
 WHERE t.issue_ref IS NOT NULL AND (r.requested_at >= ?1 OR r.failed_at >= ?1)
@@ -141,13 +142,15 @@ ORDER BY r.requested_at, r.id
 `
 
 type ListLadoPlanRequestNoticeFactsRow struct {
-	ID          string
-	ProjectID   string
-	IssueRef    sql.NullString
-	Kind        string
-	RequestedAt time.Time
-	FailedAt    sql.NullTime
-	FailureCode string
+	ID              string
+	ProjectID       string
+	IssueRef        sql.NullString
+	Kind            string
+	RequestedAt     time.Time
+	FailedAt        sql.NullTime
+	FailureCode     string
+	WorkerStartedAt sql.NullTime
+	WaitingReason   string
 }
 
 func (q *Queries) ListLadoPlanRequestNoticeFacts(ctx context.Context, since time.Time) ([]ListLadoPlanRequestNoticeFactsRow, error) {
@@ -167,6 +170,8 @@ func (q *Queries) ListLadoPlanRequestNoticeFacts(ctx context.Context, since time
 			&i.RequestedAt,
 			&i.FailedAt,
 			&i.FailureCode,
+			&i.WorkerStartedAt,
+			&i.WaitingReason,
 		); err != nil {
 			return nil, err
 		}

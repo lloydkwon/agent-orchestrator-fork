@@ -1836,6 +1836,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/lado/projects/{projectId}/attention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get what a project's LADO work needs from the developer now (plans and integrations to approve, merges, workers waiting for an answer, relays to confirm, conflicts, blocked and failed tasks), what runs, and what completed in the last 24 hours, with the board's lane counts and the status line LADO appends to its notices. Computed at call time with the desktop app's lane rules; an archived project says so with empty lists */
+        get: operations["getLadoProjectAttention"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/lado/projects/{projectId}/db-changes": {
         parameters: {
             query?: never;
@@ -7621,6 +7638,95 @@ export interface components {
             setupRemoved: string[];
             /** @description Hash of the rule snapshot fixed in the approval. */
             snapshotSha256: string;
+        };
+        LadoAttentionIssueResponse: {
+            /** @description The issue or merge request number; omitted for a task without one. */
+            number?: number;
+            /** @description The task's canonical issue id. */
+            ref: string;
+            title: string;
+            url?: string;
+        };
+        LadoAttentionItemResponse: {
+            /**
+             * @description What the developer does in the app; omitted for work in progress and recent work.
+             * @enum {string}
+             */
+            action?: "approve_plan" | "approve_again" | "request_plan" | "review_task" | "approve_integration" | "merge" | "answer_worker" | "confirm_relay" | "resolve_conflict";
+            /** @description The action in Korean. */
+            actionText?: string;
+            issue: components["schemas"]["LadoAttentionIssueResponse"];
+            /**
+             * @description What the item is about. The developer's: plan_approval (a plan revision waits for its approval), approve_again (the approval no longer holds, see reason; issue_edited needs a new plan), plan_invalid, plan_failed, integration_approval (an open PR's head waits for its integration approval), merge (approved only, or LADO's merge stopped: the Merge button), worker_input (a worker waits for the developer's decision or input), relay_confirmation (an orchestrator's instruction to a worker waits for the developer's Send), conflict, blocked, failed. In progress: plan_writing, plan_waiting (the plan worker waits for a slot, see reason), queued, dispatching, running, validating, integrating. Recent: completed.
+             * @enum {string}
+             */
+            kind: "plan_approval" | "approve_again" | "plan_invalid" | "plan_failed" | "integration_approval" | "merge" | "worker_input" | "relay_confirmation" | "conflict" | "blocked" | "failed" | "plan_writing" | "plan_waiting" | "queued" | "dispatching" | "running" | "validating" | "integrating" | "completed";
+            /** @description The kind in Korean, as the notices say it. */
+            label: string;
+            /**
+             * @description The lane of the desktop app's board that shows the task; board when its session card stands for it.
+             * @enum {string}
+             */
+            lane?: "plan" | "plan_review" | "queued" | "board";
+            /** @description An open PR waits for its integration approval with no CI result though its repository runs CI. */
+            noCiResult?: boolean;
+            /** @description How many parts the running task has and how many merged. */
+            parts?: components["schemas"]["LadoTaskPartsSummaryResponse"];
+            /** @description The run's open pull requests the item is about, in merge order; the merged ones for completed work; empty before a PR. */
+            prs: components["schemas"]["LadoAttentionPRResponse"][];
+            /** @description The task's stateReason; for plan_writing the plan worker's phase, for plan_waiting why it waits. */
+            reason?: string;
+            /** @description The reason in Korean. */
+            reasonText?: string;
+            /** @description The relay that waits for the developer's confirmation. */
+            relayId?: string;
+            /** @description The plan revision a plan item is about. */
+            revisionNumber?: number;
+            /** @description The worker session the item is about: the one waiting for the developer, the one a relay waits to reach, the plan worker, or the run's. */
+            sessionId?: string;
+            /**
+             * Format: date-time
+             * @description When the item reached its state, as far as LADO records it; omitted when LADO keeps no time for it.
+             */
+            since?: null | string;
+            /** @description The task's state, as the task routes send it. */
+            state: string;
+            taskId: string;
+        };
+        LadoAttentionLanesResponse: {
+            /** @description Tasks whose worker started; their session cards stand for them. */
+            board: number;
+            /** @description Drafts: no plan requested yet, a failed plan request, or an issue closed before any run. */
+            plan: number;
+            /** @description From the plan request until its approval, approved tasks that need review or are blocked, and failed runs. */
+            planReview: number;
+            /** @description Approved tasks LADO starts next, and tasks whose parts run before their integration worker starts. */
+            queued: number;
+        };
+        LadoAttentionPRResponse: {
+            number: number;
+            url: string;
+        };
+        LadoAttentionResponse: {
+            /** @description The project is archived: it has no LADO work and the lists are empty. */
+            archived: boolean;
+            /**
+             * Format: date-time
+             * @description When LADO computed the lists; tell the developer the state as of this time.
+             */
+            computedAt: string;
+            /** @description What waits for the developer now. */
+            human: components["schemas"]["LadoAttentionItemResponse"][];
+            /** @description What LADO or a worker does now: plans being written or waiting for a plan worker slot, approved tasks waiting to start, runs, verification and integration. */
+            inProgress: components["schemas"]["LadoAttentionItemResponse"][];
+            /** @description The project runs in LADO mode. With it off the app shows no lanes, but the lists still tell what LADO's tasks wait for. */
+            ladoMode: boolean;
+            lanes: components["schemas"]["LadoAttentionLanesResponse"];
+            projectId: string;
+            /** @description Work that completed (merged) within the last 24 hours. */
+            recent: components["schemas"]["LadoAttentionItemResponse"][];
+            /** @description The one line LADO puts after each delivery of its notices to the project's orchestrator, as of computedAt in the daemon's time zone. */
+            statusLine: string;
         };
         LadoBackgroundListResponse: {
             sessions: components["schemas"]["LadoSessionBackgroundResponse"][];
@@ -18662,6 +18768,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LadoUnseenAlertCountsResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getLadoProjectAttention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project whose LADO settings are read or changed. */
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoAttentionResponse"];
                 };
             };
             /** @description Not Found */

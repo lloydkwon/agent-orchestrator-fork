@@ -2,6 +2,7 @@ package ladonotify
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"slices"
@@ -173,8 +174,8 @@ func TestTickQueuesOneLinePerEvent(t *testing.T) {
 	f := newFixture()
 	ref := domain.IssueID("github:acme/demo#27")
 	f.store.requests = []domain.LadoPlanRequestNoticeFact{
-		{ID: "r-1", ProjectID: "demo", IssueRef: ref, Kind: domain.LadoPlanRequestWorker, RequestedAt: t0.Add(time.Minute)},
-		{ID: "r-2", ProjectID: "demo", IssueRef: ref, Kind: domain.LadoPlanRequestWorker, RequestedAt: t0.Add(2 * time.Minute), FailedAt: t0.Add(3 * time.Minute), FailureCode: domain.LadoPlanWorkerTimedOut},
+		{ID: "r-1", ProjectID: "demo", IssueRef: ref, Kind: domain.LadoPlanRequestWorker, RequestedAt: t0.Add(time.Minute), WorkerStartedAt: t0.Add(time.Minute)},
+		{ID: "r-2", ProjectID: "demo", IssueRef: ref, Kind: domain.LadoPlanRequestWorker, RequestedAt: t0.Add(2 * time.Minute), WorkerStartedAt: t0.Add(2 * time.Minute), FailedAt: t0.Add(3 * time.Minute), FailureCode: domain.LadoPlanWorkerTimedOut},
 		{ID: "r-3", ProjectID: "demo", IssueRef: ref, Kind: domain.LadoPlanRequestWorker, RequestedAt: t0.Add(-time.Hour), FailedAt: t0.Add(4 * time.Minute), FailureCode: domain.LadoPlanRequestReplaced},
 		{ID: "r-4", ProjectID: "demo", IssueRef: ref, Kind: domain.LadoPlanRequestOrchestrator, RequestedAt: t0.Add(5 * time.Minute)},
 	}
@@ -218,6 +219,103 @@ func TestTickQueuesOneLinePerEvent(t *testing.T) {
 	f.tick(t)
 	if f.orch.asked != 1 || len(f.orch.sent) != 0 || len(f.store.texts(false)) != len(want) {
 		t.Fatalf("asked %d, sent %d; want the orchestrator looked up once and the notices kept", f.orch.asked, len(f.orch.sent))
+	}
+}
+
+// A plan request's line says what became of it as the plan loop left it: a
+// worker that waits for its turn is not said to write
+// (agent-orchestrator-fork#46), and a request that failed before its worker
+// started only says it was taken, its failure having its own line.
+func TestTickTellsWhetherAPlanWorkerStarted(t *testing.T) {
+	f := newFixture()
+	ref := domain.IssueID("github:acme/demo#27")
+	f.store.requests = []domain.LadoPlanRequestNoticeFact{
+		{ID: "r-1", ProjectID: "demo", IssueRef: ref, Kind: domain.LadoPlanRequestWorker, RequestedAt: t0.Add(time.Minute), WaitingReason: domain.LadoPlanWaitingCapacity},
+		{ID: "r-2", ProjectID: "demo", IssueRef: "github:acme/demo#28", Kind: domain.LadoPlanRequestWorker, RequestedAt: t0.Add(2 * time.Minute)},
+		{ID: "r-3", ProjectID: "demo", IssueRef: "github:acme/demo#29", Kind: domain.LadoPlanRequestWorker, RequestedAt: t0.Add(3 * time.Minute), FailedAt: t0.Add(4 * time.Minute), FailureCode: domain.LadoPlanWorkerSpawnFailed},
+		{ID: "r-4", ProjectID: "demo", IssueRef: "github:acme/demo#30", Kind: domain.LadoPlanRequestWorker, RequestedAt: t0.Add(5 * time.Minute), WorkerStartedAt: t0.Add(6 * time.Minute)},
+	}
+	f.orch.live = false
+	f.tick(t)
+	want := []string{
+		"LADO 알림: 이슈 #27 계획 요청 접수 — 자리 대기(계획 작업 자리가 모두 참), 계획 워커는 아직 안 뜸",
+		"LADO 알림: 이슈 #28 계획 요청 접수 — 자리 대기, 계획 워커는 아직 안 뜸",
+		"LADO 알림: 이슈 #29 계획 요청 접수",
+		"LADO 알림: 이슈 #29 계획 실패: 계획 워커가 뜨지 못함",
+		"LADO 알림: 이슈 #30 계획 요청 접수 — 계획 워커가 씁니다",
+	}
+	if got := f.store.texts(false); !slices.Equal(got, want) {
+		t.Fatalf("notices =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// fakeStatus sums a project's work up as att does, or fails.
+type fakeStatus struct {
+	mu    sync.Mutex
+	att   domain.LadoAttention
+	err   error
+	asked []domain.ProjectID
+}
+
+func (f *fakeStatus) StatusLine(_ context.Context, projectID domain.ProjectID) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.asked = append(f.asked, projectID)
+	if f.err != nil {
+		return "", f.err
+	}
+	return f.att.StatusLine(time.FixedZone("KST", 9*3600)), nil
+}
+
+// The message to an idle orchestrator ends with the project's status line as
+// of sending, «사람 할 일 없음» when nothing waits for the developer, and a
+// line that says LADO could not read it when it fails
+// (agent-orchestrator-fork#46).
+func TestSentNoticesEndWithTheStatusLine(t *testing.T) {
+	ref := domain.IssueID("github:acme/demo#27")
+	revision := func(n int, at time.Time) domain.LadoPlanRevisionNoticeFact {
+		return domain.LadoPlanRevisionNoticeFact{TaskID: "lado-task-1", ProjectID: "demo", IssueRef: ref, Number: n, CreatedAt: at}
+	}
+	f := newFixture()
+	status := &fakeStatus{att: domain.LadoAttention{ProjectID: "demo", ComputedAt: t0, LadoMode: true}}
+	f.svc.SetStatus(status)
+	f.store.revisions = []domain.LadoPlanRevisionNoticeFact{revision(1, t0.Add(time.Minute))}
+	f.tick(t)
+	f.now = f.now.Add(quietFor)
+	f.tick(t)
+	want := "LADO 알림: 이슈 #27 계획 리비전 1 — 칸반에서 확인\nLADO 현황(18:00): 사람 할 일 없음 / 진행 중 없음"
+	if len(f.orch.sent) != 1 || f.orch.sent[0] != want {
+		t.Fatalf("sent = %q, want %q", f.orch.sent, want)
+	}
+	if !slices.Equal(status.asked, []domain.ProjectID{"demo"}) {
+		t.Fatalf("status asked for %v, want demo once", status.asked)
+	}
+
+	status.att.Human = []domain.LadoAttentionItem{{Kind: domain.LadoAttentionPlanApproval, TaskID: "lado-task-1", IssueNumber: 27, Title: "로그인 추가"}}
+	f.store.revisions = append(f.store.revisions, revision(2, f.now))
+	f.tick(t)
+	f.now = f.now.Add(quietFor)
+	f.tick(t)
+	want = "LADO 알림: 이슈 #27 계획 리비전 2 — 칸반에서 확인\nLADO 현황(18:00): 계획 승인 대기 1 — 이슈 #27 로그인 추가 / 진행 중 없음"
+	if len(f.orch.sent) != 2 || f.orch.sent[1] != want {
+		t.Fatalf("sent = %q, want %q last", f.orch.sent, want)
+	}
+
+	status.err = errors.New("database is locked")
+	f.store.revisions = append(f.store.revisions, revision(3, f.now))
+	f.tick(t)
+	f.now = f.now.Add(quietFor)
+	f.tick(t)
+	want = "LADO 알림: 이슈 #27 계획 리비전 3 — 칸반에서 확인\n" + domain.LadoStatusUnreadable
+	if len(f.orch.sent) != 3 || f.orch.sent[2] != want {
+		t.Fatalf("sent = %q, want %q last", f.orch.sent, want)
+	}
+	// Nothing to send asks for no status.
+	asked := len(status.asked)
+	f.now = f.now.Add(quietFor)
+	f.tick(t)
+	if len(status.asked) != asked || len(f.orch.sent) != 3 {
+		t.Fatalf("an empty outbox asked for the status (%d) or sent (%d)", len(status.asked)-asked, len(f.orch.sent))
 	}
 }
 
@@ -273,7 +371,7 @@ func TestTickTellsAPartsRunStartAndItsIntegration(t *testing.T) {
 func TestNoticesWaitForAnIdleOrchestratorAndGoTogether(t *testing.T) {
 	f := newFixture()
 	ref := domain.IssueID("github:acme/demo#27")
-	f.store.requests = []domain.LadoPlanRequestNoticeFact{{ID: "r-1", ProjectID: "demo", IssueRef: ref, Kind: domain.LadoPlanRequestWorker, RequestedAt: t0.Add(time.Minute)}}
+	f.store.requests = []domain.LadoPlanRequestNoticeFact{{ID: "r-1", ProjectID: "demo", IssueRef: ref, Kind: domain.LadoPlanRequestWorker, RequestedAt: t0.Add(time.Minute), WorkerStartedAt: t0.Add(time.Minute)}}
 	f.store.revisions = []domain.LadoPlanRevisionNoticeFact{{TaskID: "lado-task-1", ProjectID: "demo", IssueRef: ref, Number: 1, CreatedAt: t0.Add(2 * time.Minute)}}
 	f.orch.activity = domain.ActivityActive
 	f.tick(t)

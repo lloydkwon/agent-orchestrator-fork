@@ -1,16 +1,61 @@
 # ao lado
 
-LADO commands for a project in LADO mode. This page covers the two an
-orchestrator uses with the developer: `ao lado limits` and `ao lado relay`.
-Run `ao lado --help` for the others (`plan`, `knowledge`, `timings`).
+LADO commands for a project in LADO mode. This page covers the three an
+orchestrator uses with the developer: `ao lado todo`, `ao lado limits` and
+`ao lado relay`. Run `ao lado --help` for the others (`plan`, `knowledge`,
+`timings`).
 
 ## Syntax
 
 ```text
+ao lado todo [--project <id>] [--json]
 ao lado limits [--json]
 ao lado limits release <account-key> --reason <text> [--json]
 ao lado relay --task <task id or issue number> --message '<instruction>' --evidence-file - [--session <id>] [--outside-plan] [--json]
 ```
+
+---
+
+### ao lado todo
+
+Show what the project's LADO work needs from the developer now, what runs and
+what merged in the last 24 hours. LADO computes it at call time with the same
+rules as the AO desktop app's board, so run it before you tell the developer
+that something waits, runs or merged, or that nothing is left for them to do.
+Do not piece that state together from `gh`, a part of LADO's API, a worker's
+report or memory.
+
+```text
+ao lado todo
+ao lado todo --project agent-orchestrator-fork --json
+```
+
+- The project defaults to `AO_PROJECT_ID`, then the current session's
+  project, then the registered repository of the working directory.
+- The first line is the status line, the one LADO also puts at the end of
+  each delivery of its notices (`LADO 현황(14:05): 계획 승인 대기 1 — 이슈 #46
+  <제목> / 진행 중: 실행 중 1`). `사람 할 일 없음` means nothing waits for the
+  developer. A long line is cut at 600 characters and ends with
+  `… (전체: ao lado todo)`.
+- Then a table per list: «사람이 할 일» with the app action for each item,
+  «진행 중», and «24시간 안에 완료», with the issue, the pull requests, the
+  reason and since when; the last line counts the board's lanes.
+- The developer's items: a plan to approve, an approval to give again (an
+  edited issue needs a new plan), a plan with problems or a failed plan
+  request, an integration to approve (marked `CI 결과 없음` when the head has
+  no CI result), a PR approved only or whose merge LADO stopped (the Merge
+  button), a worker waiting for an answer, a relay waiting for the developer's
+  Send, a conflict LADO's resolve workers gave up on, and blocked or failed
+  tasks. Work in progress: plans being written or waiting for a plan worker
+  slot (with the reason), queued and starting runs, runs (with their parts),
+  verification and integration.
+- An archived project says so with no lists; a project with LADO mode off says
+  so and still lists what LADO's tasks wait for.
+- `--json` prints the daemon's answer to
+  `GET /api/v1/lado/projects/{projectId}/attention`: `computedAt`, `archived`,
+  `ladoMode`, `human`, `inProgress`, `recent`, `lanes` and `statusLine`; each
+  item has `kind`, `label`, `issue`, `prs`, `state`, `reason`, `reasonText`,
+  `since`, `action` and `actionText`.
 
 ---
 
