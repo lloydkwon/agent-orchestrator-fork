@@ -281,3 +281,156 @@ func TestMergeBlockers(t *testing.T) {
 		})
 	}
 }
+
+// fakeLadoMergeMethods is a merge gate that also names the merge method
+// (#62), and records what it is asked.
+type fakeLadoMergeMethods struct {
+	fakeLadoMergeGate
+	method     ports.SCMMergeMethod
+	methodErr  error
+	methodAsks []string
+}
+
+func (g *fakeLadoMergeMethods) MergeMethod(_ context.Context, pr domain.PullRequest, headSHA string) (ports.SCMMergeMethod, error) {
+	g.methodAsks = append(g.methodAsks, pr.URL+"@"+headSHA+"->"+pr.TargetBranch)
+	return g.method, g.methodErr
+}
+
+// #62: AO's merge asks the gate how to merge only after the gate, the head
+// check and the live read let the merge through, and merges the way the gate
+// names: a merge commit for an upstream sync LADO approved. A gate without
+// the interface, or no gate, merges with a squash; a gate that cannot tell
+// stops the merge.
+func TestMergeAsksTheGateForTheMethod(t *testing.T) {
+	setup := func() (domain.PullRequest, *fakeSCMAction, *ActionService) {
+		pr, scm := mergeableActionFixture()
+		pr.TargetBranch, scm.observation.PR.TargetBranch = "main", "main"
+		return pr, scm, NewActionService(ActionDeps{Store: &fakeActionStore{pr: pr, ok: true}, Reader: scm, Merger: scm})
+	}
+	merge := func(svc *ActionService, pr domain.PullRequest) (MergeResult, error) {
+		return svc.Merge(context.Background(), MergeRequest{PRID: "42", PRURL: pr.URL, ExpectedHeadSHA: pr.HeadSHA})
+	}
+	mergedWith := func(t *testing.T, result MergeResult, err error, scm *fakeSCMAction, want ports.SCMMergeMethod) {
+		t.Helper()
+		if err != nil || scm.mergeCalls != 1 {
+			t.Fatalf("merge = %v with %d merges, want one", err, scm.mergeCalls)
+		}
+		if scm.request.Method != want || result.Method != string(want) {
+			t.Errorf("merged with %q, result %q; want %q", scm.request.Method, result.Method, want)
+		}
+		if scm.request.ExpectedHeadSHA != strings.ToLower(scm.observation.PR.HeadSHA) {
+			t.Errorf("merge request head = %s, want %s", scm.request.ExpectedHeadSHA, scm.observation.PR.HeadSHA)
+		}
+	}
+
+	t.Run("a gate that names a merge commit", func(t *testing.T) {
+		pr, scm, svc := setup()
+		gate := &fakeLadoMergeMethods{method: ports.SCMMergeMerge}
+		svc.SetMergeGate(gate)
+		result, err := merge(svc, pr)
+		mergedWith(t, result, err, scm, ports.SCMMergeMerge)
+		if want := pr.URL + "@" + pr.HeadSHA + "->main"; len(gate.methodAsks) != 1 || gate.methodAsks[0] != want {
+			t.Errorf("method asked %v, want %s", gate.methodAsks, want)
+		}
+		if len(gate.asked) != 1 {
+			t.Errorf("gate asked %v, want once", gate.asked)
+		}
+	})
+
+	t.Run("asked about the branch on the host", func(t *testing.T) {
+		pr, scm, svc := setup()
+		scm.observation.PR.TargetBranch = "release"
+		gate := &fakeLadoMergeMethods{method: ports.SCMMergeMerge}
+		svc.SetMergeGate(gate)
+		result, err := merge(svc, pr)
+		mergedWith(t, result, err, scm, ports.SCMMergeMerge)
+		if want := pr.URL + "@" + pr.HeadSHA + "->release"; len(gate.methodAsks) != 1 || gate.methodAsks[0] != want {
+			t.Errorf("method asked %v, want %s", gate.methodAsks, want)
+		}
+	})
+
+	t.Run("a gate that names a squash", func(t *testing.T) {
+		pr, scm, svc := setup()
+		svc.SetMergeGate(&fakeLadoMergeMethods{method: ports.SCMMergeSquash})
+		result, err := merge(svc, pr)
+		mergedWith(t, result, err, scm, ports.SCMMergeSquash)
+	})
+
+	t.Run("a gate without the methods", func(t *testing.T) {
+		pr, scm, svc := setup()
+		svc.SetMergeGate(&fakeLadoMergeGate{})
+		result, err := merge(svc, pr)
+		mergedWith(t, result, err, scm, ports.SCMMergeSquash)
+	})
+
+	t.Run("no gate", func(t *testing.T) {
+		pr, scm, svc := setup()
+		result, err := merge(svc, pr)
+		mergedWith(t, result, err, scm, ports.SCMMergeSquash)
+	})
+
+	t.Run("a method that fails", func(t *testing.T) {
+		pr, scm, svc := setup()
+		failed := apierr.Internal("LADO_MERGE_GATE_FAILED", "LADO could not check.")
+		svc.SetMergeGate(&fakeLadoMergeMethods{method: ports.SCMMergeSquash, methodErr: failed})
+		if _, err := merge(svc, pr); !errors.Is(err, failed) || scm.mergeCalls != 0 {
+			t.Fatalf("merge = %v with %d merges, want the gate's error and none", err, scm.mergeCalls)
+		}
+	})
+
+	// The gates before it decide first: the method is never asked of a
+	// merge they stop.
+	t.Run("a gate that refuses", func(t *testing.T) {
+		pr, scm, svc := setup()
+		refusal := apierr.Conflict("LADO_INTEGRATION_APPROVAL_REQUIRED", "Approve the integration first.", nil)
+		gate := &fakeLadoMergeMethods{fakeLadoMergeGate: fakeLadoMergeGate{err: refusal}, method: ports.SCMMergeMerge}
+		svc.SetMergeGate(gate)
+		if _, err := merge(svc, pr); !errors.Is(err, refusal) {
+			t.Fatalf("merge = %v, want the gate's refusal", err)
+		}
+		if len(gate.methodAsks) != 0 || scm.mergeCalls != 0 {
+			t.Errorf("method asked %v and %d merges ran, want neither", gate.methodAsks, scm.mergeCalls)
+		}
+	})
+
+	t.Run("a target the gate refuses on the host", func(t *testing.T) {
+		pr, scm, svc := setup()
+		scm.observation.PR.TargetBranch = "release"
+		refusal := apierr.Conflict("LADO_INTEGRATION_TARGET_CHANGED", "Review it again.", nil)
+		gate := &fakeLadoMergeMethods{fakeLadoMergeGate: fakeLadoMergeGate{refuseTarget: "release", targetErr: refusal}, method: ports.SCMMergeMerge}
+		svc.SetMergeGate(gate)
+		if _, err := merge(svc, pr); !errors.Is(err, refusal) {
+			t.Fatalf("merge = %v, want the gate's refusal for release", err)
+		}
+		if len(gate.methodAsks) != 0 || scm.mergeCalls != 0 {
+			t.Errorf("method asked %v and %d merges ran, want neither", gate.methodAsks, scm.mergeCalls)
+		}
+	})
+
+	t.Run("a head that changed on the host", func(t *testing.T) {
+		pr, scm, svc := setup()
+		scm.observation.PR.HeadSHA = strings.Repeat("b", 40)
+		gate := &fakeLadoMergeMethods{method: ports.SCMMergeMerge}
+		svc.SetMergeGate(gate)
+		if _, err := merge(svc, pr); !errors.Is(err, ErrPRHeadChanged) {
+			t.Fatalf("merge = %v, want ErrPRHeadChanged", err)
+		}
+		if len(gate.methodAsks) != 0 || scm.mergeCalls != 0 {
+			t.Errorf("method asked %v and %d merges ran, want neither", gate.methodAsks, scm.mergeCalls)
+		}
+	})
+
+	t.Run("a blocker on the host", func(t *testing.T) {
+		pr, scm, svc := setup()
+		scm.observation.Mergeability = ports.SCMMergeabilityObservation{State: string(domain.MergeBlocked)}
+		gate := &fakeLadoMergeMethods{method: ports.SCMMergeMerge}
+		svc.SetMergeGate(gate)
+		var blocked *MergeBlockedError
+		if _, err := merge(svc, pr); !errors.As(err, &blocked) {
+			t.Fatalf("merge = %v, want a MergeBlockedError", err)
+		}
+		if len(gate.methodAsks) != 0 || scm.mergeCalls != 0 {
+			t.Errorf("method asked %v and %d merges ran, want neither", gate.methodAsks, scm.mergeCalls)
+		}
+	})
+}

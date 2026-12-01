@@ -17,7 +17,9 @@ var mergeHeadSHAPattern = regexp.MustCompile(`^[0-9a-fA-F]{40}([0-9a-fA-F]{24})?
 var _ ports.SCMMerger = (*Provider)(nil)
 
 // MergePullRequest performs a GitHub squash merge guarded by the reviewed head
-// SHA. GitHub's sha field is a compare-and-swap precondition.
+// SHA. GitHub's sha field is a compare-and-swap precondition. LADO fork
+// (#62): a merge commit (ports.SCMMergeMerge) too, for an upstream sync PR;
+// the method goes to GitHub's merge_method as it is.
 func (p *Provider) MergePullRequest(ctx context.Context, request ports.SCMMergeRequest) (ports.SCMMergeResult, error) {
 	if p == nil || p.client == nil {
 		return ports.SCMMergeResult{}, fmt.Errorf("github scm: merge provider is not configured")
@@ -25,7 +27,7 @@ func (p *Provider) MergePullRequest(ctx context.Context, request ports.SCMMergeR
 	if request.PR.Number <= 0 || strings.TrimSpace(request.PR.Repo.Owner) == "" || strings.TrimSpace(request.PR.Repo.Name) == "" {
 		return ports.SCMMergeResult{}, fmt.Errorf("github scm: invalid pull request reference")
 	}
-	if request.Method != ports.SCMMergeSquash {
+	if request.Method != ports.SCMMergeSquash && request.Method != ports.SCMMergeMerge { // LADO fork (#62)
 		return ports.SCMMergeResult{}, fmt.Errorf("github scm: unsupported merge method %q", request.Method)
 	}
 	expectedHead := strings.TrimSpace(request.ExpectedHeadSHA)

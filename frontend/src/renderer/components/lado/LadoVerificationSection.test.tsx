@@ -761,6 +761,151 @@ test("names a remote base that moved past the head, and the files it overlaps", 
 	expect(screen.getByTestId("lado-verify-state")).toHaveTextContent("Base moved");
 });
 
+// A head that takes in releases of the upstream repository (#62): the merge
+// base, our merge of v0.15.6, our merge of origin/main, then our merge of
+// v0.15.8, as the commit_messages details record them.
+const SYNC_BASE = "b0".repeat(20);
+const OLD_SYNC = "5a".repeat(20);
+const OLD_TAG = "7a".repeat(20);
+const MAIN_MERGE = "6c".repeat(20);
+const SYNC = "5e".repeat(20);
+const SYNC_TAG = "7e".repeat(20);
+const UPSTREAM_URL = "https://github.com/OrchestratorInc/agent-orchestrator.git";
+
+function upstreamSync(fields: Partial<NonNullable<lado.LadoVerifyItemDetails["upstream"]>> = {}): NonNullable<lado.LadoVerifyItemDetails["upstream"]> {
+	return {
+		remote: "inc",
+		url: UPSTREAM_URL,
+		base: SYNC_BASE,
+		merges: [
+			{ commit: OLD_SYNC, tag: "v0.15.6", tagCommit: OLD_TAG },
+			{ commit: SYNC, tag: "v0.15.8", tagCommit: SYNC_TAG },
+		],
+		ownMerges: [OLD_SYNC, MAIN_MERGE, SYNC],
+		commits: 1234,
+		...fields,
+	};
+}
+
+test("shows an upstream sync under the commit messages with the commands that review it", () => {
+	renderSection(
+		execution({
+			verification: verification({
+				items: items({
+					commit_messages: {
+						outcome: "pass",
+						code: undefined,
+						details: {
+							commits: [
+								{ sha: "c1".repeat(20), subject: "chore: 동기화 전 정리", result: "ok" },
+								{ sha: "c2".repeat(20), subject: "fix: 동기화 뒤 충돌 고침", result: "ok" },
+							],
+							prTitle: { text: "원본 v0.15.8 동기화", result: "ok" },
+							upstream: upstreamSync(),
+						},
+					},
+				}),
+			}),
+		}),
+	);
+
+	const commits = row("commit_messages");
+	// Only our commits are judged and counted.
+	expect(within(commits).getByText("2 commits and the PR title are in Korean")).toBeInTheDocument();
+	const sync = within(commits).getByTestId("lado-verify-upstream");
+	// The newest release, the upstream commits left out and the merge method.
+	expect(
+		within(sync).getByText("Upstream release v0.15.8 sync · 1234 upstream commits left out of the check · Merges with a merge commit after approval"),
+	).toBeInTheDocument();
+	// The remote LADO read the tags of, so the developer can check it.
+	const remote = within(sync).getByTestId("lado-verify-upstream-remote");
+	expect(remote).toHaveTextContent(`Release tags read from remote inc: ${UPSTREAM_URL}`);
+	expect(remote).toHaveAttribute("title", UPSTREAM_URL);
+	expect(within(remote).getByText(UPSTREAM_URL)).toHaveClass("font-mono");
+	expect(
+		within(sync).getByText(
+			"Review instead of the whole diff: our commits, how each merge of ours resolved conflicts, and the diff after the last sync merge",
+		),
+	).toBeInTheDocument();
+	// Our commits past the base and every release, each merge of ours, then
+	// what changed after the last sync merge: short commits, whole ones in the title.
+	const commands = within(within(sync).getByTestId("lado-verify-upstream-commands")).getAllByRole("listitem");
+	expect(commands.map((command) => command.textContent)).toEqual([
+		"git log -p --no-merges 1a2b3c4 --not b0b0b0b 7a7a7a7 7e7e7e7",
+		"git show --remerge-diff 5a5a5a5",
+		"git show --remerge-diff 6c6c6c6",
+		"git show --remerge-diff 5e5e5e5",
+		"git diff 5e5e5e5 1a2b3c4",
+	]);
+	expect(commands.map((command) => command.getAttribute("title"))).toEqual([
+		`git log -p --no-merges ${HEAD} --not ${SYNC_BASE} ${OLD_TAG} ${SYNC_TAG}`,
+		`git show --remerge-diff ${OLD_SYNC}`,
+		`git show --remerge-diff ${MAIN_MERGE}`,
+		`git show --remerge-diff ${SYNC}`,
+		`git diff ${SYNC} ${HEAD}`,
+	]);
+	for (const command of commands) expect(command).toHaveClass("font-mono");
+	// Under the commit messages only.
+	expect(screen.getAllByTestId("lado-verify-upstream")).toHaveLength(1);
+});
+
+test("keeps the upstream sync on a commit messages item that does not apply to the run", () => {
+	renderSection(
+		execution({
+			verification: verification({
+				items: items({
+					commit_messages: {
+						outcome: "info",
+						code: "not_required",
+						details: { commits: [], upstream: upstreamSync({ merges: [{ commit: SYNC, tag: "v0.15.8", tagCommit: SYNC_TAG }], ownMerges: [SYNC], commits: 1 }) },
+					},
+				}),
+			}),
+		}),
+	);
+
+	const commits = row("commit_messages");
+	expect(within(commits).getByText("Not required for this run")).toBeInTheDocument();
+	const sync = within(commits).getByTestId("lado-verify-upstream");
+	expect(within(sync).getByText(/^Upstream release v0\.15\.8 sync · 1 upstream commit left out of the check · /)).toBeInTheDocument();
+	expect(within(sync).getAllByRole("listitem").map((command) => command.textContent)).toEqual([
+		"git log -p --no-merges 1a2b3c4 --not b0b0b0b 7e7e7e7",
+		"git show --remerge-diff 5e5e5e5",
+		"git diff 5e5e5e5 1a2b3c4",
+	]);
+});
+
+test("shows no upstream sync for a head that takes in no upstream release", () => {
+	renderSection(
+		execution({
+			verification: verification({
+				items: items({
+					commit_messages: {
+						outcome: "pass",
+						code: undefined,
+						details: { commits: [{ sha: "c1".repeat(20), subject: "feat: 로그인 추가", result: "ok" }], prTitle: { text: "로그인 추가", result: "ok" } },
+					},
+				}),
+			}),
+		}),
+	);
+	expect(within(row("commit_messages")).getByText("1 commit and the PR title are in Korean")).toBeInTheDocument();
+	expect(screen.queryByTestId("lado-verify-upstream")).not.toBeInTheDocument();
+	cleanup();
+
+	// The item that does not apply, without details.
+	renderSection(execution());
+	expect(within(row("commit_messages")).getByText("Not required for this run")).toBeInTheDocument();
+	expect(screen.queryByTestId("lado-verify-upstream")).not.toBeInTheDocument();
+});
+
+test("words the upstream sync in Korean", () => {
+	const ko = appCatalogs.ko as Record<string, string>;
+	expect(ko["lado.verify.upstream.summary_other"]).toBe("원본 정식판 {{tag}} 동기화 · 원본 커밋 {{count}}개는 검사에서 뺌 · 승인 뒤 merge commit 으로 병합");
+	expect(ko["lado.verify.upstream.remote"]).toBe("정식판 태그를 읽은 원격 {{remote}}:");
+	expect(ko["lado.verify.upstream.review"]).toBe("전체 diff 대신 검토할 것: 우리 커밋, 우리 merge 마다의 충돌 해결, 마지막 동기화 병합 뒤의 diff");
+});
+
 // The worktree is at the head with uncommitted or untracked files (#22).
 test("names the uncommitted files the check commands wait for", () => {
 	const dirty = (details: Item["details"]) =>

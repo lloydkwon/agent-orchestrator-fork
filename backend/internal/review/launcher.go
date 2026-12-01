@@ -362,6 +362,8 @@ func (l *agentLauncher) prepareInvocation(ctx context.Context, spec LaunchSpec) 
 		return ports.ReviewInvocation{}, err
 	}
 	taskPath := filepath.Join(requestDir, "task.md")
+	// LADO fork (#62): LADO's note, when a queued PR has one, ends the task.
+	inv.Prompt = strings.TrimRight(inv.Prompt, "\n") + ladoTaskText(ctx, spec)
 	if err := os.WriteFile(taskPath, []byte(strings.TrimRight(inv.Prompt, "\n")+"\n"), 0o600); err != nil {
 		return ports.ReviewInvocation{}, fmt.Errorf("write reviewer task prompt: %w", err)
 	}

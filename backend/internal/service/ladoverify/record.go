@@ -438,6 +438,9 @@ func (s *Service) evaluate(ctx context.Context, in headInputs, opts verifyOption
 		runsErr = fmt.Errorf("read the head's check runs: %w", runsErr)
 	}
 	branch := s.branch(ctx, in)
+	// LADO fork (#62): is the head an upstream sync? commit_messages then
+	// judges only the commits of ours.
+	upstream, upstreamErr := s.upstreamOfBranch(ctx, in, branch, opts.fetchBase)
 
 	steps := []struct {
 		kind     domain.LadoVerifyKind
@@ -464,11 +467,17 @@ func (s *Service) evaluate(ctx context.Context, in headInputs, opts verifyOption
 			return s.commandsItem(ctx, in, runs, named, opts, &ev)
 		}},
 		{domain.LadoVerifyCommitMessages, func() (domain.LadoVerifyItem, error) {
+			// LADO fork (#62): the item waits until LADO can tell whether the
+			// head is an upstream sync, with the rule off too, for the merge
+			// method reads it.
+			if upstreamErr != nil {
+				return domain.LadoVerifyItem{}, upstreamErr
+			}
+			if upstream.ok {
+				return EvaluateUpstreamCommits(in.validators.commitLocale, upstream.ours, in.exec.PR.Title, upstream.sync)
+			}
 			if in.validators.commitLocale == nil {
 				return EvaluateCommits(nil, nil, "")
-			}
-			if branch.err != nil {
-				return domain.LadoVerifyItem{}, branch.err
 			}
 			return EvaluateCommits(in.validators.commitLocale, branch.commits, in.exec.PR.Title)
 		}},

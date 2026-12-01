@@ -92,8 +92,9 @@ func NewActionService(deps ActionDeps) *ActionService {
 	}
 }
 
-// Merge re-fetches authoritative SCM state and then squash-merges only the
-// exact head the user saw. The provider repeats the SHA guard atomically.
+// Merge re-fetches authoritative SCM state and then merges only the exact
+// head the user saw, with a squash unless LADO's merge gate names another
+// method (LADO fork, #62). The provider repeats the SHA guard atomically.
 func (s *ActionService) Merge(ctx context.Context, request MergeRequest) (MergeResult, error) {
 	prNumber, err := parsePRNumber(request.PRID)
 	if err != nil || strings.TrimSpace(request.PRURL) == "" {
@@ -150,7 +151,12 @@ func (s *ActionService) Merge(ctx context.Context, request MergeRequest) (MergeR
 		}
 	}
 
-	out, err := s.merger.MergePullRequest(ctx, ports.SCMMergeRequest{PR: ref, ExpectedHeadSHA: expectedHead, Method: ports.SCMMergeSquash})
+	// LADO fork, #62: an upstream sync LADO approved merges with a merge commit.
+	method, err := s.ladoMerge.method(ctx, tracked, fresh.PR, expectedHead)
+	if err != nil {
+		return MergeResult{}, err
+	}
+	out, err := s.merger.MergePullRequest(ctx, ports.SCMMergeRequest{PR: ref, ExpectedHeadSHA: expectedHead, Method: method})
 	if err != nil {
 		switch {
 		case errors.Is(err, ports.ErrSCMNotFound):
@@ -163,7 +169,7 @@ func (s *ActionService) Merge(ctx context.Context, request MergeRequest) (MergeR
 			return MergeResult{}, fmt.Errorf("merge pull request: %w", err)
 		}
 	}
-	return MergeResult{PRNumber: tracked.Number, Method: string(ports.SCMMergeSquash), MergeCommitSHA: out.MergeCommitSHA}, nil
+	return MergeResult{PRNumber: tracked.Number, Method: string(method), MergeCommitSHA: out.MergeCommitSHA}, nil
 }
 
 func (s *ActionService) fetchMergeReadiness(ctx context.Context, ref ports.SCMPRRef) (ports.SCMObservation, ports.SCMReviewObservation, error) {

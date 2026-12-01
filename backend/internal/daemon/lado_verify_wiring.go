@@ -16,6 +16,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apierr"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
+	reviewcore "github.com/aoagents/agent-orchestrator/backend/internal/review"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/ladoverify"
 	prsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/pr"
 	reviewsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/review"
@@ -63,6 +64,13 @@ func wireLadoVerify(store *sqlite.Store, blobs *ladoblob.Store, clients *ladoRep
 	verify := ladoverify.New(deps)
 	if work.ladoModes != nil {
 		work.ladoModes.SetOnLadoModeOn(verify.RefreshProtection)
+	}
+	// LADO fork (#62): AO's reviewer of a PR that takes in an upstream
+	// release gets LADO's note in its task. Only a daemon with AO's review
+	// service launches reviewers, so tests without one leave the launcher's
+	// hook as it was.
+	if work.reviews != nil {
+		reviewcore.SetLadoTaskNote(verify.ReviewTaskNote)
 	}
 	return verify
 }

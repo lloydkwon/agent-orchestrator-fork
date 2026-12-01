@@ -1,0 +1,399 @@
+# 원본 정식판 동기화 절차
+
+- 대상: 원본 저장소 `OrchestratorInc/agent-orchestrator` 의 정식판을 이 포크(`lloydkwon/agent-orchestrator-fork`)에 받는 사람과, 그 일을 하는 LADO 워커
+- 관련: [TDD.md §1.4](TDD.md#14-upstream-sync)(영어 요약), 이슈 #62(LADO 가 동기화 PR 을 알아보고 merge commit 으로 병합한다), 이슈 #63(첫 동기화 v0.15.8)
+- 사실을 확인한 날: 2026-12-01. 무엇으로 확인했는지는 맨 끝 «확인 기록»에 적었다.
+
+## 한눈에 보기
+
+- 원본의 **정식판 태그**(`vX.Y.Z`)만 받는다. nightly·rc 는 받지 않는다. 주 1회쯤 최신 정식판을 받는다.
+- 원본은 받기만 하는 원격 `inc` 로 읽는다. 원본 태그는 `refs/remotes/inc/tags/` 에 두고, 우리 태그(`refs/tags`)와 섞지 않는다.
+- 우리 `main` 에서 갈라진 브랜치에 태그를 `git merge --no-ff` 로 합쳐 PR 을 연다. 이 PR 을 «동기화 PR»이라 부른다.
+- LADO 는 동기화 PR 을 커밋 구조로 알아보고, 통합 승인 뒤 **merge commit** 으로 병합한다. 다른 PR 은 지금처럼 squash 로 병합한다.
+- 동기화 PR 은 squash·rebase 하지 않는다. squash 하면 main 의 역사에 원본 커밋이 부모로 남지 않아, 다음 동기화 때 같은 충돌을 처음부터 다시 푼다.
+- 검토는 전체 diff 가 아니라 세 가지로 한다: 우리 커밋, 우리 merge 의 충돌 해결, 마지막 동기화 병합 뒤의 diff(§4.4).
+- 다른 작업을 먼저 병합하고, 동기화 PR 은 마지막에 승인한다(§4.7).
+
+## 1. 기준: 원본 정식판 태그
+
+정식판 태그는 이름이 정규식 `^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$` 에 맞는 태그다. 예: `v0.15.8`.
+
+원본에는 정식판이 아닌 태그도 `v` 로 시작한다. 다음은 원본에 실제로 있는 이름이다.
+
+| 이름 예 | 종류 |
+|---|---|
+| `v0.15.8-rc.1` | rc |
+| `v0.15.7-nightly.202611242308`, `v0.0.0-nightly-406b26e8373e3c07db5ad8a48ee8002f4ebf19a7` | nightly |
+| `v0.11.1-pr2863.202607311655` | PR 시험 빌드 |
+
+정식판만 받는 이유는 셋이다.
+
+1. 원본 팀은 `main` 을 그대로 내보내지 않는다. v0.15.8 릴리스 노트에 든 PR #9251 의 설명은 «It does **not** promote `main`, because several features on `main` are not ready to ship.» 이다. v0.15.8 의 중심인 이 PR 은 정식판 v0.15.6 위에 `main` 의 수정 71개를 `cherry-pick -x` 로 얹었다.
+2. 정식판 태그는 앞 정식판을 모두 품는다. `git merge-base --is-ancestor` 로 v0.15.5 → v0.15.6 → v0.15.8 이 차례로 조상임을 확인했다(v0.15.7 도 v0.15.8 의 조상이다). 그래서 정식판을 몇 개 건너뛰어도 최신 정식판 하나만 합치면 된다.
+3. 정식판은 자주 나온다. 태그 커밋 날짜로 2026-11-13(v0.15.0)부터 11-28(v0.15.8)까지 아홉 개다. 나올 때마다 받지 않고, 주 1회쯤 그때의 최신 정식판을 받는다.
+
+**태그 이름이 아니라 커밋으로 본다.** 원본은 같은 커밋에 정식판 태그와 rc·nightly 태그를 함께 붙이기도 한다.
+
+- `v0.15.8-rc.1` 과 `v0.15.8` 은 같은 커밋 `5e44c43ff` 다.
+- `v0.11.0` 과 `v0.10.4-nightly.202607280518` 은 같은 커밋 `a10c98c80` 이다.
+
+LADO 는 합친 커밋이 어떤 정식판 태그의 커밋과 같은지로 판정한다(§4.1). 그래서 rc 이름으로 합쳐도 그 커밋에 정식판 태그가 붙어 있으면 그 정식판의 동기화로 판정하고, 기록에는 정식판 이름을 적는다. 한 커밋에 정식판 태그가 여럿이면 버전이 가장 높은 이름을 적는다. 정식판 태그가 붙지 않은 rc·nightly 커밋을 합친 PR 은 동기화 PR 이 아니다. 절차에서는 헷갈리지 않게 늘 정식판 이름으로 합친다.
+
+## 2. 원격 `inc`
+
+`inc` 는 원본 저장소를 받기만 하는 원격이다. 원본 체크아웃(worktree 가 아닌 저장소)의 `.git/config` 에 사람이 한 번 설정하면, 모든 worktree 가 함께 쓴다. 이 기계에는 2026-12-01 에 이미 설정돼 있다.
+
+설정 명령:
+
+```bash
+git remote add -t main --no-tags inc https://github.com/OrchestratorInc/agent-orchestrator.git
+git config remote.inc.pushurl no_push
+git config --add remote.inc.fetch '+refs/tags/v*:refs/remotes/inc/tags/v*'
+```
+
+- `-t main` 은 fetch refspec 을 `+refs/heads/main:refs/remotes/inc/main` 하나로 둔다. 원본의 다른 브랜치는 받지 않는다.
+- `--no-tags` 는 `remote.inc.tagOpt` 를 `--no-tags` 로 둔다. 그래서 원본 태그가 `refs/tags` 로 들어와 우리 태그와 섞이지 않는다.
+- `pushurl no_push` 때문에 `git push inc …` 는 `fatal: 'no_push' does not appear to be a git repository` 로 실패한다.
+- 셋째 줄의 refspec 은 원본 태그를 `refs/remotes/inc/tags/v*` 로 받는다. 정식판만이 아니라 `v` 로 시작하는 rc·nightly 이름도 함께 받는다. 정식판을 고르는 것은 사람과 LADO 가 한다.
+
+설정을 확인하는 명령과 기대하는 출력(줄 순서는 달라도 된다):
+
+```bash
+git config --get-regexp '^remote\.inc\.'
+# remote.inc.url https://github.com/OrchestratorInc/agent-orchestrator.git
+# remote.inc.fetch +refs/heads/main:refs/remotes/inc/main
+# remote.inc.tagopt --no-tags
+# remote.inc.pushurl no_push
+# remote.inc.fetch +refs/tags/v*:refs/remotes/inc/tags/v*
+```
+
+위 설정 명령은 임시 저장소에서 돌려 확인했다. 원본 역할의 bare 저장소에 `main`, 다른 브랜치 하나, 정식판·rc·nightly 태그를 두고 `git fetch inc` 를 했다. 그 결과 `refs/remotes/inc/main` 과 `refs/remotes/inc/tags/*` 만 생겼고, `refs/tags` 는 비어 있었고, 다른 브랜치는 받지 않았고, push 는 위 오류로 실패했다.
+
+워커(LADO·AO 세션)는 원격을 더하거나 바꾸지 않는다. 원격 설정은 모든 worktree 가 함께 쓰는 `.git/config` 에 있기 때문이다. 워커는 `git fetch inc` 만 한다.
+
+## 3. 절차
+
+동기화는 LADO 작업으로 한다(이슈 하나 → 계획 → 승인 → 워커 → PR → 통합 승인). 계획에는 바뀌는 보호 경로를 이름으로 적어야 한다(§9). 동기화가 든 빌드를 이 기계에 설치하기 전에는 DB 를 백업한다(§10).
+
+1. **원본을 받는다.**
+
+   ```bash
+   git fetch inc
+   ```
+
+2. **우리 `main` 에서 브랜치를 가른다.**
+
+   ```bash
+   git switch -c sync/upstream-<태그> origin/main
+   ```
+
+   LADO 작업에서는 LADO 가 base(`main`)에서 만든 작업 브랜치가 이 브랜치다. 이름은 LADO 가 정한다. LADO 의 판정은 브랜치 이름을 보지 않으므로, `sync/upstream-<태그>` 는 손으로 할 때 권하는 이름일 뿐이다.
+
+3. **태그를 merge commit 으로 합친다.**
+
+   ```bash
+   git merge --no-ff -m "chore(sync): 원본 정식판 <태그>를 합친다" refs/remotes/inc/tags/<태그>
+   ```
+
+   - 충돌이 나면 4~6단계대로 푼 뒤 `git add` 하고 `git commit --no-edit` 로 merge commit 을 만든다. `-m` 으로 준 메시지가 남는다.
+   - 우리 브랜치에서 태그를 합친다. 그래야 merge commit 의 첫 부모가 우리 브랜치이고, 둘째 부모가 태그 커밋이다. LADO 는 head 의 첫 부모 사슬에 있는 merge 만 보므로(§4.1), 반대로 태그 쪽에서 우리 브랜치를 합치면 동기화로 판정되지 않는다.
+   - 동기화 브랜치는 rebase 하지 않는다. rebase 하면 원본 커밋이 우리 커밋으로 다시 쓰이고 동기화 병합이 사라진다. main 을 다시 받을 때도 `git merge origin/main` 으로 받는다.
+   - merge commit 은 커밋 메시지 검사에서 판정하지 않는다(`--no-merges`). 그래도 이 저장소의 규칙대로 한국어로 쓴다.
+
+4. **생성 파일은 손으로 합치지 않는다.** 다음 파일은 충돌이 나면 한쪽을 택한 뒤 다시 생성한다([TDD.md §1.3](TDD.md#13-generated-files)).
+   - `backend/internal/httpd/apispec/openapi.yaml`
+   - `frontend/src/api/schema.ts`
+   - `frontend/src/renderer/routeTree.gen.ts`
+   - `backend/internal/storage/sqlite/gen/*`
+
+   ```bash
+   git checkout --theirs -- <생성 파일>   # 또는 --ours, 어느 쪽이든 된다
+   npm run sqlc && npm run api
+   ```
+
+   `routeTree.gen.ts` 는 렌더러 빌드 때 TanStack 라우터 플러그인이 다시 만든다(`frontend/vite.renderer.config.ts` 의 `generatedRouteTree`).
+
+5. **i18n JSON 은 두 쪽 키의 합집합으로 만든다.** 대상은 `frontend/src/renderer/i18n/*.json` 이다.
+   - LADO 키(`lado.` 로 시작)는 우리 쪽 값을 쓴다.
+   - 한쪽에만 있는 키는 그 값을 그대로 넣는다.
+   - 원본 키의 값이 두 쪽에서 다르면 원본 값을 기본으로 한다. 다만 `ko.json` 은 우리가 기존 값을 손봤으므로(TDD §1.2 의 i18n 행, §11) 두 값을 비교해 고른다.
+   - 원본은 로캘을 늘린다. 우리 `main` 에는 8개(de·en·es·fr·ja·ko·pt-BR·zh-CN)가 있고, v0.15.8 에는 `ru.json`·`tr.json` 이 더해져 10개다. 새 로캘 파일에도 LADO 키를 넣어야 하는지는 렌더러 i18n 시험(TDD §1.5)으로 확인한다.
+
+6. **우리 CI 와 LADO 연결 줄을 지킨다.**
+   - `.github/workflows/go.yml` 의 필수 검사 `build-test` 작업과, `cli-e2e.yml`·`frontend.yml`·`go.yml` 의 `LADO fork` 수정을 지킨다(TDD §1.2 의 `.github/workflows/*` 행).
+   - 원본 파일 안의 LADO 연결 줄(훅)을 지킨다. 목록은 [TDD.md §1.2](TDD.md#12-hook-lines-in-shared-files) 표다. 충돌은 대개 이 줄에서 난다.
+   - 원본이 새로 더한 워크플로는 §5 의 규칙을 따른다.
+   - 주의(v0.15.8 에서 확인): 원본의 `go.yml`·`cli-e2e.yml`·`frontend.yml`·`mobile.yml` 은 v0.15.8 에서 `on: workflow_call` 만 가진 재사용 워크플로가 됐고, 새 `ci.yml` 이 이들을 부른다. 원본 `go.yml` 에는 `build-test` 작업이 없다. 원본 쪽을 택하면 `build-test` 가 사라져 main 규칙셋이 모든 PR 의 병합을 막는다. 이 네 파일을 어떻게 맞출지는 #63 에서 정한다.
+
+7. **시험을 돌린다.**
+
+   ```bash
+   npm run lint                 # backend go test ./... + golangci-lint
+   npm run frontend:typecheck
+   npm --prefix frontend test   # vitest
+   ```
+
+8. **PR 을 연다.**
+   - PR 설명 머리말의 변경 수는 원본에서 온 변경을 세지 않는다. 셈 방법은 `.agents/skills/pr-description/SKILL.md` 의 «Upstream sync PRs» 절이다.
+   - 설명에 합친 태그, 태그 커밋, 원본 릴리스 노트 링크, 충돌을 푼 파일, 새 워크플로를 어떻게 했는지(§5)를 적는다.
+
+9. **충돌 해결을 검토한다.** LADO 가 리뷰어의 작업 글과 앱의 검증 절에 세 가지 검토 명령을 보인다(§4.4). 사람도 그 가운데 `git show --remerge-diff <merge>` 로 충돌을 어떻게 풀었는지 본다.
+
+10. **통합 승인을 받는다.** 앱의 검증 절 commit_messages 행 아래에 «원본 정식판 <태그> 동기화 · 원본 커밋 N개는 검사에서 뺌 · 승인 뒤 merge commit 으로 병합» 줄이 보이는지 확인하고 승인한다. 다른 작업을 먼저 병합한 뒤에 승인한다(§4.7).
+
+11. **merge commit 으로 병합한다.** 병합은 LADO 의 병합 경로(통합 승인의 «바로 병합», 병합 루프, 앱의 Merge 버튼)가 한다. 이 경로들은 모두 AO 의 병합 함수 하나(`ActionService.Merge`)를 거치고, 승인한 기록이 동기화 PR 이면 merge commit 으로 병합한다. 병합 뒤 확인:
+
+    ```bash
+    git fetch origin && git fetch inc
+    git merge-base --is-ancestor refs/remotes/inc/tags/<태그> origin/main && echo "태그가 main 의 조상이다"
+    ```
+
+    병합됐는데 이 확인이 실패하면 squash 로 병합된 것이다. 다음 동기화 때 같은 충돌을 다시 풀게 되므로 그 사실을 이슈에 남긴다.
+
+## 4. LADO 가 동기화 PR 을 다루는 방법 (#62)
+
+### 4.1 판정 규칙
+
+LADO 는 다음 조건을 모두 만족하는 merge 가 하나라도 있는 PR 을 동기화 PR 로 판정한다.
+
+1. head 의 첫 부모 사슬에 있는 merge 다: `git rev-list --first-parent --merges --parents <merge-base>..<head>`.
+2. 첫 부모가 아닌 부모가 대상 브랜치(`refs/remotes/origin/main`)의 조상이 아니다. `origin/main` 을 다시 합친 merge 는 여기서 빠진다.
+3. 첫 부모가 아닌 부모가, 원격 `inc` 의 어떤 정식판 태그가 가리키는 커밋과 같다.
+
+이 조건을 만족하는 merge 를 «동기화 병합»이라 부른다. 규칙의 세부:
+
+- **브랜치 이름은 보지 않는다.** 이름이 `sync/upstream-v1.2.3` 이어도 동기화 병합이 없으면 보통 PR 이다.
+- **원본 이력 안의 내부 병합은 세지 않는다.** 원본 이력에는 둘째 부모가 옛 정식판인 merge 가 있다. 예: `f36d10e79` «Merge branch 'stable' into release/stable-2026-11-24» 의 둘째 부모 `523efd8ac` 는 `v0.15.5` 다. 이런 merge 는 head 의 첫 부모 사슬 밖에 있어 판정에 들어오지 않는다. 그래서 정식판 태그가 붙지 않은 rc 를 합친 PR 이, 그 rc 이력 안의 내부 병합 때문에 동기화로 잘못 판정되지 않는다.
+- **원본의 정식판 태그 커밋도 merge 일 수 있다**(`v0.15.8` = `5e44c43ff`, 부모 둘). 판정은 그 태그 커밋을 합친 우리 merge 만 본다.
+- **태그는 원격에서 읽는다.** LADO 는 `git ls-remote --tags inc` 로 원격의 태그와 커밋을 읽고, SHA 가 같아야 원본으로 본다. 로컬 `refs/remotes/inc/tags/*` 는 작업 트리에서 누구나 바꿀 수 있는 ref 라 근거로 쓰지 않는다. 판정에 쓴 원격 URL 은 기록과 앱, 리뷰 메모에 남는다. 이 URL 은 git 이 실제로 접속하는 주소다: `git ls-remote --get-url inc` 로 `url.<base>.insteadOf` 를 펼쳐 읽고, 자격 증명은 뺀다. 태그를 읽은 뒤 같은 주소를 다시 읽어 그사이 바뀌었으면 판정하지 않는다.
+- **URL 에 공백, 백틱(`` ` ``), 보이지 않는 문자(줄바꿈·폭 없는 공백 등)가 있으면 판정하지 않는다.** URL 은 리뷰어 작업 글에 들어가기 때문이다. 이때 commit_messages 는 «검증 중»으로 기다리고 리뷰 메모는 붙지 않는다.
+- **원격 `inc` 가 없는 프로젝트는 늘 동기화가 아니다.**
+
+동기화 PR 이 아닌 경우의 예(모두 squash 로 병합한다):
+
+| head | 판정 |
+|---|---|
+| 브랜치 이름만 `sync/upstream-…` 이고 그런 merge 가 없음 | 보통 PR |
+| 정식판 태그가 붙지 않은 rc·nightly 커밋을 합침 | 보통 PR |
+| `origin/main` 을 합친 merge 만 있음 | 보통 PR |
+| 원격 `inc` 가 없는 저장소 | 보통 PR |
+
+### 4.2 언제 판정하나
+
+- **검증.** head 의 검증 기록마다 판정해, commit_messages 항목의 `details.upstream` 에 담는다. 담는 것은 원격·URL, merge-base, 동기화 병합들(병합 커밋, 태그 이름, 태그 커밋), 우리 merge 전부, 뺀 원본 커밋 수다.
+  - 네트워크는 2번 조건을 만족하는 merge(후보)가 있고 원격 `inc` 가 있을 때만 쓴다. merge 가 없거나 main 을 합친 merge 만 있는 PR 은 원격을 읽지 않는다. 다만 파트 브랜치를 merge commit 으로 합친 LADO 통합 PR 은 그 merge 들이 후보라, `inc` 가 있는 저장소에서는 원격을 읽는다(동기화로 판정되지는 않는다). 이때 원격을 읽지 못하고 기억한 목록도 없으면, commit_locale 규칙을 끈 프로젝트에서도 commit_messages 가 기다린다.
+  - 태그 목록은 원격 URL 마다 10분 기억한다. 통합 승인과 그 dry run 은 기억을 쓰지 않고 새로 읽는다.
+  - 원격을 읽지 못하면 같은 URL 로 전에 읽은 목록을 쓰고 경고를 남긴다. 그런 목록도 없으면 commit_messages 가 «검증 중»으로 기다린다. 기다리는 기록은 승인할 수 없다.
+  - 읽기에 실패하면 그 뒤 1분 동안은 원격을 다시 읽지 않는다. 닿지 않는 원격이 검증을 거듭 붙잡지 않게 하려는 것이다. 통합 승인과 그 dry run 은 이 1분과 상관없이 다시 읽는다.
+- **승인.** 통합 승인은 그 기록의 해시에 서명한다. 그래서 사람이 앱에서 본 판정이 그대로 승인된다.
+- **병합.** 병합할 때는 새로 판정하지 않고, 승인한 head 의 저장된 기록을 읽는다. 승인 뒤 대상 브랜치가 움직여 병합 관문이 그 head 의 기록을 다시 계산해 저장했으면 그 기록이다(head 가 같아 판정도 같다). 기록이 없거나 commit_messages 가 기다리는 중이면, 네트워크 없이 git 만으로 후보를 본다. 후보가 없으면 squash 로 병합하고, 있으면 병합을 거절한다(`LADO_MERGE_GATE_FAILED`). 동기화일 수 있는 head 를 squash 하지 않기 위해서다.
+- **head 가 바뀌면.** 승인은 head 마다 따로다. 새 head 는 승인이 없어 병합되지 않고, 새 head 의 기록에서 다시 판정된다.
+- **리뷰.** AO 리뷰를 띄울 때는 저장된 기록에 기대지 않고 그 자리에서 같은 판정을 돈다(기억한 태그 목록을 쓴다). 첫 리뷰는 LADO 가 그 head 의 기록을 저장하기 전에 돌기 때문이다.
+
+### 4.3 병합 방식
+
+- 동기화 PR 은 merge commit 으로 병합한다: GitHub 는 `merge_method: merge`, GitLab 은 `squash=false`. 다른 PR 은 지금처럼 squash 다.
+- LADO 병합 관문(통합 승인, head, 대상 브랜치, base 이동, 순서, DB 작업)과 expected head SHA 검사는 그대로다([TDD.md §7.2](TDD.md#72-ao-merge-route)). 방식은 관문을 모두 지난 뒤에 고른다.
+- main 규칙셋의 필수 검사 `lado/integration`·`build-test` 도 그대로다. 규칙셋과 저장소 설정은 이미 merge commit 을 허용한다(2026-12-01 확인).
+- GitHub merge commit 의 제목은 기본값 «Merge pull request #N from …»(영어)이다. squash 와 달리 PR 제목이 main 의 커밋 제목이 되지 않는다.
+
+### 4.4 검수 자료 세 가지
+
+동기화 PR 의 전체 diff 에는 원본 변경 수천 개 파일이 들어 있다(v0.15.8 은 7,007개). 그래서 원본 변경은 전체 diff 로 검토하지 않고, 다음 셋을 검토한다.
+
+1. **우리 커밋 전부.** 동기화 병합 앞과 뒤의 커밋이 모두 들어간다. 기록의 `details.commits` 와 같은 집합이다.
+
+   ```bash
+   git log -p --no-merges <head> --not <merge-base> <태그 커밋…>
+   ```
+
+2. **우리 merge 마다의 충돌 해결.** 동기화 병합과, 뒤에 main 을 다시 합친 merge 가 들어간다. 원본 이력 안의 merge 는 원본 내용이라 빠진다.
+
+   ```bash
+   git show --remerge-diff <merge>
+   ```
+
+   remerge-diff 는 git 이 자동으로 합친 결과(충돌 표시 포함)와 실제 merge 결과의 차이다. 충돌 표시를 지운 줄도 차이로 나온다.
+
+3. **마지막 동기화 병합 뒤의 결과.**
+
+   ```bash
+   git diff <마지막 동기화 병합> <head>
+   ```
+
+최종 트리는 «base 와 태그의 자동 병합»에 우리 커밋과 우리 merge 의 충돌 해결을 더한 것이다. 그래서 1과 2가 우리 변경을 빠짐없이 덮는다.
+
+LADO 는 이 세 명령을 실제 SHA 와 함께 두 곳에 보인다.
+
+- AO 네이티브 리뷰어의 작업 글(task.md) 끝에 붙는 메모. 리뷰어는 이 메모대로 원본 변경을 빼고 검토한다. 단 원격 URL 이 공식 원본(`github.com/OrchestratorInc/agent-orchestrator` 의 HTTPS·SSH 주소)이 아니면, 메모는 맨 앞에 경고를 두고 전체 diff 를 검토하라고 한다. LADO 가 URL 을 고정하지 않으므로, URL 을 확인하지 않는 AI 리뷰어에게 원본 변경을 빼라고 하지 않기 위해서다.
+- 앱의 검증 절, commit_messages 행 아래의 동기화 줄.
+
+### 4.5 커밋 메시지 검사에서 원본 커밋을 뺀다
+
+commit_messages 항목은 merge-base..head 의 비병합 커밋을 한국어로 판정한다. 동기화 PR 이면 원본의 영어 커밋이 들어와 실패한다(v0.15.8 은 우리 main 에 없는 비병합 커밋이 1,187개다). 그래서 동기화 PR 에서는 원본 커밋을 판정하지도 세지도 않는다.
+
+- 판정하는 것은 우리 커밋(§4.4 의 1번 집합)뿐이다. 동기화 병합 앞과 뒤의 우리 커밋은 모두 판정한다.
+- 뺀 원본 커밋 수는 `details.upstream.commits` 에 남는다.
+- 프로젝트가 commit_locale 규칙을 꺼서 항목이 `not_required` 여도 `details.upstream` 은 남는다.
+
+### 4.6 변경 크기를 세는 곳
+
+| 곳 | 동기화 PR 에서의 처리 |
+|---|---|
+| commit_messages 항목 | 원본 커밋을 빼고 판정하고 센다(§4.5) |
+| PR 설명 머리말의 변경 수(`.agents/skills/pr-description/SKILL.md`) | 우리 변경(우리 커밋 구간과 충돌 해결)만 센다 |
+| paths 항목(계획 밖 경로 수, 보호 경로) | 그대로 전체 diff 를 본다. 동기화 계획은 `**` 와 보호 경로 이름을 적으므로 계획 밖 경로는 0 이다(§9) |
+| base_overlap, 추천의 earlier_overlap | 크기가 아니라 경로 겹침이다. 원본 변경도 실제로 겹치므로 그대로 둔다(§4.7) |
+| AO PR 파일 패널 | **예외.** 표시 한도(파일 5,000개, 커밋 250개)를 그대로 둔다. 아래 설명 |
+
+LADO 안에는 diff 줄 수에 거는 경고나 한도가 없다.
+
+**AO PR 파일 패널 한도를 예외로 두는 이유.** 이 한도는 원본(AO) 코드의 표시 한도다(`backend/internal/service/session/workspace_files.go` 의 `maxWorkspaceFiles = 5000`, `maxCommitLogCommits = 250`). 경고나 관문이 아니어서 병합을 막지 않는다. 고치면 동기화 때마다 그 파일에서 충돌이 늘어난다. 그래서 그대로 두고, 동기화 PR 의 검토는 §4.4 의 세 명령으로 한다. 첫 동기화(v0.15.8, 약 7,000개 파일)에서는 패널의 파일 목록이 잘린다.
+
+### 4.7 병합 순서: 동기화 PR 은 마지막에 승인한다
+
+base_overlap 은 다른 PR 이 main 에 병합된 뒤, 열린 PR 이 바꾼 경로(또는 계획이 이름으로 댄 경로)와 main 에 새로 들어온 경로가 겹치면 승인을 철회하고 main 을 다시 받게 하는 검사다.
+
+- 동기화 PR 이 병합되면 원본 변경 수천 개 파일이 main 에 들어온다. 그러면 열린 다른 PR 은 거의 모두 base_overlap 으로 main 을 다시 받고 다시 검증받아야 한다.
+- 그래서 열린 다른 작업을 먼저 병합하고, 동기화 PR 은 마지막에 승인한다.
+- 동기화 PR 이 기다리는 동안 다른 PR 이 병합되면 동기화 PR 이 base_overlap 을 받는다. 그때는 동기화 브랜치에 `git merge origin/main` 으로 main 을 받는다(rebase 하지 않는다). 새 head 가 다시 검증되면 승인한다.
+- merge commit 으로 병합된 동기화 PR 자신은 base_overlap 으로 철회되지 않는다. 병합 뒤 head 가 main 의 조상이 되기 때문이다.
+
+## 5. 원본이 새로 더한 워크플로
+
+원본은 `.github/workflows/` 에 이 포크에 없는 워크플로를 더한다. 이 포크는 리눅스에서만 쓴다(#38).
+
+**기본 규칙: 파일은 고치지 않고, GitHub 에서 그 워크플로를 끈다.** 파일을 지우거나 고치면 동기화 때마다 그 파일에서 충돌이 난다.
+
+```bash
+gh workflow list --all -R lloydkwon/agent-orchestrator-fork
+gh workflow disable <파일 이름> -R lloydkwon/agent-orchestrator-fork   # 예: tau-conformance.yml
+```
+
+GitHub 에 그 워크플로가 보여야 끌 수 있다. 끄기 전에 동기화 PR 에서 한 번 돌 수 있다. 새 워크플로는 필수 검사가 아니고, LADO 는 필수 검사가 이름으로 있으면 그것만 세므로 병합을 막지 않는다.
+
+**켜는 조건: 다음 셋을 모두 만족할 때만 켠다.**
+
+1. 리눅스 러너에서만 돈다.
+2. 원본 조직의 비밀값·변수가 없어도 돈다.
+3. 우리 코드의 회귀를 잡는다.
+
+v0.15.8 에 있고 우리 `main` 에 없는 워크플로 9개는 다음과 같다. `git show refs/remotes/inc/tags/v0.15.8:.github/workflows/<파일>` 로 읽었다. 이 포크에서 켤지는 #63 에서 정한다.
+
+| 파일 | 트리거 | 러너 | 비밀값·변수 | 하는 일 |
+|---|---|---|---|---|
+| `ci.yml` | push(`main`), pull_request(opened·synchronize·reopened·ready_for_review·converted_to_draft) | `ubuntu-latest` | 없음(`github.token`) | `scripts/ci-lanes.mjs` 로 바뀐 영역을 골라 `go.yml`·`cli-e2e.yml`·`frontend.yml`·`mobile.yml` 을 재사용 워크플로로 부르고, `ci-ok` 가 결과를 모은다 |
+| `ci-retarget.yml` | pull_request(edited) | `ubuntu-latest` | 없음(`github.token`, `actions: write`) | PR 의 base 가 `main`·`stable` 로 바뀌면 그 head 의 `ci.yml` 실행을 다시 돌린다 |
+| `cloud-contract-compat.yml` | pull_request(paths: `contracts/cloud/openapi.yaml` 등) | `ubuntu-latest` | 없음 | oasdiff 로 AO Cloud 계약의 깨지는 변경을 막는다(`contract-breaking-change` 라벨이면 통과) |
+| `contributor-project.yml` | workflow_dispatch, schedule(15분마다), pull_request(paths: `.github/scripts/contributor-project/**` 등) | `ubuntu-latest` | `secrets.AO_CONTRIBUTOR_APP_PRIVATE_KEY`, `vars.AO_CONTRIBUTOR_PROJECT_URL` | 원본의 기여자 GitHub Project 를 맞춘다. `owners`·`sync` 작업은 `github.repository == 'OrchestratorInc/agent-orchestrator'` 일 때만 돌고, PR 에서는 스크립트 시험만 돈다 |
+| `harness-proof-build.yml` | workflow_dispatch | `ubuntu-latest` | 없음 | 손으로 부를 때 리눅스 데몬을 빌드해 artifact 로 올린다 |
+| `linux-arm64-host.yml` | workflow_call(`build-artifacts.yml` 이 부름), pull_request(paths: `backend/**` 등) | `ubuntu-22.04-arm` | `vars.VITE_WORKOS_CLIENT_ID`(릴리스 빌드에서만 필수) | arm64 리눅스 호스트 패키지(데몬, Node ACP 런타임, tmux)를 빌드한다 |
+| `open-interpreter-conformance.yml` | pull_request(paths: `backend/internal/adapters/agent/openinterpreter/**`, `backend/internal/cli/hooks*.go` 등), workflow_dispatch | `ubuntu-latest` | 없음 | 배포된 Open Interpreter 바이너리로 어댑터를 시험한다 |
+| `public-boundary.yml` | push(`main`), pull_request | `ubuntu-latest` | 없음 | `scripts/check-public-boundary.sh` 로 비공개 경로·import 가 들어오지 않았는지 본다 |
+| `tau-conformance.yml` | pull_request(paths: `backend/internal/adapters/agent/tau/**` 등), workflow_dispatch | `ubuntu-latest` | 없음 | 해시를 고정한 Tau 휠로 어댑터를 시험한다 |
+
+9개 모두 리눅스 러너다(`linux-arm64-host.yml` 만 arm64). 기존 워크플로 네 개가 재사용 워크플로로 바뀐 것은 §3 의 6단계 주의를 본다.
+
+## 6. 급한 수정
+
+정식판 사이에 원본의 급한 수정이 필요하면 그 커밋만 받는다. 이것은 동기화 PR 이 아니라 보통 LADO 작업이다.
+
+```bash
+git cherry-pick -x <원본 커밋>
+git commit --amend -m "fix: <한국어 제목>" -m "(cherry picked from commit <원본 커밋 전체 SHA>)"
+```
+
+- 보통 PR 이므로 커밋 메시지 검사가 이 커밋도 판정한다. 그래서 제목을 한국어로 고치고, `-x` 가 붙인 `(cherry picked from commit …)` 줄은 남긴다.
+- 보통 PR 은 squash 로 병합된다. 커밋 본문이 main 에 남는다고 기대하지 말고, PR 설명에 원본 커밋 SHA 와 원본 PR 링크를 적는다.
+- 나중에 그 수정이 든 정식판을 합칠 때 같은 변경이 한 번 더 들어온다. 내용이 같으면 대개 깨끗이 합쳐지지만, 우리가 그 뒤에 그 줄을 고쳤다면 충돌이 난다. 아래 표의 «들어간 정식판»을 보고 그 동기화에서 확인한다.
+- 원본도 `main` 의 수정을 정식판에 `cherry-pick -x` 로 넣는다(PR #9251). 그래서 원본 `main` 의 커밋은 정식판의 조상이 아닐 수 있다. 들어간 정식판은 `git log --oneline --grep='cherry picked from commit <원본 커밋>' refs/remotes/inc/tags/<태그>` 나 릴리스 노트로 찾는다.
+
+받은 급한 수정:
+
+| 날짜 | 원본 커밋·PR | 이유 | 우리 PR | 들어간 정식판 |
+|---|---|---|---|---|
+| (아직 없음) | | | | |
+
+## 7. LADO 코드의 자리
+
+- LADO 코드는 `lado` 로 시작하는 파일·패키지에 둔다. 자리는 [TDD.md §1.1](TDD.md#11-where-new-code-goes) 표다.
+- LADO 마이그레이션은 `backend/internal/storage/sqlite/migrations_lado/` 에만 둔다(지금 `0001`~`0029`). 원본 마이그레이션 폴더 `backend/internal/storage/sqlite/migrations/` 에는 우리 파일을 넣지 않는다. 원본은 v0.15.8 에서 이 폴더의 새 파일 이름을 시각 꼴(`20261126154409684_session_role_agent.sql`)로 쓰고 있어, 우리 번호를 넣으면 동기화 때 순서와 이름이 꼬인다.
+- 원본 파일을 고칠 때는 LADO 코드를 부르는 몇 줄의 훅만 넣고, [TDD.md §1.2](TDD.md#12-hook-lines-in-shared-files) 표에 적는다. 동기화의 충돌은 대개 이 줄에서 나므로, 표를 보며 이 줄을 지킨다.
+
+## 8. LJY981008 포크에서 옮겨 오기
+
+원격 `upstream` 은 `LJY981008/agent-orchestrator-fork` 다(push 막힘). 이 포크도 LADO 를 만든다.
+
+- 그 포크는 원본을 합친 적이 없다. 그쪽 `main` 과 원본 `main` 의 merge-base 는 `55b02b848`(2026-10-19)로, 우리 포크의 시작점과 같다. 그래서 그쪽을 merge 로 받지 않고, 필요한 PR 만 골라 `git cherry-pick -x` 로 옮긴다.
+- 마이그레이션·ADR 번호는 우리 다음 번호로 다시 매긴다. 2026-12-01 에 다음이 겹쳤다.
+
+  | 그쪽 | 우리 |
+  |---|---|
+  | `migrations_lado/0021_lado_stage_agents.sql`(main) | `migrations_lado/0021_lado_issue_plans.sql` |
+  | `migrations_lado/0022_lado_chat_retention.sql`(열린 PR #112) | `migrations_lado/0022_lado_run_directly.sql` |
+  | `docs/LJY-PRD/adr/0014-chat-retention.md`(열린 PR #112) | `docs/LJY-PRD/adr/0014-phone-passkey-approvals.md` |
+
+- 번호를 바꿀 때는 파일 이름과 함께 그 번호를 가리키는 시험·문서(TDD 등)도 고친다.
+- 옮긴 PR 의 설명에 그쪽 PR 링크와 커밋 SHA 를 적는다.
+
+## 9. 보호 경로
+
+LADO 의 보호 경로는 `.github/**`, `.gitlab-ci.yml`, `.gitlab/**`, `**/CLAUDE.md`, `**/AGENTS.md`, `.claude/**`, `.codex/**`, `.mcp.json`, `.ao/**` 다. 원본도 `AGENTS.md`·`CLAUDE.md`·`.github/**` 를 고친다(v0.15.8 은 `.github/` 아래 파일 45개, `AGENTS.md`, `CLAUDE.md`). 그래서 동기화 작업의 계획은 바뀌는 보호 경로를 `affected_paths` 에 이름으로 적어야 한다. 그렇지 않으면 동기화 PR 의 paths 항목이 `protected_path` 로 실패한다.
+
+- `affected_paths` 의 `**` 로는 보호 경로를 대지 못한다. 보호 glob 마다 그 glob 을 이름으로 대는 항목이 있어야 한다(규칙: `backend/internal/service/ladoverify/paths.go` 의 `protectedPathNamed`).
+  - `.github/**` 는 `.github/**` 나 `.github/workflows/*` 처럼 앞 고정 부분이 같은 항목이 댄다.
+  - `**/AGENTS.md` 는 `AGENTS.md` 나 `**/AGENTS.md` 가 댄다.
+- 원본이 바꾸는 보호 경로는 합치기 전에 이렇게 뽑는다.
+
+  ```bash
+  git diff --name-only origin/main...refs/remotes/inc/tags/<태그> -- \
+    .github .gitlab .gitlab-ci.yml .claude .codex .mcp.json .ao \
+    ':(glob)**/AGENTS.md' ':(glob)**/CLAUDE.md'
+  ```
+
+- 동기화 계획의 `affected_paths` 예(v0.15.8):
+
+  ```yaml
+  affected_paths:
+    - '**'
+    - '.github/**'
+    - AGENTS.md
+    - CLAUDE.md
+  ```
+
+## 10. DB 백업
+
+원본 마이그레이션은 되돌릴 수 없다. 동기화가 든 빌드가 한 번 뜨면 DB 가 새 스키마로 바뀐다. 그래서 동기화가 든 빌드를 이 기계에 설치하기 전에 DB 를 백업한다.
+
+- DB 파일은 `<데이터 폴더>/ao.db` 다. 데이터 폴더는 `AO_DATA_DIR` 이 있으면 그것, 없으면 `~/.ao/data` 다(`backend/internal/config/config.go` 의 `resolveDataDir`, `backend/internal/storage/sqlite/db.go` 의 `databaseURI`).
+- DB 는 WAL 모드라 옆에 `ao.db-wal`·`ao.db-shm` 이 있다. 데몬이 떠 있을 때 `ao.db` 만 `cp` 하면 WAL 에만 있는 쓰기가 빠진다. SQLite 의 backup API 로 뜬다. 이 기계에는 `sqlite3` 명령이 없어서 Python 으로 한다.
+
+  ```bash
+  DB=~/.ao/data/ao.db BAK=~/.ao/data/ao.db.bak-$(date +%Y%m%d)-upstream-<태그> python3 -I -c '
+  import os, sqlite3
+  db, bak = os.environ["DB"], os.environ["BAK"]
+  if os.path.exists(bak): raise SystemExit(f"이미 있다: {bak}")
+  src = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=30)
+  dst = sqlite3.connect(bak)
+  src.backup(dst)
+  print(bak, dst.execute("pragma integrity_check").fetchone()[0])
+  dst.close(); src.close()'
+  ```
+
+  마지막 줄에 `ok` 가 나와야 한다.
+- 설치본 자동 업데이트(`lado-autoupdate`, 저장소 밖 도구)도 교체 전에 `ao.db.bak-auto-<시각>` 을 만들지만, 최근 3개만 남기고 지운다. 동기화 설치의 백업은 위처럼 이름을 붙여 따로 남긴다. 손으로 설치본을 바꿀 때의 순서는 `AGENTS.md` 의 «이 기계의 설치본 바꾸기 (LADO fork)» 절을 따른다.
+- 되돌릴 때는 앱과 데몬을 멈추고, 옛 빌드로 바꾸고, 지금의 `ao.db`·`ao.db-wal`·`ao.db-shm` 을 다른 이름으로 옮긴 뒤 백업을 `ao.db` 로 복사한다.
+
+## 확인 기록
+
+2026-12-01 에 다음을 실제로 돌려 확인했다.
+
+- 원본 태그: `git for-each-ref refs/remotes/inc/tags/`. v0.15.5 `523efd8ac`, v0.15.6 `65dfabd44`, v0.15.7 `09decae43`, v0.15.8 `5e44c43ff`. `v0.15.8-rc.1` 도 `5e44c43ff`.
+- 포함 관계: `git merge-base --is-ancestor` 로 v0.15.5 ⊂ v0.15.6 ⊂ v0.15.8, v0.15.7 ⊂ v0.15.8.
+- 릴리스 노트: `gh release view v0.15.8 -R OrchestratorInc/agent-orchestrator` 와 `gh pr view 9251 -R OrchestratorInc/agent-orchestrator`.
+- v0.15.8 의 규모: `git diff --name-only origin/main...refs/remotes/inc/tags/v0.15.8` 7,007개 파일, `git rev-list --count --no-merges origin/main..refs/remotes/inc/tags/v0.15.8` 1,187개 커밋.
+- 새 워크플로 9개: `git ls-tree` 로 v0.15.8 과 우리 `main` 의 `.github/workflows/` 를 비교했고, 각 파일을 `git show` 로 읽었다.
+- 원격 설정 명령: 임시 저장소에서 시험했다(§2).
+- 동기화 병합과 검토 명령: 임시 저장소에서 충돌이 나는 태그를 `--no-ff` 로 합치고, 병합 앞·뒤에 커밋을 하나씩 두었다. `git log --no-merges <head> --not <merge-base> <태그 커밋>` 이 우리 커밋 둘만 보였고, `git show --remerge-diff` 가 충돌 해결을 보였다.
+- LJY981008 포크: `git merge-base refs/remotes/upstream/main refs/remotes/inc/main` 이 `55b02b848`. 번호는 `gh api repos/LJY981008/agent-orchestrator-fork/contents/...` 와 `gh pr view 112 -R LJY981008/agent-orchestrator-fork --json files` 로 읽었다.
+- DB 백업: 쓰는 연결을 연 채 WAL 에만 쓰기를 남긴 임시 DB 에서, 위 Python 명령의 사본에는 1,000행이 있었고 `cp` 한 `ao.db` 에는 표가 없었다.
