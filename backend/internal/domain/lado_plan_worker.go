@@ -729,8 +729,8 @@ const (
 // space: its issue as "이슈 #41" and, when they are known, its pull or merge
 // requests in brackets, "이슈 #41 (PR #42) ". Without an issue it is the
 // requests alone, "PR #42 ", and with neither it is "". A bare "#41" could be
-// the issue or the PR, and the board's cards do not show issue numbers
-// (agent-orchestrator-fork#47).
+// the issue or the PR: a board card shows its issue as "#41" but not its PR,
+// which only the task view shows (agent-orchestrator-fork#47).
 func ladoNoticeRef(issue int, prURLs ...string) string {
 	ref := ladoTaskRef(issue, ladoChangeRequestRefs(prURLs))
 	if ref == "" {

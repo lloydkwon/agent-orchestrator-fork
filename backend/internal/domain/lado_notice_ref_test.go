@@ -18,8 +18,8 @@ const (
 
 // LADO fork: a notice names the task's issue as "이슈 #41" and its pull
 // requests as "PR #42" ("MR !42" on GitLab), never a bare "#41": the
-// orchestrator and the developer could not tell an issue from a PR, and the
-// board's cards do not show issue numbers (agent-orchestrator-fork#47).
+// orchestrator and the developer could not tell an issue from a PR. A board
+// card shows its issue as "#41" but not its PR (agent-orchestrator-fork#47).
 func TestLadoNoticesTellTheIssueFromThePR(t *testing.T) {
 	for _, tc := range []struct {
 		name string

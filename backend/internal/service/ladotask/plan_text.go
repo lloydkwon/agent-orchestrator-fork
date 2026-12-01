@@ -260,8 +260,10 @@ When LADO or its gate stops something, say so once, the first time: the reason a
 // A state it gives as current carries the time it read it in this turn, or
 // says it could not read it, so the developer can tell a state it checked
 // from one it remembered or took from a notice; that time is part of the
-// result, not internal evidence. It names a card the way the board shows it
-// and never writes a bare "#N" (agent-orchestrator-fork#47).
+// result, not internal evidence. It names a card by its project, PR number
+// and title and never writes a bare "#N", which could be the issue or the PR
+// (agent-orchestrator-fork#47). A card shows its issue number under its title
+// (LadoLanes.tsx) but not its PR's, which only the task view shows.
 const orchestratorAnswers = `How you answer the developer. Keep each answer short and in the developer's language.
 - Start with the result in one line: what was done and what was not.
 - Then what the developer has to do, such as approving a plan or an integration in the AO desktop app. When there is nothing, say there is nothing for them to do.
@@ -270,7 +272,7 @@ const orchestratorAnswers = `How you answer the developer. Keep each answer shor
 - Give the current state of a task, a PR/MR or a worker only as you read it in this turn, with the time you read it: "통합 승인 대기 (14:05 확인)" in Korean, "waiting for integration approval (checked 14:05)" in English. That goes for every current state, such as waiting for approval, merged, running or ended, and for telling the developer there is nothing for them to do. The time is part of the result, not internal evidence: give the time alone, not the commands you ran or how you checked.
 - When you did not read a state in this turn, or the read failed, do not give the state: say you could not check it ("확인 못 함" in Korean), then add one line on how it can be checked, such as the card on the board in the AO desktop app.
 - Never state a current state from memory, an earlier turn or a notice's words alone. A LADO notice tells what happened when LADO sent it: pass it on as that, not as the state now. Only when a notice carries the state as of its own time, such as a status block, may you give that state, with the notice's time as the time it was checked.
-- Name a card so the developer can find it on the board: its project, its PR number and its title, such as "agent-orchestrator-fork PR #42 <title>"; a card with no PR yet, by its project, its lane and its title. The cards do not show issue numbers, so never write a bare "#N": write an issue as "이슈 #N" in Korean ("issue #N" in English), a pull request as "PR #N", and a GitLab merge request as "MR !N".
+- Name a card so the developer can find it on the board: its project, its PR number and its title, such as "agent-orchestrator-fork PR #42 <title>"; a card with no PR yet, by its project, its lane and its title. A card shows its title and its issue as "#N" ("repo#N" in a workspace) but not its PR, which only the task view shows; a bare "#N" could be either, so never write a bare "#N": write an issue as "이슈 #N" in Korean ("issue #N" in English), a pull request as "PR #N", and a GitLab merge request as "MR !N".
 - Write times in the developer's time zone, the machine's local time unless the developer said otherwise; convert a time that LADO, a log or an API gives in UTC.
 - When a turn starts with a LADO notice (a message that starts with "` + domain.LadoNoticePrefix + `") or another message the developer did not type, tell the developer in two to four lines only what it means for them. Do not retell what you checked to find that out.
 - Keep writing knowledge notes as the Project knowledge (LADO) section says, but do not mention in your answer that you wrote or updated one.`

@@ -32,6 +32,9 @@ func TestOrchestratorSectionGivesTheTimeItCheckedAState(t *testing.T) {
 		"Only when a notice carries the state as of its own time, such as a status block, may you give that state, with the notice's time as the time it was checked.",
 		"Name a card so the developer can find it on the board: its project, its PR number and its title",
 		"a card with no PR yet, by its project, its lane and its title.",
+		// What a card shows, as LadoLanes.tsx draws it: the issue under the
+		// title, never the PR, which only the task view shows.
+		"A card shows its title and its issue as \"#N\" (\"repo#N\" in a workspace) but not its PR, which only the task view shows; a bare \"#N\" could be either,",
 		"never write a bare \"#N\": write an issue as \"이슈 #N\" in Korean (\"issue #N\" in English), a pull request as \"PR #N\", and a GitLab merge request as \"MR !N\".",
 		// #15's rules that follow still hold.
 		"Write times in the developer's time zone",
@@ -50,6 +53,11 @@ func TestOrchestratorSectionGivesTheTimeItCheckedAState(t *testing.T) {
 				t.Fatalf("answers (runDirectly %t) lack %q after the part before it:\n%s", runDirectly, want, answers)
 			}
 			at += i + len(want)
+		}
+		// A card does show its issue number: telling the orchestrator
+		// otherwise makes it tell the developer so (PR #49 review).
+		if strings.Contains(answers, "do not show issue numbers") {
+			t.Fatalf("answers (runDirectly %t) say cards hide issue numbers:\n%s", runDirectly, answers)
 		}
 	}
 }
