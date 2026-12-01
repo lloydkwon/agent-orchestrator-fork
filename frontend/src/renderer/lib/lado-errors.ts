@@ -88,6 +88,12 @@ const errorKeys: Partial<Record<string, LadoErrorKey>> = {
 	LADO_PLAN_NOT_FOUND: "lado.error.planNotFound",
 	LADO_PRESENCE_REQUIRED: "lado.error.presenceRequired",
 	LADO_PRESENCE_UNAVAILABLE: "lado.error.presenceUnavailable",
+	// A terminal orchestrator's relay the developer confirms (issue #41).
+	LADO_RELAY_NOT_FOUND: "lado.error.relayNotFound",
+	LADO_RELAY_NOT_AWAITING: "lado.error.relayNotAwaiting",
+	LADO_RELAY_CONFIRM_EXPIRED: "lado.error.relayConfirmExpired",
+	LADO_RELAY_CONFIRM_MISMATCH: "lado.error.relayConfirmMismatch",
+	LADO_RELAY_NO_WORKER: "lado.error.relayNoWorker",
 	LADO_PRESENCE_INVALID: "lado.error.presenceInvalid",
 	LADO_PRESENCE_EXPIRED: "lado.error.presenceExpired",
 	LADO_PRESENCE_REPLAYED: "lado.error.presenceReplayed",

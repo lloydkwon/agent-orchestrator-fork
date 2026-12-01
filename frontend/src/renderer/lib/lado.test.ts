@@ -5,6 +5,7 @@ import {
 	approveLadoPlan,
 	changeLadoCeiling,
 	claimLadoKnowledge,
+	confirmLadoRelay,
 	fetchLadoDispatchSettings,
 	fetchLadoEffective,
 	fetchLadoExecution,
@@ -13,6 +14,7 @@ import {
 	fetchLadoTimings,
 	importLadoKnowledge,
 	LadoApiError,
+	rejectLadoRelay,
 	ladoTaskTimingsQueryKey,
 	ladoTaskViewQueryKey,
 	setLadoMode,
@@ -22,10 +24,11 @@ import {
 	type LadoRule,
 } from "./lado";
 
-const { approvePlanMock, changeRuleMock, setLadoModeMock } = vi.hoisted(() => ({
+const { approvePlanMock, changeRuleMock, setLadoModeMock, confirmRelayMock } = vi.hoisted(() => ({
 	approvePlanMock: vi.fn(),
 	changeRuleMock: vi.fn(),
 	setLadoModeMock: vi.fn(),
+	confirmRelayMock: vi.fn(),
 }));
 
 vi.mock("./api-client", () => ({
@@ -36,7 +39,9 @@ vi.mock("./api-client", () => ({
 }));
 
 vi.mock("./bridge", () => ({
-	aoBridge: { lado: { presence: { approvePlan: approvePlanMock, changeRule: changeRuleMock, setLadoMode: setLadoModeMock } } },
+	aoBridge: {
+		lado: { presence: { approvePlan: approvePlanMock, changeRule: changeRuleMock, setLadoMode: setLadoModeMock, confirmRelay: confirmRelayMock } },
+	},
 }));
 
 const approval = { id: "a-1", revisionId: "lado-plan-1", taskId: "lado-task-1", sha256: "a".repeat(64), approvedAt: "2026-10-20T10:00:00Z" };
@@ -83,6 +88,42 @@ describe("approveLadoPlan", () => {
 			body: { sha256: "a".repeat(64), policySha256: policySha },
 		});
 		expect(aoBridge.lado?.presence?.approvePlan).toHaveBeenCalled();
+	});
+});
+
+// LADO fork: a terminal orchestrator's relay waits for the developer (issue #41).
+describe("a relay awaiting the developer", () => {
+	const relay = { id: "lado-relay-1", state: "delivered" };
+
+	beforeEach(() => {
+		vi.clearAllMocks();
+	});
+
+	it("sends through the desktop app, which reads and signs it; only the relay id crosses", async () => {
+		confirmRelayMock.mockResolvedValue({ status: "sent", relay });
+		await expect(confirmLadoRelay("lado-relay-1")).resolves.toEqual(relay);
+		expect(confirmRelayMock).toHaveBeenCalledWith("lado-relay-1");
+		expect(post).not.toHaveBeenCalled();
+	});
+
+	it("resolves to null when cancelled, keeps a refusal's code, and never sends from a browser", async () => {
+		confirmRelayMock.mockResolvedValueOnce({ status: "cancelled" });
+		await expect(confirmLadoRelay("lado-relay-1")).resolves.toBeNull();
+		confirmRelayMock.mockResolvedValueOnce({ status: "error", code: "LADO_RELAY_NOT_AWAITING", message: "Closed." });
+		const refused = await confirmLadoRelay("lado-relay-1").catch((caught: unknown) => caught);
+		expect((refused as LadoApiError).code).toBe("LADO_RELAY_NOT_AWAITING");
+		// Without the desktop app there is no proof, so nothing is posted.
+		confirmRelayMock.mockResolvedValueOnce(null);
+		const browser = await confirmLadoRelay("lado-relay-1").catch((caught: unknown) => caught);
+		expect((browser as LadoApiError).code).toBe("LADO_PRESENCE_REQUIRED");
+		expect(post).not.toHaveBeenCalled();
+	});
+
+	it("rejects with a plain call, which sends nothing", async () => {
+		post.mockResolvedValue({ data: { ...relay, state: "rejected" }, error: undefined });
+		await expect(rejectLadoRelay("lado-relay-1")).resolves.toEqual({ ...relay, state: "rejected" });
+		expect(post).toHaveBeenCalledWith("/api/v1/lado/relays/{relayId}/reject", { params: { path: { relayId: "lado-relay-1" } } });
+		expect(confirmRelayMock).not.toHaveBeenCalled();
 	});
 });
 

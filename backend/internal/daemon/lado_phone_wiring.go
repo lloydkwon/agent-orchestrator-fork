@@ -16,6 +16,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/ladophone"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/ladopolicy"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/ladoqueue"
+	"github.com/aoagents/agent-orchestrator/backend/internal/service/ladorelay"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/ladotask"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/ladoverify"
 	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite"
@@ -28,6 +29,7 @@ var (
 	_ ladophone.Rules              = (*ladopolicy.Service)(nil)
 	_ ladophone.Executions         = (*ladoqueue.Service)(nil)
 	_ ladophone.Integrations       = (*ladoverify.Service)(nil)
+	_ ladophone.Relays             = (*ladorelay.Service)(nil)
 	_ controllers.LadoPhoneService = (*ladophone.Service)(nil)
 )
 
@@ -40,6 +42,9 @@ type ladoPhoneDeps struct {
 	integrations ladophone.Integrations
 	// merges is the Merge button of an approved head (#31).
 	merges ladophone.Merges
+	// relays are the terminal orchestrators' relays waiting for the
+	// developer's confirmation (#41).
+	relays ladophone.Relays
 	// tailscale and tailscaledUID stand in for the tailscale CLI and the
 	// owner of tailscaled's socket in tests; nil means the real ones.
 	tailscale     mobilebridge.TailscaleRunner
@@ -66,6 +71,7 @@ func wireLadoPhone(cfg config.Config, store *sqlite.Store, deps ladoPhoneDeps, l
 		Executions:    deps.executions,
 		Integrations:  deps.integrations,
 		Merges:        deps.merges,
+		Relays:        deps.relays,
 	})
 }
 

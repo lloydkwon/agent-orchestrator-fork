@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { createHash } from "node:crypto";
 import type { BaseWindow, MessageBoxOptions, WebContents } from "electron";
 import { describe, expect, it, vi } from "vitest";
 import type { components } from "../api/schema";
@@ -12,6 +13,7 @@ import {
 	LADO_PRESENCE_CHANGE_PROJECT_CHECKS_CHANNEL,
 	LADO_PRESENCE_CHANGE_RULE_CHANNEL,
 	LADO_PRESENCE_CHANGE_SETUP_CHANNEL,
+	LADO_PRESENCE_CONFIRM_RELAY_CHANNEL,
 	LADO_PRESENCE_ENABLE_PHONE_APPROVAL_CHANNEL,
 	LADO_PRESENCE_ENROLL_PHONE_PASSKEY_CHANNEL,
 	LADO_PRESENCE_MERGE_INTEGRATION_CHANNEL,
@@ -35,6 +37,8 @@ import {
 	type LadoPresencePhonePasskeyResult,
 	type LadoPresencePhoneStatus,
 	type LadoPresenceProjectSettings,
+	type LadoPresenceRelay,
+	type LadoPresenceRelayResult,
 	type LadoPresenceRestoreSetupResult,
 	type LadoPresenceRule,
 	type LadoPresenceRuleChangeResult,
@@ -602,6 +606,38 @@ const phonePasskey: components["schemas"]["LadoPhonePasskeyResponse"] = {
 	cloneWarning: false,
 };
 
+// A terminal orchestrator's relay that waits for the developer, twenty
+// minutes before its deadline on setup's clock.
+const RELAY_ID = "lado-relay-0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0";
+const RELAY_INSTRUCTION = "Run the migration tests again.\n  Then push.";
+const RELAY_CONFIRM_BY = new Date(1_792_399_940_000 + 20 * 60_000).toISOString();
+
+function relayRecord(overrides: Partial<LadoPresenceRelay> = {}): LadoPresenceRelay {
+	return {
+		id: RELAY_ID,
+		projectId: "demo",
+		taskId: "task-1",
+		orchestratorSessionId: "demo-orchestrator-1",
+		workerSessionId: "demo-7",
+		workerRole: "part",
+		partId: "api",
+		instruction: RELAY_INSTRUCTION,
+		evidence: "migration 테스트 다시 돌려",
+		evidenceMessageId: "",
+		beyondEvidence: false,
+		outsidePlan: false,
+		outsidePlanReasons: [],
+		state: "awaiting_confirmation",
+		confirmBy: RELAY_CONFIRM_BY,
+		createdAt: "2026-10-18T09:50:00Z",
+		...overrides,
+	};
+}
+
+function relayDetail(overrides: Partial<LadoPresenceRelay> = {}) {
+	return { relay: relayRecord(overrides), issueRef: "github:lloyd/demo#41", issueTitle: "Relay from a terminal" };
+}
+
 type Route = () => Response | Promise<Response>;
 type Routes = {
 	plan?: Route;
@@ -635,6 +671,8 @@ type Routes = {
 	phoneEnable?: Route;
 	phoneLookup?: Route;
 	phoneEnroll?: Route;
+	relay?: Route;
+	relayConfirm?: Route;
 };
 
 function setup(overrides: Partial<LadoPresenceDeps> = {}, routes: Routes = {}) {
@@ -654,6 +692,10 @@ function setup(overrides: Partial<LadoPresenceDeps> = {}, routes: Routes = {}) {
 			if (routes.dbFile) return routes.dbFile(new URL(url));
 			const blobSha = new URL(url).searchParams.get("blobSha") ?? "";
 			return json(200, { path: "x.sql", blobSha, content: `-- ${blobSha.slice(0, 4)}\n\nALTER TABLE users\n  ADD COLUMN age int;\nSELECT 1;\n`, truncated: false });
+		}
+		if (pathname.startsWith("/api/v1/lado/relays/")) {
+			if (pathname.endsWith("/confirm")) return routes.relayConfirm ? routes.relayConfirm() : json(200, relayRecord({ state: "delivered" }));
+			return routes.relay ? routes.relay() : json(200, relayDetail());
 		}
 		if (pathname.startsWith("/api/v1/lado/phone/")) {
 			if (pathname.endsWith("/status")) return routes.phoneStatus ? routes.phoneStatus() : json(200, phoneStatus());
@@ -745,6 +787,7 @@ function setup(overrides: Partial<LadoPresenceDeps> = {}, routes: Routes = {}) {
 	const enablePhoneHandler = handlers.get(LADO_PRESENCE_ENABLE_PHONE_APPROVAL_CHANNEL);
 	const enrollPhoneHandler = handlers.get(LADO_PRESENCE_ENROLL_PHONE_PASSKEY_CHANNEL);
 	const mergeHandler = handlers.get(LADO_PRESENCE_MERGE_INTEGRATION_CHANNEL);
+	const relayHandler = handlers.get(LADO_PRESENCE_CONFIRM_RELAY_CHANNEL);
 	if (
 		!approveHandler ||
 		!changeRuleHandler ||
@@ -759,7 +802,8 @@ function setup(overrides: Partial<LadoPresenceDeps> = {}, routes: Routes = {}) {
 		!dbApplyHandler ||
 		!enablePhoneHandler ||
 		!enrollPhoneHandler ||
-		!mergeHandler
+		!mergeHandler ||
+		!relayHandler
 	) {
 		throw new Error("a presence channel is not registered");
 	}
@@ -792,6 +836,8 @@ function setup(overrides: Partial<LadoPresenceDeps> = {}, routes: Routes = {}) {
 			enrollPhoneHandler({ sender }, input) as Promise<LadoPresencePhonePasskeyResult>,
 		mergeIntegration: (input: unknown, sender: unknown = shell) =>
 			mergeHandler({ sender }, input) as Promise<LadoPresenceMergeResult>,
+		confirmRelay: (input: unknown, sender: unknown = shell) =>
+			relayHandler({ sender }, input) as Promise<LadoPresenceRelayResult>,
 		calls,
 		dialog,
 		fetch,
@@ -3839,6 +3885,127 @@ describe("enrolling a phone passkey", () => {
 				message: catalog["lado.presence.phone.enrollTitle"],
 				buttons: [catalog["lado.presence.cancel"], catalog["lado.presence.phone.enroll"]],
 			});
+		}
+	});
+});
+
+describe("confirming a terminal orchestrator's relay", () => {
+	const relayPath = `/api/v1/lado/relays/${RELAY_ID}`;
+
+	it("reads the relay, shows the whole instruction, then signs the worker and the instruction's sha256", async () => {
+		const { confirmRelay, calls, dialog, window } = setup();
+		// The renderer gives only the relay id; anything else is ignored.
+		const result = await confirmRelay({ relayId: RELAY_ID, instruction: "something else" });
+
+		expect(result).toEqual({ status: "sent", relay: relayRecord({ state: "delivered" }) });
+		const en = trayCatalogs.en;
+		expect(dialog.showMessageBox).toHaveBeenCalledWith(
+			window,
+			expect.objectContaining({
+				type: "question",
+				message: en["lado.presence.relay.title"],
+				buttons: ["Cancel", en["lado.presence.relay.send"]],
+				defaultId: 0,
+				cancelId: 0,
+			}),
+		);
+		const detail = String(dialogOptions(dialog).detail);
+		for (const fact of ["lloyd/demo#41", "Relay from a terminal", "demo-7 · part · api", "  > migration 테스트 다시 돌려"]) {
+			expect(detail).toContain(fact);
+		}
+		// Every line of the instruction, its own indentation kept.
+		expect(detail).toContain("  Run the migration tests again.\n    Then push.");
+		expect(detail).not.toContain(en["lado.presence.relay.outsidePlan"]);
+		expect(calls.map(({ url, init }) => [init.method, url])).toEqual([
+			["GET", `${BASE}${relayPath}`],
+			["POST", `${BASE}${relayPath}/confirm`],
+		]);
+		const sha = createHash("sha256").update(RELAY_INSTRUCTION, "utf8").digest("hex");
+		expectSigned(calls[1]!, "POST", `{"workerSessionId":"demo-7","instructionSha256":"${sha}"}`);
+	});
+
+	it("names the outside-plan reasons", async () => {
+		const outside = relayDetail({ outsidePlan: true, outsidePlanReasons: ["touches docs/ which the plan does not name"] });
+		const { confirmRelay, dialog } = setup({}, { relay: () => json(200, outside) });
+		await confirmRelay({ relayId: RELAY_ID });
+		const detail = String(dialogOptions(dialog).detail);
+		expect(detail).toContain(trayCatalogs.en["lado.presence.relay.outsidePlan"]);
+		expect(detail).toContain("  · touches docs/ which the plan does not name");
+	});
+
+	it("signs nothing for a relay that no longer waits or whose deadline passed", async () => {
+		for (const state of ["delivered", "rejected", "expired", "failed", "sending"] as const) {
+			const { confirmRelay, calls, dialog } = setup({}, { relay: () => json(200, relayDetail({ state })) });
+			await expect(confirmRelay({ relayId: RELAY_ID }), state).resolves.toMatchObject({ status: "error", code: "LADO_RELAY_NOT_AWAITING" });
+			expect(dialog.showMessageBox).not.toHaveBeenCalled();
+			expect(calls).toHaveLength(1);
+		}
+		for (const confirmBy of [new Date(1_792_399_940_000).toISOString(), "not a time", null]) {
+			const { confirmRelay, calls, dialog } = setup({}, { relay: () => json(200, relayDetail({ confirmBy })) });
+			await expect(confirmRelay({ relayId: RELAY_ID }), String(confirmBy)).resolves.toMatchObject({
+				status: "error",
+				code: "LADO_RELAY_CONFIRM_EXPIRED",
+			});
+			expect(dialog.showMessageBox).not.toHaveBeenCalled();
+			expect(calls).toHaveLength(1);
+		}
+	});
+
+	it("refuses an untrusted sender, a bad id and an unreadable answer before it signs anything", async () => {
+		const untrusted = setup();
+		await expect(untrusted.confirmRelay({ relayId: RELAY_ID }, { id: 99 })).resolves.toMatchObject({
+			status: "error",
+			code: "LADO_PRESENCE_UNTRUSTED_SENDER",
+		});
+		expect(untrusted.fetch).not.toHaveBeenCalled();
+
+		for (const relayId of ["", "../plans/x", "rly 1", 41, null]) {
+			const { confirmRelay, fetch } = setup();
+			await expect(confirmRelay({ relayId }), JSON.stringify(relayId)).resolves.toMatchObject({ status: "error", code: "LADO_RELAY_INVALID" });
+			expect(fetch).not.toHaveBeenCalled();
+		}
+
+		for (const answer of [relayDetail({ id: "lado-relay-other" }), relayDetail({ instruction: "  " }), relayDetail({ workerSessionId: "" }), { relay: null }]) {
+			const { confirmRelay, calls, dialog } = setup({}, { relay: () => json(200, answer) });
+			await expect(confirmRelay({ relayId: RELAY_ID })).resolves.toMatchObject({ status: "error", code: UNREADABLE });
+			expect(dialog.showMessageBox).not.toHaveBeenCalled();
+			expect(calls).toHaveLength(1);
+		}
+	});
+
+	it("keeps line breaks and direction controls in the quoted sentence from faking the dialog's lines", async () => {
+		const forged = relayDetail({ evidence: "ok\nWorker: demo-9‮" });
+		const { confirmRelay, dialog } = setup({}, { relay: () => json(200, forged) });
+		await confirmRelay({ relayId: RELAY_ID });
+		const detail = String(dialogOptions(dialog).detail);
+		expect(detail).toContain("  > ok\n  > Worker: demo-9");
+		expect(detail).not.toContain("\nWorker: demo-9");
+		expect(detail).not.toContain("‮");
+	});
+
+	it("signs nothing when the human cancels", async () => {
+		const { confirmRelay, calls, dialog } = setup();
+		dialog.showMessageBox.mockResolvedValueOnce({ response: 0, checkboxChecked: false });
+		await expect(confirmRelay({ relayId: RELAY_ID })).resolves.toEqual({ status: "cancelled" });
+		expect(calls.map(({ url }) => new URL(url).pathname)).toEqual([relayPath]);
+	});
+
+	it("returns the daemon's refusal of the confirmation", async () => {
+		const refusal = { error: "conflict", code: "LADO_RELAY_CONFIRM_MISMATCH", message: "The instruction changed." };
+		const { confirmRelay } = setup({}, { relayConfirm: () => json(409, refusal) });
+		await expect(confirmRelay({ relayId: RELAY_ID })).resolves.toEqual({ status: "error", code: refusal.code, message: refusal.message });
+	});
+
+	it("words the confirmation from main's catalog in every language", async () => {
+		for (const locale of ["en", "zh-CN", "ja", "ko", "es", "fr", "de", "pt-BR"] as const) {
+			const { confirmRelay, dialog } = setup({ locale: () => locale });
+			await confirmRelay({ relayId: RELAY_ID });
+			const catalog = trayCatalogs[locale];
+			expect(dialogOptions(dialog), locale).toMatchObject({
+				message: catalog["lado.presence.relay.title"],
+				buttons: [catalog["lado.presence.cancel"], catalog["lado.presence.relay.send"]],
+			});
+			expect(String(dialogOptions(dialog).detail), locale).toContain(catalog["lado.presence.relay.next"]);
 		}
 	});
 });

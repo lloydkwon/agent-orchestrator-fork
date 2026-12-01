@@ -7,6 +7,10 @@ package cli
 // caller, the task, the worker and the developer's words, and delivers the
 // instruction in LADO's name. AO_SESSION_ID names the orchestrator, as for
 // `ao lado plan submit`.
+//
+// A terminal orchestrator's relay waits for the developer's confirmation in
+// the AO app or on the phone (issue #41): the command ends with 0 and says
+// so, and only the developer's Send delivers it.
 
 import (
 	"encoding/json"
@@ -17,6 +21,8 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+
+	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 )
 
 // maxLadoRelayBytes caps an instruction or evidence read from stdin or a
@@ -48,6 +54,8 @@ type ladoRelayResponse struct {
 	BeyondEvidence     bool     `json:"beyondEvidence"`
 	OutsidePlan        bool     `json:"outsidePlan"`
 	OutsidePlanReasons []string `json:"outsidePlanReasons"`
+	State              string   `json:"state"`
+	ConfirmBy          string   `json:"confirmBy"`
 }
 
 func newLadoRelayCommand(ctx *commandContext) *cobra.Command {
@@ -56,10 +64,14 @@ func newLadoRelayCommand(ctx *commandContext) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "relay",
 		Short: "Have LADO relay the developer's instruction to a running worker of a task",
-		Long: "Run this as a LADO project's Chat orchestrator when the developer tells you to have a running worker go on. " +
-			"LADO checks that --evidence is a sentence the developer typed to you in the last 24 hours, finds the task's " +
-			"running worker (single, part, merge or integration) and delivers the instruction in LADO's name. An instruction " +
-			"that is not in the developer's message reaches the worker marked as such, with the developer's words quoted. " +
+		Long: "Run this as a LADO project's orchestrator when the developer tells you to have a running worker go on. " +
+			"LADO finds the task's running worker (single, part, merge or integration). As a Chat orchestrator, LADO checks " +
+			"that --evidence is a sentence the developer typed to you in the last 24 hours and delivers the instruction in " +
+			"LADO's name; an instruction that is not in the developer's message reaches the worker marked as such, with the " +
+			"developer's words quoted. As a terminal orchestrator, LADO cannot read what the developer typed, so the relay waits: " +
+			"the developer reads the instruction in the AO app (or on the phone) and presses Send, and only then does it reach " +
+			"the worker. The command still ends with 0 and prints the relay id; tell the developer to press Send in the AO app " +
+			"(or on the phone), do not run it again for the same instruction, and wait for LADO's notice of the outcome. " +
 			"The instruction is --message, --message-file, or stdin without either. The evidence must match the developer's words " +
 			"character for character, so pass it with --evidence-file (a path, or - for stdin through a quoted heredoc such as " +
 			"<<'LADO_EVIDENCE') whenever it holds quotes, $, backticks or !, which a shell would change. AO_SESSION_ID names you.",
@@ -176,6 +188,20 @@ func printLadoRelay(out io.Writer, res ladoRelayResponse) error {
 		worker += " (" + res.WorkerRole + " " + res.PartID + ")"
 	case res.WorkerRole != "":
 		worker += " (" + res.WorkerRole + ")"
+	}
+	if res.State == string(domain.LadoRelayAwaitingConfirmation) {
+		lines := []string{
+			fmt.Sprintf("%s: %s", res.ID, domain.LadoRelayAwaitingLine),
+			fmt.Sprintf("LADO recorded the instruction to %s of %s; nothing reaches the worker until the developer sends it.", worker, res.TaskID),
+		}
+		if res.ConfirmBy != "" {
+			lines = append(lines, "It expires unconfirmed at "+res.ConfirmBy+".")
+		}
+		if res.OutsidePlan {
+			lines = append(lines, "It may leave the approved plan: "+strings.Join(res.OutsidePlanReasons, "; ")+".")
+		}
+		_, err := fmt.Fprintln(out, strings.Join(lines, "\n"))
+		return err
 	}
 	lines := []string{fmt.Sprintf("LADO delivered the instruction to %s of %s as %s.", worker, res.TaskID, res.ID)}
 	if res.BeyondEvidence {

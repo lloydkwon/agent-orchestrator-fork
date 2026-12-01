@@ -39,6 +39,10 @@ type fakeStore struct {
 	executions map[domain.LadoTaskID][]domain.LadoRelayExecution
 	relays     []domain.LadoRelay
 	audits     []domain.LadoAuditEvent
+	// proofs are the presence proofs used, by nonce, and notices the lines
+	// queued for the orchestrator, once per key.
+	proofs  map[string]domain.LadoPresenceProof
+	notices []domain.LadoOrchestratorNotice
 }
 
 func (s *fakeStore) GetSession(_ context.Context, id domain.SessionID) (domain.SessionRecord, bool, error) {
@@ -87,8 +91,79 @@ func (s *fakeStore) InsertLadoRelay(_ context.Context, r domain.LadoRelay) error
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	r.State, r.Failure, r.DeliveredAt = domain.LadoRelaySending, "", time.Time{}
+	if r.NeedsConfirmation() {
+		r.State = domain.LadoRelayAwaitingConfirmation
+	}
 	s.relays = append(s.relays, r)
 	return nil
+}
+
+func (s *fakeStore) ConfirmLadoRelay(_ context.Context, id domain.LadoRelayID, proof domain.LadoPresenceProof, audit domain.LadoAuditEvent) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, used := s.proofs[proof.Nonce]; used {
+		return false, domain.ErrLadoPresenceReplayed
+	}
+	for i := range s.relays {
+		r := &s.relays[i]
+		if r.ID != id || r.State != domain.LadoRelayAwaitingConfirmation || !audit.At.Before(r.ConfirmBy) {
+			continue
+		}
+		if s.proofs == nil {
+			s.proofs = map[string]domain.LadoPresenceProof{}
+		}
+		s.proofs[proof.Nonce] = proof
+		r.State, r.ConfirmedAt, r.ConfirmedBy, r.ConfirmProofNonce = domain.LadoRelaySending, audit.At, audit.Actor, proof.Nonce
+		s.audits = append(s.audits, audit)
+		return true, nil
+	}
+	return false, nil
+}
+
+func (s *fakeStore) CloseLadoRelay(_ context.Context, id domain.LadoRelayID, state domain.LadoRelayState, audit domain.LadoAuditEvent) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.relays {
+		r := &s.relays[i]
+		if r.ID == id && r.State == domain.LadoRelayAwaitingConfirmation {
+			r.State, r.ClosedAt, r.ClosedBy = state, audit.At, audit.Actor
+			s.audits = append(s.audits, audit)
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (s *fakeStore) LadoRelaysAwaiting(_ context.Context) ([]domain.LadoRelay, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []domain.LadoRelay
+	for _, r := range s.relays {
+		if r.State == domain.LadoRelayAwaitingConfirmation {
+			out = append(out, r)
+		}
+	}
+	slices.SortStableFunc(out, func(a, b domain.LadoRelay) int { return a.ConfirmBy.Compare(b.ConfirmBy) })
+	return out, nil
+}
+
+func (s *fakeStore) LadoPresenceProofUsed(_ context.Context, nonce string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, used := s.proofs[nonce]
+	return used, nil
+}
+
+func (s *fakeStore) AddLadoOrchestratorNotice(_ context.Context, n domain.LadoOrchestratorNotice) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, old := range s.notices {
+		if old.ProjectID == n.ProjectID && old.Key == n.Key {
+			return false, nil
+		}
+	}
+	s.notices = append(s.notices, n)
+	return true, nil
 }
 
 func (s *fakeStore) mark(id domain.LadoRelayID, change func(*domain.LadoRelay)) bool {

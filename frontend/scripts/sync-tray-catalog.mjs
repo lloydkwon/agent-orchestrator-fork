@@ -201,6 +201,17 @@ const KEYS = [
 	"lado.presence.phone.enrollDetail",
 	"lado.presence.phone.deviceUnknown",
 	"lado.presence.phone.enroll",
+	// LADO fork: confirming a terminal orchestrator's relay to its worker
+	// (docs/LJY-PRD/adr/0011-worker-relay.md).
+	"lado.presence.relay.title",
+	"lado.presence.relay.task",
+	"lado.presence.relay.worker",
+	"lado.presence.relay.instruction",
+	"lado.presence.relay.evidence",
+	"lado.presence.relay.outsidePlan",
+	"lado.presence.relay.confirmBy",
+	"lado.presence.relay.next",
+	"lado.presence.relay.send",
 ];
 
 const catalogs = {};

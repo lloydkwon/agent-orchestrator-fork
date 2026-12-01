@@ -196,3 +196,30 @@ func TestLadoRelayUsageErrors(t *testing.T) {
 		})
 	}
 }
+
+// A terminal orchestrator's relay waits for the developer: the command ends
+// with 0 and prints the relay id with the line to tell the developer.
+func TestLadoRelayAwaitingTheDevelopersConfirmation(t *testing.T) {
+	t.Setenv("AO_SESSION_ID", "mer-orchestrator-1")
+	cfg := setConfigEnv(t)
+	answer := `{"id":"lado-relay-3","taskId":"lado-task-1","projectId":"mer","orchestratorSessionId":"mer-orchestrator-1",` +
+		`"workerSessionId":"mer-7","instruction":"x","evidence":"y","evidenceMessageId":"","beyondEvidence":false,` +
+		`"outsidePlan":false,"outsidePlanReasons":[],"state":"awaiting_confirmation","createdAt":"2026-11-05T09:00:00Z",` +
+		`"confirmBy":"2026-11-05T09:30:00Z"}`
+	srv, _ := ladoServer(t, http.StatusAccepted, answer)
+	writeRunFileFor(t, cfg, srv)
+	out, errOut, err := executeCLI(t, Deps{In: strings.NewReader(""), ProcessAlive: func(int) bool { return true }},
+		"lado", "relay", "--task", "#49", "--evidence", "워커에게 너가 보내줘", "--message", "이어서 진행해")
+	if err != nil {
+		t.Fatalf("relay: %v\nstderr=%s", err, errOut)
+	}
+	for _, s := range []string{"lado-relay-3: AO 앱(또는 폰)에서 확인을 기다림 — 개발자가 보내기를 눌러야 전달됩니다",
+		"nothing reaches the worker until the developer sends it", "2026-11-05T09:30:00Z"} {
+		if !strings.Contains(out, s) {
+			t.Fatalf("out = %q, lacks %q", out, s)
+		}
+	}
+	if strings.Contains(out, "delivered") {
+		t.Fatalf("out = %q says delivered", out)
+	}
+}

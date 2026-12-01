@@ -115,13 +115,6 @@ func TestRelayRefusals(t *testing.T) {
 			rec.IsTerminated = true
 			f.store.sessions[testOrchestrator] = rec
 		}, domain.LadoRelayNotOrchestrator, "sessionId", string(testOrchestrator)},
-		{"terminal orchestrator", func(f *fixture, _ *Request) {
-			rec := f.store.sessions[testOrchestrator]
-			rec.Mode = domain.SessionModeTUI
-			// Whatever the last prompt says, it is no evidence.
-			rec.Metadata.LatestUserPrompt = testSaid
-			f.store.sessions[testOrchestrator] = rec
-		}, domain.LadoRelayEvidenceUnverified, "reason", domain.LadoRelayEvidenceTerminalOrchestrator},
 		{"not a LADO project", func(f *fixture, _ *Request) { f.store.ladoMode[testProject] = false },
 			domain.LadoRelayNotLadoProject, "projectId", string(testProject)},
 		{"unknown task id", func(_ *fixture, r *Request) { r.Task = "lado-task-none" }, domain.LadoRelayTaskNotFound, "task", "lado-task-none"},

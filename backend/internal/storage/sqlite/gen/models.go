@@ -1007,7 +1007,7 @@ type LadoRelay struct {
 	Instruction            string
 	Evidence               string
 	EvidenceMessageID      string
-	EvidenceAt             time.Time
+	EvidenceAt             sql.NullTime
 	BeyondEvidence         int64
 	OutsidePlan            int64
 	OutsidePlanReasonsJson string
@@ -1015,6 +1015,12 @@ type LadoRelay struct {
 	Failure                string
 	CreatedAt              time.Time
 	DeliveredAt            sql.NullTime
+	ConfirmBy              sql.NullTime
+	ConfirmedAt            sql.NullTime
+	ConfirmedBy            string
+	ConfirmProofNonce      sql.NullString
+	ClosedAt               sql.NullTime
+	ClosedBy               string
 }
 
 type LadoReportedPRRefusal struct {

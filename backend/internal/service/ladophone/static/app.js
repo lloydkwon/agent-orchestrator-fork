@@ -7,7 +7,10 @@
 // a few seconds for an integration), then «Face ID 로 서명해 승인» opens the
 // passkey sheet right at the tap, as Safari wants. An integration also
 // signs the developer's choice, merge now or approve only, which starts as
-// LADO recommends (#31); a merge signs the approved head it merges.
+// LADO recommends (#31); a merge signs the approved head it merges. A
+// terminal orchestrator's relay (#41) signs the worker, the instruction's
+// sha256 and the developer's decision: «보내기» sends it, «거절» rejects it,
+// each with its own signature.
 "use strict";
 (() => {
   const W = window.LadoWebAuthn;
@@ -46,14 +49,22 @@
     LADO_MERGE_NOT_REQUESTABLE: "LADO 가 이 head 를 직접 병합하거나 이미 병합했습니다.",
     LADO_MERGE_HEAD_CHANGED: "PR 의 head 가 바뀌었습니다 — 다시 읽기를 누르세요.",
     LADO_INTEGRATION_MERGE_ORDER: "계획 순서상 앞 PR 이 먼저 병합돼야 합니다.",
+    LADO_RELAY_NOT_AWAITING: "이미 보냈거나 거절·만료된 지시입니다.",
+    LADO_RELAY_CONFIRM_EXPIRED: "확인 기한이 지나 보내지 않았습니다. 오케스트레이터에게 다시 보내 달라고 하세요.",
+    LADO_RELAY_CONFIRM_MISMATCH: "지시가 바뀌었습니다 — 다시 읽기를 누르세요.",
+    LADO_RELAY_NO_WORKER: "확인을 기다리는 동안 워커가 끝나 보내지 않았습니다.",
+    LADO_RELAY_DELIVERY_FAILED: "LADO 가 워커에게 지시를 전달하지 못했습니다.",
   };
   // Refusals that mean what was shown is out of date.
   const REREAD = new Set([
     "LADO_PHONE_STALE", "LADO_PHONE_NOT_APPROVABLE", "LADO_PLAN_SUPERSEDED", "LADO_PLAN_CHANGED", "LADO_RULES_CHANGED",
     "LADO_INTEGRATION_HEAD_CHANGED", "LADO_INTEGRATION_VERIFICATION_CHANGED", "LADO_INTEGRATION_PRS_CHANGED",
     "LADO_MERGE_PREFLIGHT_BLOCKED", "LADO_MERGE_NOT_REQUESTABLE", "LADO_MERGE_HEAD_CHANGED",
+    "LADO_RELAY_NOT_AWAITING", "LADO_RELAY_CONFIRM_MISMATCH",
   ]);
-  const KIND_WORDS = { plan: "계획 승인", integration: "통합 승인", merge: "병합" };
+  const KIND_WORDS = { plan: "계획 승인", integration: "통합 승인", merge: "병합", relay: "워커 지시" };
+  // Kinds whose detail LADO reads without checking a PR again.
+  const QUICK_KINDS = new Set(["plan", "relay"]);
 
   const LOGIN_RESULTS = {
     none: "등록된 패스키가 없습니다. 데스크톱 앱에서 이 폰을 먼저 등록하세요.",
@@ -219,7 +230,7 @@
   async function openDetail(kind, id) {
     current = null;
     signing = null;
-    say(kind === "plan" ? "읽는 중입니다…" : "LADO 가 PR 을 다시 확인하는 중입니다…", "");
+    say(QUICK_KINDS.has(kind) ? "읽는 중입니다…" : "LADO 가 PR 을 다시 확인하는 중입니다…", "");
     let res;
     try {
       res = await W.send("GET", `/api/approvals/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`);
@@ -266,12 +277,30 @@
     $("desktop-only").hidden = !d.desktopOnly;
     renderChoice(d);
     const merge = d.kind === "merge";
-    $("approve").textContent = merge ? "병합" : "승인";
-    $("sign").textContent = merge ? "Face ID 로 서명해 병합" : "Face ID 로 서명해 승인";
+    const relay = d.kind === "relay";
+    $("approve").textContent = merge ? "병합" : relay ? "보내기" : "승인";
     $("approve").hidden = !d.approvable;
     $("approve").disabled = false;
+    $("reject").hidden = !(relay && d.approvable);
+    $("reject").disabled = false;
     $("sign").hidden = true;
     $("reread").hidden = d.approvable;
+  }
+
+  // signWords are the sign button's words for what the signature does.
+  function signWords() {
+    if (!current) return "Face ID 로 서명해 승인";
+    if (current.kind === "merge") return "Face ID 로 서명해 병합";
+    if (current.kind === "relay") return current.binding.decision === "reject" ? "Face ID 로 서명해 거절" : "Face ID 로 서명해 보내기";
+    return "Face ID 로 서명해 승인";
+  }
+
+  // pressRelay sets a relay's decision, which the signature covers, then
+  // prepares the signature as «승인» does.
+  function pressRelay(decision) {
+    if (working || !current || current.kind !== "relay") return;
+    current = { ...current, binding: { ...current.binding, decision } };
+    pressApprove();
   }
 
   // renderChoice shows an integration's two choices with LADO's
@@ -302,6 +331,7 @@
     say(r.text, "stop");
     if (REREAD.has(r.code)) {
       $("approve").hidden = true;
+      $("reject").hidden = true;
       $("sign").hidden = true;
       $("reread").hidden = false;
     }
@@ -311,25 +341,41 @@
     if (working || !current) return;
     working = true;
     $("approve").disabled = true;
-    say(current.kind === "plan" ? "서명을 준비하는 중입니다…" : "LADO 가 PR 을 다시 확인하고 서명을 준비하는 중입니다…", "");
+    $("reject").disabled = true;
+    say(QUICK_KINDS.has(current.kind) ? "서명을 준비하는 중입니다…" : "LADO 가 PR 을 다시 확인하고 서명을 준비하는 중입니다…", "");
     try {
       const res = await W.send("POST", "/api/approve/begin", { kind: current.kind, binding: current.binding });
       if (res.status !== 200 || !res.body || res.body.result !== "ok") {
         $("approve").disabled = false;
+        $("reject").disabled = false;
         refused(res);
         return;
       }
       signing = { ceremony: res.body.ceremony, publicKey: W.requestOptions(res.body.options) };
       $("approve").hidden = true;
+      $("reject").hidden = true;
+      $("sign").textContent = signWords();
       $("sign").hidden = false;
       for (const input of document.querySelectorAll('input[name="merge-mode"]')) input.disabled = true;
-      say(current.kind === "merge" ? "위 head 를 병합합니다. 2분 안에 Face ID 로 서명하세요." : "위 내용 그대로 승인합니다. 2분 안에 Face ID 로 서명하세요.", "");
+      say(readyWords(), "");
     } catch (e) {
       $("approve").disabled = false;
+      $("reject").disabled = false;
       say(e.message, "stop");
     } finally {
       working = false;
     }
+  }
+
+  // readyWords say what the signature about to be made does.
+  function readyWords() {
+    if (current.kind === "merge") return "위 head 를 병합합니다. 2분 안에 Face ID 로 서명하세요.";
+    if (current.kind === "relay") {
+      return current.binding.decision === "reject"
+        ? "이 지시를 거절합니다. 워커에게는 아무것도 가지 않습니다. 2분 안에 Face ID 로 서명하세요."
+        : "위 지시를 그대로 워커에게 보냅니다. 2분 안에 Face ID 로 서명하세요.";
+    }
+    return "위 내용 그대로 승인합니다. 2분 안에 Face ID 로 서명하세요.";
   }
 
   function pressSign() {
@@ -354,6 +400,7 @@
       const res = await W.send("POST", "/api/approve/finish", { ceremony: s.ceremony, credential: W.assertionJSON(cred) });
       if (res.status === 200 && res.body && res.body.result === "ok") {
         say("", "");
+        $("done-title").textContent = doneTitle();
         $("done-text").textContent = doneText();
         show("done");
         return;
@@ -362,6 +409,8 @@
       $("sign").hidden = true;
       $("approve").hidden = false;
       $("approve").disabled = false;
+      $("reject").hidden = !(current && current.kind === "relay");
+      $("reject").disabled = false;
       refused(res);
     } catch (e) {
       say(e.message, "stop");
@@ -371,9 +420,19 @@
     }
   }
 
+  function doneTitle() {
+    if (current && current.kind === "relay") return current.binding.decision === "reject" ? "거절했습니다" : "보냈습니다";
+    return current && current.kind === "merge" ? "병합을 요청했습니다" : "승인했습니다";
+  }
+
   function doneText() {
     const title = $("detail-title").textContent;
     if (current && current.kind === "merge") return `${title} — 병합을 요청했습니다. LADO 가 확인을 거쳐 병합합니다.`;
+    if (current && current.kind === "relay") {
+      return current.binding.decision === "reject"
+        ? "지시를 거절했습니다. 워커에게는 아무것도 보내지 않았고, 오케스트레이터에게 알렸습니다."
+        : "워커에게 지시를 보냈습니다. 워커 메시지에 «개발자가 앱에서 확인함»이 붙습니다.";
+    }
     if (current && current.kind === "integration") {
       const now = current.binding && current.binding.mergeMode === "merge_now";
       return `${title} — 폰의 패스키로 승인했습니다. ${now ? "LADO 가 확인을 거쳐 병합합니다." : "병합은 나중에 병합 버튼으로 합니다."}`;
@@ -389,7 +448,8 @@
   $("refresh").addEventListener("click", () => loadList());
   $("back").addEventListener("click", () => loadList());
   $("done-back").addEventListener("click", () => loadList());
-  $("approve").addEventListener("click", pressApprove);
+  $("approve").addEventListener("click", () => (current && current.kind === "relay" ? pressRelay("send") : pressApprove()));
+  $("reject").addEventListener("click", () => pressRelay("reject"));
   $("sign").addEventListener("click", pressSign);
   for (const input of document.querySelectorAll('input[name="merge-mode"]')) input.addEventListener("change", pickMode);
   $("reread").addEventListener("click", () => {

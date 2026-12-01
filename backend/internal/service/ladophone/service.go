@@ -79,6 +79,9 @@ type Options struct {
 	// Merges is the Merge button of an approved head (#31); without it the
 	// phone lists no merges.
 	Merges Merges
+	// Relays are the terminal orchestrators' relays waiting for the
+	// developer's confirmation (#41); without it the phone lists none.
+	Relays Relays
 	// Notifier raises alerts on the desktop; nil only logs them.
 	Notifier Notifier
 
@@ -121,6 +124,7 @@ type Service struct {
 	executions   Executions
 	integrations Integrations
 	merges       Merges
+	relays       Relays
 	notifier     Notifier
 }
 
@@ -173,6 +177,7 @@ func New(opts Options) *Service {
 		executions:    opts.Executions,
 		integrations:  opts.Integrations,
 		merges:        opts.Merges,
+		relays:        opts.Relays,
 		notifier:      opts.Notifier,
 	}
 	if s.tailscaledUID == nil {

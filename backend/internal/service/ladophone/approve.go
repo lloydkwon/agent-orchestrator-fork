@@ -1,13 +1,15 @@
 package ladophone
 
-// Approving one plan or integration, or merging an approved head, from the
-// phone, each with its own passkey assertion over exactly what it approves:
+// Approving one plan or integration, merging an approved head, or sending or
+// rejecting a terminal orchestrator's relay (#41), from the phone, each with
+// its own passkey assertion over exactly what it approves:
 //
 //  1. The detail (approvals.go, merges.go) gives the binding: a plan's
 //     revision, its sha256 and the rules' sha256; an integration's open PRs,
 //     each head with its record's sha256 and the codes to confirm, and the
 //     developer's choice, merge now or approve only (#31), which the phone
-//     selects as LADO recommends; a merge's PR and approved head.
+//     selects as LADO recommends; a merge's PR and approved head; a relay's
+//     worker, its instruction's sha256 and the decision, send or reject.
 //  2. begin checks, as finish does, that tailscale serve still points at
 //     the socket, then reads the state again and refuses a binding that no
 //     longer matches it, one with production database SQL and one the phone may
@@ -71,6 +73,8 @@ const (
 	kindMerge = "merge"
 )
 
+// The relay kind (#41) is kindRelay in relays.go.
+
 var (
 	sha256Hex64 = regexp.MustCompile(`^[0-9a-f]{64}$`)
 	gitSHA      = regexp.MustCompile(`^[0-9a-f]{40}([0-9a-f]{24})?$`)
@@ -114,6 +118,7 @@ type boundApproval struct {
 	plan        planBinding
 	integration integrationBinding
 	merge       mergeBinding
+	relay       relayBinding
 	sha256      string
 }
 
@@ -126,6 +131,8 @@ func (b boundApproval) canonical() []byte {
 		binding = b.integration
 	case kindMerge:
 		binding = b.merge
+	case kindRelay:
+		binding = b.relay
 	}
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
@@ -195,6 +202,13 @@ func decodeBinding(kind string, raw json.RawMessage) (boundApproval, error) {
 		m := b.merge
 		if !idSegment.MatchString(m.SessionID) || !validPRURL(m.PRURL) || !gitSHA.MatchString(m.Head) {
 			return boundApproval{}, errors.New("malformed merge binding")
+		}
+	case kindRelay:
+		if err := dec.Decode(&b.relay); err != nil {
+			return boundApproval{}, err
+		}
+		if !b.relay.valid() {
+			return boundApproval{}, errors.New("malformed relay binding")
 		}
 	default:
 		return boundApproval{}, errors.New("unknown approval kind")
@@ -409,6 +423,15 @@ func (s *Service) currentApproval(ctx context.Context, w http.ResponseWriter, ph
 			return false
 		}
 		current.merge, approvable = f.binding, f.approvable
+	case kindRelay:
+		f, err := s.relayFacts(ctx, domain.LadoRelayID(bound.relay.RelayID))
+		if err != nil {
+			s.writeServiceError(w, "read a relay", err)
+			return false
+		}
+		// The decision is the developer's: send or reject matches.
+		current.relay, approvable = f.binding, f.approvable
+		current.relay.Decision = bound.relay.Decision
 	}
 	switch {
 	case !bytes.Equal(current.canonical(), bound.canonical()):
@@ -528,6 +551,11 @@ func (s *Service) approve(ctx context.Context, w http.ResponseWriter, now time.T
 		}
 		_, err = s.merges.RequestMerge(ctx, domain.LadoMergeRequest{SessionID: domain.SessionID(b.SessionID), PRURL: b.PRURL, HeadSHA: b.Head},
 			oncePresence(proof, domain.LadoPresenceIntegrationMerge, subject))
+	case kindRelay:
+		b := bound.relay
+		proof.Action, proof.SubjectID = domain.LadoPresenceRelayConfirm, b.RelayID
+		subjectKind, subjectID = "lado_relay", b.RelayID
+		err = s.settleRelay(ctx, b, proof)
 	}
 	if err != nil {
 		s.log.Warn("lado phone: LADO refused an approval from the phone", "kind", bound.kind, "subject", subjectID, "fingerprint", pk.Fingerprint, "error", err)

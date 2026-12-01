@@ -70,3 +70,12 @@ LADO_EVIDENCE
   approved plan does not have.
 - `AO_SESSION_ID` names you. When LADO refuses, tell the developer its reason
   as it gave it.
+- A Chat orchestrator's relay is checked against its conversation and
+  delivered at once. A terminal orchestrator's relay waits for the
+  developer's confirmation: the command ends with 0 and prints the relay id
+  with `AO 앱(또는 폰)에서 확인을 기다림 — 개발자가 보내기를 눌러야 전달됩니다`.
+  Nothing reaches the worker until the developer presses Send in the AO app
+  or on the phone. Tell the developer `AO 앱(또는 폰)에서 보내기를 눌러 주세요`,
+  do not confirm it for them, and do not run the same relay again; a LADO
+  notice says whether it was delivered, rejected, expired (30 minutes) or
+  failed.

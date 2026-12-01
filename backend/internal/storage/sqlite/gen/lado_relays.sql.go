@@ -11,8 +11,69 @@ import (
 	"time"
 )
 
+const closeLadoRelay = `-- name: CloseLadoRelay :execrows
+UPDATE lado_relays
+SET state = ?1, closed_at = ?2, closed_by = ?3
+WHERE lado_relays.id = ?4 AND lado_relays.state = 'awaiting_confirmation'
+`
+
+type CloseLadoRelayParams struct {
+	State    string
+	ClosedAt sql.NullTime
+	ClosedBy string
+	ID       string
+}
+
+// Only a relay still awaiting a confirmation closes: as rejected or expired
+// (issue #41).
+func (q *Queries) CloseLadoRelay(ctx context.Context, arg CloseLadoRelayParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, closeLadoRelay,
+		arg.State,
+		arg.ClosedAt,
+		arg.ClosedBy,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const confirmLadoRelay = `-- name: ConfirmLadoRelay :execrows
+UPDATE lado_relays
+SET state = 'sending',
+    confirmed_at = ?1,
+    confirmed_by = ?2,
+    confirm_proof_nonce = ?3
+WHERE lado_relays.id = ?4
+  AND lado_relays.state = 'awaiting_confirmation'
+  AND lado_relays.confirm_by > ?1
+`
+
+type ConfirmLadoRelayParams struct {
+	ConfirmedAt       sql.NullTime
+	ConfirmedBy       string
+	ConfirmProofNonce sql.NullString
+	ID                string
+}
+
+// Only a relay still awaiting a confirmation, and not past its deadline,
+// moves on to sending (issue #41).
+func (q *Queries) ConfirmLadoRelay(ctx context.Context, arg ConfirmLadoRelayParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, confirmLadoRelay,
+		arg.ConfirmedAt,
+		arg.ConfirmedBy,
+		arg.ConfirmProofNonce,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const getLadoRelay = `-- name: GetLadoRelay :one
-SELECT id, task_id, project_id, orchestrator_session_id, worker_session_id, worker_role, part_id, instruction, evidence, evidence_message_id, evidence_at, beyond_evidence, outside_plan, outside_plan_reasons_json, state, failure, created_at, delivered_at
+SELECT id, task_id, project_id, orchestrator_session_id, worker_session_id, worker_role, part_id, instruction, evidence, evidence_message_id, evidence_at, beyond_evidence, outside_plan, outside_plan_reasons_json, state, failure, created_at, delivered_at, confirm_by, confirmed_at, confirmed_by, confirm_proof_nonce, closed_at, closed_by
 FROM lado_relays
 WHERE id = ?
 `
@@ -39,6 +100,12 @@ func (q *Queries) GetLadoRelay(ctx context.Context, id string) (LadoRelay, error
 		&i.Failure,
 		&i.CreatedAt,
 		&i.DeliveredAt,
+		&i.ConfirmBy,
+		&i.ConfirmedAt,
+		&i.ConfirmedBy,
+		&i.ConfirmProofNonce,
+		&i.ClosedAt,
+		&i.ClosedBy,
 	)
 	return i, err
 }
@@ -47,8 +114,8 @@ const insertLadoRelay = `-- name: InsertLadoRelay :exec
 INSERT INTO lado_relays (
     id, task_id, project_id, orchestrator_session_id, worker_session_id, worker_role, part_id,
     instruction, evidence, evidence_message_id, evidence_at, beyond_evidence, outside_plan,
-    outside_plan_reasons_json, state, failure, created_at, delivered_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'sending', '', ?, NULL)
+    outside_plan_reasons_json, state, failure, created_at, delivered_at, confirm_by
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, NULL, ?)
 `
 
 type InsertLadoRelayParams struct {
@@ -62,13 +129,18 @@ type InsertLadoRelayParams struct {
 	Instruction            string
 	Evidence               string
 	EvidenceMessageID      string
-	EvidenceAt             time.Time
+	EvidenceAt             sql.NullTime
 	BeyondEvidence         int64
 	OutsidePlan            int64
 	OutsidePlanReasonsJson string
+	State                  string
 	CreatedAt              time.Time
+	ConfirmBy              sql.NullTime
 }
 
+// A Chat orchestrator's relay is written as sending with the developer
+// message LADO matched; a relay that needs the developer's confirmation
+// (issue #41) as awaiting_confirmation with confirm_by and no message.
 func (q *Queries) InsertLadoRelay(ctx context.Context, arg InsertLadoRelayParams) error {
 	_, err := q.db.ExecContext(ctx, insertLadoRelay,
 		arg.ID,
@@ -85,7 +157,9 @@ func (q *Queries) InsertLadoRelay(ctx context.Context, arg InsertLadoRelayParams
 		arg.BeyondEvidence,
 		arg.OutsidePlan,
 		arg.OutsidePlanReasonsJson,
+		arg.State,
 		arg.CreatedAt,
+		arg.ConfirmBy,
 	)
 	return err
 }
@@ -162,8 +236,65 @@ func (q *Queries) ListLadoRelayExecutionsByTask(ctx context.Context, taskID stri
 	return items, nil
 }
 
+const listLadoRelaysAwaiting = `-- name: ListLadoRelaysAwaiting :many
+SELECT id, task_id, project_id, orchestrator_session_id, worker_session_id, worker_role, part_id, instruction, evidence, evidence_message_id, evidence_at, beyond_evidence, outside_plan, outside_plan_reasons_json, state, failure, created_at, delivered_at, confirm_by, confirmed_at, confirmed_by, confirm_proof_nonce, closed_at, closed_by
+FROM lado_relays
+WHERE state = 'awaiting_confirmation'
+ORDER BY confirm_by, id
+`
+
+// Every relay awaiting the developer's confirmation, the one that expires
+// first first (issue #41).
+func (q *Queries) ListLadoRelaysAwaiting(ctx context.Context) ([]LadoRelay, error) {
+	rows, err := q.db.QueryContext(ctx, listLadoRelaysAwaiting)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LadoRelay{}
+	for rows.Next() {
+		var i LadoRelay
+		if err := rows.Scan(
+			&i.ID,
+			&i.TaskID,
+			&i.ProjectID,
+			&i.OrchestratorSessionID,
+			&i.WorkerSessionID,
+			&i.WorkerRole,
+			&i.PartID,
+			&i.Instruction,
+			&i.Evidence,
+			&i.EvidenceMessageID,
+			&i.EvidenceAt,
+			&i.BeyondEvidence,
+			&i.OutsidePlan,
+			&i.OutsidePlanReasonsJson,
+			&i.State,
+			&i.Failure,
+			&i.CreatedAt,
+			&i.DeliveredAt,
+			&i.ConfirmBy,
+			&i.ConfirmedAt,
+			&i.ConfirmedBy,
+			&i.ConfirmProofNonce,
+			&i.ClosedAt,
+			&i.ClosedBy,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLadoRelaysByTask = `-- name: ListLadoRelaysByTask :many
-SELECT id, task_id, project_id, orchestrator_session_id, worker_session_id, worker_role, part_id, instruction, evidence, evidence_message_id, evidence_at, beyond_evidence, outside_plan, outside_plan_reasons_json, state, failure, created_at, delivered_at
+SELECT id, task_id, project_id, orchestrator_session_id, worker_session_id, worker_role, part_id, instruction, evidence, evidence_message_id, evidence_at, beyond_evidence, outside_plan, outside_plan_reasons_json, state, failure, created_at, delivered_at, confirm_by, confirmed_at, confirmed_by, confirm_proof_nonce, closed_at, closed_by
 FROM lado_relays
 WHERE task_id = ?
 ORDER BY created_at DESC, id DESC
@@ -198,6 +329,12 @@ func (q *Queries) ListLadoRelaysByTask(ctx context.Context, taskID string) ([]La
 			&i.Failure,
 			&i.CreatedAt,
 			&i.DeliveredAt,
+			&i.ConfirmBy,
+			&i.ConfirmedAt,
+			&i.ConfirmedBy,
+			&i.ConfirmProofNonce,
+			&i.ClosedAt,
+			&i.ClosedBy,
 		); err != nil {
 			return nil, err
 		}

@@ -69,6 +69,10 @@ func (p LadoPresenceProof) Actor() string {
 // with a passkey on the developer's phone, and LadoPresencePhonePasskeyEnroll
 // enrolls one such passkey. Both take the desktop app's proof only, never a
 // development proof or one made from a passkey (the store refuses those).
+// LadoPresenceRelayConfirm sends a terminal orchestrator's relay that waits
+// for the developer to read it in the app (#41), its subject the relay id;
+// the signed request names the worker and the instruction's sha256
+// (LadoRelayInstructionSHA256), so a proof never sends another instruction.
 const (
 	LadoPresencePlanApprove        = "plan.approve"
 	LadoPresenceModeOff            = "project.lado_mode_off"
@@ -84,6 +88,7 @@ const (
 	LadoPresenceDBChangeApply      = "db_change.apply"
 	LadoPresencePhoneApprovalOn    = "phone_approval.on"
 	LadoPresencePhonePasskeyEnroll = "phone_passkey.enroll"
+	LadoPresenceRelayConfirm       = "relay.confirm"
 )
 
 // ErrLadoPresenceReplayed means the proof's nonce was already used.

@@ -6057,6 +6057,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/LadoRelayResponse'
           description: Created
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LadoRelayResponse'
+          description: Accepted
         "400":
           content:
             application/json:
@@ -6093,11 +6099,175 @@ paths:
               schema:
                 $ref: '#/components/schemas/APIError'
           description: Not Implemented
-      summary: Relay a developer's instruction from a LADO project's Chat orchestrator
-        to a running execution worker of a task; LADO checks the caller, the task,
-        the worker and that the evidence is a sentence the developer typed in the
-        orchestrator's conversation, marks an instruction beyond that evidence or
-        outside the approved plan, sends it as LADO and records the relay
+      summary: 'Relay a developer''s instruction from a LADO project''s orchestrator
+        to a running execution worker of a task; LADO checks the caller, the task
+        and the worker and marks an instruction outside the approved plan. A Chat
+        orchestrator''s evidence must be a sentence the developer typed in its conversation;
+        LADO marks an instruction beyond it, sends it as LADO and answers 201. A terminal
+        orchestrator''s relay is recorded as awaiting_confirmation and answers 202:
+        nothing reaches the worker until the developer sends it in the AO app or on
+        the phone (issue #41)'
+      tags:
+      - lado
+  /api/v1/lado/relays/{relayId}:
+    get:
+      operationId: getLadoRelay
+      parameters:
+      - description: LADO relay id (lado-relay-…).
+        in: path
+        name: relayId
+        required: true
+        schema:
+          description: LADO relay id (lado-relay-…).
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LadoRelayDetailResponse'
+          description: OK
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Get one relay with its task's issue, what the confirmation window shows
+      tags:
+      - lado
+  /api/v1/lado/relays/{relayId}/confirm:
+    post:
+      operationId: confirmLadoRelay
+      parameters:
+      - description: LADO relay id (lado-relay-…).
+        in: path
+        name: relayId
+        required: true
+        schema:
+          description: LADO relay id (lado-relay-…).
+          type: string
+      - description: Human-presence proof v1.<nonce>.<expires>.<mac>, signed by the
+          AO desktop app over the method, path and body.
+        in: header
+        name: X-LADO-Presence
+        schema:
+          description: Human-presence proof v1.<nonce>.<expires>.<mac>, signed by
+            the AO desktop app over the method, path and body.
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmLadoRelayRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LadoRelayResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Send a terminal orchestrator's relay that awaits the developer's confirmation,
+        with one human-presence proof (relay.confirm on the relay id) over a body
+        naming the worker and the instruction's sha256 as the developer saw them.
+        LADO checks the worker again and delivers; it refuses without a proof, with
+        a used one, past the deadline or for another worker or instruction
+      tags:
+      - lado
+  /api/v1/lado/relays/{relayId}/reject:
+    post:
+      operationId: rejectLadoRelay
+      parameters:
+      - description: LADO relay id (lado-relay-…).
+        in: path
+        name: relayId
+        required: true
+        schema:
+          description: LADO relay id (lado-relay-…).
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LadoRelayResponse'
+          description: OK
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: 'Reject a relay that awaits the developer''s confirmation: LADO closes
+        it without sending anything and tells the orchestrator; needs no presence
+        proof'
       tags:
       - lado
   /api/v1/lado/rules:
@@ -19586,6 +19756,19 @@ components:
       - incomplete
       - estimatedCost
       type: object
+    ConfirmLadoRelayRequest:
+      properties:
+        instructionSha256:
+          description: The sha256 (lowercase hex) of the instruction's UTF-8 bytes
+            as the window showed it.
+          type: string
+        workerSessionId:
+          description: The worker the confirmation window showed.
+          type: string
+      required:
+      - workerSessionId
+      - instructionSha256
+      type: object
     ConsumeAgentAccountResetCreditRequest:
       properties:
         idempotencyKey:
@@ -20988,7 +21171,9 @@ components:
       properties:
         evidence:
           description: The developer's sentence the instruction rests on, quoted as
-            the developer typed it in the orchestrator's conversation.
+            the developer typed it in the orchestrator's conversation. LADO matches
+            it against a Chat orchestrator's conversation; a terminal orchestrator's
+            quote is shown to the developer as it is.
           type: string
         message:
           description: The instruction the worker receives; best the developer's own
@@ -21000,7 +21185,9 @@ components:
           type: boolean
         sessionId:
           description: The orchestrator asking (AO_SESSION_ID); it must be a live
-            Chat orchestrator of a project in LADO mode.
+            orchestrator of a project in LADO mode. A Chat orchestrator's relay is
+            delivered at once; a terminal orchestrator's waits until the developer
+            sends it in the AO app or on the phone.
           type: string
         task:
           description: 'The task: its id (lado-task-…), an issue number (#49 or 49)
@@ -25717,6 +25904,21 @@ components:
       - commit
       - subject
       type: object
+    LadoRelayDetailResponse:
+      properties:
+        issueRef:
+          description: The task's canonical issue id.
+          type: string
+        issueTitle:
+          description: The issue's title as LADO last read it.
+          type: string
+        relay:
+          $ref: '#/components/schemas/LadoRelayResponse'
+      required:
+      - relay
+      - issueRef
+      - issueTitle
+      type: object
     LadoRelayListResponse:
       properties:
         relays:
@@ -25732,6 +25934,32 @@ components:
           description: The instruction is not part of the developer's message; the
             worker was told to judge by the developer's words.
           type: boolean
+        closedAt:
+          description: When a relay was rejected or expired.
+          format: date-time
+          type:
+          - "null"
+          - string
+        closedBy:
+          description: Who rejected it (api for the desktop app, human:passkey:<fingerprint>
+            for the phone), or lado when it expired.
+          type: string
+        confirmBy:
+          description: Until when the developer can send a relay that needs a confirmation;
+            omitted for a Chat orchestrator's relay.
+          format: date-time
+          type:
+          - "null"
+          - string
+        confirmedAt:
+          description: When the developer sent it in the app.
+          format: date-time
+          type:
+          - "null"
+          - string
+        confirmedBy:
+          description: 'Who confirmed it: the presence proof''s actor (human, human:passkey:<fingerprint>).'
+          type: string
         createdAt:
           format: date-time
           type: string
@@ -25745,12 +25973,16 @@ components:
             quoted it.
           type: string
         evidenceAt:
-          description: When the developer wrote that message.
+          description: When the developer wrote that message; omitted for a terminal
+            orchestrator's relay.
           format: date-time
-          type: string
+          type:
+          - "null"
+          - string
         evidenceMessageId:
           description: The developer's message of the orchestrator's conversation
-            that contains the evidence.
+            that contains the evidence; empty for a terminal orchestrator's relay,
+            which the developer confirms instead.
           type: string
         failure:
           description: Why a failed relay was not delivered.
@@ -25758,7 +25990,7 @@ components:
         id:
           type: string
         instruction:
-          description: What the worker was told.
+          description: What the worker is told.
           type: string
         orchestratorSessionId:
           description: The orchestrator that asked for the relay.
@@ -25777,10 +26009,16 @@ components:
         projectId:
           type: string
         state:
+          description: 'awaiting_confirmation: a terminal orchestrator''s relay waits
+            until the developer sends it in the AO app or on the phone; rejected:
+            the developer rejected it; expired: nobody confirmed it before confirmBy.'
           enum:
           - sending
           - delivered
           - failed
+          - awaiting_confirmation
+          - rejected
+          - expired
           type: string
         taskId:
           type: string
@@ -25793,7 +26031,7 @@ components:
           - integration
           type: string
         workerSessionId:
-          description: The execution worker that received it.
+          description: The execution worker it is for.
           type: string
       required:
       - id
@@ -25804,7 +26042,6 @@ components:
       - instruction
       - evidence
       - evidenceMessageId
-      - evidenceAt
       - beyondEvidence
       - outsidePlan
       - outsidePlanReasons

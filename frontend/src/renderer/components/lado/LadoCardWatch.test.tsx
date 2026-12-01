@@ -1,5 +1,6 @@
 // LADO fork: the board's cost line and alert badge (issue #42), and the task
-// view a click on a LADO alert's notification opens.
+// view a click on a LADO alert's notification, or on a relay's awaiting the
+// developer (issue #41), opens.
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
@@ -24,6 +25,8 @@ vi.mock("../../lib/lado", async (original) => ({
 	fetchLadoAlerts: vi.fn(),
 	fetchLadoUnseenAlertCounts: vi.fn(),
 	fetchLadoTaskUsage: vi.fn(),
+	fetchLadoTaskRelays: vi.fn(),
+	fetchLadoRelay: vi.fn(),
 }));
 
 const task: lado.LadoTask = {
@@ -148,4 +151,34 @@ test("a click on a LADO alert's notification opens its task on the Usage tab", a
 	const dialog = await screen.findByTestId("lado-task-dialog");
 	expect(lado.fetchLadoTaskView).toHaveBeenCalledWith("lado-task-1");
 	expect(await within(dialog).findByTestId("lado-task-usage")).toBeInTheDocument();
+});
+
+test("a click on a relay's awaiting notification opens its task on the Relays tab with its confirm dialog", async () => {
+	const relay: lado.LadoRelay = {
+		id: "lado-relay-5",
+		taskId: "lado-task-1",
+		projectId: "demo",
+		orchestratorSessionId: "demo-orchestrator",
+		workerSessionId: "demo-7",
+		instruction: "Run the migration tests again",
+		evidence: "migration 테스트 다시 돌려",
+		evidenceMessageId: "",
+		beyondEvidence: false,
+		outsidePlan: false,
+		outsidePlanReasons: [],
+		state: "awaiting_confirmation",
+		confirmBy: "2026-10-19T10:30:00Z",
+		createdAt: "2026-10-19T10:00:00Z",
+	};
+	vi.mocked(lado.fetchLadoTaskRelays).mockResolvedValue([relay]);
+	vi.mocked(lado.fetchLadoRelay).mockResolvedValue({ relay, issueRef: task.issue.ref, issueTitle: task.issue.title });
+	renderLanes();
+	await screen.findAllByTestId("lado-task-card");
+
+	act(() => requestLadoTaskOpen({ projectId: "demo", taskId: "lado-task-1", tab: "relays", relayId: "lado-relay-5" }));
+	const confirm = await screen.findByTestId("lado-relay-confirm");
+	expect(lado.fetchLadoTaskView).toHaveBeenCalledWith("lado-task-1");
+	expect(await within(confirm).findByTestId("lado-relay-confirm-instruction")).toHaveTextContent("Run the migration tests again");
+	expect(lado.fetchLadoRelay).toHaveBeenCalledWith("lado-relay-5");
+	expect(screen.getByTestId("lado-task-relays")).toBeInTheDocument();
 });

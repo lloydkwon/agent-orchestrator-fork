@@ -33,6 +33,9 @@ import {
 	fetchLadoTasks,
 	fetchLadoTaskParts,
 	fetchLadoTaskRelays,
+	fetchLadoRelay,
+	confirmLadoRelay,
+	rejectLadoRelay,
 	fetchLadoTaskUsage,
 	fetchLadoTaskView,
 	fetchLadoWatchSettings,
@@ -63,6 +66,7 @@ import {
 	ladoTasksQueryKey,
 	ladoTaskPartsQueryKey,
 	ladoTaskRelaysQueryKey,
+	ladoRelayQueryKey,
 	ladoTaskUsageQueryKey,
 	ladoTaskViewQueryKey,
 	ladoTasksQueryRoot,
@@ -666,6 +670,36 @@ export function useLadoTaskRelays(taskId: string, enabled = true) {
 		queryFn: () => fetchLadoTaskRelays(taskId),
 		enabled: enabled && Boolean(taskId),
 		refetchOnMount: "always",
+		retry: false,
+	});
+}
+
+/** One relay with its task's issue, read fresh each time the confirm dialog opens (issue #41). */
+export function useLadoRelay(relayId: string, enabled = true) {
+	return useQuery({
+		queryKey: ladoRelayQueryKey(relayId),
+		queryFn: () => fetchLadoRelay(relayId),
+		enabled: enabled && Boolean(relayId),
+		refetchOnMount: "always",
+		retry: false,
+	});
+}
+
+/**
+ * Sends or rejects a terminal orchestrator's relay that awaits the developer
+ * (issue #41). Sending resolves to null when the developer cancelled the
+ * desktop confirmation; nothing was sent then. Either way the task's relays
+ * and the relay are read again, since a refusal may mean it closed meanwhile.
+ */
+export function useDecideLadoRelay(taskId: string, relayId: string) {
+	const queryClient = useQueryClient();
+	const refresh = () => {
+		void queryClient.invalidateQueries({ queryKey: ladoTaskRelaysQueryKey(taskId) });
+		void queryClient.invalidateQueries({ queryKey: ladoRelayQueryKey(relayId) });
+	};
+	return useMutation({
+		mutationFn: (decision: "send" | "reject") => (decision === "send" ? confirmLadoRelay(relayId) : rejectLadoRelay(relayId)),
+		onSettled: refresh,
 		retry: false,
 	});
 }

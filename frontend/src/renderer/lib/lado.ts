@@ -74,6 +74,7 @@ export type LadoUsageTotals = components["schemas"]["LadoUsageTotalsResponse"];
 export type LadoProjectUsage = components["schemas"]["LadoProjectUsageResponse"];
 export type LadoRelay = components["schemas"]["LadoRelayResponse"];
 export type LadoRelayState = LadoRelay["state"];
+export type LadoRelayDetail = components["schemas"]["LadoRelayDetailResponse"];
 export type LadoAlert = components["schemas"]["LadoAlertResponse"];
 export type LadoNotice = components["schemas"]["LadoNoticeResponse"];
 export type LadoUnseenAlertCounts = components["schemas"]["LadoUnseenAlertCountsResponse"];
@@ -202,6 +203,8 @@ export const ladoTaskUsageQueryKey = (taskId: string) => ["lado", "task", taskId
  * view's key: LADO's task events refresh it by name (lado-events.ts).
  */
 export const ladoTaskRelaysQueryKey = (taskId: string) => ["lado", "task-relays", taskId] as const;
+/** One relay with its task's issue, for the confirm dialog (issue #41). */
+export const ladoRelayQueryKey = (relayId: string) => ["lado", "relay", relayId] as const;
 export const ladoProjectUsageQueryKey = (projectId: string) => ["lado", "usage", projectId] as const;
 /** Every alert list of a project: the board's unseen ones and each task's. */
 export const ladoAlertsProjectQueryKey = (projectId: string) => ["lado", "alerts", projectId] as const;
@@ -906,6 +909,39 @@ export async function fetchLadoTaskRelays(taskId: string): Promise<LadoRelay[]> 
 	});
 	if (error) throw ladoError(error, "Could not load the task's relays");
 	return data.relays;
+}
+
+/** One relay with its task's issue (issue #41). */
+export async function fetchLadoRelay(relayId: string): Promise<LadoRelayDetail> {
+	const { data, error } = await apiClient.GET("/api/v1/lado/relays/{relayId}", {
+		params: { path: { relayId } },
+	});
+	if (error) throw ladoError(error, "Could not load the relay");
+	return data;
+}
+
+/**
+ * Sends a terminal orchestrator's relay that awaits the developer (issue #41).
+ * Only the desktop app can: its main process reads the relay, shows the whole
+ * instruction and signs the worker and the instruction it showed. null means
+ * the developer cancelled.
+ */
+export async function confirmLadoRelay(relayId: string): Promise<LadoRelay | null> {
+	// The bridge answers null when there is no desktop main process to ask.
+	const result = (await aoBridge.lado?.presence?.confirmRelay?.(relayId)) ?? null;
+	if (!result) throw new LadoApiError("Do this in the AO desktop app.", "LADO_PRESENCE_REQUIRED");
+	if (result.status === "cancelled") return null;
+	if (result.status === "error") throw new LadoApiError(result.message, result.code, result.details);
+	return result.relay;
+}
+
+/** Rejects a relay that awaits the developer; it sends nothing, so it needs no presence. */
+export async function rejectLadoRelay(relayId: string): Promise<LadoRelay> {
+	const { data, error } = await apiClient.POST("/api/v1/lado/relays/{relayId}/reject", {
+		params: { path: { relayId } },
+	});
+	if (error) throw ladoError(error, "Could not reject the relay");
+	return data;
 }
 
 /** The usage totals of each of a project's tasks, for its board. */

@@ -152,13 +152,16 @@ func (s *Service) handleApprovals(w http.ResponseWriter, r *http.Request) {
 	writePhoneJSON(w, approvalList{Items: items})
 }
 
-// pendingApprovals lists the plans and integrations waiting for approval in
-// the LADO-mode projects: a task in a state planWaits names whose latest
+// pendingApprovals lists the relays waiting for the developer's confirmation
+// and the plans and integrations waiting for approval in the LADO-mode
+// projects: a task in a state planWaits names whose latest
 // revision is valid, with a line saying why it waits again when it was
 // approved before, and a task whose run's PRs are verified and wait for the
 // integration approval.
 func (s *Service) pendingApprovals(ctx context.Context) ([]approvalItem, error) {
-	items := []approvalItem{}
+	// A relay waiting for the developer expires soonest, so it comes first
+	// (#41).
+	items := s.relayItems(ctx)
 	if s.projects == nil || s.tasks == nil {
 		return items, nil
 	}

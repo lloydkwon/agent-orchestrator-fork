@@ -30,6 +30,14 @@ func TestOrchestratorSectionInstructsWorkersThroughLadoRelay(t *testing.T) {
 		"an unquoted `#` starts a shell comment",
 		"Add `--outside-plan` when the instruction adds a step or a path that the approved plan does not have.",
 		"pass `--session <worker session id>`",
+		// A terminal orchestrator's relay waits for the developer (#41).
+		"In the AO desktop chat, LADO checks that the developer said it and delivers the instruction in LADO's name at once.",
+		"In a terminal, LADO cannot tell what the developer typed from what AO pasted, so the relay waits for the developer's confirmation",
+		"\"AO 앱(또는 폰)에서 확인을 기다림 — 개발자가 보내기를 눌러야 전달됩니다\"",
+		"nothing reaches the worker until the developer reads the instruction in the AO app (or on the phone) and presses Send.",
+		"When the relay waits for the developer's confirmation, tell the developer in one line: \"AO 앱(또는 폰)에서 보내기를 눌러 주세요\".",
+		"Do not confirm it for them or try to, and do not run the same relay again while it waits.",
+		"a relay to a worker that was delivered, rejected, expired or failed",
 		// Refusals.
 		"When LADO refuses the relay, tell the developer LADO's reason as LADO gave it, in your first reply.",
 		"say only that the work needs a new task or a plan request",
@@ -47,11 +55,11 @@ func TestOrchestratorSectionInstructsWorkersThroughLadoRelay(t *testing.T) {
 	for _, runDirectly := range []bool{true, false} {
 		section := orchestratorSection(runDirectly)
 		// The old workaround, pasting by hand, is only the fallback when LADO
-		// cannot check the developer's words.
+		// refuses the relay itself, never for one that waits (#41).
 		if strings.Contains(section, "LADO does not deliver your messages to workers yet") {
 			t.Fatalf("LADO orchestrator section still says LADO cannot deliver to workers:\n%s", section)
 		}
-		if !strings.Contains(section, "When LADO cannot check the developer's words, give the developer the worker's ao://sessions link") {
+		if !strings.Contains(section, "A relay that waits for confirmation is not refused. Only when LADO refuses the relay itself and cannot check the developer's words, give the developer the worker's ao://sessions link") {
 			t.Fatalf("LADO orchestrator section lacks the paste fallback:\n%s", section)
 		}
 	}

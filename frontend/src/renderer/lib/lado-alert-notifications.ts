@@ -135,8 +135,14 @@ export async function showLadoAlertNotifications(events: readonly LadoAlertEvent
 	}
 }
 
-/** The task a click asks to open, until the board of its project takes it. */
-export type LadoTaskOpenRequest = { projectId: string; taskId: string; tab: "usage" };
+/**
+ * The task a click asks to open, until the board of its project takes it: an
+ * alert's on its Usage tab, a relay awaiting the developer's on its Relays tab
+ * with that relay's confirm dialog (lado-relay-notifications.ts).
+ */
+export type LadoTaskOpenRequest =
+	| { projectId: string; taskId: string; tab: "usage" }
+	| { projectId: string; taskId: string; tab: "relays"; relayId: string };
 
 let openRequest: LadoTaskOpenRequest | null = null;
 const openListeners = new Set<() => void>();

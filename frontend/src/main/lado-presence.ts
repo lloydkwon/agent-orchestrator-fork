@@ -32,6 +32,7 @@ import {
 	LADO_PRESENCE_CHANGE_PROJECT_CHECKS_CHANNEL,
 	LADO_PRESENCE_CHANGE_RULE_CHANNEL,
 	LADO_PRESENCE_CHANGE_SETUP_CHANNEL,
+	LADO_PRESENCE_CONFIRM_RELAY_CHANNEL,
 	LADO_PRESENCE_ENABLE_PHONE_APPROVAL_CHANNEL,
 	LADO_PRESENCE_ENROLL_PHONE_PASSKEY_CHANNEL,
 	LADO_PRESENCE_MERGE_INTEGRATION_CHANNEL,
@@ -58,6 +59,8 @@ import {
 	type LadoPresenceMerge,
 	type LadoPresenceMergeResult,
 	type LadoPresenceModeResult,
+	type LadoPresenceRelay,
+	type LadoPresenceRelayResult,
 	type LadoPresencePhoneApprovalResult,
 	type LadoPresencePhonePasskey,
 	type LadoPresencePhonePasskeyResult,
@@ -90,6 +93,12 @@ const SETUP_TIMEOUT_MS = 120_000;
 // and read the remote branch rules.
 const INTEGRATION_TIMEOUT_MS = 60_000;
 const REVISION_ID = /^[A-Za-z0-9_-]{1,128}$/;
+// Relays have uuid-like ids too (lado-relay-…, #41).
+const RELAY_ID = REVISION_ID;
+// A relay's instruction is at most 8,000 characters and its evidence 2,000
+// (backend/internal/domain/lado_relay.go); the dialog shows them whole.
+const MAX_RELAY_INSTRUCTION = 8000;
+const MAX_RELAY_EVIDENCE = 2000;
 // Setup items, adoptions and tasks have uuid-like ids, as plan revisions do.
 const SETUP_ID = REVISION_ID;
 // AO's project id alphabet (backend/internal/service/project), within a
@@ -409,6 +418,7 @@ export function registerLadoPresenceIpc(deps: LadoPresenceDeps): void {
 	handle(LADO_PRESENCE_CHANGE_SETUP_CHANNEL, changeSetup, "The setup change failed.");
 	handle(LADO_PRESENCE_APPROVE_INTEGRATION_CHANNEL, approveIntegration, "The integration approval failed.");
 	handle(LADO_PRESENCE_MERGE_INTEGRATION_CHANNEL, mergeIntegration, "The merge failed.");
+	handle(LADO_PRESENCE_CONFIRM_RELAY_CHANNEL, confirmRelay, "Sending the instruction failed.");
 	handle(LADO_PRESENCE_CHANGE_PROJECT_CHECKS_CHANNEL, changeProjectChecks, "The check commands change failed.");
 	handle(LADO_PRESENCE_CHANGE_CLAUDE_CHROME_CHANNEL, changeClaudeChrome, "Turning on Claude in Chrome failed.");
 	handle(LADO_PRESENCE_CHANGE_DB_CHANGES_CHANNEL, changeDbChanges, "The database change settings change failed.");
@@ -1031,6 +1041,96 @@ async function mergeIntegration(deps: LadoPresenceDeps, sender: WebContents, inp
 		return failure(ANSWER_UNREADABLE, "The merge was sent, but the AO daemon's answer could not be read.");
 	}
 	return { status: "queued", merge: merge as LadoPresenceMerge };
+}
+
+// A terminal orchestrator's relay waits for the developer (#41,
+// docs/LJY-PRD/adr/0011-worker-relay.md): LADO cannot tell what the developer
+// typed in a terminal from what AO pasted there, so the developer reads the
+// instruction and sends it. Main reads the relay itself and does not ask for
+// one that no longer waits; it shows the task, the worker, the whole
+// instruction, the developer's sentence the orchestrator quoted and the
+// outside-plan reasons, then signs the worker and the sha256 of the
+// instruction it showed. The daemon refuses another worker or instruction,
+// checks the worker again and delivers.
+async function confirmRelay(deps: LadoPresenceDeps, sender: WebContents, input: unknown): Promise<LadoPresenceRelayResult> {
+	if (!deps.isTrustedSender(sender)) {
+		return failure("LADO_PRESENCE_UNTRUSTED_SENDER", "Only the AO app window can send an instruction to a worker.");
+	}
+	// The relay id is all the renderer gives; main reads the instruction.
+	const relayId = record(input)?.relayId;
+	if (typeof relayId !== "string" || !RELAY_ID.test(relayId)) return failure("LADO_RELAY_INVALID", "Invalid relay id.");
+	const relayPath = `/api/v1/lado/relays/${encodeURIComponent(relayId)}`;
+	const read = await callDaemon(deps, relayPath, { method: "GET", headers: { accept: "application/json" } });
+	if (!read.ok) return read.failure;
+	const detail = record(read.body);
+	const relay = record(detail?.relay);
+	const instruction = typeof relay?.instruction === "string" ? relay.instruction : "";
+	const evidence = typeof relay?.evidence === "string" ? relay.evidence : "";
+	const worker = text(relay?.workerSessionId) ?? "";
+	const confirmBy = text(relay?.confirmBy) ?? "";
+	if (
+		relay?.id !== relayId ||
+		!SESSION_ID.test(worker) ||
+		instruction.trim() === "" ||
+		Array.from(instruction).length > MAX_RELAY_INSTRUCTION ||
+		Array.from(evidence).length > MAX_RELAY_EVIDENCE
+	) {
+		return failure(ANSWER_UNREADABLE, "The AO daemon's answer about this instruction could not be read.");
+	}
+	if (relay.state !== "awaiting_confirmation") {
+		return failure("LADO_RELAY_NOT_AWAITING", "This instruction was sent, rejected or expired already.", { relayId, state: relay.state });
+	}
+	const deadline = Date.parse(confirmBy);
+	if (Number.isNaN(deadline) || deadline <= (deps.now ?? Date.now)()) {
+		return failure("LADO_RELAY_CONFIRM_EXPIRED", "Nobody confirmed this instruction in time.", { relayId, confirmBy });
+	}
+	const t = await translator(deps);
+	const locale = await deps.locale();
+	const issue = oneLine(text(detail?.issueRef) ?? "").replace(/^[a-z]+:/, "");
+	const role = text(relay.workerRole) ?? "";
+	const part = text(relay.partId) ?? "";
+	const reasons = (Array.isArray(relay.outsidePlanReasons) ? relay.outsidePlanReasons : [])
+		.filter((reason): reason is string => typeof reason === "string")
+		.map((reason) => `  · ${excerpt(reason, MAX_EXAMPLE_CHARS)}`);
+	const lines = [
+		t("lado.presence.relay.task", { issue: issue || "—", title: oneLine(text(detail?.issueTitle) ?? "") || "—" }),
+		t("lado.presence.relay.worker", { worker: [worker, role, part].filter(Boolean).join(" · ") }),
+		"",
+		t("lado.presence.relay.instruction"),
+		...quotedLines(instruction, "  "),
+		"",
+		t("lado.presence.relay.evidence"),
+		...quotedLines(evidence, "  > "),
+		...(relay.outsidePlan === true ? ["", t("lado.presence.relay.outsidePlan"), ...reasons] : []),
+		"",
+		t("lado.presence.relay.confirmBy", { time: formatTime(locale, confirmBy) }),
+	];
+	const message = t("lado.presence.relay.title");
+	const dialog = [lines.join("\n"), t("lado.presence.relay.next")].join("\n\n");
+	if (!(await confirm(deps, t, message, dialog, t("lado.presence.relay.send")))) return { status: "cancelled" };
+
+	// The proof signs these bytes: the worker and the instruction shown.
+	const instructionSha256 = createHash("sha256").update(instruction, "utf8").digest("hex");
+	const body = JSON.stringify({ workerSessionId: worker, instructionSha256 });
+	const confirmPath = `${relayPath}/confirm`;
+	const sent = await callDaemon(deps, confirmPath, signed(deps, "POST", confirmPath, body), INTEGRATION_TIMEOUT_MS);
+	if (!sent.ok) return sent.failure;
+	const answer = record(sent.body);
+	if (answer?.id !== relayId || typeof answer.state !== "string") {
+		return failure(ANSWER_UNREADABLE, "The instruction was sent, but the AO daemon's answer could not be read.");
+	}
+	return { status: "sent", relay: answer as LadoPresenceRelay };
+}
+
+// Text of several lines, each indented with prefix so none can pass for one
+// of the dialog's own lines; control and direction characters become spaces
+// and a line keeps its own indentation.
+function quotedLines(value: string, prefix: string): string[] {
+	return value
+		.replace(/\r\n?/g, "\n")
+		.replace(/\n+$/, "")
+		.split("\n")
+		.map((line) => `${prefix}${line.replace(UNSAFE_TEXT, " ").trimEnd()}`);
 }
 
 // The open pull request prUrl names among the run's, from
