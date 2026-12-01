@@ -411,10 +411,10 @@ function TaskViewBody({
 				) : null}
 				{!open ? null : changing ? (
 					<>
-						<Button type="button" variant="footer" className={compactButtonClass} disabled={requestPlan.isPending} onClick={() => setChanging(false)}>
+						<Button type="button" variant="secondary" className={compactButtonClass} disabled={requestPlan.isPending} onClick={() => setChanging(false)}>
 							{t("lado.view.cancelChanges")}
 						</Button>
-						<Button type="button" variant="footer-primary" className={compactButtonClass} disabled={!note.trim() || requestPlan.isPending} onClick={sendChanges}>
+						<Button type="button" variant="primary" className={compactButtonClass} disabled={!note.trim() || requestPlan.isPending} onClick={sendChanges}>
 							{requestPlan.isPending ? t("lado.view.requestingPlan") : t("lado.view.sendChanges")}
 						</Button>
 					</>
@@ -422,7 +422,7 @@ function TaskViewBody({
 					<>
 						<Button
 							type="button"
-							variant="footer"
+							variant="secondary"
 							className={compactButtonClass}
 							title={t("lado.task.runDirectlyHint")}
 							disabled={!issueSha256 || pending || requestPlan.isPending || runFromIssue.isPending}
@@ -436,7 +436,7 @@ function TaskViewBody({
 						</Button>
 						<Button
 							type="button"
-							variant="footer-primary"
+							variant="primary"
 							className={compactButtonClass}
 							disabled={pending || requestPlan.isPending || runFromIssue.isPending}
 							onClick={() => {
@@ -451,7 +451,7 @@ function TaskViewBody({
 					<>
 						<Button
 							type="button"
-							variant="footer"
+							variant="secondary"
 							className={compactButtonClass}
 							disabled={pending || requestPlan.isPending}
 							onClick={() => {
@@ -468,7 +468,7 @@ function TaskViewBody({
 						) : (
 							<Button
 								type="button"
-								variant="footer-primary"
+								variant="primary"
 								className={compactButtonClass}
 								disabled={!canApprove}
 								onClick={() => shown && void approvePlan(shown)}
@@ -631,7 +631,7 @@ function RunStatus({ task, onClose }: { task: LadoTask; onClose: () => void }) {
 							pr={pr}
 							headSha={pr.headSha}
 							task={many && action === "approve"}
-							variant="footer-primary"
+							footer
 							className={compactButtonClass}
 						/>
 					</span>

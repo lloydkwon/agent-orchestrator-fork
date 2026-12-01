@@ -1116,8 +1116,11 @@ function BranchWorkElsewhere({ branchPR }: { branchPR: SessionPRSummary }) {
  * A PR's card: the PR view's (one PR in focus, its own tab, one action button)
  * while that Developer mode preview is on, else the card as it was before it.
  */
-export function PRSummaryCard(props: ComponentProps<typeof PRViewSummaryCard>) {
-	return usePRViewEnabled() ? <PRViewSummaryCard {...props} /> : <ClassicPRSummaryCard {...props} />;
+// LADO fork (#63): the LADO merge button is on the classic card, which is the
+// default. The PR view is a Developer mode preview without it; the daemon's
+// merge gate still holds a LADO run's PR there.
+export function PRSummaryCard({ ladoProjectId, ...props }: ComponentProps<typeof PRViewSummaryCard> & { ladoProjectId?: string }) {
+	return usePRViewEnabled() ? <PRViewSummaryCard {...props} /> : <ClassicPRSummaryCard {...props} ladoProjectId={ladoProjectId} />;
 }
 
 function PRViewSummaryCard({
@@ -1482,6 +1485,7 @@ function ClassicPRSummaryCard({
 						)}
 						{ladoMerge.isPending ? t("pr.merge.merging") : ladoQueued ? t("lado.verify.mergeQueued") : t("lado.verify.mergeLado")}
 					</Button>
+				) : canMerge && asksToMerge ? (
 					<Button
 						aria-label={t("pr.merge.requestFor", { number: pr.number })}
 						className="gap-1 px-2"

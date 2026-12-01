@@ -202,7 +202,7 @@ function OverlapIgnoreDialog({
 						{settings.overlapIgnoreIsDefault ? null : (
 							<Button
 								type="button"
-								variant="footer"
+								variant="secondary"
 								className={cn(compactButtonClass, "mr-auto")}
 								disabled={busy}
 								onClick={() => update.mutate({ overlapIgnoreDefaults: true }, { onSuccess: close })}
@@ -210,10 +210,10 @@ function OverlapIgnoreDialog({
 								{t("lado.project.overlapIgnoreReset")}
 							</Button>
 						)}
-						<Button type="button" variant="footer" className={compactButtonClass} disabled={busy} onClick={close}>
+						<Button type="button" variant="secondary" className={compactButtonClass} disabled={busy} onClick={close}>
 							{t("confirm.cancel")}
 						</Button>
-						<Button type="submit" variant="footer-primary" className={compactButtonClass} disabled={busy || !dirty || tooMany}>
+						<Button type="submit" variant="primary" className={compactButtonClass} disabled={busy || !dirty || tooMany}>
 							{t("lado.project.overlapIgnoreSave")}
 						</Button>
 					</div>

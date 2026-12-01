@@ -374,7 +374,8 @@ function $composerTokens(): ComposerSentToken[] {
 		.getChildren()
 		.flatMap((paragraph) => ($isElementNode(paragraph) ? paragraph.getChildren() : []))
 		.flatMap<ComposerSentToken>((child) =>
-			child instanceof ComposerTokenNode && child.__kind !== "image"
+			// LADO fork (#45): a mention sends its sentence, not a chip to mark again.
+			child instanceof ComposerTokenNode && child.__kind !== "image" && child.__kind !== "mention"
 				? [{ kind: child.__kind, value: child.__value, display: child.__display, wire: child.__wire }]
 				: [],
 		);
@@ -861,7 +862,7 @@ const EditorBridge = forwardRef<
 				}
 				return true;
 			}
-			if (snapshot.trigger && value) {
+			if (snapshot.trigger && value && value !== CONSUME_TRIGGER) {
 				if (!$insertComposerToken(snapshot.trigger, value)) return false;
 				if (event) {
 					completionHandledEvents.add(event);

@@ -497,12 +497,11 @@ describe("SessionsBoard", () => {
 			updatedAt: "2026-11-27T04:31:02Z",
 			tasks: [{ type: "shell", description: "wait_event.sh 7000", startedAt: "2026-11-27T04:31:01Z" }],
 		};
-		const presentation = toBoardSessionPresentation(idle, appI18n.t, background);
+		const presentation = toBoardSessionPresentation(idle, background);
 		expect(presentation.statusPresentation?.label).toBe("💻 Waiting on background work");
-		expect(toBoardSessionPresentation(idle, appI18n.t).statusPresentation).toBeUndefined();
+		expect(toBoardSessionPresentation(idle).statusPresentation).toBeUndefined();
 		const working = toBoardSessionPresentation(
 			{ ...idle, activity: { state: "active", lastActivityAt: "2026-11-27T04:32:00Z" } },
-			appI18n.t,
 			background,
 		);
 		expect(working.statusPresentation).toBeUndefined();

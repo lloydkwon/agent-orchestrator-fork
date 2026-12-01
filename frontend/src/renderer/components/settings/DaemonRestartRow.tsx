@@ -44,7 +44,7 @@ export function DaemonRestartRow() {
 			>
 				<Button
 					type="button"
-					variant="footer"
+					variant="secondary"
 					disabled={restarting}
 					onClick={() => {
 						setError(null);

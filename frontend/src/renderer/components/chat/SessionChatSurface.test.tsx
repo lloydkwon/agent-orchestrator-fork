@@ -1781,7 +1781,8 @@ describe("SessionChatSurface Claude in Chrome", () => {
 					? { data: undefined, error: response.error, response: { status: 500 } }
 					: { data: response, error: undefined, response: { status: 200 } };
 			}
-			return { data: { switches: agentSwitchState.data }, error: undefined, response: { status: 200 } };
+			// #63: upstream's provider switch left the agent switch reads, so every other read answers as the default does.
+			return { data: {}, error: undefined, response: { status: 200 } };
 		});
 	}
 

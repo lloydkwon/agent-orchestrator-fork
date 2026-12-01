@@ -349,7 +349,7 @@ export function LadoSetupAdoptDialog({
 				)}
 				<div className={cn(settingsDialogFooterClass, "gap-2 border-t-0 p-4 pt-1")}>
 					{outcome ? (
-						<Button type="button" variant="footer-primary" className={compactButtonClass} onClick={close}>
+						<Button type="button" variant="primary" className={compactButtonClass} onClick={close}>
 							{t("lado.setup.adopt.done")}
 						</Button>
 					) : (
@@ -363,12 +363,12 @@ export function LadoSetupAdoptDialog({
 									{reason}
 								</p>
 							) : null}
-							<Button type="button" variant="footer" className={compactButtonClass} disabled={busy} onClick={close}>
+							<Button type="button" variant="secondary" className={compactButtonClass} disabled={busy} onClick={close}>
 								{t("confirm.cancel")}
 							</Button>
 							<Button
 								type="button"
-								variant="footer-primary"
+								variant="primary"
 								className={compactButtonClass}
 								disabled={busy || reason !== null}
 								onClick={adoptNow}

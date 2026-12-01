@@ -19,7 +19,7 @@ import { ladoRuleName } from "../../lib/lado-rules";
 import { useNavigateToSession } from "../../lib/navigate-to-session";
 import { cn } from "../../lib/utils";
 import type { WorkspaceSession } from "../../types/workspace";
-import { formatResetTime } from "../settings/CodexAccountDetails";
+import { formatResetTime } from "../../lib/lado-format";
 import { ladoCeilingModeLabel } from "./LadoRuleRows";
 import { ladoSessionProjectId } from "./LadoSessionLine";
 import { LadoVerificationSection } from "./LadoVerificationSection";

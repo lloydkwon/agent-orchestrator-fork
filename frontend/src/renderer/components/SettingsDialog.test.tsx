@@ -549,7 +549,7 @@ describe("SettingsDialog", () => {
 		expect(names.indexOf("Local setup")).toBe(names.indexOf("Rules") + 1);
 		expect(names.indexOf("Runs")).toBe(names.indexOf("Rules") + 2);
 		expect(screen.getByRole("button", { name: "Runs" })).toHaveAttribute("aria-current", "page");
-		const ids = visibleGlobalSettings({ cloudEnabled: true, developerMode: true, diagnostics: true, customCoder: true, selfServeBilling: true }).map((item) => item.id);
+		const ids = visibleGlobalSettings({ cloudEnabled: true, diagnostics: true, customCoder: true, selfServeBilling: true }).map((item) => item.id);
 		expect(ids.slice(ids.indexOf("rules"), ids.indexOf("rules") + 3)).toEqual(["rules", "localSetup", "runs"]);
 	});
 

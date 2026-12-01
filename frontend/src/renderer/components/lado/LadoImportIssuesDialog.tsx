@@ -136,13 +136,13 @@ export function LadoImportIssuesDialog({
 				</div>
 				<div className={cn(settingsDialogFooterClass, "gap-2 border-t-0 p-4 pt-1")}>
 					<DialogClose asChild>
-						<Button type="button" variant="footer" className={compactButtonClass} disabled={importTasks.isPending}>
+						<Button type="button" variant="secondary" className={compactButtonClass} disabled={importTasks.isPending}>
 							{t("lado.import.cancel")}
 						</Button>
 					</DialogClose>
 					<Button
 						type="button"
-						variant="footer-primary"
+						variant="primary"
 						className={compactButtonClass}
 						disabled={selected.size === 0 || importTasks.isPending}
 						onClick={submit}

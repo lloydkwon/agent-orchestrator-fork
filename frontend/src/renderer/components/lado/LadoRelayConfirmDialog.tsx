@@ -113,7 +113,7 @@ export function LadoRelayConfirmDialog({ taskId, relayId, onClose }: { taskId: s
 				<div className={cn(settingsDialogFooterClass, "gap-2 border-t-0 p-4 pt-1")}>
 					<Button
 						type="button"
-						variant="footer"
+						variant="secondary"
 						className={compactButtonClass}
 						disabled={busy || !awaiting}
 						onClick={() => choose("reject")}
@@ -123,7 +123,7 @@ export function LadoRelayConfirmDialog({ taskId, relayId, onClose }: { taskId: s
 					</Button>
 					<Button
 						type="button"
-						variant="footer-primary"
+						variant="primary"
 						className={compactButtonClass}
 						disabled={busy || !awaiting}
 						onClick={() => choose("send")}

@@ -262,19 +262,19 @@ export function LadoSetupCreateDialog({ open, onOpenChange }: { open: boolean; o
 					) : null}
 					{reviewing ? (
 						<>
-							<Button type="button" variant="footer" className={compactButtonClass} disabled={busy} onClick={() => setReviewing(false)}>
+							<Button type="button" variant="secondary" className={compactButtonClass} disabled={busy} onClick={() => setReviewing(false)}>
 								{t("lado.setup.editor.back")}
 							</Button>
-							<Button type="button" variant="footer-primary" className={compactButtonClass} disabled={busy} onClick={create}>
+							<Button type="button" variant="primary" className={compactButtonClass} disabled={busy} onClick={create}>
 								{change.isPending ? t("lado.rules.editor.saving") : t("lado.rules.editor.create")}
 							</Button>
 						</>
 					) : (
 						<>
-							<Button type="button" variant="footer" className={compactButtonClass} disabled={busy} onClick={close}>
+							<Button type="button" variant="secondary" className={compactButtonClass} disabled={busy} onClick={close}>
 								{t("confirm.cancel")}
 							</Button>
-							<Button type="button" variant="footer-primary" className={compactButtonClass} disabled={busy || !trimmed} onClick={review}>
+							<Button type="button" variant="primary" className={compactButtonClass} disabled={busy || !trimmed} onClick={review}>
 								{preview.isPending ? t("lado.setup.editor.reviewing") : t("lado.setup.editor.review")}
 							</Button>
 						</>

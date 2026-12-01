@@ -4,7 +4,7 @@
 // sends telemetry, and whether it keeps the daemon after the app quits.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_POSTHOG_PROJECT_KEY } from "../shared/posthog-config";
-import { DEFAULT_SENTRY_DSN } from "../shared/sentry-config";
+import { DEFAULT_DAEMON_SENTRY_DSN, DEFAULT_ELECTRON_SENTRY_DSN } from "../shared/sentry-config";
 import { keepDaemonAlive } from "./daemon-owner";
 import { MAC_V2_REPOSITORY } from "./mac-differential-v2-protocol";
 
@@ -31,7 +31,9 @@ describe("keepDaemonAlive with the packaged LADO default", () => {
 describe("telemetry defaults", () => {
 	it("ships no PostHog project key and no Sentry DSN", () => {
 		expect(DEFAULT_POSTHOG_PROJECT_KEY).toBe("");
-		expect(DEFAULT_SENTRY_DSN).toBe("");
+		// #63: upstream split the DSN into the daemon's and the desktop's projects.
+		expect(DEFAULT_DAEMON_SENTRY_DSN).toBe("");
+		expect(DEFAULT_ELECTRON_SENTRY_DSN).toBe("");
 	});
 });
 
