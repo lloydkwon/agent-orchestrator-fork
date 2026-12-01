@@ -35,7 +35,8 @@ type reviewReplyFilter struct {
 // old behaviour) when no run recorded a review id, when no comment proves which
 // account the reviewer posted from, or when a finished pass on this PR left no
 // review id: that pass may still have posted inline comments that would look
-// exactly like worker replies. A running pass is not counted, because its
+// exactly like worker replies. An active pass (queued, launching, running or
+// cancelling since #63's upstream statuses) is not counted, because its
 // comments are only skipped until the run records its id on the next poll.
 func loadReviewReplyFilter(runs []domain.ReviewRun, prURL string, comments []domain.PullRequestComment) reviewReplyFilter {
 	f := reviewReplyFilter{
@@ -45,7 +46,7 @@ func loadReviewReplyFilter(runs []domain.ReviewRun, prURL string, comments []dom
 	for _, run := range runs {
 		id := strings.TrimSpace(run.GithubReviewID)
 		if id == "" {
-			if run.PRURL == prURL && run.Status != domain.ReviewRunRunning {
+			if run.PRURL == prURL && !run.Status.IsActive() {
 				return reviewReplyFilter{}
 			}
 			continue
