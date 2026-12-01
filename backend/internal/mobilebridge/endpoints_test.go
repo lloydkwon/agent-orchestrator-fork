@@ -87,6 +87,59 @@ func TestEndpointsIsEmptyWhenNothingIsReachable(t *testing.T) {
 	assertEndpoints(t, got, nil)
 }
 
+// An iPhone cannot use plain-HTTP Tailscale, and the phone lets the daemon's
+// list replace every stored entry of a kind it mentions. So unless the daemon
+// itself names the `tailscale serve` HTTPS route, a hand-entered
+// <machine>.<tailnet>.ts.net address is erased the first time another route
+// wins a race — and once the quick tunnel rotates on a daemon restart, nothing
+// the phone holds can reach the machine.
+func TestEndpointsAdvertisesTheServeRouteToTheBridgePort(t *testing.T) {
+	got := Endpoints(EndpointInputs{
+		LANHosts:       []string{"192.168.1.42"},
+		TailscaleHosts: []string{"100.72.46.7"},
+		TailscaleServe: []TailscaleServeRoute{
+			{Host: "machine.tailnet.ts.net", Port: 443, TargetPort: 7317},
+			{Host: "machine.tailnet.ts.net", Port: 8445, TargetPort: 3011},
+		},
+		Port:   3011,
+		Tunnel: &TunnelEndpoint{Ready: true, Hostname: "abc.trycloudflare.com"},
+	})
+
+	assertEndpoints(t, got, []Endpoint{
+		{Kind: KindLAN, Host: "192.168.1.42", Port: 3011, Secure: false},
+		{Kind: KindTailscale, Host: "100.72.46.7", Port: 3011, Secure: false},
+		{Kind: KindTailscale, Host: "machine.tailnet.ts.net", Port: 8445, Secure: true},
+		{Kind: KindTunnel, Host: "abc.trycloudflare.com", Port: 443, Secure: true},
+	})
+}
+
+// A serve site that forwards somewhere else is somebody else's app: the phone
+// would reach it, authenticate against the wrong server, and fail.
+func TestEndpointsIgnoresServeRoutesToOtherPorts(t *testing.T) {
+	got := Endpoints(EndpointInputs{
+		TailscaleHosts: []string{"100.72.46.7"},
+		TailscaleServe: []TailscaleServeRoute{
+			{Host: "machine.tailnet.ts.net", Port: 443, TargetPort: 7317},
+			{Host: "machine.tailnet.ts.net", Port: 8443, TargetPort: 3012},
+		},
+		Port: 3011,
+	})
+
+	assertEndpoints(t, got, []Endpoint{
+		{Kind: KindTailscale, Host: "100.72.46.7", Port: 3011, Secure: false},
+	})
+}
+
+// With no LAN listener the serve route forwards to a closed port, exactly like
+// every other entry would.
+func TestEndpointsOmitsTheServeRouteWhileTheBridgeIsDown(t *testing.T) {
+	got := Endpoints(EndpointInputs{
+		TailscaleServe: []TailscaleServeRoute{{Host: "machine.tailnet.ts.net", Port: 8445, TargetPort: 0}},
+		Port:           0,
+	})
+	assertEndpoints(t, got, nil)
+}
+
 func TestEndpointsOmitsTunnelWithoutHostname(t *testing.T) {
 	got := Endpoints(EndpointInputs{
 		Port:   3011,

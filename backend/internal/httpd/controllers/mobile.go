@@ -236,6 +236,11 @@ type BridgeService struct {
 	ClearServe  func() error
 	QueryTS     func() mobilebridge.TailscaleInfo
 	ServeTarget func() int
+	// ServeRoutes lists the HTTPS sites `tailscale serve` publishes on this
+	// node. Nil in production, which reads the real CLI through
+	// serveRouteCache; tests inject a stub so no test shells out to tailscale.
+	// LADO fork (#56).
+	ServeRoutes func() []mobilebridge.TailscaleServeRoute
 
 	// HostID is this machine's stable identity, echoed into the pairing code so
 	// the phone can verify every endpoint it races against the machine it
@@ -274,6 +279,10 @@ type BridgeService struct {
 	stateMu sync.RWMutex
 	// serveErr records the last Apply/Clear failure for Status.
 	serveErr error
+
+	// serveRouteCache keeps the phone's endpoint refresh from running the
+	// tailscale CLI on every request. LADO fork (#56).
+	serveRouteCache mobilebridge.ServeRouteCache
 }
 
 func (b *BridgeService) lanHosts() []string {
@@ -341,19 +350,37 @@ func (b *BridgeService) Status() MobileStatusResponse {
 }
 
 // AdvertisedEndpoints reports how this daemon can currently be reached, for
-// the phone's refresh route. Same list Status carries, so the two cannot drift.
+// the phone's refresh route. It is the list Status carries plus any
+// `tailscale serve` HTTPS route to the bridge (LADO fork, #56): the pairing QR
+// is built from Status and keeps its size, while a phone that already paired
+// learns the secure tailnet route on its next refresh.
 func (b *BridgeService) AdvertisedEndpoints() []mobilebridge.Endpoint {
 	st, _ := mobilebridge.Load(b.ConfigPath)
+	port := b.LAN.BoundPort()
 	var lan, ts []string
+	var served []mobilebridge.TailscaleServeRoute
 	if !st.LoopbackOnly {
 		lan, ts = b.lanHosts(), b.tailscaleHosts()
+		// No bound port means nothing is advertised, so there is no reason
+		// to ask tailscale what it forwards.
+		if port > 0 {
+			served = b.serveRoutes()
+		}
 	}
 	return mobilebridge.Endpoints(mobilebridge.EndpointInputs{
 		LANHosts:       lan,
 		TailscaleHosts: ts,
-		Port:           b.LAN.BoundPort(),
+		TailscaleServe: served,
+		Port:           port,
 		Tunnel:         b.tunnelEndpoint(),
 	})
+}
+
+func (b *BridgeService) serveRoutes() []mobilebridge.TailscaleServeRoute {
+	if b.ServeRoutes != nil {
+		return b.ServeRoutes()
+	}
+	return b.serveRouteCache.Routes(context.Background())
 }
 
 // tunnel reads the current connector without resolving one.
