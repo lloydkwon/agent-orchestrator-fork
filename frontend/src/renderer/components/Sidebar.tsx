@@ -96,6 +96,7 @@ import { useCloudGate } from "../hooks/useCloudGate";
 import { useCloudLocalAuth } from "../hooks/useCloudLocalAuth";
 import { useLocalSignInDialogStore } from "../stores/local-signin-dialog-store";
 import { resolveSessionDetail, sessionDetailKey, visibleSessionDetail } from "../lib/session-detail";
+import { sessionRowTitle } from "../lib/session-row-title";
 import { useSessionDetailStore } from "../stores/session-detail-store";
 import { useShellMaybe } from "../lib/shell-context";
 import { useSidebarUpdateDismissal } from "../hooks/useSidebarUpdateDismissal";
@@ -2425,6 +2426,8 @@ const SessionRow = memo(function SessionRow({
 		? t(switchPresentation.compactLabelKey, switchPresentation.values)
 		: undefined;
 	const switchStatusId = useId();
+	// LADO fork(#52): 보이는 제목과 접근성 이름에만 이슈 번호를 붙인다. 이름 바꾸기 편집 칸은 원래 제목을 쓴다.
+	const rowTitle = sessionRowTitle(session);
 	const detail = useSessionDetail(session);
 	const detailId = useId();
 	// 버튼의 aria-label 이 행의 글자를 가리므로, 둘째 줄은 설명으로 이어 준다.
@@ -2504,7 +2507,7 @@ const SessionRow = memo(function SessionRow({
 						<>
 					<SessionStatusDot session={session} />
 					<input
-						aria-label={t("shell.renameSession", { title: session.title })}
+						aria-label={t("shell.renameSession", { title: rowTitle })}
 						autoFocus
 						className={cn(
 							"relative z-[1] h-full min-w-0 flex-1 appearance-none border-0 bg-transparent! p-0 text-sm text-foreground outline-none ring-0 focus:outline-none focus:ring-0",
@@ -2566,7 +2569,7 @@ const SessionRow = memo(function SessionRow({
 							data-testid={session.hostId ? "remote-session-row" : undefined}
 							aria-describedby={describedBy}
 							aria-keyshortcuts="F2"
-							aria-label={t("shell.openSession", { title: hostLabel ? `${session.title} · ${hostLabel}` : session.title })}
+							aria-label={t("shell.openSession", { title: hostLabel ? `${rowTitle} · ${hostLabel}` : rowTitle })}
 							className={cn(
 								"flex min-w-0 flex-1 rounded-lg py-0 pl-1.5 text-left text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-sidebar-ring",
 								detailLine ? "h-11 flex-col justify-center pr-0" : cn("h-8 items-center gap-1.5", titleLineReserveClass),
@@ -2626,7 +2629,7 @@ const SessionRow = memo(function SessionRow({
 										lastTouchAtRef.current = now;
 									}}
 								>
-									{session.title}
+									{rowTitle}
 								</span>
 								{hostLabel ? <Badge variant="outline" className="h-4 shrink-0 px-1.5 text-2xs">{hostLabel}</Badge> : null}
 								{switchLabel ? (
@@ -2652,7 +2655,7 @@ const SessionRow = memo(function SessionRow({
 				</SidebarMenuSubItem>
 			</ContextMenuTrigger>
 			<ContextMenuContent className="min-w-44">
-				<ContextMenuItem aria-label={t("shell.renameSession", { title: session.title })} onSelect={beginRename}>
+				<ContextMenuItem aria-label={t("shell.renameSession", { title: rowTitle })} onSelect={beginRename}>
 					<Pencil aria-hidden="true" />
 					{t("shell.rename")}
 				</ContextMenuItem>
