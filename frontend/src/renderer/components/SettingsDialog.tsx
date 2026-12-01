@@ -168,8 +168,10 @@ function useSettingsLayer(settingsModal: SettingsModal | null) {
 	if (!remoteHostId) {
 		projectSections.push({ id: "environment", label: t("settings.project.environment"), icon: KeyRound });
 		projectSections.push({ id: "cues", label: t("cues.title"), icon: Play });
-		// LADO fork: the orchestrator's project memo (#50), in or out of LADO mode.
-		projectSections.push({ id: "memo", label: t("settings.project.memo"), icon: NotebookPen });
+		// LADO fork: the orchestrator's project memo (#50), in or out of LADO mode. It
+		// is a local project setting; upstream v0.15.8 lists scripts, environment and
+		// cues for Cloud projects too, which the memo does not follow (#63).
+		if (!isCloudProjectSettings) projectSections.push({ id: "memo", label: t("settings.project.memo"), icon: NotebookPen });
 		if (ladoProjectId) projectSections.push({ id: "lado", label: t("lado.project.title"), icon: ShieldCheck });
 		if (ladoProject) projectSections.push({ id: "rules", label: t("lado.rules.title"), icon: ScrollText });
 	}
