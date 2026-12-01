@@ -215,8 +215,10 @@ test("renderer: opening another session focuses its chat composer @T0", async ({
 test("renderer: hovering a Chat session fetches its conversation once, and opening it reuses that @T0", async ({ page }) => {
 	await setup(page);
 	let requests = 0;
+	const reads: URL[] = [];
 	await page.route(`http://127.0.0.1:8080/api/v1/sessions/${sessionB}/conversation*`, async (route) => {
 		requests++;
+		reads.push(new URL(route.request().url()));
 		await route.fulfill({ json: conversation(sessionB) });
 	});
 	await page.goto(`/#/projects/${projectId}/sessions/${sessionA}`);
@@ -231,7 +233,13 @@ test("renderer: hovering a Chat session fetches its conversation once, and openi
 	await expect(page.getByText(`Existing conversation in ${sessionB}`)).toBeVisible();
 	// A ready chat changes only through events, so neither mounting it nor
 	// registering its Chat view downloads the prefetched history again.
+	// LADO fork (#39, #63): opening a local chat reads its live page once as a
+	// safety net for a missed event (useConversation's
+	// refreshLocalConversationSafetyNet), so the open may add that one read. It
+	// skips when the prefetch had not landed yet, and it never asks for older
+	// pages.
 	await viewRegistered;
 	await page.waitForTimeout(500);
-	expect(requests).toBe(1);
+	expect(requests).toBeLessThanOrEqual(2);
+	for (const read of reads) expect(read.searchParams.has("beforeSequence")).toBe(false);
 });

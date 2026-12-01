@@ -109,10 +109,13 @@ test("the board does not show background work on cards @T0", async ({ page }) =>
 	// A card footer can only come from a reading, and the board would ask for
 	// one when it mounts, before any card shows. So with the card on screen, a
 	// board that never asked cannot render the footer later.
+	// LADO fork (#63): the sidebar's 💻 and the card's waiting state read LADO's
+	// own list (/api/v1/lado/background-tasks, lib/lado-background.ts), which is
+	// not the footer's reading.
 	const readings: string[] = [];
 	page.on("request", (request) => {
 		const { pathname } = new URL(request.url());
-		if (pathname.endsWith("/background-tasks")) readings.push(pathname);
+		if (pathname.endsWith("/background-tasks") && !pathname.startsWith("/api/v1/lado/")) readings.push(pathname);
 	});
 	await page.goto(`/#/projects/${projectId}`);
 	await expect(page.getByTestId("board")).toBeVisible({ timeout: 15_000 });
