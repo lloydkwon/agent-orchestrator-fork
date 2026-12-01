@@ -55,7 +55,7 @@ func (c *refreshableConversation) loadHistory(ctx context.Context) (acpsdk.LoadS
 			return acpsdk.LoadSessionResponse{}, fmt.Errorf("close ACP session before reload: %w", err)
 		}
 	}
-	c.closeProviderInitiatedTurnBeforeReplay()
+	c.beginHistoryReplay(string(c.loadRequest.SessionId))
 	response, err := c.conn.LoadSession(ctx, c.loadRequest)
 	if err != nil {
 		c.abortHistoryReplay()
@@ -69,23 +69,6 @@ func (c *refreshableConversation) loadHistory(ctx context.Context) (acpsdk.LoadS
 	}
 	c.loaded = true
 	return response, nil
-}
-
-// closeProviderInitiatedTurnBeforeReplay 는 열린 자율 턴을 completed 로 닫은 뒤
-// beginHistoryReplay 를 부른다. 닫는 이벤트는 재생이 시작되기 전이라 live 로
-// 나간다. 재생 시작까지 turnEmitMu 를 쥐어, 그 사이에 온 live 갱신이 새 자율
-// 턴을 열지 못하게 한다. 재생 중의 갱신은 history 로 잡혀 자율 턴을 열지 않는다.
-// RefreshHistory 는 controller 의 Start 경로에서만 불리고 이벤트를 읽는
-// goroutine 이 아니므로, 여기서 동기로 emit 해도 그 goroutine 을 막지 않는다.
-func (c *refreshableConversation) closeProviderInitiatedTurnBeforeReplay() {
-	unlockBoundary := c.lockTurnBoundary()
-	defer unlockBoundary()
-	c.emitInterruptedProviderTurn()
-	c.mu.Lock()
-	closing := c.takeProviderInitiatedTurnLocked()
-	c.mu.Unlock()
-	c.emitClosingTurn(closing, domain.TurnStateCompleted)
-	c.beginHistoryReplay(string(c.loadRequest.SessionId))
 }
 
 // captureReplayUpdate also accepts arrivals during normalization. A response
@@ -181,6 +164,7 @@ func (c *conversation) beginHistoryReplay(sessionID string) {
 	c.sessionID = sessionID
 	c.activeTurn = ""
 	c.messages = make(map[string]string)
+	c.steerSegment = 0
 	c.thoughts = make(map[string]string)
 	c.nestedMessages = make(map[string]nestedMessageState)
 	c.tools = make(map[string]*toolState)
@@ -231,7 +215,11 @@ func (c *conversation) finishHistoryReplay() {
 
 	c.historyMu.Lock()
 	if c.history != nil {
-		c.historyEvents = append([]ports.ChatEvent(nil), c.history.events...)
+		events := append([]ports.ChatEvent(nil), c.history.events...)
+		if c.historyReconciler != nil {
+			events = c.historyReconciler(events)
+		}
+		c.historyEvents = events
 		c.historyErr = nil
 		c.historyLoaded = true
 	}
@@ -310,7 +298,10 @@ func (c *conversation) captureHistoryUserChunk(chunk *acpsdk.SessionUpdateUserMe
 		return
 	}
 	if messageID == "" {
-		if c.history.pendingUserID != "" {
+		if c.historyUserChunkIsMessage {
+			c.history.fallbackID++
+			messageID = fmt.Sprintf("user-%d", c.history.fallbackID)
+		} else if c.history.pendingUserID != "" {
 			messageID = c.history.pendingUserID
 		} else if c.history.turnUserID != "" && c.history.pendingUserText == "" && !c.history.turnHasProvider {
 			// An absent message id cannot describe a reliable boundary. Keep
@@ -428,7 +419,7 @@ func (c *conversation) finishHistoryTurn(state domain.TurnState) {
 	turnID := c.history.turnID
 	c.historyMu.Unlock()
 
-	c.settleOpenItems(turnID, state)
+	c.settleOpenItems(turnID, nil, state)
 	if state != "" {
 		c.emit(ports.ChatEvent{
 			Kind:           ports.ChatEventTurnCompleted,
@@ -453,6 +444,7 @@ func (c *conversation) resetHistoryItems(turnID string) {
 	c.mu.Lock()
 	c.activeTurn = turnID
 	c.messages = make(map[string]string)
+	c.steerSegment = 0
 	c.thoughts = make(map[string]string)
 	c.nestedMessages = make(map[string]nestedMessageState)
 	c.tools = make(map[string]*toolState)
@@ -537,10 +529,58 @@ func optionalMessageID(id *string) string {
 	return strings.TrimSpace(*id)
 }
 
+const (
+	standingOpen  = "<ao-standing-instructions>"
+	standingClose = "</ao-standing-instructions>"
+)
+
+// StandingInstructionsBlock carries AO's standing instructions as prompt text;
+// history drops it again from a replayed first message.
+func StandingInstructionsBlock(text string) acpsdk.ContentBlock {
+	return acpsdk.TextBlock(standingOpen + "\n" + strings.ReplaceAll(text, standingClose, "") + "\n" + standingClose)
+}
+
+// providerTitle drops AO's standing instructions from a title the agent sent.
+// An agent that titles a chat from its first prompt (Hermes takes the first
+// line) sees the instructions block before the user's text, so its title is
+// the opening tag. What follows the block is the user's text; a title that is
+// only the block, or cut off inside it, is no title and the rename is skipped.
+func providerTitle(title string) (string, bool) {
+	trimmed := strings.TrimSpace(title)
+	if strings.HasPrefix(trimmed, "<ao-") && strings.HasPrefix(standingOpen, trimmed) {
+		return "", false // the opening tag itself, cut short
+	}
+	if !strings.HasPrefix(trimmed, standingOpen) {
+		return title, true
+	}
+	_, rest, ok := strings.Cut(trimmed, standingClose)
+	rest = strings.TrimSpace(rest)
+	return rest, ok && rest != ""
+}
+
+const (
+	plainStandingOpen  = "Standing instructions from Agent Orchestrator. Follow them for this whole session:\n<ao_standing_instructions>"
+	plainStandingClose = "</ao_standing_instructions>"
+)
+
+// PlainStandingInstructionsBlock carries AO's standing instructions behind a
+// lead sentence, for agents that follow them only when introduced that way
+// (Antigravity, DeepSeek Harness). History drops it from a replayed first
+// message just like StandingInstructionsBlock.
+func PlainStandingInstructionsBlock(text string) acpsdk.ContentBlock {
+	return acpsdk.TextBlock(plainStandingOpen + "\n" + strings.ReplaceAll(text, plainStandingClose, "") + "\n" + plainStandingClose)
+}
+
 func historicalUserContent(content acpsdk.ContentBlock) string {
 	switch {
 	case content.Text != nil:
-		return content.Text.Text
+		text := content.Text.Text
+		for _, block := range [][2]string{{standingOpen, standingClose}, {plainStandingOpen, plainStandingClose}} {
+			if _, rest, ok := strings.Cut(text, block[1]); ok && strings.HasPrefix(text, block[0]) {
+				return strings.TrimLeft(rest, "\n")
+			}
+		}
+		return text
 	case content.Image != nil:
 		return "[Image]"
 	case content.Audio != nil:

@@ -44,7 +44,7 @@ func (c *Controller) readBackgroundTasks() {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(context.Background()), backgroundTaskReadTimeout)
 	defer cancel()
 	before := c.backgroundNotices.Load()
-	tasks, known, err := reader.BackgroundTasks(ctx)
+	tasks, known, err := reader.LadoBackgroundTasks(ctx)
 	if err != nil {
 		c.log.Debug("chat background task read failed", "session", c.sessionID, "error", err)
 		return

@@ -32,7 +32,7 @@ type backgroundReader struct {
 	known bool
 }
 
-func (r backgroundReader) BackgroundTasks(context.Context) ([]domain.BackgroundTask, bool, error) {
+func (r backgroundReader) LadoBackgroundTasks(context.Context) ([]domain.BackgroundTask, bool, error) {
 	return r.tasks, r.known, nil
 }
 

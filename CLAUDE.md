@@ -8,10 +8,16 @@ All app state, the daemon's data dir, `running.json`, worktrees, and the Electro
 supervisor's `userData` (Chromium cache, cookies, local/session storage, crash
 dumps), must resolve under `~/.ao` (overridable via `AO_DATA_DIR`/`AO_RUN_FILE`).
 Never write AO state to `~/Library/Application Support` or any other OS-default
-app-data location. The sole read exception is an explicit user-initiated import
+app-data location. The read exceptions are an explicit user-initiated import
 from a validated Chrome, Firefox, or Safari profile: read known source files
-without modifying them and keep snapshots and results under `~/.ao`.
-The sole write exception (LADO fork) is the opt-in Start at login setting. It
+without modifying them and keep snapshots and results under `~/.ao`; and chat
+import reading Conductor's `com.conductor.app/conductor.db` with SQLite
+`mode=ro`, never writing or checkpointing it. The write exceptions are
+Chrome mode's native-messaging host manifest, which Chrome
+only reads from its own `NativeMessagingHosts` directory: written only by an
+explicit `ao browser chrome setup`, removed by `remove`, pointing at a wrapper
+under `~/.ao` and holding no AO state; and (LADO fork) the opt-in Start at
+login setting. It
 registers the OS login item: Electron's login item API on Windows and macOS,
 and one `agent-orchestrator.desktop` entry in the XDG autostart directory on
 Linux (`~/.config/autostart` unless `XDG_CONFIG_HOME` is set). Turning it off

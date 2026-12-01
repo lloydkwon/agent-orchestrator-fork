@@ -191,7 +191,7 @@ func (c *commandContext) attachInputPolicy(ctx context.Context, s attachSessionD
 // dialTerminalMux opens the daemon's terminal WebSocket, the one the desktop
 // app attaches through.
 func (c *commandContext) dialTerminalMux(ctx context.Context) (*websocket.Conn, error) {
-	httpURL, err := c.daemonURL("/mux")
+	httpURL, err := c.daemonURL(ctx, "/mux")
 	if err != nil {
 		return nil, err
 	}

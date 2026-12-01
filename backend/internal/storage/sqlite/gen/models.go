@@ -19,6 +19,9 @@ type AgentAccount struct {
 	Email     string
 	Plan      string
 	CreatedAt time.Time
+	Kind      string
+	Name      string
+	KeyHint   string
 }
 
 type AgentAccountDefault struct {
@@ -39,6 +42,19 @@ type AgentInstallJob struct {
 	UpdatedAt           time.Time
 }
 
+type AgentLimitReading struct {
+	AccountID       string
+	Provider        string
+	Email           string
+	Plan            string
+	WindowID        string
+	Label           string
+	DurationMinutes int64
+	UsedPercent     float64
+	ResetsAtMs      sql.NullInt64
+	ReadAtMs        int64
+}
+
 type AgentModelCatalog struct {
 	AgentID          string
 	ProjectID        string
@@ -57,34 +73,34 @@ type AgentModelCatalog struct {
 }
 
 type AgentNativeSession struct {
-	ID               domain.AgentNativeSessionID
-	AoSessionID      domain.SessionID
-	Harness          domain.AgentHarness
+	ID               string
+	AoSessionID      string
+	Harness          string
 	ConfigDir        string
 	NativeSessionID  string
 	TranscriptPath   string
-	LastGenerationID domain.AgentGenerationID
+	LastGenerationID string
 	CreatedAt        time.Time
 	LastUsedAt       time.Time
 }
 
 type AgentSwitch struct {
-	ID                      domain.AgentSwitchID
-	SessionID               domain.SessionID
+	ID                      string
+	SessionID               string
 	IdempotencyKey          string
-	RequestFingerprint      domain.AgentSwitchRequestFingerprint
-	FromHarness             domain.AgentHarness
-	TargetHarness           domain.AgentHarness
-	TargetNativeSessionRef  *domain.AgentNativeSessionID
-	TargetStartMode         domain.AgentSwitchTargetStartMode
-	State                   domain.AgentSwitchState
-	AgentHandoffStatus      domain.AgentHandoffStatus
-	SourceTranscriptStatus  domain.AgentSwitchSourceTranscriptStatus
-	SemanticHandoffIncluded bool
+	RequestFingerprint      string
+	FromHarness             string
+	TargetHarness           string
+	TargetNativeSessionRef  sql.NullString
+	TargetStartMode         string
+	State                   string
+	AgentHandoffStatus      string
+	SourceTranscriptStatus  string
+	SemanticHandoffIncluded int64
 	AgentHandoffPath        string
 	AgentHandoffHash        string
-	SourceGenerationID      domain.AgentGenerationID
-	TargetGenerationID      domain.AgentGenerationID
+	SourceGenerationID      string
+	TargetGenerationID      string
 	TargetRuntimeHandleID   string
 	TargetAcknowledgedAt    sql.NullTime
 	ErrorCode               string
@@ -149,7 +165,7 @@ type AgentSwitchFailureOutbox struct {
 
 type AgentSwitchFailurePolicy struct {
 	Singleton              int64
-	Enabled                bool
+	Enabled                int64
 	ConsentGeneration      string
 	DestinationFingerprint string
 	UpdatedAt              time.Time
@@ -165,11 +181,16 @@ type AgentSwitchFailureReceipt struct {
 }
 
 type AppSetting struct {
-	ID                 int64
-	DefaultSessionMode domain.SessionMode
-	UpdatedAt          time.Time
-	CloudOffering      bool
-	HarnessDefaults    string
+	ID                   int64
+	DefaultSessionMode   domain.SessionMode
+	UpdatedAt            time.Time
+	CloudOffering        bool
+	HarnessDefaults      string
+	VersionRefresh       bool
+	ComputerUse          bool
+	SessionRetentionDays int64
+	AccountHandoff       bool
+	LimitHistory         bool
 }
 
 type Automation struct {
@@ -186,6 +207,11 @@ type Automation struct {
 	LastRunAt   sql.NullTime
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	Model       string
+	Mode        string
+	Effort      string
+	TemplateID  string
+	UseCase     string
 }
 
 type AutomationRun struct {
@@ -268,6 +294,7 @@ type Conversation struct {
 	UsageCurrency              sql.NullString
 	ActiveBranchID             string
 	OpencodeMode               string
+	AutoCompactWindow          string
 }
 
 type ConversationActivity struct {
@@ -308,6 +335,7 @@ type ConversationBranch struct {
 	ProviderScopeID        string
 	ProviderIdsScoped      int64
 	ReviewID               sql.NullString
+	HandoffNote            string
 }
 
 type ConversationEditDelivery struct {
@@ -350,6 +378,11 @@ type ConversationMessage struct {
 	SenderProjectID     string
 	SenderDisplayName   string
 	Continuation        int64
+	AuthoredByUser      int64
+}
+
+type ConversationMessagesFt struct {
+	Text string
 }
 
 type ConversationProviderEvent struct {
@@ -385,24 +418,33 @@ type ConversationSteerDelivery struct {
 }
 
 type ConversationTurn struct {
-	ID                   string
-	ConversationID       string
-	HandledBySessionID   domain.SessionID
-	ProviderTurnID       string
-	ControllerGeneration string
-	State                domain.TurnState
-	ErrorMessage         string
-	RequestedAt          time.Time
-	StartedAt            sql.NullTime
-	CompletedAt          sql.NullTime
-	DiffJson             string
-	RolledBackAt         sql.NullTime
-	PlanJson             string
-	BranchID             string
-	PromotionStartedAt   sql.NullTime
-	PromotedToTurnID     sql.NullString
-	RetryOfTurnID        sql.NullString
-	HandledByReviewID    sql.NullString
+	ID                    string
+	ConversationID        string
+	HandledBySessionID    domain.SessionID
+	ProviderTurnID        string
+	ControllerGeneration  string
+	State                 domain.TurnState
+	ErrorMessage          string
+	RequestedAt           time.Time
+	StartedAt             sql.NullTime
+	CompletedAt           sql.NullTime
+	DiffJson              string
+	RolledBackAt          sql.NullTime
+	PlanJson              string
+	BranchID              string
+	PromotionStartedAt    sql.NullTime
+	PromotedToTurnID      sql.NullString
+	RetryOfTurnID         sql.NullString
+	HandledByReviewID     sql.NullString
+	UsageLimitResetsAt    sql.NullTime
+	UsageLimitAutoResume  int64
+	UsageLimitResumeError string
+	BatchedInput          int64
+	ProviderInputText     string
+	FailureCode           string
+	BatchDeliveryKind     string
+	BatchDeliverySteerID  string
+	ArtifactsJson         string
 }
 
 type Cue struct {
@@ -416,822 +458,36 @@ type Cue struct {
 	UpdatedAt time.Time
 }
 
-type LadoAccountLimit struct {
-	AccountKey      string
-	SessionID       string
-	ResetAt         time.Time
-	ResetGuess      int64
-	DetectedAt      time.Time
-	UpdatedAt       time.Time
-	Identity        string
-	ReleasedAt      sql.NullTime
-	ReleaseReason   string
-	ReleasedWaiting int64
+type DeletedSessionAccountUsage struct {
+	AccountID          string
+	Day                string
+	ModelID            string
+	InputTokens        int64
+	CachedInputTokens  int64
+	OutputTokens       int64
+	EstimatedCostNanos int64
 }
 
-type LadoAlert struct {
-	ID        int64
-	TaskID    string
-	SessionID string
-	Kind      string
-	Level     int64
-	Value     int64
-	Threshold int64
-	CreatedAt time.Time
-	SeenAt    sql.NullTime
-}
-
-type LadoAuditEvent struct {
-	ID          int64
-	At          time.Time
-	Actor       string
-	Action      string
-	SubjectKind string
-	SubjectID   string
-	PayloadJson string
-	PrevSha256  string
-}
-
-type LadoCheckRun struct {
-	ID                 string
-	ExecutionSessionID string
-	HeadSha            string
-	Name               string
-	Command            string
-	Status             string
-	ExitCode           sql.NullInt64
-	LogSha256          string
-	ErrorMessage       string
-	WorktreeSha256     string
-	StartedAt          time.Time
-	FinishedAt         sql.NullTime
-}
-
-type LadoConflictAcceptance struct {
+type KeptArtifact struct {
 	ID            string
-	Code          string
-	ItemID        string
-	Detail        string
-	ContentSha256 string
-	Scope         string
-	ScopeID       string
-	Actor         string
-	CreatedAt     time.Time
-	RevokedAt     sql.NullTime
-}
-
-type LadoDbChangeApplication struct {
-	ID                 string
-	ProjectID          string
-	Repo               string
-	Path               string
-	BlobSha            string
-	Phase              string
-	Result             string
-	RunID              string
-	ExecutionSessionID string
-	TaskID             string
-	PRURL              string
-	HeadSha            string
-	ExitCode           sql.NullInt64
-	OutputSha256       string
-	Message            string
-	Actor              string
-	StartedAt          time.Time
-	FinishedAt         sql.NullTime
-}
-
-type LadoDbChangeRun struct {
-	ID                 string
-	ProjectID          string
-	Repo               string
-	ExecutionSessionID string
-	TaskID             string
-	PRURL              string
-	HeadSha            string
-	Kind               string
-	RunTrigger         string
-	State              string
-	ApprovalID         string
-	Attempts           int64
-	Error              string
-	CreatedAt          time.Time
-	UpdatedAt          time.Time
-}
-
-type LadoDbChangeSetting struct {
-	ProjectID       string
-	Repo            string
-	Enabled         int64
-	PathsJson       string
-	Command         string
-	TimeoutMinutes  int64
-	SecretNamesJson string
-	BaselineCommit  string
-	EnabledAt       sql.NullTime
-	UpdatedAt       time.Time
-}
-
-type LadoDbChangeStatusHold struct {
-	ApprovalID string
-	HeldAt     time.Time
-}
-
-type LadoDispatchSetting struct {
-	ID                     int64
-	MaxConcurrent          int64
-	MaxRunMinutes          int64
-	HoldOnMemoryTight      int64
-	UpdatedAt              time.Time
-	MaxPlanWorkers         int64
-	PlanReviewSkip         int64
-	PlanReviewSkipMaxPaths int64
-	PlanReviewPatterns     string
-	MaxWorkers             int64
-	HoldOnDiskLow          int64
-	MinFreeDiskGb          int64
-	RestoreOnStart         int64
-}
-
-type LadoEvidenceLink struct {
-	ID                 string
-	ExecutionSessionID string
-	HeadSha            string
-	Criterion          int64
-	State              string
-	RefKind            string
-	RefKey             string
-	Sha                string
-	CreatedAt          time.Time
-}
-
-type LadoExecution struct {
-	SessionID            string
-	TaskID               string
-	QueueEntryID         string
-	PlanRevisionID       string
-	PlanApprovalID       string
-	PolicySnapshotID     string
-	Attempt              int64
-	PlanBaseSha          string
-	DispatchBaseSha      string
-	BaseCommitsAhead     sql.NullInt64
-	StartedAt            time.Time
-	DeadlineAt           sql.NullTime
-	TimedOutAt           sql.NullTime
-	BaseBranch           string
-	BaseRemote           string
-	DispatchLocalBaseSha string
-	IntegrationGated     int64
-	SettledAt            sql.NullTime
-	SettledPRURL         string
-	SettledPRState       string
-	Role                 string
-	PartID               string
-	Branch               string
-	StartSha             string
-	PRReposJson          string
-	PRReposFirm          int64
-}
-
-type LadoExecutionPR struct {
-	ExecutionSessionID string
-	PRURL              string
-	RepoKey            string
-	Position           int64
-	TrackedAt          time.Time
-	ReplacedAt         sql.NullTime
-	SettledAt          sql.NullTime
-	SettledPRState     string
-}
-
-type LadoExecutionReview struct {
-	ReviewRunID        string
-	ExecutionSessionID string
-	HeadSha            string
-	Round              int64
-	CreatedAt          time.Time
-	CancelledAt        sql.NullTime
-	PRURL              string
-}
-
-type LadoExecutionTiming struct {
-	SessionID         string
-	PRURL             string
-	PRSeenAt          sql.NullTime
-	PRSeenEstimated   int64
-	VerifiedAt        sql.NullTime
-	VerifiedEstimated int64
-}
-
-type LadoIntegrationApproval struct {
-	ID                 string
-	ExecutionSessionID string
-	PRURL              string
-	HeadSha            string
-	TargetBranch       string
-	VerificationSha256 string
-	AcknowledgedJson   string
-	ProofNonce         string
-	Actor              string
-	ApprovedAt         time.Time
-	StatusState        string
-	StatusAttempts     int64
-	StatusPostedAt     sql.NullTime
-	StatusError        string
-	ApprovedBaseSha    string
-	RevokedAt          sql.NullTime
-	RevokedReason      string
-}
-
-type LadoIntegrationMerge struct {
-	ApprovalID         string
-	ExecutionSessionID string
-	PRURL              string
-	HeadSha            string
-	Mode               string
-	RecommendedMode    string
-	RecommendationJson string
-	State              string
-	Error              string
-	Attempts           int64
-	StartedAt          sql.NullTime
-	RequestedBy        string
-	ProofNonce         sql.NullString
-	CreatedAt          time.Time
-	UpdatedAt          time.Time
-}
-
-type LadoLogCursor struct {
-	TargetID  string
-	Instance  string
-	Since     time.Time
-	UpdatedAt time.Time
-}
-
-type LadoLogFingerprint struct {
-	ID                  int64
-	ProjectID           string
-	Fingerprint         string
-	Service             string
-	ExceptionKind       string
-	Location            string
-	Count               int64
-	FirstSeenAt         time.Time
-	LastSeenAt          time.Time
-	TaskID              sql.NullString
-	IssueRef            sql.NullString
-	PreviousIssueRef    string
-	IssueCreatedAt      sql.NullTime
-	AutoPlanRequestedAt sql.NullTime
-	AutoPlanHeld        string
-	Ignored             int64
-	IgnoredAt           sql.NullTime
-	CreatedAt           time.Time
-	UpdatedAt           time.Time
-}
-
-type LadoLogInstanceCount struct {
-	FingerprintID int64
-	Instance      string
-	ImageTag      string
-	Count         int64
-	LastSeenAt    time.Time
-}
-
-type LadoLogSource struct {
-	ID             string
-	ProjectID      string
-	Kind           string
-	DisplayName    string
-	Endpoint       string
-	Tls            int64
-	CertKey        string
-	Paused         int64
-	Position       int64
-	DownSince      sql.NullTime
-	DownNotifiedAt sql.NullTime
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
-}
-
-type LadoLogTarget struct {
-	ID             string
-	SourceID       string
-	Kind           string
-	Value          string
-	ComposeProject string
-	Service        string
-	Paused         int64
-	Position       int64
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
-	Repository     string
-}
-
-type LadoLogWatchSetting struct {
-	ProjectID              string
-	Enabled                int64
-	Repository             string
-	IncludeJson            string
-	ExcludeJson            string
-	HourlyIssueCap         int64
-	AutoPlan               int64
-	AutoPlanDailyCap       int64
-	AutoPlanMinCount       int64
-	DisconnectAlertMinutes int64
-	BurstNotifiedAt        sql.NullTime
-	UpdatedAt              time.Time
-}
-
-type LadoNoticeState struct {
-	ID    int64
-	Since time.Time
-}
-
-type LadoOrchestratorNotice struct {
-	ID         int64
-	ProjectID  string
-	NoticeKey  string
-	Text       string
-	OccurredAt time.Time
-	CreatedAt  time.Time
-	SentAt     sql.NullTime
-	SentTo     string
-	DroppedAt  sql.NullTime
-}
-
-type LadoPRResolf struct {
-	ExecutionSessionID string
-	TaskID             string
-	QueueEntryID       string
-	State              string
-	Attempts           int64
-	Spawns             int64
-	SessionID          string
-	StartHeadSha       string
-	BaseTipSha         string
-	SpawnRequest       string
-	SpawnExpiresAt     sql.NullTime
-	DoneSeenAt         sql.NullTime
-	NotifiedHeadSha    string
-	Error              string
-	Version            int64
-	CreatedAt          time.Time
-	UpdatedAt          time.Time
-	PRURL              string
-}
-
-type LadoPartRun struct {
-	QueueEntryID         string
-	TaskID               string
-	ProjectID            string
-	PlanRevisionID       string
-	RepoDir              string
-	Branch               string
-	BaseSha              string
-	HeadSha              string
-	PlanBaseSha          string
-	BaseCommitsAhead     sql.NullInt64
-	BaseBranch           string
-	BaseRemote           string
-	DispatchLocalBaseSha string
-	StartedAt            time.Time
-	IntegrationAttempts  int64
-	IntegrationRetryAt   sql.NullTime
-}
-
-type LadoPartRunRepo struct {
-	QueueEntryID         string
-	RelativePath         string
-	Position             int64
-	RepoDir              string
-	BaseSha              string
-	HeadSha              string
-	BaseBranch           string
-	BaseRemote           string
-	DispatchLocalBaseSha string
-	BaseCommitsAhead     sql.NullInt64
-}
-
-type LadoPhonePasskey struct {
-	ID               string
-	CredentialID     []byte
-	CredentialJson   string
-	RpID             string
-	DeviceHint       string
-	Login            string
-	Fingerprint      string
-	SignCount        int64
-	CloneWarning     int64
-	CreatedAt        time.Time
-	LastUsedAt       sql.NullTime
-	RevokedAt        sql.NullTime
-	EnrollProofNonce string
-}
-
-type LadoPhoneSetting struct {
-	ID               int64
-	Enabled          int64
-	RpID             string
-	Origin           string
-	OwnerLogin       string
-	UserHandle       []byte
-	ServePort        int64
-	SocketPath       string
-	EnableProofNonce sql.NullString
-	UpdatedAt        time.Time
-}
-
-type LadoPlanApproval struct {
-	ID         string
-	RevisionID string
-	TaskID     string
-	Sha256     string
-	ProofNonce string
-	ApprovedAt time.Time
-}
-
-type LadoPlanCritique struct {
-	ID            string
-	RequestID     string
-	Attempt       int64
 	SessionID     string
-	State         string
-	SkipReason    string
-	FailureReason string
-	FindingsJson  string
-	StartedAt     time.Time
-	FinishedAt    sql.NullTime
+	Path          string
+	RegisteredAt  sql.NullTime
+	PreviousPaths string
+	CreatedAt     time.Time
 }
 
-type LadoPlanRequest struct {
-	ID                  string
-	TaskID              string
-	SessionID           string
-	IssueSnapshotSha256 string
-	SourceCommentID     string
-	Note                string
-	BasedOnRevisionID   string
-	RequestedAt         time.Time
-	DeliveredAt         sql.NullTime
-	DeliveryAttempts    int64
-	DeliveryError       string
-	FailedAt            sql.NullTime
-	Kind                string
-	WaitingReason       string
-	WorkerAttempts      int64
-	WorkerStartedAt     sql.NullTime
-	DraftSha256         string
-	DraftSubmittedAt    sql.NullTime
-	FeedbackSentAt      sql.NullTime
-	FinalSha256         string
-	SubmittedAt         sql.NullTime
-	FixRequestedAt      sql.NullTime
-	RemindedAt          sql.NullTime
-	CleanedAt           sql.NullTime
-	FailureCode         string
-}
-
-type LadoPlanRevision struct {
-	ID                  string
-	TaskID              string
-	RequestID           string
-	Number              int64
-	SessionID           string
-	Path                string
-	ArtifactVersion     int64
-	Source              string
-	Sha256              string
-	BaseRef             string
-	BaseSha             string
-	IssueSnapshotSha256 string
-	ProblemsJson        string
-	CreatedAt           time.Time
-}
-
-type LadoPlanRevisionMetric struct {
-	RevisionID        string
-	RequestID         string
-	DesignMs          int64
-	CritiqueMs        int64
-	ReviseMs          int64
-	Review            string
-	P1Count           int64
-	MajorCount        int64
-	MinorCount        int64
-	AddressedCount    int64
-	NotAddressedCount int64
-	SessionsJson      string
-	ChangeKindsJson   string
-	UpdatedAt         time.Time
-}
-
-type LadoPolicySnapshot struct {
-	ID           string
-	ApprovalID   string
-	Sha256       string
-	SnapshotJson string
-	Blocking     int64
-	CreatedAt    time.Time
-}
-
-type LadoPolicySnapshotRule struct {
-	SnapshotID    string
-	RuleID        string
-	RuleVersionID string
-}
-
-type LadoPolicySnapshotSetup struct {
-	SnapshotID    string
-	ItemVersionID string
-}
-
-type LadoPresenceProof struct {
-	Nonce     string
-	Action    string
-	SubjectID string
-	Dev       int64
-	ExpiresAt time.Time
-	UsedAt    time.Time
-	Via       string
-}
-
-type LadoProjectSetting struct {
-	ProjectID           string
-	LadoMode            int64
-	UpdatedAt           time.Time
-	MaxConcurrent       int64
-	CheckCommands       string
-	CheckTimeoutMinutes int64
-	OverlapWait         int64
-	OverlapIgnoreJson   sql.NullString
-	RunDirectly         int64
-	MergeDeploys        int64
-}
-
-type LadoQueueEntry struct {
-	ID                   string
-	TaskID               string
-	ProjectID            string
-	PlanApprovalID       string
-	PolicySnapshotID     string
-	EnqueuedAt           time.Time
-	AttemptCount         int64
-	NextAttemptAt        sql.NullTime
-	LeaseToken           sql.NullString
-	ClaimedAt            sql.NullTime
-	LeaseExpiresAt       sql.NullTime
-	WaitingReason        string
-	ReviewRequiredReason string
-	BlockedReason        string
-	ErrorMessage         string
-	DispatchedSessionID  sql.NullString
-	FailedAt             sql.NullTime
-	SupersededAt         sql.NullTime
-	CancelledAt          sql.NullTime
-	PartsStartedAt       sql.NullTime
-	PartSpawnRequest     string
-	PartSpawnExpiresAt   sql.NullTime
-	WaitingDetail        string
-}
-
-type LadoRelay struct {
-	ID                     string
-	TaskID                 string
-	ProjectID              string
-	OrchestratorSessionID  string
-	WorkerSessionID        string
-	WorkerRole             string
-	PartID                 string
-	Instruction            string
-	Evidence               string
-	EvidenceMessageID      string
-	EvidenceAt             sql.NullTime
-	BeyondEvidence         int64
-	OutsidePlan            int64
-	OutsidePlanReasonsJson string
-	State                  string
-	Failure                string
-	CreatedAt              time.Time
-	DeliveredAt            sql.NullTime
-	ConfirmBy              sql.NullTime
-	ConfirmedAt            sql.NullTime
-	ConfirmedBy            string
-	ConfirmProofNonce      sql.NullString
-	ClosedAt               sql.NullTime
-	ClosedBy               string
-}
-
-type LadoReportedPRRefusal struct {
-	ExecutionSessionID string
-	PRURL              string
-	Reason             string
-	RefusedAt          time.Time
-}
-
-type LadoRule struct {
-	ID         string
-	Builtin    int64
-	Protected  int64
-	CreatedAt  time.Time
-	ArchivedAt sql.NullTime
-}
-
-type LadoRuleBinding struct {
-	RuleID    string
-	Scope     string
-	ScopeID   string
-	State     string
-	UpdatedAt time.Time
-}
-
-type LadoRuleVersion struct {
-	ID              string
-	RuleID          string
-	Number          int64
-	Name            string
-	Category        string
-	Instruction     string
-	EnforcementJson string
-	ConfigJson      string
-	ConflictsJson   string
-	Sha256          string
-	Actor           string
-	CreatedAt       time.Time
-}
-
-type LadoSessionBackground struct {
+type KeptArtifactSession struct {
 	SessionID string
-	TasksJson string
-	Source    string
+	ProjectID sql.NullString
+	Title     string
+	KeptAt    time.Time
+}
+
+type ManagedHarnessRelease struct {
+	Harness   string
+	Release   string
 	UpdatedAt time.Time
-}
-
-type LadoSessionMetric struct {
-	SessionID       string
-	TaskID          string
-	Role            string
-	ToolCalls       int64
-	ReadCalls       int64
-	SearchCalls     int64
-	CommandCalls    int64
-	EditCalls       int64
-	FirstActivityAt sql.NullTime
-	FirstEditAt     sql.NullTime
-	LastActivityAt  sql.NullTime
-	InvestigateMs   int64
-	UpdatedAt       time.Time
-}
-
-type LadoSessionWatch struct {
-	SessionID       string
-	TaskID          string
-	ReadOffsetsJson string
-	Compactions     int64
-	CompactedAt     sql.NullTime
-	LimitState      string
-	LimitResetAt    sql.NullTime
-	LimitResetGuess int64
-	LimitSeenAt     sql.NullTime
-	Resumes         int64
-	ResumedAt       sql.NullTime
-	LimitStops      int64
-	StallState      string
-	StalledAt       sql.NullTime
-	Nudges          int64
-	NudgedAt        sql.NullTime
-	Stalls          int64
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
-}
-
-type LadoSetupAdoption struct {
-	ID             string
-	CreatedAt      time.Time
-	Actor          string
-	Os             string
-	PlanSha256     string
-	ManifestSha256 string
-	State          string
-	ErrorMessage   string
-	RestoredAt     sql.NullTime
-	RestoreReport  string
-}
-
-type LadoSetupBinding struct {
-	ItemID    string
-	Scope     string
-	ScopeID   string
-	State     string
-	UpdatedAt time.Time
-}
-
-type LadoSetupItem struct {
-	ID         string
-	Tool       string
-	Kind       string
-	Name       string
-	OriginPath string
-	AdoptionID sql.NullString
-	CreatedAt  time.Time
-	DeletedAt  sql.NullTime
-	RestoredAt sql.NullTime
-}
-
-type LadoSetupItemVersion struct {
-	ID          string
-	ItemID      string
-	Version     int64
-	ContentKind string
-	Sha256      string
-	SizeBytes   int64
-	Executable  int64
-	Actor       string
-	CreatedAt   time.Time
-}
-
-type LadoTask struct {
-	ID                  string
-	ProjectID           string
-	IssueRepo           string
-	IssueRef            sql.NullString
-	Agent               string
-	Model               string
-	IssueTitle          string
-	IssueState          string
-	IssueURL            string
-	IssueSnapshotSha256 string
-	IssueObservedAt     sql.NullTime
-	CreatedAt           time.Time
-	UpdatedAt           time.Time
-	CancelledAt         sql.NullTime
-	Source              string
-}
-
-type LadoTaskPart struct {
-	QueueEntryID      string
-	PartID            string
-	TaskID            string
-	Title             string
-	Position          int64
-	Phase             int64
-	StepsJson         string
-	PathsJson         string
-	DependsOnJson     string
-	State             string
-	Attempts          int64
-	MergeAttempts     int64
-	WaitingReason     string
-	WaitingDetail     string
-	SessionID         string
-	Branch            string
-	StartSha          string
-	MergeFromSha      string
-	MergeTipSha       string
-	MergedSha         string
-	MergeSessionID    string
-	MergeBranch       string
-	Summary           string
-	ErrorMessage      string
-	UpdatedAt         time.Time
-	MergeRepo         string
-	MergeAttemptsBase int64
-}
-
-type LadoTaskPartRepo struct {
-	QueueEntryID string
-	PartID       string
-	RelativePath string
-	StartSha     string
-	MergeFromSha string
-	MergeTipSha  string
-	MergedSha    string
-}
-
-type LadoVerification struct {
-	ExecutionSessionID string
-	HeadSha            string
-	PRURL              string
-	Outcome            string
-	Reason             string
-	ContentJson        string
-	Sha256             string
-	NotifiedJson       string
-	ProtectionError    string
-	ComputedAt         time.Time
-}
-
-type LadoWatchSetting struct {
-	ProjectID          string
-	CompactWindow      sql.NullInt64
-	TaskCostCents      sql.NullInt64
-	SessionCostCents   sql.NullInt64
-	SessionCompactions sql.NullInt64
-	StallMinutes       sql.NullInt64
-	WakeEnabled        sql.NullInt64
-	UpdatedAt          time.Time
-	AwaitMinutes       sql.NullInt64
 }
 
 type ModelUsageEvent struct {
@@ -1255,6 +511,8 @@ type ModelUsageEvent struct {
 	EstimatedCostNanos    sql.NullInt64
 	PricingVersion        string
 	BillingProviderSource sql.NullString
+	ServiceTier           sql.NullString
+	ProviderMessageID     sql.NullString
 }
 
 type Notification struct {
@@ -1317,6 +575,10 @@ type PR struct {
 	ProviderID               string
 	AuthorAvatarURL          string
 	ReviewPartial            bool
+	HeadFromFork             bool
+	HeadIsDefaultBranch      bool
+	MergeQueueRequired       bool
+	MergeQueueEntry          string
 }
 
 type PRCheck struct {
@@ -1345,6 +607,19 @@ type PRComment struct {
 	IsBot            int64
 	AutoInjectReview bool
 	ReviewID         string
+}
+
+type PRDetail struct {
+	PRURL                string
+	Description          string
+	DescriptionTruncated int64
+	Labels               string
+	RequestedReviewers   string
+	Commits              string
+	CommitCount          int64
+	ObservedAt           time.Time
+	Conversation         string
+	ProviderUpdatedAt    sql.NullTime
 }
 
 type PRReview struct {
@@ -1388,23 +663,24 @@ type Project struct {
 }
 
 type Report struct {
-	ID                 string
-	SessionID          string
-	ProjectID          *domain.ProjectID
-	State              string
-	Note               string
-	Message            string
-	CreatedAt          time.Time
-	DeliveryState      string
-	AvailableAt        time.Time
-	SettlementDeadline sql.NullTime
-	RepeatCount        int64
-	ClaimToken         string
-	ClaimedAt          sql.NullTime
-	DeliveryAttempts   int64
-	AcknowledgedAt     sql.NullTime
-	LastError          string
-	DeliveryBatchID    string
+	ID                     string
+	SessionID              string
+	ProjectID              string
+	State                  string
+	Note                   string
+	Message                string
+	CreatedAt              time.Time
+	DeliveryState          string
+	AvailableAt            time.Time
+	SettlementDeadline     sql.NullTime
+	RepeatCount            int64
+	ClaimToken             string
+	ClaimedAt              sql.NullTime
+	DeliveryAttempts       int64
+	AcknowledgedAt         sql.NullTime
+	LastError              string
+	DeliveryBatchID        string
+	UnacknowledgedAttempts int64
 }
 
 type ReportOutput struct {
@@ -1418,6 +694,12 @@ type ReportOutput struct {
 type ReportWorkerInterrupt struct {
 	SessionID         string
 	LastInterruptedAt time.Time
+}
+
+type RepositoryRename struct {
+	Host    string
+	OldName string
+	Name    string
 }
 
 type Review struct {
@@ -1440,21 +722,35 @@ type Review struct {
 }
 
 type ReviewRun struct {
-	ID               string
-	ReviewID         string
-	SessionID        domain.SessionID
-	Harness          domain.ReviewerHarness
-	PRURL            string
-	TargetSha        string
-	Status           domain.ReviewRunStatus
-	Verdict          domain.ReviewVerdict
-	Body             string
-	CreatedAt        time.Time
-	GithubReviewID   string
-	DeliveredAt      sql.NullTime
-	BatchID          string
-	AutoInjectReview bool
-	TriggerSource    domain.ReviewTriggerSource
+	ID                      string
+	ReviewID                string
+	SessionID               domain.SessionID
+	Harness                 domain.ReviewerHarness
+	PRURL                   string
+	TargetSha               string
+	Status                  domain.ReviewRunStatus
+	Verdict                 domain.ReviewVerdict
+	Body                    string
+	CreatedAt               time.Time
+	GithubReviewID          string
+	DeliveredAt             sql.NullTime
+	BatchID                 string
+	AutoInjectReview        bool
+	TriggerSource           domain.ReviewTriggerSource
+	ReviewerModel           string
+	WorkerNotice            string
+	WorkerNoticeAttempts    int64
+	WorkerNoticeError       string
+	WorkerNoticeAttemptedAt sql.NullTime
+	FailureReason           domain.ReviewFailureReason
+	CancelledBy             domain.ReviewCancelledBy
+	LaunchID                string
+	LaunchingAt             sql.NullTime
+	StartedAt               sql.NullTime
+	FirstActivityAt         sql.NullTime
+	CancelRequestedAt       sql.NullTime
+	EndedAt                 sql.NullTime
+	RequesterSessionID      domain.SessionID
 }
 
 type Session struct {
@@ -1530,6 +826,19 @@ type Session struct {
 	BranchState                      string
 	RequestedOutput                  string
 	RuntimeReleasedLaunchID          string
+	StaleBinarySince                 sql.NullTime
+	StaleBinaryVersion               string
+	StaleBinaryLaunch                string
+	StaleBinarySwitchFailedAt        sql.NullTime
+	LaunchOptions                    string
+	BranchNaming                     bool
+	TemporaryBranch                  string
+	TerminatedAt                     sql.NullTime
+	ImportSource                     string
+	DisplayNameExplicit              bool
+	AcceptedDeliveryID               string
+	AcceptedDeliveryLaunchID         string
+	RoleAgent                        string
 }
 
 type SessionAgentAccount struct {
@@ -1537,6 +846,20 @@ type SessionAgentAccount struct {
 	Provider  string
 	AccountID string
 	BoundAt   time.Time
+}
+
+type SessionArtifact struct {
+	ID             string
+	SessionID      domain.SessionID
+	Path           string
+	RegisteredAt   sql.NullTime
+	FileDev        int64
+	FileIno        int64
+	FileBirth      int64
+	FileGeneration int64
+	FileMtime      int64
+	PreviousPaths  string
+	CreatedAt      time.Time
 }
 
 type SessionArtifactVersion struct {
@@ -1562,6 +885,33 @@ type SessionCleanupFact struct {
 	LastAttemptAt        sql.NullTime
 	NextAttemptAt        sql.NullTime
 	FailureCode          string
+	ReportOnly           bool
+}
+
+type SessionFork struct {
+	ForkSessionID   string
+	SourceSessionID string
+	RootSessionID   string
+	SourceTurnID    string
+	SourceTitle     string
+	ContextMode     string
+	ForkNumber      int64
+	CreatedAt       time.Time
+}
+
+type SessionHarnessRelease struct {
+	SessionID string
+	Launch    string
+	Harness   string
+	Release   string
+}
+
+type SessionImportMessage struct {
+	SessionID string
+	Sequence  int64
+	Role      string
+	Text      string
+	CreatedAt time.Time
 }
 
 type SessionInterfaceTransition struct {
@@ -1581,6 +931,7 @@ type SessionInterfaceTransition struct {
 	HistoryPolicy        domain.SessionInterfaceTransitionHistoryPolicy
 	SourceAccountID      string
 	TargetAccountID      string
+	DegradedKind         string
 }
 
 type SessionInterfaceTransitionMessage struct {
@@ -1592,6 +943,44 @@ type SessionInterfaceTransitionMessage struct {
 	ClientMessageID string
 	SenderSessionID string
 	AuthoredByUser  bool
+}
+
+type SessionNumFloor struct {
+	IDPrefix string
+	MaxNum   int64
+}
+
+type SessionSearchDeleted struct {
+	SessionID string
+}
+
+type SessionSearchOwner struct {
+	ID    int64
+	Token string
+}
+
+type SessionTelemetry struct {
+	SessionID         string
+	CreatedBy         string
+	WaitingInputCount int64
+	EndClaimed        int64
+}
+
+type SessionTerminalTitle struct {
+	SessionID string
+	Title     string
+	UpdatedAt time.Time
+}
+
+type SessionTerminalTurn struct {
+	ID              int64
+	SessionID       string
+	Harness         string
+	NativeSessionID string
+	UserRequest     string
+	AgentResponse   string
+	RequestedAt     time.Time
+	RespondedAt     sql.NullTime
 }
 
 type SessionWorktree struct {
@@ -1616,6 +1005,12 @@ type ShellTerminal struct {
 	SessionID                 sql.NullString
 	Transient                 bool
 	PreviewCapabilityVerifier string
+	CommandOwner              string
+	TitleExplicit             bool
+	AppTitle                  string
+	EndedAt                   sql.NullTime
+	LastAgentHarness          string
+	AgentConversationID       string
 }
 
 type TelemetryEvent struct {
@@ -1628,6 +1023,24 @@ type TelemetryEvent struct {
 	SessionID   sql.NullString
 	RequestID   string
 	PayloadJson string
+}
+
+type TelemetryLifetimeSession struct {
+	Singleton int64
+	Count     int64
+}
+
+type TimestampRepairControl struct {
+	ID     int64
+	Paused int64
+}
+
+type TimestampRepairProgress struct {
+	TableName  string
+	Signature  string
+	Generation int64
+	Completed  int64
+	Rejected   int64
 }
 
 type UsageBinding struct {
@@ -1655,6 +1068,45 @@ type UsageCodexSourceDiscovery struct {
 	HasMixedChildTypes     int64
 }
 
+type UsageMessageSummary struct {
+	SessionID    string
+	PendingCount int64
+	FirstAt      sql.NullTime
+	LastAt       sql.NullTime
+	SteerCount   int64
+	SendCount    int64
+	DesktopCount int64
+	MobileCount  int64
+	CliCount     int64
+}
+
+type UsagePRMeasurement struct {
+	PRKey              string
+	ProjectID          string
+	Historical         int64
+	HistoricalMerged   int64
+	AssociatedReported int64
+	MergedReported     int64
+	ClosedReported     int64
+	MergedVia          string
+}
+
+type UsagePriceOverride struct {
+	ModelID              string
+	InputUsdPerMtok      sql.NullString
+	OutputUsdPerMtok     sql.NullString
+	CacheReadUsdPerMtok  sql.NullString
+	CacheWriteUsdPerMtok sql.NullString
+	PriceAs              sql.NullString
+	UpdatedAt            time.Time
+}
+
+type UsageProjectIdentity struct {
+	ProjectID   string
+	InstallID   string
+	TelemetryID string
+}
+
 type UsageSessionIntegrity struct {
 	SessionID  string
 	Incomplete int64
@@ -1677,6 +1129,10 @@ type UsageSource struct {
 	NextRetryAt     sql.NullTime
 	LastErrorCode   string
 	UpdatedAt       time.Time
+}
+
+type UsageTierRepair struct {
+	UsageSourceID int64
 }
 
 type WorkspaceRepo struct {

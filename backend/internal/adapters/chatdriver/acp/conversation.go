@@ -7,23 +7,33 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	acpsdk "github.com/coder/acp-go-sdk"
 	"github.com/google/uuid"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/chatdriver/backgroundtasks"
 	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/chatdriver/persistenthost"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
 const (
-	eventBuffer  = 4096
+	eventBuffer = 4096
+	// approvalWait bounds an unanswered permission request. Questions have no
+	// such bound (see requestInput).
 	approvalWait = 30 * time.Minute
+	// sessionCloseWait bounds the session/close sent before a provider is
+	// terminated (quickSessionCloseWait for a QuickStop provider).
+	sessionCloseWait      = 2 * time.Second
+	quickSessionCloseWait = 500 * time.Millisecond
 )
 
 var (
@@ -43,9 +53,9 @@ type preparedTurn struct {
 	id              string
 	clientMessageID string
 	prompt          []acpsdk.ContentBlock
-	// closing 은 StartDeferredTurn 이 떼어 낸 자율 턴이다. runTurn 이 이 턴의
-	// TurnStarted 보다 먼저 닫는다.
-	closing *closingTurn
+	// endedCycle is the agent's own cycle this turn ended, settled when the
+	// turn runs (see settleEndedCycle).
+	endedCycle *providerCycle
 }
 
 type interruptAttempt struct {
@@ -62,6 +72,7 @@ type parkedPermission struct {
 
 type parkedInput struct {
 	request ports.ChatInputRequest
+	turnID  string
 	result  chan ports.ChatInputResponse
 	ready   chan struct{}
 }
@@ -77,10 +88,6 @@ type toolState struct {
 	rawOutput      any
 	meta           map[string]any
 	terminalOutput string
-	// announced 는 이 턴에서 tool_call 로 알린 도구인지다. mergeToolUpdate 가
-	// 모르는 id 의 tool_call_update 로 만든 항목은 false 다. 자율 턴의 닫힘은
-	// 알린 도구만 막는다.
-	announced bool
 }
 
 type nestedMessageState struct {
@@ -89,6 +96,9 @@ type nestedMessageState struct {
 }
 
 type conversation struct {
+	harness              domain.AgentHarness
+	suppressSessionModes bool
+	backgroundObserved   backgroundtasks.Tracker
 	conn                 *acpsdk.ClientSideConnection
 	legacyWire           *legacyACPTransport
 	proc                 *process
@@ -96,7 +106,13 @@ type conversation struct {
 	providerScopeID      string
 	decodeConversationID func(string) (string, error)
 	canDeleteFork        bool
-	unadoptedForkID      string
+	// task ID to reference-only native session alias; guarded by mu.
+	backgroundAgentSessions map[string]string
+
+	// handshake is the agent's initialize answer, for steering details that
+	// vary by agent version.
+	handshake       acpsdk.InitializeResponse
+	unadoptedForkID string
 
 	mu                sync.Mutex
 	sessionID         string
@@ -120,19 +136,92 @@ type conversation struct {
 	configOptions     []ports.ChatConfigOption
 	skills            []ports.ChatSkill
 	skillsKnown       bool
+	// compactAdvertised is whether the agent's own list, before HideCommand,
+	// named compact; start derives compaction from it, not from the shown skills.
+	compactAdvertised bool
 	closed            bool
+	// sessionLost records that the agent stopped holding this conversation's
+	// session and the provider was stopped for it. See providerSessionLost.
+	sessionLost       bool
 	modeFor           func(ports.PermissionMode) string
 	optionsFor        func(ports.ChatTurnSettings) []SessionOption
+	splitModelVariant func(string) (string, SessionOption, bool)
 	// requireAdvertised refuses a config option the session did not advertise
 	// instead of sending it. See Config.RequireAdvertisedOptions.
-	requireAdvertised  bool
-	permissionMode     ports.PermissionMode
-	permissionFor      PermissionPolicy
-	initialPermission  ports.PermissionMode
-	validateSettings   TurnSettingsValidator
-	extensionFor       ClientExtensionHandler
-	extensionMethods   map[string]string
-	legacyModel        bool
+	requireAdvertised bool
+	// reapplySettings makes the next applyTurnSettings send every setting even
+	// where the catalog already names it current. See markSettingsApplied.
+	reapplySettings bool
+	// restoredFrom maps each option markSettingsApplied moved to the value the
+	// snapshot had, until the provider accepts a value or reports its catalog.
+	restoredFrom map[string]string
+	// unofferedModel is the optional model the session was opened on but the
+	// agent does not offer, so applyTurnSettings left the agent's own model in
+	// place. It is the session's model, not a switch, on later sends.
+	unofferedModel    string
+	permissionMode    ports.PermissionMode
+	permissionFor     PermissionPolicy
+	initialPermission ports.PermissionMode
+	validateSettings  TurnSettingsValidator
+	extensionFor      ClientExtensionHandler
+	extensionMethods  map[string]string
+	// steering is how this agent takes mid-turn guidance. pendingSteers holds
+	// guidance a drain agent has not collected yet; see SteerDrain.
+	steering      steering
+	pendingSteers []*pendingSteer
+	// stoppingTurn is the turn Stop has begun to stop. Steers for it are
+	// refused, so one that arrives while Stop waits for the dispatch lock
+	// cannot join, or hold up, a turn the user is stopping.
+	stoppingTurn string
+	// stopAttempts counts the Stops of stoppingTurn that have withdrawn its
+	// steers and not given them back. Steering returns only when the last
+	// one that fails gives it back; see WithdrawPendingSteers.
+	stopAttempts int
+	// nudging is set while a drain nudge is in flight; see steerByDrain.
+	nudging atomic.Bool
+	// steerSegment counts steers the running turn has taken. Text the agent
+	// streams without a message id after one goes to a new message, so it
+	// renders after the steer instead of growing the reply above it.
+	steerSegment int
+	// turnCtx is the running turn's context. A SteerPrompt steer runs its prompt
+	// under it, so cancelling the turn reaches every prompt in it.
+	turnCtx context.Context
+	// promptSeq numbers the running turn's prompts: 0 started it and each
+	// SteerPrompt steer adds one. outstanding holds those still running; the
+	// turn settles once every one of them has returned.
+	promptSeq   int
+	outstanding map[int]bool
+	// adoptedPrompt means the running turn's prompt was sent by an earlier
+	// daemon attachment (live reconnect). The host passes its answers on as
+	// private notifications, and only the host's result ends the turn.
+	adoptedPrompt bool
+	// turnResult is the host's result for the running turn, the answer that
+	// carries its receipt, once one of the turn's prompts has returned it.
+	turnResult *promptAnswer
+	// lastAnswer is the latest answer any of the running turn's prompts gave.
+	// Without a host receipt the turn ends with it.
+	lastAnswer *promptAnswer
+	// promptSteers are SteerPrompt steers waiting to learn whether they took.
+	promptSteers []*promptSteer
+	// steerSettledTurn is the last turn a steer prompt settled. An earlier
+	// prompt of that turn answering late is dropped, not a second completion.
+	steerSettledTurn string
+	// stragglers counts, per turn that finishAfterStragglers ended, the
+	// prompts whose answers have not arrived. Each is dropped when it does,
+	// however many turns have settled since.
+	stragglers map[string]int
+	// stragglerWait, when set by a test, replaces promptStragglerWait.
+	stragglerWait time.Duration
+	// promptReturned, when set by a test, runs as each of the turn's prompts
+	// returns and before its answer is routed, to fix the order in which
+	// overlapping answers are handled.
+	promptReturned func(seq int)
+	// promptSending, when set by a test, runs before a steer prompt checks
+	// whether it may still be written, to let Stop overtake it.
+	promptSending func(seq int)
+	legacyModel   bool
+	// The agent lists model among its own config options, as well as the older model list.
+	modelConfigOption  bool
 	legacyMode         bool
 	liveState          *persistenthost.ACPState
 	hasDurableTurns    bool
@@ -142,23 +231,39 @@ type conversation struct {
 	// onAuthRejected corrects cached auth state when the provider rejects the
 	// credential mid-turn. Nil when the binding does not supply one.
 	onAuthRejected        func()
-	promptResponseFailure func(acpsdk.PromptResponse) error
-	hibernationCheck      func(context.Context, *acpsdk.ClientSideConnection, acpsdk.SessionId) (bool, error)
-	backgroundTasksRead   func(context.Context, *acpsdk.ClientSideConnection, acpsdk.SessionId) ([]domain.BackgroundTask, bool, error)
-	historyNotice         func(string) bool
-	// providerInitiatedTurns 와 providerInitiatedQuiet 은 Config 의 같은 이름
-	// 설정을 받는다. 자율 턴(provider 가 스스로 연 사이클)을 묶을지와, 마지막
-	// 갱신 뒤 얼마나 조용하면 닫을지를 정한다.
-	providerInitiatedTurns bool
-	providerInitiatedQuiet time.Duration
-	// autoTurn 은 열린 자율 턴이다. c.mu 가 지킨다.
-	autoTurn *providerInitiatedTurn
-	// interruptedTurn 은 Interrupt 가 떼어 냈지만 아직 interrupted TurnCompleted 를
-	// 내지 않은 자율 턴이다. c.mu 가 지킨다. emitInterruptedProviderTurn 참고.
-	interruptedTurn *closingTurn
-	// turnEmitMu 는 자율 턴의 경계(열기, 닫기)와 다른 턴의 TurnStarted 가 겹치지
-	// 않게 줄 세운다. 잠금 순서는 turnEmitMu → c.mu 다. provider_initiated.go 참고.
-	turnEmitMu sync.Mutex
+	promptResponseFailure func(acpsdk.PromptResponse, string) error
+	promptFailureCode     func(error) domain.ConversationFailureCode
+	// sessionPromptResponseFailure is promptResponseFailure given the session.
+	sessionPromptResponseFailure func(string, acpsdk.PromptResponse, bool) error
+	hibernationCheck             func(context.Context, *acpsdk.ClientSideConnection, acpsdk.SessionId) (bool, error)
+	backgroundTasks              func(context.Context, *acpsdk.ClientSideConnection, acpsdk.SessionId) ([]ports.ChatBackgroundTask, error)
+	stopBackgroundTask           func(context.Context, *acpsdk.ClientSideConnection, acpsdk.SessionId, string) error
+	backgroundTaskOutput         func(context.Context, *acpsdk.ClientSideConnection, acpsdk.SessionId, string) (ports.ChatBackgroundTaskOutput, error)
+	// LADO fork (#63): ladoBackgroundTasks 는 Config.LadoBackgroundTasks 를 받는다.
+	// 원본의 backgroundTasks(네이티브 목록)와 따로 LADO 대기 판정용 목록을 읽는다.
+	ladoBackgroundTasks func(context.Context, *acpsdk.ClientSideConnection, acpsdk.SessionId) ([]domain.BackgroundTask, bool, error)
+	historyNotice       func(string) bool
+	hideCommand         func(acpsdk.AvailableCommand) bool
+	// promptErrorFailure: see Config.PromptErrorFailure.
+	promptErrorFailure func(error, bool) error
+	// historyUserChunkIsMessage: see Config.HistoryUserChunkIsMessage.
+	historyUserChunkIsMessage bool
+	// historyReconciler: see Config.HistoryReconciler.
+	historyReconciler func([]ports.ChatEvent) []ports.ChatEvent
+	// plansSpanTurns: see Config.PlansSpanTurns.
+	plansSpanTurns bool
+	// toolsOutliveTurn: see Config.ToolsOutliveTurn.
+	toolsOutliveTurn bool
+	// cycle is work the agent is running on its own between AO's turns; see
+	// providerCycle. providerReportsState records that the agent reports its
+	// own running and idle states, so its idle, not quiet, ends a cycle.
+	cycle                *providerCycle
+	providerReportsState bool
+	// cycleStateMu orders a cycle's active and idle reports: it is held, before
+	// mu, from opening a cycle through reporting it active, and from ending one
+	// through reporting it idle, so a cycle that opens as another ends cannot
+	// report active before the ended one reports idle.
+	cycleStateMu sync.Mutex
 	// preamble is standing context attached to the first prompt that actually
 	// reaches the provider. It is the delivery channel for agents that accept no
 	// system-prompt launch flag and ignore session/new _meta but do execute
@@ -166,13 +271,36 @@ type conversation struct {
 	// so a rejected or discarded turn leaves it armed for the next one.
 	preamble      []acpsdk.ContentBlock
 	preambleSpent bool
+	// standingPreamble is the launch's preamble before setSessionPreamble drops
+	// it for a conversation with prior turns. A completed reset turn re-arms it:
+	// the provider has just discarded whichever turn carried it.
+	standingPreamble []acpsdk.ContentBlock
+	// resetsConversation: see Config.ResetsConversation.
+	resetsConversation func([]acpsdk.ContentBlock) bool
+	// resetTurn is the provider turn id of the reset prompt in flight, if any.
+	resetTurn string
+	// servedModel reports the model that answered a completed turn; nil when the
+	// binding cannot tell. lastServedModel suppresses repeating the same report.
+	servedModel     func(ctx context.Context, sessionID, selectedModel string) (string, string)
+	lastServedModel string
+	// validateModel rejects a model the binding knows the agent cannot use;
+	// nil when the binding has no such knowledge.
+	validateModel func(ctx context.Context, model string) error
+	// turnModel is the model selected when turn turnModelID started. The
+	// selection can change while a turn runs, so turn-scoped facts (a version
+	// rejection, the model that answered) are attributed to this value instead.
+	turnModel   string
+	turnModelID string
 
 	contextTokens     int64
 	contextWindow     int64
 	compactingTurnID  string
 	compactionBefore  int64
 	compactionSummary string
+	compactionFailure string
 	compactedTurn     string
+
+	claudeRejectedLimits map[string]time.Time
 
 	eventMu      sync.RWMutex
 	events       chan ports.ChatEvent
@@ -334,7 +462,7 @@ func (c *conversation) start(
 	}
 	if c.skillsKnown {
 		c.capabilities[ports.ChatCapabilitySkills] = true
-		c.capabilities[ports.ChatCapabilityCompaction] = hasCompactSkill(c.skills)
+		c.capabilities[ports.ChatCapabilityCompaction] = c.compactAdvertised
 	}
 	c.modeFor = modeFor
 	c.optionsFor = optionsFor
@@ -343,6 +471,9 @@ func (c *conversation) start(
 	c.permissionMode = c.initialPermission
 	c.validateSettings = validateSettings
 	c.legacyModel = models != nil
+	c.modelConfigOption = slices.ContainsFunc(configOptions, func(option acpsdk.SessionConfigOption) bool {
+		return option.Select != nil && option.Select.Id == "model"
+	})
 	c.legacyMode = modes != nil
 	c.mu.Unlock()
 	c.emit(ports.ChatEvent{Kind: ports.ChatEventControllerState, ControllerState: ports.ChatControllerReady})
@@ -371,10 +502,12 @@ func (c *conversation) setSessionPreamble(blocks []acpsdk.ContentBlock) {
 	// mid-conversation would read as a new user message. AO's durable history
 	// covers a live reconnect, which replays nothing; session/load replay covers
 	// turns made in the terminal.
+	standing := blocks
 	if c.hasPriorTurns() {
 		blocks = nil
 	}
 	c.mu.Lock()
+	c.standingPreamble = standing
 	c.preamble = blocks
 	c.preambleSpent = len(blocks) == 0
 	c.mu.Unlock()
@@ -443,17 +576,26 @@ func (c *conversation) ActivateLiveReconnect(ctx context.Context, providerTurnID
 			return fmt.Errorf("acknowledge committed persistent ACP result: %w", err)
 		}
 	}
-	// 자율 턴 상태는 여기서 건드리지 않는다. live reconnect 는 새 conversation 에서
-	// 일어나므로 autoTurn 이 아직 없다. 앞 daemon 이 열어 둔 자율 턴의 durable 행은
-	// chat service 의 reconnect 정리가 recovered 로 닫는다.
 	c.mu.Lock()
 	if durableBusy {
 		c.activeTurn = providerTurnID
+		if c.liveState.ActivePrompt && c.liveState.PendingResultEventID == "" && !c.liveState.ActiveCompaction {
+			// The host still runs the turn's prompt, so a steer prompt can join
+			// it. Its answers reach this attachment as the host's notifications.
+			// A compaction takes no steers, as a local Compact does not.
+			turnCtx, cancel := context.WithCancel(context.Background())
+			c.turnCtx, c.turnCancel = turnCtx, cancel
+			c.settlingTurn = ""
+			c.resetPromptSteeringLocked()
+			c.outstanding = map[int]bool{}
+			c.adoptedPrompt = true
+		}
 		if c.liveState.ActiveCompaction {
 			c.compactingTurnID = providerTurnID
 			c.compactionBefore = c.contextTokens
 		}
 		c.messages = make(map[string]string)
+		c.steerSegment = 0
 		c.thoughts = make(map[string]string)
 		c.nestedMessages = make(map[string]nestedMessageState)
 		c.tools = make(map[string]*toolState)
@@ -479,8 +621,11 @@ func (c *conversation) SendTurn(ctx context.Context, msg ports.ChatUserMessage) 
 	if busy {
 		return ports.ChatTurnRef{}, errors.New("ACP conversation already has a turn in flight")
 	}
+	if err := c.checkModelSwitch(ctx, msg.Settings.Model); err != nil {
+		return ports.ChatTurnRef{}, c.providerSessionLost(err)
+	}
 	if err := c.applyTurnSettings(ctx, msg.Settings); err != nil {
-		return ports.ChatTurnRef{}, err
+		return ports.ChatTurnRef{}, c.providerSessionLost(err)
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -503,6 +648,165 @@ func (c *conversation) DiscardDeferredTurn(providerTurnID string) {
 	c.mu.Unlock()
 }
 
+// checkModelSwitch refuses a switch to a model the binding knows the agent
+// cannot use. An acknowledged current model is not rechecked, but a restored
+// model may only be stored in AO and must be checked before reapplication.
+func (c *conversation) checkModelSwitch(ctx context.Context, model string) error {
+	if model == "" {
+		return nil
+	}
+	c.mu.Lock()
+	current := c.configOptionCurrentLocked("model")
+	_, restored := c.restoredFrom["model"]
+	c.mu.Unlock()
+	if model == current && !restored {
+		return nil
+	}
+	if c.validateModel != nil {
+		if err := c.validateModel(ctx, model); err != nil {
+			return fmt.Errorf("%w: %w", ports.ErrChatConfigOptionInvalid, err)
+		}
+	}
+	return c.checkOptionalModelOffered(model)
+}
+
+// checkOptionalModelOffered refuses a switch to an optional model the session
+// neither offers nor lists under its name. applyTurnSettings skips such a model
+// so a session opened on it still starts; for a switch, skipping would keep the
+// old model answering while AO shows the new one.
+func (c *conversation) checkOptionalModelOffered(model string) error {
+	c.mu.Lock()
+	optionsFor := c.optionsFor
+	legacyModel := c.legacyModel && !c.modelConfigOption
+	unofferedModel := c.unofferedModel
+	c.mu.Unlock()
+	if optionsFor == nil || legacyModel {
+		return nil
+	}
+	// A variant id whose base model the session offers is applied as that base
+	// plus its reasoning level, so it is offered too.
+	for _, option := range c.expandModelVariant(optionsFor(ports.ChatTurnSettings{Model: model})) {
+		if option.ID != "model" || !option.Optional {
+			continue
+		}
+		// The model the session was opened on is not a switch, even though
+		// the agent kept its own model in its place.
+		if unofferedModel != "" && option.Value == unofferedModel {
+			return nil
+		}
+		offered, known := c.configOptionOffers(option.ID, option.Value)
+		if !known || offered || c.configOptionValueNamed(option.ID, option.Name) != "" {
+			return nil
+		}
+		// A new chat on this model would not run it either: the agent keeps its
+		// own model there too, so the message points only at the models it lists.
+		return fmt.Errorf("%w: this chat can't switch to %q because its agent doesn't offer that model; pick one it lists",
+			ports.ErrChatConfigOptionInvalid, model)
+	}
+	return nil
+}
+
+// markSettingsApplied records settings the live session already runs with as
+// the catalog's current values, without asking the provider.
+//
+// A live reconnect rebuilds the catalog from the host's session/new snapshot.
+// That snapshot predates initial_settings and every change since, so it names
+// the agent's launch defaults as current while the provider process is still
+// in the state AO last applied (#6758). The restored settings normally are that
+// state; a value the catalog does not offer is left where the snapshot had it,
+// as applyTurnSettings would leave it.
+//
+// They can also be a choice stored after the last turn and never sent: the
+// provider only receives settings with a turn. So nothing marked here counts
+// as acknowledged, and the next turn sends every setting again.
+func (c *conversation) markSettingsApplied(settings ports.ChatTurnSettings) {
+	c.mu.Lock()
+	modeFor, optionsFor := c.modeFor, c.optionsFor
+	legacyModel := c.legacyModel && !c.modelConfigOption
+	c.reapplySettings = true
+	c.mu.Unlock()
+	if modeFor != nil && settings.Approval != "" {
+		if mode := modeFor(settings.Approval); mode != "" {
+			if offered, known := c.configOptionOffers("mode", mode); known && offered {
+				c.markRestored("mode", mode)
+			}
+		}
+	}
+	if optionsFor == nil {
+		return
+	}
+	options := optionsFor(settings)
+	if !legacyModel {
+		options = c.expandModelVariant(options)
+	}
+	for _, option := range options {
+		value := option.Value
+		offered, known := c.configOptionOffers(option.ID, value)
+		if known && !offered && option.Name != "" {
+			if named := c.configOptionValueNamed(option.ID, option.Name); named != "" {
+				value = named
+				offered, known = c.configOptionOffers(option.ID, value)
+			}
+		}
+		if known && offered {
+			c.markRestored(option.ID, value)
+		}
+	}
+}
+
+// expandModelVariant maps a composite model onto the base model and separate
+// variant option when that is how the live catalog offers it.
+func (c *conversation) expandModelVariant(options []SessionOption) []SessionOption {
+	if c.splitModelVariant == nil {
+		return options
+	}
+	for i, option := range options {
+		if option.ID != "model" || option.Value == "" {
+			continue
+		}
+		if offered, known := c.configOptionOffers("model", option.Value); !known || offered {
+			break
+		}
+		if base, variant, split := c.splitModelVariant(option.Value); split {
+			if offered, _ := c.configOptionOffers("model", base); offered {
+				options[i].Value = base
+				options[i].Name = ""
+				options = append(options, c.variantOptionFor(variant))
+			}
+		}
+		break
+	}
+	return options
+}
+
+// markRestored names value current for option id and remembers the snapshot's
+// value, so a provider that rejects the restored value gets it back.
+func (c *conversation) markRestored(id, value string) {
+	previous := c.configOptionCurrent(id)
+	if previous == value {
+		return
+	}
+	c.applyAcceptedConfigOption(id, ports.ChatConfigOptionValue{Select: value})
+	c.mu.Lock()
+	if c.restoredFrom == nil {
+		c.restoredFrom = make(map[string]string)
+	}
+	c.restoredFrom[id] = previous
+	c.mu.Unlock()
+}
+
+// revertRestored puts back the snapshot's value of an option whose restored
+// value the provider has just rejected. The catalog then no longer claims the
+// restored value, so a later turn asking for it sends it again.
+func (c *conversation) revertRestored(id string) {
+	c.mu.Lock()
+	previous, ok := c.restoredFrom[id]
+	c.mu.Unlock()
+	if ok {
+		c.applyAcceptedConfigOption(id, ports.ChatConfigOptionValue{Select: previous})
+	}
+}
+
 func (c *conversation) applyTurnSettings(ctx context.Context, settings ports.ChatTurnSettings) error {
 	c.mu.Lock()
 	sessionID := c.sessionID
@@ -510,9 +814,12 @@ func (c *conversation) applyTurnSettings(ctx context.Context, settings ports.Cha
 	optionsFor := c.optionsFor
 	initialPermission := c.initialPermission
 	validateSettings := c.validateSettings
-	legacyModel := c.legacyModel
+	// Prefer the modern selector when an agent (such as Grok) also advertises
+	// legacy models, matching SetConfigOption and preserving rebuilt catalogs.
+	legacyModel := c.legacyModel && !c.modelConfigOption
 	legacyMode := c.legacyMode
 	configOptions := cloneConfigOptions(c.configOptions)
+	reapply := c.reapplySettings
 	c.mu.Unlock()
 	if sessionID == "" {
 		return errors.New("ACP session is not open")
@@ -522,41 +829,104 @@ func (c *conversation) applyTurnSettings(ctx context.Context, settings ports.Cha
 			return err
 		}
 	}
+	var options []SessionOption
+	if optionsFor != nil {
+		options = optionsFor(settings)
+	}
+	// A setting the session already has is skipped (some agents take seconds
+	// per change) unless session/set_model made the list stale, or a live
+	// reconnect named current values the provider never acknowledged.
+	catalogStale := reapply
 	if legacyModel && settings.Model != "" {
+		// A binding may name the model differently from the turn settings.
 		model := settings.Model
-		modelOptionFound := false
+		modelOptional := false
+		for _, option := range options {
+			if option.ID == "model" && option.Value != "" {
+				model = option.Value
+				modelOptional = option.Optional
+			}
+		}
+		modelOptionFound, modelSkipped := false, false
 		for _, option := range configOptions {
 			if option.ID != "model" {
 				continue
 			}
 			modelOptionFound = true
-			resolved, ok := resolveLegacyModelChoice(option.Choices, model)
-			if !ok {
+			resolved, ok := resolveModelChoice(c.harness, option.Choices, model)
+			if !ok && c.splitModelVariant != nil {
+				if base, variant, split := c.splitModelVariant(model); split {
+					if resolved, ok = resolveModelChoice(c.harness, option.Choices, base); ok {
+						options = append(options, c.variantOptionFor(variant))
+					}
+				}
+			}
+			if !ok && !modelOptional {
 				return fmt.Errorf("%w: ACP session model does not offer %q", ports.ErrChatConfigOptionInvalid, model)
 			}
-			model = resolved
+			model, modelSkipped = resolved, !ok
 			break
 		}
 		if !modelOptionFound {
 			return fmt.Errorf("%w: ACP session does not advertise a model option", ports.ErrChatConfigOptionInvalid)
 		}
-		if err := c.legacyWire.setModel(ctx, sessionID, model); err != nil {
-			if isACPMethodNotFound(err) {
-				return fmt.Errorf("%w: session/set_model %q", ErrACPSetterUnsupported, model)
+		switch {
+		case modelSkipped:
+			c.log.Warn("ACP session does not offer the chosen model; keeping its default", "model", settings.Model)
+		case !catalogStale && c.configOptionCurrent("model") == model:
+			c.applyAcceptedConfigOption("model", ports.ChatConfigOptionValue{Select: model})
+		default:
+			if err := c.legacyWire.setModel(ctx, sessionID, model); err != nil {
+				if isACPMethodNotFound(err) {
+					return fmt.Errorf("%w: session/set_model %q", ErrACPSetterUnsupported, model)
+				}
+				return fmt.Errorf("set ACP session model %q: %w", model, err)
 			}
-			return fmt.Errorf("set ACP session model %q: %w", model, err)
+			catalogStale = true
+			c.applyAcceptedConfigOption("model", ports.ChatConfigOptionValue{Select: model})
 		}
-		c.applyAcceptedConfigOption("model", ports.ChatConfigOptionValue{Select: model})
 	}
-	var options []SessionOption
-	if optionsFor != nil {
-		options = optionsFor(settings)
+	if !legacyModel {
+		options = c.expandModelVariant(options)
 	}
 	applyOption := func(option SessionOption) error {
+		if option.ID == "" || option.Value == "" {
+			return nil
+		}
 		if (option.ID == "model" && legacyModel) || (option.ID == "mode" && legacyMode) {
 			return nil
 		}
-		return c.setSessionOption(ctx, sessionID, option)
+		if offered, known := c.configOptionOffers(option.ID, option.Value); known && !offered && option.Name != "" {
+			if value := c.configOptionValueNamed(option.ID, option.Name); value != "" {
+				option.Value = value
+			}
+		}
+		if !catalogStale && c.configOptionCurrent(option.ID) == option.Value {
+			if option.ID == "model" {
+				// The agent's own model was chosen: the session no longer runs on
+				// the unoffered model it opened on.
+				c.mu.Lock()
+				c.unofferedModel = ""
+				c.mu.Unlock()
+			}
+			return nil
+		}
+		// The models offered do not depend on the model chosen, so this is final.
+		if offered, known := c.configOptionOffers(option.ID, option.Value); option.Optional && option.ID == "model" && known && !offered {
+			c.mu.Lock()
+			c.unofferedModel = option.Value
+			c.mu.Unlock()
+			return nil
+		}
+		if err := c.setSessionOption(ctx, sessionID, option); err != nil {
+			return err
+		}
+		if option.ID == "model" {
+			c.mu.Lock()
+			c.unofferedModel = ""
+			c.mu.Unlock()
+		}
+		return nil
 	}
 	// A model switch may change the modes an ACP agent offers. Apply a modern
 	// model config option before session/set_mode so the requested mode is
@@ -600,11 +970,14 @@ func (c *conversation) applyTurnSettings(ctx context.Context, settings ports.Cha
 			}
 		}
 	}
+	c.mu.Lock()
 	if settings.Approval != "" {
-		c.mu.Lock()
 		c.permissionMode = ports.NormalizePermissionMode(effectiveApproval)
-		c.mu.Unlock()
 	}
+	if reapply {
+		c.reapplySettings = false
+	}
+	c.mu.Unlock()
 	return nil
 }
 
@@ -654,6 +1027,12 @@ func (c *conversation) setSessionOption(ctx context.Context, sessionID string, o
 		},
 	})
 	if err != nil {
+		// An optional setting the chosen model lacks is skipped; session/set_model
+		// does not return the new model's options to check in advance.
+		if option.Optional && isACPInvalidParams(err) {
+			c.revertRestored(option.ID)
+			return nil
+		}
 		if isACPMethodNotFound(err) {
 			return fmt.Errorf("%w: session/set_config_option %q", ErrACPSetterUnsupported, option.ID)
 		}
@@ -668,10 +1047,6 @@ func (c *conversation) setSessionOption(ctx context.Context, sessionID string, o
 }
 
 func (c *conversation) StartDeferredTurn(providerTurnID string) error {
-	// 자율 턴에 묶여 처리 중인 갱신이 끝날 때까지 기다린다. 그래야 그 갱신의
-	// 항목이 사용자 턴의 map 으로 넘어가지 않는다.
-	unlockBoundary := c.lockTurnBoundary()
-	defer unlockBoundary()
 	c.mu.Lock()
 	if c.closed {
 		c.mu.Unlock()
@@ -683,39 +1058,53 @@ func (c *conversation) StartDeferredTurn(providerTurnID string) error {
 	}
 	turn := *c.prepared
 	c.prepared = nil
-	// 열린 자율 턴은 runTurn 이 사용자 TurnStarted 보다 먼저 닫는다.
-	turn.closing = c.takeProviderInitiatedTurnLocked()
 	// Standing context leads the first prompt so the provider reads it as
 	// context rather than as part of what the user asked. It is consumed here,
 	// not in SendTurn, because this is the first point at which a prompt is
 	// guaranteed to reach the provider: settings validation, a busy conversation
 	// and a discarded prepared turn all fail in SendTurn, and spending the
 	// preamble on any of them would silently drop AO's instructions from the
-	// session's first real turn.
-	if !c.preambleSpent && len(c.preamble) > 0 {
+	// session's first real turn. A reset prompt never carries it: the agent
+	// recognizes the command only when the prompt is the command alone, and the
+	// preamble is re-armed for the prompt after it (see finishPrompt).
+	if c.resetsConversation != nil && c.resetsConversation(turn.prompt) {
+		c.resetTurn = turn.id
+	} else if !c.preambleSpent && len(c.preamble) > 0 {
 		turn.prompt = append(append([]acpsdk.ContentBlock(nil), c.preamble...), turn.prompt...)
 		c.preambleSpent = true
 	}
+	// A cycle the agent was still running on its own ends here: what it wrote
+	// so far stays its own, and the turn's output starts fresh items.
+	turn.endedCycle = c.detachProviderCycleLocked()
 	c.activeTurn = turn.id
+	c.turnModelID = turn.id
+	c.turnModel = c.configOptionCurrentLocked("model")
 	c.settlingTurn = ""
 	turnCtx, cancel := context.WithCancel(context.Background())
 	c.turnCancel = cancel
+	c.turnCtx = turnCtx
+	c.resetPromptSteeringLocked()
+	c.outstanding = map[int]bool{0: true}
 	sessionID := c.sessionID
-	c.resetTurnItemsLocked()
+	c.messages = make(map[string]string)
+	c.steerSegment = 0
+	c.thoughts = make(map[string]string)
+	c.nestedMessages = make(map[string]nestedMessageState)
+	c.tools = make(map[string]*toolState)
+	c.turnDiffs = nil
+	c.turnDiffTurnID = ""
+	c.providerFailure = nil
 	c.mu.Unlock()
 
+	// The ended cycle settles in runTurn: its settle can wait on an update
+	// still being emitted, and this caller may be the one that drains events.
 	go c.runTurn(turnCtx, sessionID, turn)
 	return nil
 }
 
 func (c *conversation) runTurn(ctx context.Context, sessionID string, turn preparedTurn) {
-	// 떼어 낸 자율 턴의 TurnCompleted 가 이 턴의 TurnStarted 보다 먼저 나가야
-	// 두 턴이 겹쳐 열리지 않는다.
-	unlockBoundary := c.lockTurnBoundary()
-	c.emitInterruptedProviderTurn()
-	c.emitClosingTurn(turn.closing, domain.TurnStateCompleted)
+	c.settleEndedCycle(turn.endedCycle)
 	c.emit(ports.ChatEvent{Kind: ports.ChatEventTurnStarted, ProviderTurnID: turn.id})
-	unlockBoundary()
 	c.emit(ports.ChatEvent{Kind: ports.ChatEventControllerState, ControllerState: ports.ChatControllerBusy})
 	// ACP message ids are opaque idempotency/correlation keys. Preserve AO's
 	// durable client id when possible so an agent that echoes it from session/load
@@ -732,7 +1121,45 @@ func (c *conversation) runTurn(ctx context.Context, sessionID string, turn prepa
 		Prompt:    turn.prompt,
 	})
 
-	c.finishPrompt(turn.id, resp, err)
+	if c.promptReturned != nil {
+		c.promptReturned(0)
+	}
+	c.finishTurnPrompt(turn.id, 0, resp, err)
+}
+
+// reportServedModel tells the client which model actually answered when the
+// binding can see it and it differs from the selection, such as an alias that
+// the installed CLI resolves to an older concrete model. Each distinct
+// (selection, served) pair is reported once rather than on every turn.
+// selected is the model the turn started with, not the current selection.
+func (c *conversation) reportServedModel(turnID, selected string) {
+	if c.servedModel == nil {
+		return
+	}
+	c.mu.Lock()
+	sessionID := c.sessionID
+	c.mu.Unlock()
+	if selected == "" || sessionID == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	served, reason := c.servedModel(ctx, sessionID, selected)
+	if served == "" || served == selected {
+		return
+	}
+	key := selected + "\x00" + served
+	c.mu.Lock()
+	if c.lastServedModel == key {
+		c.mu.Unlock()
+		return
+	}
+	c.lastServedModel = key
+	c.mu.Unlock()
+	c.emit(ports.ChatEvent{
+		Kind: ports.ChatEventModelRerouted, ProviderTurnID: turnID,
+		Reroute: &ports.ChatModelReroute{FromModel: selected, ToModel: served, Reason: reason},
+	})
 }
 
 func (c *conversation) finishPrompt(
@@ -740,13 +1167,7 @@ func (c *conversation) finishPrompt(
 	resp acpsdk.PromptResponse,
 	err error,
 ) {
-	eventID, _ := resp.Meta[persistenthost.ACPEventIDMetaKey].(string)
-	var requestErr *acpsdk.RequestError
-	if eventID == "" && errors.As(err, &requestErr) {
-		if data, ok := requestErr.Data.(map[string]any); ok {
-			eventID, _ = data[persistenthost.ACPEventIDMetaKey].(string)
-		}
-	}
+	eventID := hostResultEventID(resp, err)
 	// A transport error may win the race with watchConnection. The host still
 	// owns this prompt; its journal, not an SDK disconnect, supplies the outcome.
 	if err != nil && eventID == "" && c.providerDetaching() {
@@ -760,8 +1181,17 @@ func (c *conversation) finishPrompt(
 	c.settlingTurn = turnID
 	interrupt := c.interrupt
 	isCompaction := c.compactingTurnID != "" && c.compactingTurnID == turnID
+	compactionFailure := c.compactionFailure
+	answered := len(c.messages) > 0 || len(c.tools) > 0
+	// "" when the turn started before this controller (a reattached durable
+	// turn): its model is unknown, and the current selection may not be it.
+	turnModel := ""
+	if c.turnModelID == turnID {
+		turnModel = c.turnModel
+	}
 	c.mu.Unlock()
-	c.settleOpenItems(turnID)
+	interruptRequested := interrupt != nil && interrupt.turnID == turnID
+	c.settleOpenItems(turnID, c.keepToolsOutlivingTurn(interruptRequested, resp, err))
 	interruptedLocally := false
 	if interrupt != nil && interrupt.turnID == turnID {
 		// ACP cancellation and Prompt completion can race. Wait for the sender's
@@ -772,20 +1202,52 @@ func (c *conversation) finishPrompt(
 	}
 	var state domain.TurnState
 	var turnErr error
+	var failureCode domain.ConversationFailureCode
+	sessionLost := false
 	if err != nil {
-		if interruptedLocally || errors.Is(err, context.Canceled) {
+		if isACPSessionMissing(err) {
+			// The prompt never reached a session. Fail this turn with the cause,
+			// then stop the provider below instead of announcing readiness. This
+			// is checked before interruption: an accepted session/cancel does not
+			// bring the session back, and reading the turn as interrupted would
+			// leave the dead provider attached.
+			state = domain.TurnStateFailed
+			turnErr = c.markSessionLost(fmt.Errorf("ACP session/prompt: %w", err))
+			sessionLost = true
+		} else if interruptedLocally || errors.Is(err, context.Canceled) {
 			state = domain.TurnStateInterrupted
 		} else {
 			state = domain.TurnStateFailed
 			turnErr = normalizeACPError("ACP session/prompt", err)
+			if c.promptErrorFailure != nil && !errors.Is(turnErr, ports.ErrChatAuthRequired) && !errors.Is(turnErr, ports.ErrChatPromptStalled) {
+				if failure := c.promptErrorFailure(err, answered); failure != nil {
+					turnErr = failure
+				}
+			}
+			if c.promptFailureCode != nil {
+				failureCode = c.promptFailureCode(err)
+			}
 		}
 	} else {
 		state = turnState(resp.StopReason)
 		if c.promptResponseFailure != nil && state != domain.TurnStateInterrupted && !interruptedLocally {
-			if failure := c.promptResponseFailure(resp); failure != nil {
+			if failure := c.promptResponseFailure(resp, turnModel); failure != nil {
 				state = domain.TurnStateFailed
 				turnErr = failure
 			}
+		}
+		if c.sessionPromptResponseFailure != nil && turnErr == nil && state != domain.TurnStateInterrupted && !interruptedLocally {
+			c.mu.Lock()
+			sessionID := c.sessionID
+			c.mu.Unlock()
+			if failure := c.sessionPromptResponseFailure(sessionID, resp, answered); failure != nil {
+				state = domain.TurnStateFailed
+				turnErr = failure
+			}
+		}
+		if isCompaction && compactionFailure != "" && turnErr == nil && state == domain.TurnStateCompleted && !interruptedLocally {
+			state = domain.TurnStateFailed
+			turnErr = errors.New(compactionFailure)
 		}
 		if resp.Usage != nil {
 			cached := 0
@@ -802,6 +1264,10 @@ func (c *conversation) finishPrompt(
 			}})
 		}
 	}
+	var usageLimitResetsAt time.Time
+	if turnErr != nil && domain.ParseConversationUsageLimit(turnErr.Error(), nil) != nil {
+		usageLimitResetsAt, _ = c.claudeUsageLimitReset(time.Now())
+	}
 	if errors.Is(turnErr, ports.ErrChatAuthRequired) {
 		// The provider has just contradicted whatever the readiness cache holds.
 		// Correct it for both request errors and structured prompt failures.
@@ -814,7 +1280,19 @@ func (c *conversation) finishPrompt(
 		// of the earlier rejection. The projector ignores this when no durable
 		// reauthentication demand exists.
 		c.emit(ports.ChatEvent{Kind: ports.ChatEventAccountChanged, Account: &ports.ChatAccount{ReauthRecovered: true}})
+		c.reportServedModel(turnID, turnModel)
 	}
+	c.mu.Lock()
+	if c.resetTurn == turnID {
+		c.resetTurn = ""
+		// Only a completed reset cleared the provider's history. A failed or
+		// interrupted one left the turn that carried the preamble in place.
+		if turnErr == nil && state == domain.TurnStateCompleted && len(c.standingPreamble) > 0 {
+			c.preamble = c.standingPreamble
+			c.preambleSpent = false
+		}
+	}
+	c.mu.Unlock()
 	if isCompaction {
 		if state == domain.TurnStateCompleted {
 			c.settleCompaction(turnID)
@@ -823,7 +1301,13 @@ func (c *conversation) finishPrompt(
 			c.compactingTurnID = ""
 			c.compactionBefore = 0
 			c.compactionSummary = ""
+			c.compactionFailure = ""
 			c.mu.Unlock()
+			if turnErr != nil {
+				// A compaction turn has no prompt or reply. Without this row the
+				// timeline leaves the turn out and the failure is never shown.
+				c.emit(ports.ChatEvent{Kind: ports.ChatEventError, ProviderTurnID: turnID, Err: turnErr})
+			}
 		}
 	}
 	// Only a durable host receipt replaces the outstanding one. A host-local
@@ -837,7 +1321,8 @@ func (c *conversation) finishPrompt(
 	}
 	c.emit(ports.ChatEvent{
 		Kind: ports.ChatEventTurnCompleted, ProviderEventID: eventID,
-		ProviderTurnID: turnID, TurnState: state, Err: turnErr,
+		ProviderTurnID: turnID, TurnState: state, FailureCode: failureCode, Err: turnErr,
+		UsageLimitResetsAt: usageLimitResetsAt,
 	})
 	// Release the turn before announcing readiness, not after. A consumer that
 	// reacts to ChatControllerReady by sending the next turn — AO's own queue
@@ -849,12 +1334,26 @@ func (c *conversation) finishPrompt(
 		c.activeTurn = ""
 		c.settlingTurn = ""
 		c.turnCancel = nil
+		c.turnCtx = nil
+		c.resetPromptSteeringLocked()
 		c.providerFailure = nil
 		if c.interrupt == interrupt {
 			c.interrupt = nil
 		}
+		c.releasePendingSteersLocked()
 	}
 	c.mu.Unlock()
+	if sessionLost {
+		// Ready would let the queue drain into a provider that cannot serve it.
+		// Stopping ends the stream after the failed turn above, so the controller
+		// settles it and reports the session exited. The failed turn is already
+		// on the stream, so a failed stop can only be logged.
+		if stopErr := c.stopLostProvider(); stopErr != nil {
+			c.log.Error("chat: failed to stop ACP provider after its session was lost",
+				"turn", turnID, "error", stopErr)
+		}
+		return
+	}
 	c.emit(ports.ChatEvent{Kind: ports.ChatEventControllerState, ControllerState: ports.ChatControllerReady})
 }
 
@@ -862,10 +1361,6 @@ func (c *conversation) Compact(ctx context.Context) (ports.ChatCompactionResult,
 	if err := ctx.Err(); err != nil {
 		return ports.ChatCompactionResult{}, err
 	}
-	// StartDeferredTurn 과 같은 이유로 자율 턴에 묶인 갱신이 끝나길 기다린다.
-	// 경계는 TurnStarted 뒤에 바로 풀고, 일찍 끝나는 길은 defer 가 푼다.
-	unlockBoundary := sync.OnceFunc(c.lockTurnBoundary())
-	defer unlockBoundary()
 	c.mu.Lock()
 	if c.closed {
 		c.mu.Unlock()
@@ -886,25 +1381,44 @@ func (c *conversation) Compact(ctx context.Context) (ports.ChatCompactionResult,
 	}
 	before := c.contextTokens
 	id := uuid.NewString()
-	// 열린 자율 턴은 compaction TurnStarted 보다 먼저 닫는다.
-	closing := c.takeProviderInitiatedTurnLocked()
+	cycle := c.detachProviderCycleLocked()
 	c.activeTurn = id
+	c.turnModelID = id
+	c.turnModel = c.configOptionCurrentLocked("model")
 	c.compactingTurnID = id
 	c.compactionBefore = before
 	c.compactionSummary = ""
+	c.compactionFailure = ""
 	c.settlingTurn = ""
 	turnCtx, cancel := context.WithCancel(context.Background())
 	c.turnCancel = cancel
-	c.resetTurnItemsLocked()
+	c.messages = make(map[string]string)
+	c.steerSegment = 0
+	c.thoughts = make(map[string]string)
+	c.nestedMessages = make(map[string]nestedMessageState)
+	c.tools = make(map[string]*toolState)
+	c.turnDiffs = nil
+	c.turnDiffTurnID = ""
+	c.providerFailure = nil
 	c.mu.Unlock()
 
-	c.emitInterruptedProviderTurn()
-	c.emitClosingTurn(closing, domain.TurnStateCompleted)
-	c.emit(ports.ChatEvent{Kind: ports.ChatEventTurnStarted, ProviderTurnID: id})
-	unlockBoundary()
-	c.emit(ports.ChatEvent{Kind: ports.ChatEventControllerState, ControllerState: ports.ChatControllerBusy})
-
-	go c.runCompactionTurn(turnCtx, sessionID, id)
+	start := func() {
+		c.settleEndedCycle(cycle)
+		c.emit(ports.ChatEvent{Kind: ports.ChatEventTurnStarted, ProviderTurnID: id})
+		c.emit(ports.ChatEvent{Kind: ports.ChatEventControllerState, ControllerState: ports.ChatControllerBusy})
+	}
+	if cycle == nil {
+		start()
+		go c.runCompactionTurn(turnCtx, sessionID, id)
+	} else {
+		// The ended cycle settles off this call, as in runTurn: its settle can
+		// wait on an update blocked emitting, and the caller may hold a lock the
+		// event drain needs. Its items still settle before the turn starts.
+		go func() {
+			start()
+			c.runCompactionTurn(turnCtx, sessionID, id)
+		}()
+	}
 	return ports.ChatCompactionResult{TokensBefore: before}, nil
 }
 
@@ -931,6 +1445,7 @@ func (c *conversation) settleCompaction(turnID string) {
 	c.compactingTurnID = ""
 	c.compactionBefore = 0
 	c.compactionSummary = ""
+	c.compactionFailure = ""
 	c.compactedTurn = turnID
 	c.mu.Unlock()
 
@@ -1001,9 +1516,6 @@ func turnState(reason acpsdk.StopReason) domain.TurnState {
 }
 
 func (c *conversation) Interrupt(ctx context.Context, providerTurnID string) error {
-	if c.providerInitiatedTurns && c.interruptProviderInitiatedTurn(providerTurnID) {
-		return nil
-	}
 	c.mu.Lock()
 	active := c.activeTurn
 	sessionID := c.sessionID
@@ -1011,9 +1523,24 @@ func (c *conversation) Interrupt(ctx context.Context, providerTurnID string) err
 		c.mu.Unlock()
 		return ports.ErrChatNoActiveTurn
 	}
-	if c.interrupt != nil {
+	if prior := c.interrupt; prior != nil {
 		c.mu.Unlock()
-		return fmt.Errorf("ACP session/cancel is already in progress")
+		// A repeated Stop for the turn already being cancelled is the same request,
+		// not a new one: ACP's session/cancel is a notification with no turn id, so
+		// sending it again cannot be scoped and adds nothing. Answer with the first
+		// attempt's outcome. The turn stays busy until its Prompt returns either way.
+		select {
+		case <-prior.done:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+		c.mu.Lock()
+		err := prior.err
+		c.mu.Unlock()
+		if err != nil {
+			return fmt.Errorf("ACP session/cancel: %w", err)
+		}
+		return nil
 	}
 	attempt := &interruptAttempt{turnID: active, done: make(chan struct{})}
 	c.interrupt = attempt
@@ -1032,10 +1559,29 @@ func (c *conversation) Interrupt(ctx context.Context, providerTurnID string) err
 	if err != nil {
 		return fmt.Errorf("ACP session/cancel: %w", err)
 	}
+	// Not every provider withdraws its open questions on session/cancel (ACP
+	// leaves answering them to the client), so close them here: otherwise
+	// Stop leaves the turn waiting on a question nobody can answer.
+	c.cancelTurnInputs(active)
 	// The provider owns the root Prompt until it returns a terminal result. Keep
 	// AO busy after accepting session/cancel so a restart cannot start a second
 	// root prompt while the first one is still executing downstream.
 	return nil
+}
+
+// turnInterruptedLocked reports whether session/cancel was sent for turnID.
+// The caller must hold c.mu.
+func (c *conversation) turnInterruptedLocked(turnID string) bool {
+	attempt := c.interrupt
+	if attempt == nil || attempt.turnID != turnID {
+		return false
+	}
+	select {
+	case <-attempt.done:
+		return attempt.err == nil
+	default:
+		return false
+	}
 }
 
 func (c *conversation) ResolveRequest(
@@ -1114,9 +1660,18 @@ func (c *conversation) Terminate() error {
 	return c.closeProvider(true, true)
 }
 
+// staleBackgroundTask bounds how long an event-derived running task can keep a
+// session from hibernating after its last event. ACP cannot enumerate native
+// jobs, so a completion the provider never sends must not block it forever.
+const staleBackgroundTask = 30 * time.Minute
+
 func (c *conversation) CanHibernate(ctx context.Context) (bool, error) {
+	if c.providerCycleActive(time.Now()) {
+		// The agent is working on its own; hibernating would kill that work.
+		return false, nil
+	}
 	if c.hibernationCheck == nil {
-		return true, nil
+		return !c.backgroundObserved.Active(time.Now(), staleBackgroundTask), nil
 	}
 	c.mu.Lock()
 	id := c.sessionID
@@ -1124,15 +1679,17 @@ func (c *conversation) CanHibernate(ctx context.Context) (bool, error) {
 	return c.hibernationCheck(ctx, c.conn, acpsdk.SessionId(id))
 }
 
-// BackgroundTasks reads the provider's live background tasks (LADO fork).
-func (c *conversation) BackgroundTasks(ctx context.Context) ([]domain.BackgroundTask, bool, error) {
-	if c.backgroundTasksRead == nil {
+// LadoBackgroundTasks reads the provider's live background tasks for LADO's
+// waiting judgement (LADO fork; #63 named it apart from upstream's
+// BackgroundTasks, the native inventory).
+func (c *conversation) LadoBackgroundTasks(ctx context.Context) ([]domain.BackgroundTask, bool, error) {
+	if c.ladoBackgroundTasks == nil {
 		return nil, false, nil
 	}
 	c.mu.Lock()
 	id := c.sessionID
 	c.mu.Unlock()
-	return c.backgroundTasksRead(ctx, c.conn, acpsdk.SessionId(id))
+	return c.ladoBackgroundTasks(ctx, c.conn, acpsdk.SessionId(id))
 }
 
 // Hibernate releases the bridge and its provider without closing the native
@@ -1141,14 +1698,70 @@ func (c *conversation) Hibernate() error {
 	return c.closeProvider(true, false)
 }
 
+// providerSessionLost classifies err from a session-scoped request. When the
+// agent reports that it no longer holds this conversation's session, the
+// provider can never serve it again, and a persistent host would otherwise keep
+// it reattachable across daemon restarts: every send fails while resume-agent
+// refuses because the host is still alive. Stop the provider without
+// session/close, as hibernation does, so the controller's stream ends, the
+// session reads as exited, and resuming reloads the saved transcript in a fresh
+// process. Any other error is returned unchanged.
+func (c *conversation) providerSessionLost(err error) error {
+	if !isACPSessionMissing(err) {
+		return err
+	}
+	lost := c.markSessionLost(err)
+	if stopErr := c.stopLostProvider(); stopErr != nil {
+		return fmt.Errorf("%w; stopping the provider failed: %w", lost, stopErr)
+	}
+	return lost
+}
+
+// markSessionLost records a lost session and wraps err without stopping the
+// provider yet, so a caller can still emit the turn's outcome on the stream
+// that stopping would close. Callers check isACPSessionMissing first.
+func (c *conversation) markSessionLost(err error) error {
+	c.mu.Lock()
+	sessionID := c.sessionID
+	c.sessionLost = true
+	c.mu.Unlock()
+	c.log.Warn("chat: ACP provider no longer holds the session; stopping it so the session can be resumed",
+		"providerSession", sessionID, "reconnected", c.proc.reconnected, "error", err)
+	return fmt.Errorf("%w: %w", ports.ErrChatProviderSessionLost, err)
+}
+
+// stopLostProvider stops the provider without session/close: the agent has no
+// session to close, and the saved transcript must survive for resume.
+//
+// A concurrent Close may already have used closeOnce to detach, which only
+// releases the transport and keeps a persistent host alive for the next
+// daemon. A detach assumes the host can still serve the conversation, which a
+// lost session rules out, so escalate it to termination. The host's terminate
+// is idempotent and reaches the host through its own shutdown channel, not the
+// detached transport.
+func (c *conversation) stopLostProvider() error {
+	if err := c.closeProvider(true, false); err != nil {
+		return err
+	}
+	c.mu.Lock()
+	detached := c.detaching
+	c.mu.Unlock()
+	if detached && c.proc.terminate != nil {
+		return c.proc.terminate()
+	}
+	return nil
+}
+
 func (c *conversation) closeProvider(terminate, closeSession bool) error {
 	var closeErr error
 	c.closeOnce.Do(func() {
 		c.mu.Lock()
 		c.closed = true
+		if c.cycle != nil && c.cycle.timer != nil {
+			c.cycle.timer.Stop()
+		}
 		close(c.closing)
-		// 닫힌 대화에서는 자율 턴을 닫는 이벤트를 내지 않는다. 타이머만 멈춘다.
-		c.stopProviderInitiatedTurnLocked()
+		c.releasePendingSteersLocked()
 		persistent := c.proc.terminate != nil
 		c.detaching = persistent && !terminate
 		cancel := c.turnCancel
@@ -1164,8 +1777,16 @@ func (c *conversation) closeProvider(terminate, closeSession bool) error {
 		c.failPendingPermissions()
 		c.failPendingInputs()
 		if closeSession && sessionID != "" {
-			closeCtx, cancelClose := context.WithTimeout(context.Background(), 2*time.Second)
-			_, _ = c.conn.CloseSession(closeCtx, acpsdk.CloseSessionRequest{SessionId: acpsdk.SessionId(sessionID)})
+			// The provider may save its session while answering; an answered close
+			// lets the host stop it sooner.
+			wait := sessionCloseWait
+			if c.proc != nil && c.proc.quickStop.Load() {
+				wait = quickSessionCloseWait
+			}
+			closeCtx, cancelClose := context.WithTimeout(context.Background(), wait)
+			if _, err := c.conn.CloseSession(closeCtx, acpsdk.CloseSessionRequest{SessionId: acpsdk.SessionId(sessionID)}); err == nil && c.proc != nil {
+				c.proc.quickStop.Store(true)
+			}
 			cancelClose()
 		}
 		if persistent {
@@ -1182,8 +1803,12 @@ func (c *conversation) closeProvider(terminate, closeSession bool) error {
 func (c *conversation) AcknowledgeProviderEvent(ctx context.Context, providerEventID string) error {
 	c.mu.Lock()
 	terminal := c.terminalEventID
+	lost := c.sessionLost
 	c.mu.Unlock()
-	if providerEventID == "" || providerEventID != terminal || c.proc.terminate == nil {
+	// A provider stopped for a lost session took its host and prompt journal
+	// with it, so there is nothing left to release. Failing this ACK would make
+	// the controller preserve a provider that is already gone.
+	if lost || providerEventID == "" || providerEventID != terminal || c.proc.terminate == nil {
 		return nil
 	}
 	return c.conn.NotifyExtension(ctx, persistenthost.ACPPromptAckMethod, map[string]string{
@@ -1259,23 +1884,22 @@ func (c *conversation) emit(event ports.ChatEvent) {
 	}
 }
 
-func (c *conversation) settleOpenItems(turnID string, turnState ...domain.TurnState) {
+// keepOpen names tools that outlive the turn (see keepToolsOutlivingTurn);
+// they stay running instead of failing with it.
+func (c *conversation) settleOpenItems(turnID string, keepOpen map[string]bool, turnState ...domain.TurnState) {
+	// Copy what is settled while holding the lock. A late session/update for the
+	// same turn can still write these maps and tool states (processUpdate) while
+	// the items below are emitted, so iterating the live ones raced.
 	c.mu.Lock()
-	items := turnItems{
-		messages: c.messages, thoughts: c.thoughts,
-		nestedMessages: c.nestedMessages, tools: c.tools,
+	messages := maps.Clone(c.messages)
+	thoughts := maps.Clone(c.thoughts)
+	nestedMessages := maps.Clone(c.nestedMessages)
+	liveTools := c.tools
+	tools := make(map[string]toolState, len(liveTools))
+	for id, tool := range liveTools {
+		tools[id] = *tool
 	}
 	c.mu.Unlock()
-	c.settleTurnItems(turnID, items, turnState...)
-}
-
-// settleTurnItems 는 settleOpenItems 의 본체다. 자율 턴은 c.mu 아래에서 떼어 낸
-// 항목을 이 함수로 정리한다.
-func (c *conversation) settleTurnItems(turnID string, items turnItems, turnState ...domain.TurnState) {
-	messages := items.messages
-	thoughts := items.thoughts
-	nestedMessages := items.nestedMessages
-	tools := items.tools
 	recovered := len(turnState) > 0 && turnState[0] == domain.TurnStateRecovered
 	activityStatus := domain.ActivityStatusCompleted
 	if recovered {
@@ -1305,8 +1929,8 @@ func (c *conversation) settleTurnItems(turnID string, items turnItems, turnState
 	toolIDs := sortedKeys(tools)
 	for _, id := range toolIDs {
 		tool := tools[id]
-		if toolStillOpen(tool.status) {
-			snapshot := *tool
+		if toolStatusOpen(tool.status) && !keepOpen[id] && c.toolStillOpen(liveTools, id) {
+			snapshot := tool
 			snapshot.status = acpsdk.ToolCallStatusFailed
 			event := c.toolEvent(turnID, &snapshot, true)
 			if recovered {
@@ -1317,16 +1941,20 @@ func (c *conversation) settleTurnItems(turnID string, items turnItems, turnState
 	}
 }
 
-// toolStillOpen 은 도구가 아직 끝나지 않은 상태(pending, in_progress, 상태 없음)인지
-// 알려 준다. settleOpenItems 가 실패로 닫을 도구와, 자율 턴의 닫힘을 막는 도구를
-// 같은 기준으로 고른다. 자율 턴은 여기에 더해 tool_call 로 알린 도구만 본다.
-func toolStillOpen(status acpsdk.ToolCallStatus) bool {
+func toolStatusOpen(status acpsdk.ToolCallStatus) bool {
 	return status == acpsdk.ToolCallStatusPending || status == acpsdk.ToolCallStatusInProgress || status == ""
 }
 
-// defaultProviderInitiatedQuiet 은 Config.ProviderInitiatedQuiet 이 0 일 때 쓰는
-// 자율 턴의 조용한 시간이다.
-const defaultProviderInitiatedQuiet = 15 * time.Second
+// toolStillOpen reports whether the settled turn's tool is still open in the
+// map it was snapshotted from. A late session/update may complete it after
+// the snapshot; settling must not then replace that completion with a
+// synthetic failure.
+func (c *conversation) toolStillOpen(tools map[string]*toolState, id string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	tool := tools[id]
+	return tool == nil || toolStatusOpen(tool.status)
+}
 
 func sortedKeys[T any](values map[string]T) []string {
 	keys := make([]string, 0, len(values))
@@ -1345,6 +1973,33 @@ func (c *conversation) failPendingPermissions() {
 	for _, request := range pending {
 		select {
 		case request.result <- "":
+		default:
+		}
+	}
+}
+
+// cancelTurnInputs answers the turn's open questions with Cancel.
+func (c *conversation) cancelTurnInputs(turnID string) {
+	c.mu.Lock()
+	var cancelled map[string]*parkedInput
+	for id, input := range c.pendingInputs {
+		if input.turnID != turnID {
+			continue
+		}
+		if cancelled == nil {
+			cancelled = make(map[string]*parkedInput)
+		}
+		cancelled[id] = input
+		delete(c.pendingInputs, id)
+	}
+	c.mu.Unlock()
+	for id, input := range cancelled {
+		// requestInput emits InputRequested after it registers the question;
+		// wait for that so the resolution never comes first.
+		<-input.ready
+		c.emit(ports.ChatEvent{Kind: ports.ChatEventInputResolved, RequestID: id})
+		select {
+		case input.result <- ports.ChatInputResponse{Action: ports.ChatInputActionCancel}:
 		default:
 		}
 	}

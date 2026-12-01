@@ -1,6 +1,13 @@
 name: Go
 
 on:
+  workflow_call:
+    inputs:
+      windows:
+        type: boolean
+        required: true
+  # LADO fork: 필수 검사 build-test 의 이름이 그대로 남도록 go.yml 을 직접 돌린다(#63). 재사용 워크플로로
+  # 불리면 검사 이름이 `go / build-test` 가 된다. ci.yml 의 go 작업은 꺼 두었다.
   push:
     branches: [main]
   # LADO fork: 필수 검사 build-test 가 모든 PR 에서 결과를 내도록 paths 조건을 빼고, Go 경로가 바뀌었는지는 go-changes 작업이 판정한다(#38).
@@ -9,12 +16,23 @@ on:
 permissions:
   contents: read
 
+# LADO fork: 같은 PR 의 앞 실행은 취소한다(#38).
 concurrency:
   group: go-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  # -race stays on for our code, but not for modernc.org's machine-translated
+  # SQLite and libc. Instrumenting every memory access in them made every
+  # SQLite-backed test several times slower (the slowest migration test took
+  # 128s with it, 9s without), and catching races in our own Go code doesn't
+  # depend on it.
+  GOFLAGS: -gcflags=modernc.org/...=-race=false
+
 jobs:
-  # LADO fork: Go 경로가 바뀌었는지 판정한다(#38). 경로 목록은 원본의 on.pull_request.paths 그대로다.
+  # LADO fork: Go 경로가 바뀌었는지 판정한다(#38). 경로는 scripts/ci-lanes.mjs 의 LANES.go 에
+  # 이 워크플로와 .github/actions/ 를 더한 것이다(#63). ci-lanes 결과를 쓰지 않는 것은, 초안 PR 에서 차선이 비어
+  # build-test 가 시험 없이 통과한 채 ready 로 바뀔 수 있기 때문이다.
   # PR 에서는 병합 커밋의 첫 부모(기준 브랜치)와 비교하고, push 에서는 늘 true 다.
   go-changes:
     runs-on: ubuntu-latest
@@ -30,7 +48,7 @@ jobs:
         shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
-          GO_PATHS: '^(backend/|cloud/|pricing/|frontend/src/api/schema\.ts$|package\.json$|\.github/workflows/go\.yml$)'
+          GO_PATHS: '^(backend/|go\.work(\.sum)?$|contracts/session-start-interface\.json$|frontend/scripts/prepare-cloudflared\.mjs$|frontend/src/api/schema\.ts$|package(-lock)?\.json$|\.github/scripts/go-test-parallel\.sh$|\.github/workflows/go\.yml$|\.github/actions/)'
         run: |
           if [ "$EVENT_NAME" != pull_request ]; then
             echo "go=true" >> "$GITHUB_OUTPUT"
@@ -55,48 +73,29 @@ jobs:
     needs: go-changes
     if: needs.go-changes.outputs.go == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1]
+        shard: [0, 1, 2]
     defaults:
       run:
         working-directory: backend
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-go@v5
+      - uses: ./.github/actions/setup-go-cached
         with:
-          # Read the version from go.mod so CI can't drift from the module
-          # (it previously pinned 1.22 while go.mod declared 1.25).
-          go-version-file: backend/go.mod
-          # Restore the module and build caches. `go test -race ./...` rebuilds
-          # every dependency with race instrumentation, and modernc.org/sqlite
-          # alone is minutes of that on a 4-vCPU runner: the SQLite package did
-          # not start until ~5 minutes into a 20-minute Test step. The cache is
-          # keyed on go.sum, so a dependency bump still gets a cold, correct
-          # build.
-          cache-dependency-path: backend/go.sum
+          name: backend-core-${{ matrix.shard }}
 
-      - name: Check formatting
-        if: matrix.shard == 0
+      - name: Install Cue test shells
         run: |
-          unformatted=$(gofmt -l .)
-          if [ -n "$unformatted" ]; then
-            echo "These files need gofmt:"
-            echo "$unformatted"
-            exit 1
-          fi
-
-      - name: Build
-        if: matrix.shard == 0
-        run: go build ./...
-
-      - name: Vet
-        if: matrix.shard == 0
-        run: go vet ./...
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends zsh fish
 
       - name: Test
+        env:
+          skip_global_compinit: "1"
         # -count=1 disables Go's test-result cache. The build cache restored
         # above also carries test results between runs, and without this a run
         # reported 158 of 170 packages as (cached) without executing them. The
@@ -105,19 +104,41 @@ jobs:
         # a required check must still run every test. Compilation stays cached.
         run: |
           packages=$(go list ./... | grep -v -e '/internal/storage/sqlite$' -e '/internal/service/chat$' -e '/internal/session_manager$' -e '/internal/storage/sqlite/store$')
-          selected=$(printf '%s\n' "$packages" | awk -v shard=${{ matrix.shard }} '((NR - 1) % 2) == shard')
+          selected=$(printf '%s\n' "$packages" | awk -v shard=${{ matrix.shard }} '((NR - 1) % 3) == shard')
           test -n "$selected"
-          printf '%s\n' "$selected" | xargs go test -race -count=1 -timeout=20m
+          printf '%s\n' "$selected" | xargs go test -race -count=1 -timeout=10m
 
-  chat-race:
+  # These packages run their tests serially inside one test binary, for minutes
+  # each, so this job splits each across processes to use the runner's cores.
+  storage-race:
     # LADO fork: Go 경로가 바뀐 PR 과 push 에서만 돈다(#38).
     needs: go-changes
     if: needs.go-changes.outputs.go == 'true'
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [0, 1]
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/setup-go-cached
+        with:
+          name: storage-race
+
+      - name: Test SQLite, chat, session manager and SQLite store
+        run: ../.github/scripts/go-test-parallel.sh 4 ./internal/storage/sqlite ./internal/service/chat ./internal/session_manager ./internal/storage/sqlite/store
+
+  # The suite above only ever runs on Linux, so the packages whose behaviour is
+  # genuinely platform-specific have never been exercised on Windows: worktree
+  # teardown renames and unlinks directories, and Windows is the platform where
+  # an open handle makes both fail. Scoped to those packages rather than the
+  # whole suite to keep the matrix cheap.
+  windows-workspace:
+    # LADO fork: 리눅스 전용이라 Windows 러너를 쓰지 않는다(#38). 원본 작업과 조건 글은 남기고 false && 로 끈다(#63).
+    if: false && inputs.windows
+    runs-on: windows-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: backend
@@ -129,113 +150,80 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
 
-      - name: Test chat
-        run: |
-          tests=$(go test -race -list . ./internal/service/chat | grep -E '^(Test|Example|Fuzz)')
-          selected=$(printf '%s\n' "$tests" | awk -v shard=${{ matrix.shard }} '((NR - 1) % 2) == shard' | paste -sd '|' -)
-          test -n "$selected"
-          go test -race -count=1 -timeout=20m -run "^($selected)$" ./internal/service/chat
+      # Scoped to teardown and kill by name rather than running these packages
+      # whole: running them on Windows for the first time surfaced ten
+      # pre-existing failures (agent switching, handoff artifacts, spawn PATH
+      # and branch namespacing) that have nothing to do with worktree teardown.
+      # Widening this is worth doing, but as its own change with its own fixes.
+      - name: Test SQLite filesystem path identity
+        run: go test -race -count=1 -run 'Test(OpenPreservesDataDirectoryCharacters|FragmentPathsKeepDatabasesIsolated|OpenRefusesToHideLegacyDatabase|OpenPrefersExistingIntendedDatabase|DatabaseURIPreservesWindowsPaths)$' ./internal/storage/sqlite
 
-  session-store-race:
+      - name: Test MiniMax Windows auth, native history and restore
+        run: go test -race -count=1 -run '^Test(AuthStatus|LocalAuth|NativeHistory|History)' ./internal/adapters/agent/minimaxcode
+
+      - name: Test data-dir lock (LockFileEx)
+        run: go test -race -count=1 ./internal/datadirlock/
+
+      - name: Test workspace teardown and session kill
+        run: go test -race -count=1 -v -run 'Destroy|Discard|Sweep|Kill|RunPostCreate|TaskNaming|RenameTaskBranch' ./internal/adapters/workspace/... ./internal/session_manager/
+
+      - name: Test Windows Chat environment precedence
+        run: go test -race -count=1 ./internal/adapters/chatdriver/processenv/ ./internal/agentlaunch/
+
+      - name: Test Docker Agent Windows admission and native config
+        run: go test -race -count=1 -run '^(TestProbeChecksPlatformWithoutRequiringDaemonConfig|TestContextualConfigValidation)$' ./internal/adapters/chatdriver/dockeragentacp/
+
+      - name: Test Windows shell terminal start grid (pty-host --size)
+        run: go test -race -count=3 -v -run '^(TestConPTYStartsAtRequestedGrid|TestHostStartGrid|TestPtyHostArgsCarryInitialGrid|TestPtyHostArgsCarryHostOptions)$' ./internal/adapters/runtime/conpty/
+
+      - name: Test Windows Cue shell readiness and command delivery
+        run: go test -race -count=1 -timeout=10m -run '^TestCue' ./internal/service/shellterm
+
+      - name: Test Windows Chat host launch and provider cleanup
+        run: go test -race -count=1 -run '^(TestHostExecutable|TestCommandConfigRoundTrip|TestCommandConfigRejectsIncompleteLaunch|TestWindowsProviderJobReapsGrandchild|TestWindowsHostDescriptorReadAndRemovalDoNotBlockEachOther|TestWindowsHostDescriptorReadsPastMaxPath|TestExtendedLengthPathMatchesOS)$' ./internal/adapters/chatdriver/persistenthost/
+
+      - name: Test Windows Chat hibernate and native resume
+        run: go test -race -count=1 -run '^(TestPersistentClaudeACPHibernateAndNativeResume|TestCodexHibernateStopsAppServerAndNativeResumesThread)$' ./internal/adapters/chatdriver/acp/ ./internal/adapters/chatdriver/codexappserver/
+
+      - name: Test Windows background agent commands have no console
+        run: go test -race -count=1 -run '^TestBackgroundCommandHasNoConsole$' ./internal/adapters/agent/pi ./internal/adapters/agent/omp ./internal/adapters/agent/primeagent
+      - name: Test Windows subprocess commands
+        run: go test -race -count=1 -run 'Cloudflared|Tunnel|Command' ./internal/mobilebridge/ ./internal/process/ ./internal/adapters/systemexec/
+
+      - name: Test Windows PowerShell installers
+        run: go test -race -count=1 -v -run '^TestRunInstallScriptPowerShell' ./internal/adapters/systemexec/
+
+      - name: Test Mastra native history and Windows lock liveness
+        run: go test -race -count=1 -timeout=10m ./internal/adapters/agent/mastracode
+
+      - name: Test native Goose identity
+        run: go test -race -count=1 -timeout=10m ./internal/adapters/agent/binaryutil ./internal/adapters/agent/goose
+
+      - name: Test OpenCode Windows npm shim version probe
+        run: go test -race -count=1 -run '^TestResolveBinaryForMajorAcceptsSlowShim$' ./internal/adapters/agent/opencode
+
+      - name: Test Goose readiness and inventory
+        run: go test -race -count=1 -timeout=10m -run '^Test(FindInstalledBinary|WarmReadinessAndFindInstalled|PresslyGoose|Refresh|Probe|ReadinessCoordinator)' ./internal/service/agent
+
+  lint:
     # LADO fork: Go 경로가 바뀐 PR 과 push 에서만 돈다(#38).
     needs: go-changes
     if: needs.go-changes.outputs.go == 'true'
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: backend
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-go@v5
+      # golangci-lint type-checks against compiled dependencies, so a warm Go
+      # build cache saves it most of its run.
+      - uses: ./.github/actions/setup-go-cached
         with:
-          go-version-file: backend/go.mod
-          cache-dependency-path: backend/go.sum
+          name: lint
 
-      - name: Test session manager and SQLite store
-        run: go test -race -count=1 -timeout=20m ./internal/session_manager ./internal/storage/sqlite/store
-
-  # Six shards balanced by measured time. Splitting the test list by position
-  # piled the heavy migration tests onto one shard, which then hit the 20m
-  # limit. .github/scripts/sqlite-race-shard.sh hands each test, heaviest
-  # first, to the lightest shard using .github/sqlite-race-weights.tsv. A new
-  # test without a weight counts as the mean weight, so the split stays
-  # correct, only less even. When a shard nears 15m again, regenerate the
-  # weights file with the command at its top.
-  sqlite-race:
-    # LADO fork: Go 경로가 바뀐 PR 과 push 에서만 돈다(#38).
-    needs: go-changes
-    if: needs.go-changes.outputs.go == 'true'
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [0, 1, 2, 3, 4, 5]
-    defaults:
-      run:
-        working-directory: backend
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: backend/go.mod
-          cache-dependency-path: backend/go.sum
-
-      - name: Test SQLite shard
-        run: |
-          tests=$(go test -race -list . ./internal/storage/sqlite | grep -E '^(Test|Example|Fuzz)')
-          selected=$(printf '%s\n' "$tests" | bash ../.github/scripts/sqlite-race-shard.sh ${{ matrix.shard }} 6 ../.github/sqlite-race-weights.tsv | paste -sd '|' -)
-          test -n "$selected"
-          go test -race -count=1 -timeout=20m -run "^($selected)$" ./internal/storage/sqlite
-
-  # Keep the existing required check as the gate for every backend race test.
-  # LADO fork: build-test 는 모든 PR 에서 성공이나 실패로 끝난다(#38). Go 경로가 바뀌지 않았으면 바로 성공하고,
-  # 바뀌었으면 원본처럼 네 작업이 모두 성공해야 성공한다. go-changes 가 성공하지 못하면 실패한다.
-  build-test:
-    if: always()
-    needs: [go-changes, backend-core, chat-race, session-store-race, sqlite-race]
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check backend results
-        env:
-          CHANGES_RESULT: ${{ needs.go-changes.result }}
-          GO_CHANGED: ${{ needs.go-changes.outputs.go }}
-          BACKEND_CORE: ${{ needs.backend-core.result }}
-          CHAT_RACE: ${{ needs.chat-race.result }}
-          SESSION_STORE_RACE: ${{ needs.session-store-race.result }}
-          SQLITE_RACE: ${{ needs.sqlite-race.result }}
-        run: |
-          test "$CHANGES_RESULT" = success
-          if [ "$GO_CHANGED" = false ]; then
-            echo "이 PR 은 Go 경로를 바꾸지 않아 backend 작업을 건너뛰었다."
-            exit 0
-          fi
-          test "$GO_CHANGED" = true
-          test "$BACKEND_CORE" = success
-          test "$CHAT_RACE" = success
-          test "$SESSION_STORE_RACE" = success
-          test "$SQLITE_RACE" = success
-
-  # LADO fork: 리눅스 전용이라 macOS·Windows 작업을 뺀다(#38). 원본의 windows-workspace 작업을 지웠다.
-
-  cloud-build-test:
-    # LADO fork: Go 경로가 바뀐 PR 과 push 에서만 돈다(#38).
-    needs: go-changes
-    if: needs.go-changes.outputs.go == 'true'
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: cloud
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: cloud/go.mod
-          cache-dependency-path: cloud/go.sum
-
+      # Format, build and vet run here rather than in a test shard: the lint
+      # job finishes well inside the test jobs' time.
       - name: Check formatting
+        working-directory: backend
         run: |
           unformatted=$(gofmt -l .)
           if [ -n "$unformatted" ]; then
@@ -245,34 +233,12 @@ jobs:
           fi
 
       - name: Build
+        working-directory: backend
         run: go build ./...
 
       - name: Vet
+        working-directory: backend
         run: go vet ./...
-
-      - name: Test
-        # -count=1 for the same reason as build-test: the restored build cache
-        # would otherwise replay test results from an earlier run.
-        run: go test -race -count=1 ./...
-
-      - name: Test Expat security backport
-        run: |
-          docker build --target expat-build --file Dockerfile \
-            --build-arg BUILDKIT_SYNTAX=mirror.gcr.io/docker/dockerfile:1 \
-            --build-arg EXPAT_BUILD_IMAGE=mirror.gcr.io/library/debian:trixie-slim .
-
-  lint:
-    # LADO fork: Go 경로가 바뀐 PR 과 push 에서만 돈다(#38).
-    needs: go-changes
-    if: needs.go-changes.outputs.go == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: backend/go.mod
-          cache: false
 
       - name: golangci-lint
         # v8 of the action drives golangci-lint v2 (the schema this config uses);
@@ -281,25 +247,27 @@ jobs:
         with:
           # Pinned for reproducibility: bump intentionally rather than letting an
           # upstream release change CI. Must be built with Go >= the module's
-          # (go.mod is 1.27); v2.13.2 is built with go1.27 — older v2 tags
+          # (go.mod is 1.27); v2.14.0 is built with go1.27 — older v2 tags
           # (e.g. v2.1.x) are built with go1.24 and refuse to analyze 1.27 code.
-          version: v2.13.2
+          # v2.13.2 cannot read packages compiled by Go 1.27.3 or later.
+          version: v2.14.0
           working-directory: backend
           # Blocking on the full ruleset: the tree is clean at zero findings, so
           # any new issue fails CI rather than being grandfathered.
 
-  sqlc-drift:
+  codegen-drift:
     # LADO fork: Go 경로가 바뀐 PR 과 push 에서만 돈다(#38).
     needs: go-changes
     if: needs.go-changes.outputs.go == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-go@v5
+      # A warm build cache spares rebuilding the pinned sqlc on every run.
+      - uses: ./.github/actions/setup-go-cached
         with:
-          go-version-file: backend/go.mod
-          cache: false
+          name: codegen-drift
 
       - uses: actions/setup-node@v4
         with:
@@ -313,23 +281,6 @@ jobs:
           git diff --exit-code -- backend/internal/storage/sqlite/gen
           test -z "$(git ls-files --others --exclude-standard -- backend/internal/storage/sqlite/gen)"
 
-  api-drift:
-    # LADO fork: Go 경로가 바뀐 PR 과 push 에서만 돈다(#38).
-    needs: go-changes
-    if: needs.go-changes.outputs.go == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: backend/go.mod
-          cache: false
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-
       - name: Install dependencies
         run: npm ci
 
@@ -337,6 +288,39 @@ jobs:
         run: npm run api
 
       # openapi.yaml drift is already caught by TestBuild_MatchesEmbedded in
-      # the build-test job (go test -race ./...). Only schema.ts needs checking here.
+      # the backend-core job (go test -race). Only schema.ts needs checking here.
       - name: Check for schema.ts drift
         run: git diff --exit-code -- frontend/src/api/schema.ts
+
+  # LADO fork: 필수 검사 build-test(#38, #63). 모든 PR 에서 성공이나 실패로 끝난다. Go 경로가 바뀌지 않았으면
+  # 네 작업이 모두 건너뛰어졌을 때 성공하고, 바뀌었으면 네 작업이 모두 성공해야 성공한다. go-changes 가 성공하지
+  # 못하면 실패한다. 원본이 gofmt·build·vet 를 lint 작업으로 옮겨 lint 를 묶으므로 golangci-lint 도 필수이고,
+  # codegen-drift(sqlc·api drift)도 묶는다.
+  build-test:
+    if: always()
+    needs: [go-changes, backend-core, storage-race, lint, codegen-drift]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check backend results
+        env:
+          CHANGES_RESULT: ${{ needs.go-changes.result }}
+          GO_CHANGED: ${{ needs.go-changes.outputs.go }}
+          BACKEND_CORE: ${{ needs.backend-core.result }}
+          STORAGE_RACE: ${{ needs.storage-race.result }}
+          LINT: ${{ needs.lint.result }}
+          CODEGEN_DRIFT: ${{ needs.codegen-drift.result }}
+        run: |
+          test "$CHANGES_RESULT" = success
+          if [ "$GO_CHANGED" = false ]; then
+            echo "이 PR 은 Go 경로를 바꾸지 않아 backend 작업을 건너뛰었다."
+            test "$BACKEND_CORE" = skipped
+            test "$STORAGE_RACE" = skipped
+            test "$LINT" = skipped
+            test "$CODEGEN_DRIFT" = skipped
+            exit 0
+          fi
+          test "$GO_CHANGED" = true
+          test "$BACKEND_CORE" = success
+          test "$STORAGE_RACE" = success
+          test "$LINT" = success
+          test "$CODEGEN_DRIFT" = success
