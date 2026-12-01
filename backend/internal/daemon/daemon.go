@@ -631,7 +631,7 @@ func Run() error {
 	ladoKnowledge := newLadoKnowledge(cfg, store, ladoFolders.claudeDir, log)
 	ladoProjects := wireLado(store, wiredSessMgr, chatSvc, ladoKnowledge, log)
 	// LADO fork (#4): live orchestrators take a changed LADO mode.
-	ladoInstructionRefresh := wireLadoInstructionRefresh(ladoProjects, wiredSessMgr, log)
+	ladoInstructionRefresh := wireLadoInstructionRefresh(ladoProjects, store, wiredSessMgr, log)
 	agentAccountSvc := newAgentAccounts(cfg, store, codexHome, agentDeps.CodexAccounts, log)
 	if wired, ok := sessMgr.(interface {
 		SetAgentAccounts(ports.AgentAccountLaunchEnv)

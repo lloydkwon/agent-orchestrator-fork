@@ -5931,14 +5931,26 @@ func (m *Manager) writeSystemPromptFile(id domain.SessionID, systemPrompt string
 	if systemPrompt == "" || strings.TrimSpace(m.dataDir) == "" {
 		return "", nil
 	}
-	path := filepath.Join(m.systemPromptDir(id), "system.md")
+	path := m.systemPromptFilePath(id)
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(path, []byte(strings.TrimRight(systemPrompt, "\n")+"\n"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(systemPromptFileText(systemPrompt)), 0o600); err != nil {
 		return "", err
 	}
 	return path, nil
+}
+
+// systemPromptFilePath is where a launch writes the session's standing
+// instructions for its agent to read.
+func (m *Manager) systemPromptFilePath(id domain.SessionID) string {
+	return filepath.Join(m.systemPromptDir(id), "system.md")
+}
+
+// systemPromptFileText is the content a launch writes to the system prompt
+// file for systemPrompt.
+func systemPromptFileText(systemPrompt string) string {
+	return strings.TrimRight(systemPrompt, "\n") + "\n"
 }
 
 func (m *Manager) prepareSystemPromptFile(id domain.SessionID, harness domain.AgentHarness, systemPrompt string) (string, error) {
