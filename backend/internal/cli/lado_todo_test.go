@@ -41,8 +41,8 @@ func TestLadoTodoPrintsTheLists(t *testing.T) {
 	for _, want := range []string{
 		"LADO 현황(14:00): 계획 승인 대기 1 — 이슈 #7 로그인 추가",
 		"사람이 할 일 2건", "진행 중 1건", "24시간 안에 완료 0건",
-		"#7", "로그인 추가", "리비전 2", "칸반 «계획 검토»에서 계획을 읽고 승인",
-		"#41", "CI 결과 없음 · 세션 mer-9", "PR 카드에서 통합 승인",
+		"이슈 #7", "로그인 추가", "리비전 2", "칸반 «계획 검토»에서 계획을 읽고 승인",
+		"PR #41", "CI 결과 없음 · 세션 mer-9", "PR 카드에서 통합 승인",
 		"파트 3개 중 1개 병합",
 		"칸반: 계획 1 · 계획 검토 1 · 대기 1 · 세션 카드 2",
 	} {
@@ -102,15 +102,20 @@ func TestLadoTodoTableLinesUpWideCharacters(t *testing.T) {
 	}
 }
 
-// The PR column writes a GitLab merge request with "!", as GitLab does, and
-// a GitHub pull request with "#".
+// The PR column names a GitHub pull request "PR #N" and a GitLab merge
+// request "MR !N", and the issue column the issue "이슈 #N", never a bare
+// "#N" (agent-orchestrator-fork#47).
 func TestLadoTodoPRsNameMergeRequests(t *testing.T) {
 	var item ladoAttentionItem
 	if err := json.Unmarshal([]byte(`{"prs":[{"number":41,"url":"https://github.com/acme/demo/pull/41"},
 		{"number":5,"url":"https://gitlab.com/acme/demo/-/merge_requests/5"}]}`), &item); err != nil {
 		t.Fatal(err)
 	}
-	if got := ladoTodoPRs(item); got != "#41,!5" {
-		t.Fatalf("PR column = %q, want #41,!5", got)
+	if got := ladoTodoPRs(item); got != "PR #41, MR !5" {
+		t.Fatalf("PR column = %q, want PR #41, MR !5", got)
+	}
+	item.Issue.Number = 7
+	if got := ladoTodoIssue(item); got != "이슈 #7" {
+		t.Fatalf("issue column = %q, want 이슈 #7", got)
 	}
 }

@@ -38,17 +38,20 @@ ao lado todo --project agent-orchestrator-fork --json
   developer. A long line is cut at 600 characters and ends with
   `… (전체: ao lado todo)`.
 - Then a table per list: «사람이 할 일» with the app action for each item,
-  «진행 중», and «24시간 안에 완료», with the issue, the pull requests, the
-  reason and since when; the last line counts the board's lanes.
+  «진행 중», and «24시간 안에 완료», with the issue (`이슈 #N`), the pull
+  requests (`PR #N`, `MR !N`), the reason and since when; the last line counts
+  the board's lanes («세션 카드» counts every task whose worker started,
+  finished ones too, so it can be more than the cards the board shows).
 - The developer's items: a plan to approve, an approval to give again (an
   edited issue needs a new plan), a plan with problems or a failed plan
   request, an integration to approve (marked `CI 결과 없음` when the head has
   no CI result), a PR approved only or whose merge LADO stopped (the Merge
   button), a worker waiting for an answer, a relay waiting for the developer's
   Send, a conflict LADO's resolve workers gave up on, and blocked or failed
-  tasks. Work in progress: plans being written or waiting for a plan worker
-  slot (with the reason), queued and starting runs, runs (with their parts),
-  verification and integration.
+  tasks. A plan worker's question is not listed: its session is not a run.
+  Work in progress: plans being written, plans whose worker has not started
+  (`계획 워커 시작 전`, with the reason when it waits for a slot), queued and
+  starting runs, runs (with their parts), verification and integration.
 - An archived project says so with no lists; a project with LADO mode off says
   so and still lists what LADO's tasks wait for.
 - `--json` prints the daemon's answer to

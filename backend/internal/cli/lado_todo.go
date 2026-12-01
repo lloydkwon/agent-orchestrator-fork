@@ -174,9 +174,12 @@ func writeLadoAttention(out io.Writer, res ladoAttention, loc *time.Location) er
 	return err
 }
 
+// ladoTodoIssue and ladoTodoPRs name the issue "이슈 #N", a pull request
+// "PR #N" and a GitLab merge request "MR !N", as LADO's notices do, never a
+// bare "#N" the orchestrator could pass on (agent-orchestrator-fork#47).
 func ladoTodoIssue(item ladoAttentionItem) string {
 	if item.Issue.Number > 0 {
-		return "#" + strconv.Itoa(item.Issue.Number)
+		return "이슈 #" + strconv.Itoa(item.Issue.Number)
 	}
 	return item.TaskID
 }
@@ -187,14 +190,13 @@ func ladoTodoPRs(item ladoAttentionItem) string {
 	}
 	numbers := make([]string, 0, len(item.PRs))
 	for _, pr := range item.PRs {
-		// A GitLab merge request is written with "!", as GitLab writes it.
-		sign := "#"
+		name := "PR #"
 		if strings.Contains(pr.URL, "/merge_requests/") {
-			sign = "!"
+			name = "MR !"
 		}
-		numbers = append(numbers, sign+strconv.Itoa(pr.Number))
+		numbers = append(numbers, name+strconv.Itoa(pr.Number))
 	}
-	return strings.Join(numbers, ",")
+	return strings.Join(numbers, ", ")
 }
 
 func ladoTodoTitle(title string) string {

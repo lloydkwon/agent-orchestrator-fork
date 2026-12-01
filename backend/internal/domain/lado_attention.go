@@ -198,7 +198,7 @@ var ladoAttentionLabels = map[LadoAttentionKind]string{
 	LadoAttentionBlocked:             "막힘",
 	LadoAttentionFailed:              "실패",
 	LadoAttentionPlanWriting:         "계획 작성 중",
-	LadoAttentionPlanWaiting:         "계획 자리 대기",
+	LadoAttentionPlanWaiting:         "계획 워커 시작 전",
 	LadoAttentionQueued:              "실행 대기",
 	LadoAttentionDispatching:         "실행 시작 중",
 	LadoAttentionRunning:             "실행 중",

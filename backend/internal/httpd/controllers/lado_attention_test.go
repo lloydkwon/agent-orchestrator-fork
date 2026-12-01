@@ -454,6 +454,14 @@ func TestLadoLanesFixture(t *testing.T) {
 		if now := domain.LadoTaskLaneAt(c.task, time.Now()); now != lane || lane != c.lane {
 			t.Fatalf("%s: lane %q at the test's clock, %q now, want %q", c.name, lane, now, c.lane)
 		}
+		// The list's order is the cases' order; a task of another case
+		// would put a lane on the wrong task.
+		var listed struct {
+			ID string `json:"id"`
+		}
+		if err := json.Unmarshal(list.Tasks[i], &listed); err != nil || listed.ID != string(c.task.ID) {
+			t.Fatalf("%s: task %d of the list is %q (%v), want %q", c.name, i, listed.ID, err, c.task.ID)
+		}
 		var indented bytes.Buffer
 		if err := json.Indent(&indented, list.Tasks[i], "\t\t\t", "\t"); err != nil {
 			t.Fatal(err)

@@ -224,7 +224,8 @@ func TestTickQueuesOneLinePerEvent(t *testing.T) {
 
 // A plan request's line says what became of it as the plan loop left it: a
 // worker that waits for its turn is not said to write
-// (agent-orchestrator-fork#46), and a request that failed before its worker
+// (agent-orchestrator-fork#46), a request the loop has not taken yet is not
+// said to wait for a slot, and a request that failed before its worker
 // started only says it was taken, its failure having its own line.
 func TestTickTellsWhetherAPlanWorkerStarted(t *testing.T) {
 	f := newFixture()
@@ -239,7 +240,7 @@ func TestTickTellsWhetherAPlanWorkerStarted(t *testing.T) {
 	f.tick(t)
 	want := []string{
 		"LADO 알림: 이슈 #27 계획 요청 접수 — 자리 대기(계획 작업 자리가 모두 참), 계획 워커는 아직 안 뜸",
-		"LADO 알림: 이슈 #28 계획 요청 접수 — 자리 대기, 계획 워커는 아직 안 뜸",
+		"LADO 알림: 이슈 #28 계획 요청 접수 — 계획 워커는 아직 안 뜸",
 		"LADO 알림: 이슈 #29 계획 요청 접수",
 		"LADO 알림: 이슈 #29 계획 실패: 계획 워커가 뜨지 못함",
 		"LADO 알림: 이슈 #30 계획 요청 접수 — 계획 워커가 씁니다",

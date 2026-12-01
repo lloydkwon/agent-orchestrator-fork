@@ -715,6 +715,11 @@ const (
 	// ladoNoticeRequestedWaiting is LADO fork's (agent-orchestrator-fork#46):
 	// a request whose plan worker waits for its turn, so nobody writes yet.
 	ladoNoticeRequestedWaiting = "%s계획 요청 접수 — 자리 대기%s, 계획 워커는 아직 안 뜸"
+	// ladoNoticeRequestedNotStarted is the line for a request whose plan
+	// worker has not started and that LADO recorded no wait for: the plan
+	// loop has not taken it yet, or its first spawn failed. It says only
+	// that, not that a slot is full.
+	ladoNoticeRequestedNotStarted = "%s계획 요청 접수 — 계획 워커는 아직 안 뜸"
 	// ladoNoticeRequestedOnly is the line for a request that failed before
 	// its plan worker started; the failure has its own line.
 	ladoNoticeRequestedOnly = "%s계획 요청 접수"
@@ -840,8 +845,13 @@ var ladoPlanWaitingReasons = map[string]string{
 }
 
 // LadoNoticeRequestedWaiting is the line for a plan request LADO took whose
-// plan worker waits for its turn, with why when LADO recorded it.
+// plan worker has not started: it waits for its turn, with why, when LADO
+// recorded a wait, and otherwise the line says only that no plan worker
+// started yet.
 func LadoNoticeRequestedWaiting(issue int, waitingReason string) string {
+	if waitingReason == "" {
+		return ladoNoticeLine(ladoNoticeRequestedNotStarted, ladoNoticeRef(issue))
+	}
 	reason := ""
 	if text, ok := ladoPlanWaitingReasons[waitingReason]; ok {
 		reason = "(" + text + ")"

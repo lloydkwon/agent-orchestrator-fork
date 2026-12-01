@@ -352,6 +352,15 @@ func TestLadoAttentionStatusLine(t *testing.T) {
 			t.Fatalf("StatusLine =\n%q\nwant\n%q", got, want)
 		}
 	})
+	// A plan whose worker has not started is not said to wait for a slot:
+	// without a recorded wait LADO has not taken the request yet.
+	t.Run("plan worker not started", func(t *testing.T) {
+		att := base
+		att.Add(statusItem(domain.LadoAttentionPlanWaiting, 3, "로그인 추가"))
+		if got, want := att.StatusLine(kst), "LADO 현황(14:00): 사람 할 일 없음 / 진행 중: 계획 워커 시작 전 1"; got != want {
+			t.Fatalf("StatusLine = %q, want %q", got, want)
+		}
+	})
 	t.Run("GitLab merge request", func(t *testing.T) {
 		att := base
 		item := statusItem(domain.LadoAttentionMerge, 4, "배포 스크립트")
@@ -431,7 +440,8 @@ func TestLadoNoticeRequestedSaysWhetherTheWorkerStarted(t *testing.T) {
 		{"started", domain.LadoNoticeRequested(3), "LADO 알림: 이슈 #3 계획 요청 접수 — 계획 워커가 씁니다"},
 		{"waiting for a slot", domain.LadoNoticeRequestedWaiting(3, domain.LadoPlanWaitingCapacity),
 			"LADO 알림: 이슈 #3 계획 요청 접수 — 자리 대기(계획 작업 자리가 모두 참), 계획 워커는 아직 안 뜸"},
-		{"waiting without a reason", domain.LadoNoticeRequestedWaiting(3, ""), "LADO 알림: 이슈 #3 계획 요청 접수 — 자리 대기, 계획 워커는 아직 안 뜸"},
+		{"not taken yet, no wait recorded", domain.LadoNoticeRequestedWaiting(3, ""), "LADO 알림: 이슈 #3 계획 요청 접수 — 계획 워커는 아직 안 뜸"},
+		{"waiting for an unknown reason", domain.LadoNoticeRequestedWaiting(3, "something_new"), "LADO 알림: 이슈 #3 계획 요청 접수 — 자리 대기, 계획 워커는 아직 안 뜸"},
 		{"failed before it started", domain.LadoNoticeRequestedOnly(3), "LADO 알림: 이슈 #3 계획 요청 접수"},
 	} {
 		if tc.got != tc.want {

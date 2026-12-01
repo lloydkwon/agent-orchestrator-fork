@@ -191,7 +191,9 @@ func (s *Service) collect(ctx context.Context, since, now time.Time) error {
 
 // requestedLine says what became of a plan request LADO took, as the plan
 // loop left it just before this pass: its plan worker writes, it waits for
-// its turn, or it failed before it started (agent-orchestrator-fork#46).
+// its turn, it failed before it started, or the loop has not taken it yet
+// (no wait recorded), which is not said to be a wait for a slot
+// (agent-orchestrator-fork#46).
 func requestedLine(req domain.LadoPlanRequestNoticeFact, issue int) string {
 	switch {
 	case !req.WorkerStartedAt.IsZero():

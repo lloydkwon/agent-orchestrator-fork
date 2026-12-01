@@ -22664,8 +22664,9 @@ components:
             worker_input (a worker waits for the developer''s decision or input),
             relay_confirmation (an orchestrator''s instruction to a worker waits for
             the developer''s Send), conflict, blocked, failed. In progress: plan_writing,
-            plan_waiting (the plan worker waits for a slot, see reason), queued, dispatching,
-            running, validating, integrating. Recent: completed.'
+            plan_waiting (the plan worker has not started: it waits for a slot, see
+            reason, or, without a reason, LADO has not taken the request yet), queued,
+            dispatching, running, validating, integrating. Recent: completed.'
           enum:
           - plan_approval
           - approve_again
@@ -22754,6 +22755,8 @@ components:
       properties:
         board:
           description: Tasks whose worker started; their session cards stand for them.
+            It counts every such task the project keeps, finished ones too, so it
+            can exceed the session cards the board shows.
           type: integer
         plan:
           description: 'Drafts: no plan requested yet, a failed plan request, or an

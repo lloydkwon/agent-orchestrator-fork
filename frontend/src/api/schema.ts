@@ -7657,7 +7657,7 @@ export interface components {
             actionText?: string;
             issue: components["schemas"]["LadoAttentionIssueResponse"];
             /**
-             * @description What the item is about. The developer's: plan_approval (a plan revision waits for its approval), approve_again (the approval no longer holds, see reason; issue_edited needs a new plan), plan_invalid, plan_failed, integration_approval (an open PR's head waits for its integration approval), merge (approved only, or LADO's merge stopped: the Merge button), worker_input (a worker waits for the developer's decision or input), relay_confirmation (an orchestrator's instruction to a worker waits for the developer's Send), conflict, blocked, failed. In progress: plan_writing, plan_waiting (the plan worker waits for a slot, see reason), queued, dispatching, running, validating, integrating. Recent: completed.
+             * @description What the item is about. The developer's: plan_approval (a plan revision waits for its approval), approve_again (the approval no longer holds, see reason; issue_edited needs a new plan), plan_invalid, plan_failed, integration_approval (an open PR's head waits for its integration approval), merge (approved only, or LADO's merge stopped: the Merge button), worker_input (a worker waits for the developer's decision or input), relay_confirmation (an orchestrator's instruction to a worker waits for the developer's Send), conflict, blocked, failed. In progress: plan_writing, plan_waiting (the plan worker has not started: it waits for a slot, see reason, or, without a reason, LADO has not taken the request yet), queued, dispatching, running, validating, integrating. Recent: completed.
              * @enum {string}
              */
             kind: "plan_approval" | "approve_again" | "plan_invalid" | "plan_failed" | "integration_approval" | "merge" | "worker_input" | "relay_confirmation" | "conflict" | "blocked" | "failed" | "plan_writing" | "plan_waiting" | "queued" | "dispatching" | "running" | "validating" | "integrating" | "completed";
@@ -7694,7 +7694,7 @@ export interface components {
             taskId: string;
         };
         LadoAttentionLanesResponse: {
-            /** @description Tasks whose worker started; their session cards stand for them. */
+            /** @description Tasks whose worker started; their session cards stand for them. It counts every such task the project keeps, finished ones too, so it can exceed the session cards the board shows. */
             board: number;
             /** @description Drafts: no plan requested yet, a failed plan request, or an issue closed before any run. */
             plan: number;
