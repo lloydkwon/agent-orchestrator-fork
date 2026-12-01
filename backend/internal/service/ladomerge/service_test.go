@@ -374,8 +374,8 @@ func TestHeadChangedAfterApprovalBlocksWithOneNotice(t *testing.T) {
 		t.Fatalf("a changed head merged: %v", got)
 	}
 	texts := f.store.noticeTexts()
-	if len(texts) != 1 || !strings.Contains(texts[0], "#26 병합 보류") || !strings.Contains(texts[0], "head_changed") {
-		t.Fatalf("notices = %v, want one «#26 병합 보류» naming head_changed", texts)
+	if len(texts) != 1 || !strings.Contains(texts[0], "이슈 #26 (PR #7) 병합 보류") || !strings.Contains(texts[0], "head_changed") {
+		t.Fatalf("notices = %v, want one «이슈 #26 (PR #7) 병합 보류» naming head_changed", texts)
 	}
 }
 
@@ -508,8 +508,8 @@ func TestPersistentRefusalFailsWithOneNotice(t *testing.T) {
 	f.advance(time.Hour)
 	f.tick()
 	texts := f.store.noticeTexts()
-	if len(texts) != 1 || !strings.HasPrefix(texts[0], domain.LadoNoticePrefix+"#26 병합 실패 — ") || !strings.HasSuffix(texts[0], ", 앱에서 확인") {
-		t.Fatalf("notices = %v, want one «#26 병합 실패 — …, 앱에서 확인»", texts)
+	if len(texts) != 1 || !strings.HasPrefix(texts[0], domain.LadoNoticePrefix+"이슈 #26 (PR #7) 병합 실패 — ") || !strings.HasSuffix(texts[0], ", 앱에서 확인") {
+		t.Fatalf("notices = %v, want one «이슈 #26 (PR #7) 병합 실패 — …, 앱에서 확인»", texts)
 	}
 	if strings.Contains(texts[0], "secret") {
 		t.Fatalf("notice keeps a secret: %q", texts[0])

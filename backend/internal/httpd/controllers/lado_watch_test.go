@@ -133,11 +133,11 @@ func TestLadoAPI_Alerts(t *testing.T) {
 	}
 	newest := list.Alerts[0]
 	if newest.ID != int64(ids[1]) || newest.SessionID != "mer-7" || newest.Kind != "session_compactions" || newest.IssueRef != "github:acme/demo#42" ||
-		newest.Line != "LADO 알림: #42 세션 mer-7 compact 3번(기준 3번) — 파트를 다시 쪼갤지 확인하세요" ||
+		newest.Line != "LADO 알림: 이슈 #42 세션 mer-7 compact 3번(기준 3번) — 파트를 다시 쪼갤지 확인하세요" ||
 		newest.NotificationID != fmt.Sprintf("lado-alert:%d", ids[1]) || newest.SeenAt != nil || newest.ProjectID != "mer" {
 		t.Fatalf("newest = %+v", newest)
 	}
-	if task := list.Alerts[1]; task.SessionID != "" || task.Line != "LADO 알림: #42 작업 비용 추정 $120.00, 기준 $100.00 넘음" {
+	if task := list.Alerts[1]; task.SessionID != "" || task.Line != "LADO 알림: 이슈 #42 작업 비용 추정 $120.00, 기준 $100.00 넘음" {
 		t.Fatalf("task alert = %+v", task)
 	}
 

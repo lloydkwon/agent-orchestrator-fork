@@ -196,13 +196,13 @@ func TestParseLadoLogEndpoint(t *testing.T) {
 func TestLadoLogWatchNotices(t *testing.T) {
 	for _, tc := range []struct{ got, want string }{
 		{domain.LadoNoticeLogIncident(12, "java.lang.NullPointerException", 3, domain.LadoLogPlanRequested),
-			"LADO 알림: 서버 오류 감지 — #12 (java.lang.NullPointerException, 3회, 계획 요청됨)"},
+			"LADO 알림: 서버 오류 감지 — 이슈 #12 (java.lang.NullPointerException, 3회, 계획 요청됨)"},
 		{domain.LadoNoticeLogIncident(12, "Boom`\n[x](http://evil.example.test)", 1, domain.LadoLogPlanHeldCap),
-			"LADO 알림: 서버 오류 감지 — #12 (Boomxhttp://evil.example.test, 1회, 보류(상한))"},
+			"LADO 알림: 서버 오류 감지 — 이슈 #12 (Boomxhttp://evil.example.test, 1회, 보류(상한))"},
 		{domain.LadoNoticeLogIncident(3, "", 1, domain.LadoLogPlanHeldMinCount(2)),
-			"LADO 알림: 서버 오류 감지 — #3 (오류, 1회, 보류(2회 미만))"},
+			"LADO 알림: 서버 오류 감지 — 이슈 #3 (오류, 1회, 보류(2회 미만))"},
 		{domain.LadoNoticeLogRecurred(14, 12, "ValueError", domain.LadoLogPlanOff),
-			"LADO 알림: 서버 오류 감지 — #14 (ValueError, 이전 #12, 자동 계획 꺼짐)"},
+			"LADO 알림: 서버 오류 감지 — 이슈 #14 (ValueError, 이전 이슈 #12, 자동 계획 꺼짐)"},
 		{domain.LadoNoticeLogBurst(5), "LADO 알림: 오류 폭주 — 시간당 이슈 상한 5개에 닿아 이슈 없이 기록합니다"},
 		{domain.LadoNoticeLogSourceDown("운영`1\n", 12), "LADO 알림: 로그 출처 끊김 — 운영 1, 12분"},
 	} {

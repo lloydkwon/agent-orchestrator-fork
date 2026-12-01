@@ -237,7 +237,7 @@ func TestConfirmDeliversWithPresence(t *testing.T) {
 	if actor := f.store.audits[1].Actor; actor != "human" {
 		t.Fatalf("confirmation actor = %q, want human", actor)
 	}
-	if notices := f.noticeTexts(); !slices.Equal(notices, []string{"LADO 알림: #49 워커에 지시 전달됨(앱에서 확인)"}) {
+	if notices := f.noticeTexts(); !slices.Equal(notices, []string{"LADO 알림: 이슈 #49 워커에 지시 전달됨(앱에서 확인)"}) {
 		t.Fatalf("notices = %v", notices)
 	}
 }
@@ -382,7 +382,7 @@ func TestRejectClosesWithoutMessage(t *testing.T) {
 	if actions := f.auditActions(); !slices.Equal(actions, []string{domain.LadoRelayAuditAwaiting, domain.LadoRelayAuditRejected}) {
 		t.Fatalf("audit = %v", actions)
 	}
-	if notices := f.noticeTexts(); !slices.Equal(notices, []string{"LADO 알림: #49 워커 지시를 개발자가 앱에서 거절함 — 전달하지 않음"}) {
+	if notices := f.noticeTexts(); !slices.Equal(notices, []string{"LADO 알림: 이슈 #49 워커 지시를 개발자가 앱에서 거절함 — 전달하지 않음"}) {
 		t.Fatalf("notices = %v", notices)
 	}
 	_, err = f.svc.Confirm(context.Background(), confirmOf(r), (&presenceFor{nonce: "nonce-late"}).check)
@@ -427,7 +427,7 @@ func TestConfirmationExpires(t *testing.T) {
 	if stored.State != domain.LadoRelayExpired || !stored.ClosedAt.Equal(f.now) || stored.ClosedBy != "lado" {
 		t.Fatalf("relay after its deadline = %+v, want expired by lado", stored)
 	}
-	if notices := f.noticeTexts(); !slices.Equal(notices, []string{"LADO 알림: #49 워커 지시가 확인되지 않아 만료됨 — 전달하지 않음"}) {
+	if notices := f.noticeTexts(); !slices.Equal(notices, []string{"LADO 알림: 이슈 #49 워커 지시가 확인되지 않아 만료됨 — 전달하지 않음"}) {
 		t.Fatalf("notices = %v", notices)
 	}
 	if actions := f.auditActions(); !slices.Equal(actions, []string{domain.LadoRelayAuditAwaiting, domain.LadoRelayAuditExpired}) {
@@ -492,7 +492,7 @@ func TestConfirmAfterTheWorkerEnded(t *testing.T) {
 			if stored.State != domain.LadoRelayFailed || !strings.Contains(stored.Failure, noWorkerText[tc.reason]) || !stored.AppConfirmed() {
 				t.Fatalf("relay = %+v, want failed for the reason, confirmed", stored)
 			}
-			if notices := f.noticeTexts(); !slices.Equal(notices, []string{"LADO 알림: #49 워커 지시 전달 실패: 확인을 기다리는 동안 워커가 끝남"}) {
+			if notices := f.noticeTexts(); !slices.Equal(notices, []string{"LADO 알림: 이슈 #49 워커 지시 전달 실패: 확인을 기다리는 동안 워커가 끝남"}) {
 				t.Fatalf("notices = %v", notices)
 			}
 		})
@@ -512,7 +512,7 @@ func TestConfirmDeliveryFailure(t *testing.T) {
 	if stored := f.stored(t, r.ID); stored.State != domain.LadoRelayFailed || stored.Failure != errAgentGone.Error() {
 		t.Fatalf("relay = %+v, want failed", stored)
 	}
-	if notices := f.noticeTexts(); !slices.Equal(notices, []string{"LADO 알림: #49 워커 지시 전달 실패: " + errAgentGone.Error()}) {
+	if notices := f.noticeTexts(); !slices.Equal(notices, []string{"LADO 알림: 이슈 #49 워커 지시 전달 실패: " + errAgentGone.Error()}) {
 		t.Fatalf("notices = %v", notices)
 	}
 }

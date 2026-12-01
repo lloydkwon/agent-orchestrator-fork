@@ -411,7 +411,7 @@ func TestIncidentReplicasInTheWindowMakeOneIssue(t *testing.T) {
 	if fx.plans.count() != 1 {
 		t.Fatalf("plan requests = %d, want 1", fx.plans.count())
 	}
-	if got := fx.notices.texts(); len(got) != 1 || got[0] != "LADO 알림: 서버 오류 감지 — #41 (java.lang.IllegalStateException, 2회, 계획 요청됨)" {
+	if got := fx.notices.texts(); len(got) != 1 || got[0] != "LADO 알림: 서버 오류 감지 — 이슈 #41 (java.lang.IllegalStateException, 2회, 계획 요청됨)" {
 		t.Fatalf("notices = %q", got)
 	}
 	if fx.notices.notices[0].Key != fmt.Sprintf("log:%d:github:acme/demo#41", f.ID) {
@@ -471,7 +471,7 @@ func TestIncidentClosedIssueRecursWithALink(t *testing.T) {
 				t.Fatalf("fingerprint = %+v", f)
 			}
 			texts := fx.notices.texts()
-			if len(texts) != 2 || texts[1] != "LADO 알림: 서버 오류 감지 — #42 (java.lang.IllegalStateException, 이전 #41, 계획 요청됨)" {
+			if len(texts) != 2 || texts[1] != "LADO 알림: 서버 오류 감지 — 이슈 #42 (java.lang.IllegalStateException, 이전 이슈 #41, 계획 요청됨)" {
 				t.Fatalf("notices = %q", texts)
 			}
 		})
