@@ -16,7 +16,9 @@ import (
 	aoprocess "github.com/aoagents/agent-orchestrator/backend/internal/process"
 )
 
-const triageRepo = "OrchestratorInc/agent-orchestrator"
+// triageRepo is where `ao triage` reports a problem. LADO fork (#63): the
+// fork's tracker, as Report a problem's GitHub link (docs/LJY-PRD/TDD.md §11).
+const triageRepo = "LJY981008/agent-orchestrator-fork"
 
 type triageGitHub struct{ Path, Auth, Label string }
 
