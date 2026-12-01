@@ -4,7 +4,9 @@ package pr
 // its host, and again when the host's target branch differs from the stored
 // one (docs/LJY-PRD/TDD.md §7.2), so the desktop's and the mobile app's Merge
 // buttons merge a LADO execution's PR only at a head the developer approved,
-// into the branch it was approved into.
+// into the branch it was approved into. Last, it asks the gate how to merge
+// (#62): an upstream sync LADO approved merges with a merge commit, every
+// other PR with a squash.
 
 import (
 	"context"
@@ -82,6 +84,26 @@ func (m *ladoMergeGate) waive(ctx context.Context, tracked domain.PullRequest, f
 		return blocked
 	}
 	return nil
+}
+
+// method returns how pr merges at headSHA (#62), asked once the merge passed
+// every gate and the live read: a gate that is a ports.LadoMergeMethods
+// answers for pr as it merges into the branch it has on the host; no gate, or
+// one without the interface, merges with a squash as AO does. The gate's
+// error is returned as it is, and AO does not merge.
+func (m *ladoMergeGate) method(ctx context.Context, tracked domain.PullRequest, fresh ports.SCMPRObservation, headSHA string) (ports.SCMMergeMethod, error) {
+	gate := m.gate.Load()
+	if gate == nil {
+		return ports.SCMMergeSquash, nil
+	}
+	methods, ok := (*gate).(ports.LadoMergeMethods)
+	if !ok {
+		return ports.SCMMergeSquash, nil
+	}
+	if target := strings.TrimSpace(fresh.TargetBranch); target != "" {
+		tracked.TargetBranch = target
+	}
+	return methods.MergeMethod(ctx, tracked, headSHA)
 }
 
 // LadoSCMRef is the reference AO's merge reads pr through, for LADO's read of
