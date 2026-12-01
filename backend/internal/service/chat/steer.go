@@ -642,7 +642,7 @@ func (c *Controller) SteerOrSend(
 		// /clear is writing the project memo: the message waits in the queue
 		// and moves to the new branch with the other held work. Steering the
 		// memo turn or starting a turn beside it would break the clear.
-		turn, err := c.sendLocked(ctx, msg, true)
+		turn, err := c.sendLocked(ctx, msg, true, nil, nil)
 		if err != nil {
 			return SteerOrSendResult{}, err
 		}

@@ -11,10 +11,7 @@ package sessionmanager
 import (
 	"context"
 	"fmt"
-	"os"
-	"path/filepath"
 	"reflect"
-	"strings"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
@@ -95,40 +92,4 @@ func (m *Manager) isClaudeCodeAgent(agent ports.Agent) bool {
 func sameAgent(a, b ports.Agent) bool {
 	t := reflect.TypeOf(a)
 	return t == reflect.TypeOf(b) && t.Comparable() && a == b
-}
-
-// ladoSafeNativeTranscriptPath is safeNativeTranscriptPath for a session
-// whose config folder may be a LADO config home, which links projects to the
-// folder that keeps the transcripts, so they resolve outside the home: in a
-// home LADO built, a transcript under that folder is accepted too. Any other
-// config folder, an account's included, is checked as upstream does.
-func (m *Manager) ladoSafeNativeTranscriptPath(ctx context.Context, path, configDir string) string {
-	if safe := safeNativeTranscriptPath(ctx, path, configDir); safe != "" || m.ladoSetupHome == nil || !m.ladoSetupHome.OwnsHome(configDir) {
-		return safe
-	}
-	path = strings.TrimSpace(path)
-	if path == "" || !filepath.IsAbs(path) {
-		return ""
-	}
-	realPath, err := filepath.EvalSymlinks(filepath.Clean(path))
-	if err != nil || ctx.Err() != nil || !ladoProjectsLinkHolds(configDir, realPath) {
-		return ""
-	}
-	if info, err := os.Stat(realPath); err != nil || !info.Mode().IsRegular() {
-		return ""
-	}
-	return realPath
-}
-
-// ladoProjectsLinkHolds reports whether realPath, a transcript path with its
-// links resolved, lies under the folder the config folder's projects entry
-// resolves to. A LADO config home, like an account folder, links projects to
-// the folder that keeps the transcripts, so they resolve outside it.
-func ladoProjectsLinkHolds(configDir, realPath string) bool {
-	projects, err := filepath.EvalSymlinks(filepath.Join(filepath.Clean(configDir), "projects"))
-	if err != nil {
-		return false
-	}
-	rel, err := filepath.Rel(projects, realPath)
-	return err == nil && rel != "." && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }

@@ -272,7 +272,7 @@ func (c *Controller) sendMemoRequest(ctx context.Context, text string) (domain.C
 	}
 	c.memoRequestInFlight = true
 	defer func() { c.memoRequestInFlight = false }()
-	return c.sendLocked(ctx, ports.ChatUserMessage{Text: text, Origin: domain.MessageOriginDaemon}, false)
+	return c.sendLocked(ctx, ports.ChatUserMessage{Text: text, Origin: domain.MessageOriginDaemon}, false, nil, nil)
 }
 
 // awaitTurnSettled polls a turn until it leaves queued or running.

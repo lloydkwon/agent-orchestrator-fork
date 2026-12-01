@@ -64,7 +64,7 @@ func (m *Service) CloneIntoNewWorkspace(ctx context.Context, parent, name string
 		}
 	}()
 
-	prepared, err := m.prepareClone(ctx, CloneInput{RemoteURL: in.RemoteURL, DestinationParent: root, GitConfig: in.GitConfig}, false)
+	prepared, err := m.prepareClone(ctx, CloneInput{RemoteURL: in.RemoteURL, DestinationParent: root, GitConfig: in.GitConfig}, nil)
 	if err != nil {
 		return Project{}, err
 	}
@@ -106,7 +106,7 @@ func (m *Service) CloneIntoWorkspace(ctx context.Context, id domain.ProjectID, i
 		return Project{}, apierr.Invalid("LADO_WORKSPACE_ROOT_INVALID", "The workspace folder is missing or is no longer a Git repository.", map[string]any{"path": row.Path})
 	}
 
-	prepared, err := m.prepareClone(ctx, CloneInput{RemoteURL: in.RemoteURL, DestinationParent: row.Path, GitConfig: in.GitConfig}, false)
+	prepared, err := m.prepareClone(ctx, CloneInput{RemoteURL: in.RemoteURL, DestinationParent: row.Path, GitConfig: in.GitConfig}, nil)
 	if err != nil {
 		return Project{}, err
 	}
@@ -157,7 +157,7 @@ func (m *Service) ignoreLadoWorkspaceChild(ctx context.Context, root string, chi
 	path := filepath.Join(root, ".gitignore")
 	original, readErr := os.ReadFile(path)
 	headBefore, _ := gitOutput(ctx, root, "rev-parse", "HEAD")
-	err := adoptWorkspaceParent(ctx, root, []domain.WorkspaceRepoRecord{child})
+	err := adoptWorkspaceParent(ctx, root, workspaceIgnoreEntries([]string{child.RelativePath}))
 	if err == nil {
 		return nil
 	}

@@ -243,10 +243,11 @@ type Controller struct {
 	recheckAccount         func(domain.SessionID, domain.AgentHarness)
 	prChanged              func(domain.SessionID)
 	onCodexCapacityChanged func(domain.SessionID, string, ports.CodexCapacityObservation)
-	// backgroundNotices counts the provider's background-task notices, so the
-	// start-up read never overwrites a newer notice (LADO fork).
-	backgroundNotices atomic.Uint64
-	backgroundMu      sync.Mutex
+	// ladoBackgroundNotices counts the provider's background-task notices, so
+	// the start-up read never overwrites a newer notice (LADO fork; #63 named
+	// both apart from upstream's native background task fields).
+	ladoBackgroundNotices atomic.Uint64
+	ladoBackgroundMu      sync.Mutex
 
 	// sendMu serializes command dispatch so only one operation mutates the
 	// provider conversation at a time.

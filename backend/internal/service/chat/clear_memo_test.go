@@ -288,8 +288,8 @@ func (h *memoHarness) saveMemo(t *testing.T, body string, source projectmemo.Sou
 	return memo
 }
 
-// awaitSent waits until conv has received n messages and returns them.
-func awaitSent(t *testing.T, conv *fakeConversation, n int) []ports.ChatUserMessage {
+// awaitSentCount waits until conv has received n messages and returns them.
+func awaitSentCount(t *testing.T, conv *fakeConversation, n int) []ports.ChatUserMessage {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
@@ -412,11 +412,11 @@ func TestClearContextSavesOrchestratorMemoBeforeClearing(t *testing.T) {
 	// The new conversation's first turn reads the memo; the second does not.
 	h.send(t, "B", domain.MessageOriginHuman)
 	fresh := h.drv.latest("thread-fresh-2")
-	sentFresh := awaitSent(t, fresh, 1)
+	sentFresh := awaitSentCount(t, fresh, 1)
 	requireMemoResource(t, sentFresh[0], "Scope: issue 50 only.")
 	h.awaitSnapshot(t, func(s sqlite.ConversationSnapshot) bool { return len(s.Messages) == 6 })
 	h.send(t, "C", domain.MessageOriginHuman)
-	sentFresh = awaitSent(t, fresh, 2)
+	sentFresh = awaitSentCount(t, fresh, 2)
 	requireNoMemoResource(t, sentFresh[1])
 
 	// The resource never reaches AO's rows, so the timeline shows no attachment.
@@ -553,7 +553,7 @@ func TestClearContextClearsWhenMemoStepFails(t *testing.T) {
 			// The session goes on in the cleared conversation.
 			h.send(t, "after", domain.MessageOriginHuman)
 			fresh := h.drv.latest("thread-fresh-2")
-			sent := awaitSent(t, fresh, 1)
+			sent := awaitSentCount(t, fresh, 1)
 			if sent[0].Text != "after" {
 				t.Fatalf("fresh provider got %v", fresh.sentTexts())
 			}
@@ -589,7 +589,7 @@ func TestClearContextHoldsMessagesUntilTheNewBranch(t *testing.T) {
 		result, err := h.svc.ClearContext(ctx, testSession)
 		done <- clearResult{result, err}
 	}()
-	awaitSent(t, h.conv, 2) // A, then the memo request
+	awaitSentCount(t, h.conv, 2) // A, then the memo request
 
 	// A person and the daemon write while the memo turn runs. Both are
 	// accepted at once and wait.
@@ -620,7 +620,7 @@ func TestClearContextHoldsMessagesUntilTheNewBranch(t *testing.T) {
 	// The held messages run in order on the new conversation; the first one
 	// carries the memo.
 	fresh := h.drv.latest("thread-fresh-2")
-	sent := awaitSent(t, fresh, 2)
+	sent := awaitSentCount(t, fresh, 2)
 	if sent[0].Text != "while memo" || sent[1].Text != "daemon notice" {
 		t.Fatalf("fresh provider order = %v", fresh.sentTexts())
 	}
@@ -706,7 +706,7 @@ func TestClearContextFailedCloseReleasesTheMemoHold(t *testing.T) {
 		_, err := h.svc.ClearContext(ctx, testSession)
 		done <- err
 	}()
-	awaitSent(t, h.conv, 2) // A, then the memo request
+	awaitSentCount(t, h.conv, 2) // A, then the memo request
 	h.send(t, "while memo", domain.MessageOriginHuman)
 	close(release)
 	select {
@@ -719,7 +719,7 @@ func TestClearContextFailedCloseReleasesTheMemoHold(t *testing.T) {
 	}
 
 	// The held message runs on the source, which still answers.
-	sent := awaitSent(t, h.conv, 3)
+	sent := awaitSentCount(t, h.conv, 3)
 	if sent[2].Text != "while memo" {
 		t.Fatalf("source got %v", h.conv.sentTexts())
 	}
@@ -773,7 +773,7 @@ func TestClearContextHoldsSteerOrSendUntilTheNewBranch(t *testing.T) {
 		result, err := h.svc.ClearContext(ctx, testSession)
 		done <- clearResult{result, err}
 	}()
-	awaitSent(t, h.conv, 2)
+	awaitSentCount(t, h.conv, 2)
 
 	steered, err := h.svc.SteerOrSend(ctx, testSession, ports.ChatUserMessage{
 		Text: "worker update", ClientMessageID: "steer-during-memo", Origin: domain.MessageOriginDaemon,
@@ -800,7 +800,7 @@ func TestClearContextHoldsSteerOrSendUntilTheNewBranch(t *testing.T) {
 		t.Fatalf("ClearContext = %+v, %v", outcome.result, outcome.err)
 	}
 	fresh := h.drv.latest("thread-fresh-2")
-	sent := awaitSent(t, fresh, 1)
+	sent := awaitSentCount(t, fresh, 1)
 	if sent[0].Text != "worker update" {
 		t.Fatalf("fresh provider got %v", fresh.sentTexts())
 	}
@@ -846,7 +846,7 @@ func TestClearContextLeavesWorkerReportsForTheFirstTurnAfter(t *testing.T) {
 	}
 
 	h.send(t, "B", domain.MessageOriginHuman)
-	fresh := awaitSent(t, h.drv.latest("thread-fresh-2"), 1)
+	fresh := awaitSentCount(t, h.drv.latest("thread-fresh-2"), 1)
 	if !strings.Contains(fresh[0].Text, "<ao-worker-reports>") || !strings.Contains(fresh[0].Text, "pending-report") {
 		t.Fatalf("first turn after clear = %q, want the pending report", fresh[0].Text)
 	}
@@ -872,7 +872,7 @@ func TestClearContextOnWorkerSkipsTheMemo(t *testing.T) {
 		t.Fatalf("worker clear wrote a memo: %v", err)
 	}
 	h.send(t, "B", domain.MessageOriginHuman)
-	requireNoMemoResource(t, awaitSent(t, h.drv.latest("thread-fresh-2"), 1)[0])
+	requireNoMemoResource(t, awaitSentCount(t, h.drv.latest("thread-fresh-2"), 1)[0])
 }
 
 func TestClearContextOnEmptyOrchestratorSkipsTheMemo(t *testing.T) {
@@ -900,7 +900,7 @@ func TestClearContextRefusesBusyOrchestratorWithoutMemoTurn(t *testing.T) {
 	h.send(t, "B", domain.MessageOriginHuman)
 	sent := h.conv.sentMessages()
 	answerTurn(h.conv, "provider-turn-1", "done", domain.TurnStateCompleted)
-	if got := awaitSent(t, h.conv, len(sent)+1); got[len(got)-1].Text != "B" {
+	if got := awaitSentCount(t, h.conv, len(sent)+1); got[len(got)-1].Text != "B" {
 		t.Fatalf("queued message after refused clear = %v", h.conv.sentTexts())
 	}
 }
@@ -931,7 +931,7 @@ func TestClearContextFailedStartReturnsHeldMessagesToTheSource(t *testing.T) {
 		_, err := h.svc.ClearContext(ctx, testSession)
 		done <- err
 	}()
-	awaitSent(t, h.conv, 2)
+	awaitSentCount(t, h.conv, 2)
 	h.send(t, "while memo", domain.MessageOriginHuman)
 	close(release)
 	if err := <-done; err == nil {
@@ -942,7 +942,7 @@ func TestClearContextFailedStartReturnsHeldMessagesToTheSource(t *testing.T) {
 	if restored == h.conv {
 		t.Fatal("source was not restored")
 	}
-	sent := awaitSent(t, restored, 1)
+	sent := awaitSentCount(t, restored, 1)
 	if sent[0].Text != "while memo" {
 		t.Fatalf("restored source got %v", restored.sentTexts())
 	}
@@ -958,7 +958,7 @@ func TestProjectMemoInjection(t *testing.T) {
 		first := h.send(t, "A", domain.MessageOriginHuman)
 		h.awaitTurnState(t, first.ID, domain.TurnStateCompleted)
 		h.send(t, "B", domain.MessageOriginHuman)
-		sent := awaitSent(t, h.conv, 2)
+		sent := awaitSentCount(t, h.conv, 2)
 		resource := requireMemoResource(t, sent[0], "standing memo")
 		if !strings.Contains(resource.Text, "Written by: the developer") || strings.Contains(resource.Text, "this memo is old") {
 			t.Fatalf("memo resource text = %q", resource.Text)
@@ -975,7 +975,7 @@ func TestProjectMemoInjection(t *testing.T) {
 		second := h.send(t, "B", domain.MessageOriginHuman)
 		h.awaitTurnState(t, second.ID, domain.TurnStateCompleted)
 		h.send(t, "C", domain.MessageOriginHuman)
-		sent := awaitSent(t, h.conv, 3)
+		sent := awaitSentCount(t, h.conv, 3)
 		requireMemoResource(t, sent[1], "edited memo")
 		requireNoMemoResource(t, sent[2])
 	})
@@ -988,7 +988,7 @@ func TestProjectMemoInjection(t *testing.T) {
 			t.Fatal(err)
 		}
 		h.send(t, "A", domain.MessageOriginHuman)
-		resource := requireMemoResource(t, awaitSent(t, h.conv, 1)[0], "old memo")
+		resource := requireMemoResource(t, awaitSentCount(t, h.conv, 1)[0], "old memo")
 		if !strings.Contains(resource.Text, "this memo is old (8 days)") ||
 			!strings.Contains(resource.Text, "Written by: the orchestrator, before /clear") {
 			t.Fatalf("stale memo resource = %q", resource.Text)
@@ -999,14 +999,14 @@ func TestProjectMemoInjection(t *testing.T) {
 		h := newMemoHarness(t, memoHarnessOptions{noEmbeddedCtx: true, respond: replyWithMemo("")})
 		h.saveMemo(t, "memo", projectmemo.SourceUser)
 		h.send(t, "A", domain.MessageOriginHuman)
-		requireNoMemoResource(t, awaitSent(t, h.conv, 1)[0])
+		requireNoMemoResource(t, awaitSentCount(t, h.conv, 1)[0])
 	})
 
 	t.Run("workers never get it", func(t *testing.T) {
 		h := newMemoHarness(t, memoHarnessOptions{kind: domain.KindWorker, respond: replyWithMemo("")})
 		h.saveMemo(t, "memo", projectmemo.SourceUser)
 		h.send(t, "A", domain.MessageOriginHuman)
-		requireNoMemoResource(t, awaitSent(t, h.conv, 1)[0])
+		requireNoMemoResource(t, awaitSentCount(t, h.conv, 1)[0])
 	})
 
 	t.Run("restore after the session ends", func(t *testing.T) {
@@ -1029,7 +1029,7 @@ func TestProjectMemoInjection(t *testing.T) {
 			t.Fatal("restore reused the stopped conversation")
 		}
 		h.send(t, "after restore", domain.MessageOriginHuman)
-		requireMemoResource(t, awaitSent(t, restored, 1)[0], "memo")
+		requireMemoResource(t, awaitSentCount(t, restored, 1)[0], "memo")
 	})
 
 	t.Run("daemon restart", func(t *testing.T) {
@@ -1051,7 +1051,7 @@ func TestProjectMemoInjection(t *testing.T) {
 		}); err != nil {
 			t.Fatalf("Send after restart: %v", err)
 		}
-		requireMemoResource(t, awaitSent(t, h.drv.latest("thread-1"), 1)[0], "memo")
+		requireMemoResource(t, awaitSentCount(t, h.drv.latest("thread-1"), 1)[0], "memo")
 	})
 
 	t.Run("resuming the same provider conversation", func(t *testing.T) {
@@ -1074,7 +1074,7 @@ func TestProjectMemoInjection(t *testing.T) {
 			t.Fatal("source was not restored")
 		}
 		h.send(t, "after resume", domain.MessageOriginHuman)
-		requireNoMemoResource(t, awaitSent(t, restored, 1)[0])
+		requireNoMemoResource(t, awaitSentCount(t, restored, 1)[0])
 		requireMemoResource(t, h.conv.sentMessages()[0], "memo")
 	})
 }
