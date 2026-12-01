@@ -275,7 +275,7 @@ func (s *Service) startRun(ctx context.Context, run domain.LadoDBChangeRun) erro
 		if len(reasons) > 0 {
 			moved, err := s.transitionAttempts(ctx, run, queued, domain.LadoDBChangeRunAwaitingHuman, "preflight: "+strings.Join(reasons, ", "))
 			if err == nil && moved {
-				s.notice(ctx, run, "db_preflight", domain.LadoNoticeDBChangePreflightBlocked(s.issueOf(ctx, run.TaskID), reasons))
+				s.notice(ctx, run, "db_preflight", domain.LadoNoticeDBChangePreflightBlocked(s.issueOf(ctx, run.TaskID), run.PRURL, reasons))
 			}
 			return err
 		}
@@ -338,7 +338,7 @@ func (s *Service) failRun(ctx context.Context, run domain.LadoDBChangeRun, path,
 	}
 	moved, err := s.transitionAttempts(context.WithoutCancel(ctx), run, []domain.LadoDBChangeRunState{domain.LadoDBChangeRunApplying}, domain.LadoDBChangeRunFailed, reason)
 	if err == nil && moved {
-		s.notice(ctx, run, "db_failed", domain.LadoNoticeDBChangeFailed(s.issueOf(ctx, run.TaskID), cmp.Or(path, "SQL")))
+		s.notice(ctx, run, "db_failed", domain.LadoNoticeDBChangeFailed(s.issueOf(ctx, run.TaskID), run.PRURL, cmp.Or(path, "SQL")))
 	}
 	return err
 }
@@ -463,7 +463,7 @@ func (s *Service) merge(ctx context.Context, run domain.LadoDBChangeRun) error {
 func (s *Service) mergeFailed(ctx context.Context, run domain.LadoDBChangeRun, reason string) error {
 	moved, err := s.transitionAttempts(ctx, run, []domain.LadoDBChangeRunState{domain.LadoDBChangeRunMerging}, domain.LadoDBChangeRunMergeFailed, reason)
 	if err == nil && moved {
-		s.notice(ctx, run, "db_merge_failed", domain.LadoNoticeDBChangeMergeFailed(s.issueOf(ctx, run.TaskID)))
+		s.notice(ctx, run, "db_merge_failed", domain.LadoNoticeDBChangeMergeFailed(s.issueOf(ctx, run.TaskID), run.PRURL))
 	}
 	return err
 }

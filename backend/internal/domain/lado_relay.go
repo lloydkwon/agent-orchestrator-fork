@@ -229,7 +229,8 @@ func LadoRelayInstructionSHA256(instruction string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// The notice lines of a relay the developer confirms in the app (issue #41).
+// The notice lines of a relay the developer confirms in the app (issue #41),
+// each starting with the task as ladoNoticeRef names it.
 const (
 	ladoNoticeRelayDelivered = "%s워커에 지시 전달됨(앱에서 확인)"
 	ladoNoticeRelayRejected  = "%s워커 지시를 개발자가 앱에서 거절함 — 전달하지 않음"
@@ -240,17 +241,17 @@ const (
 // LadoNoticeRelayDelivered is the line for a relay the developer confirmed
 // in the app and LADO delivered.
 func LadoNoticeRelayDelivered(issue int) string {
-	return ladoNoticeLine(ladoNoticeRelayDelivered, ladoDBNoticeRef(issue))
+	return ladoNoticeLine(ladoNoticeRelayDelivered, ladoNoticeRef(issue))
 }
 
 // LadoNoticeRelayRejected is the line for a relay the developer rejected.
 func LadoNoticeRelayRejected(issue int) string {
-	return ladoNoticeLine(ladoNoticeRelayRejected, ladoDBNoticeRef(issue))
+	return ladoNoticeLine(ladoNoticeRelayRejected, ladoNoticeRef(issue))
 }
 
 // LadoNoticeRelayExpired is the line for a relay nobody confirmed in time.
 func LadoNoticeRelayExpired(issue int) string {
-	return ladoNoticeLine(ladoNoticeRelayExpired, ladoDBNoticeRef(issue))
+	return ladoNoticeLine(ladoNoticeRelayExpired, ladoNoticeRef(issue))
 }
 
 // LadoNoticeRelayFailed is the line for a confirmed relay LADO could not
@@ -259,7 +260,7 @@ func LadoNoticeRelayFailed(issue int, reason string) string {
 	if reason = ladoLogNoticeText(reason); reason == "" {
 		reason = "알 수 없는 이유"
 	}
-	return ladoNoticeLine(ladoNoticeRelayFailed, ladoDBNoticeRef(issue), reason)
+	return ladoNoticeLine(ladoNoticeRelayFailed, ladoNoticeRef(issue), reason)
 }
 
 // LadoRelayExecution is one execution of a task as a relay reads it: the

@@ -584,64 +584,65 @@ func (a LadoAlert) Seen() bool { return !a.SeenAt.IsZero() }
 // NotificationID is the desktop notification id of the alert.
 func (a LadoAlert) NotificationID() string { return fmt.Sprintf("lado-alert:%d", a.ID) }
 
-// The alert lines, after LadoNoticePrefix. They name the task, the session
-// and the reason and nothing more.
+// The alert lines, after LadoNoticePrefix. They name the task (its issue as
+// ladoNoticeRef names it), the session and the reason and nothing more.
 const (
-	ladoAlertTaskCost           = "#%d 작업 비용 추정 %s, 기준 %s 넘음"
-	ladoAlertTaskCostDoubled    = "#%d 작업 비용 추정 %s, 기준 %s 의 2배 넘음"
-	ladoAlertSessionCost        = "#%d 세션 %s 비용 추정 %s, 기준 %s 넘음"
-	ladoAlertSessionCostDoubled = "#%d 세션 %s 비용 추정 %s, 기준 %s 의 2배 넘음"
-	ladoAlertCompactions        = "#%d 세션 %s compact %d번(기준 %d번) — 파트를 다시 쪼갤지 확인하세요"
-	ladoAlertLimited            = "#%d 세션 %s 사용 한도로 멈춤"
-	ladoAlertLimitResumed       = "#%d 세션 %s 에 한도 재개 문구를 보냄(%d/%d)"
-	ladoAlertStallNudged        = "#%d 세션 %s 가 %d분 넘게 멈춰 재촉 문구를 보냄"
-	ladoAlertStalled            = "#%d 세션 %s 가 %d분 넘게 멈춤"
-	ladoAlertAgentUnavailable   = "#%d 에이전트 실행 파일을 쓸 수 없어 워커를 기다리게 함"
-	ladoAlertConflictUnresolved = "#%d 실행 %s 의 PR 충돌을 LADO가 풀지 못함 — 직접 해결하세요"
-	ladoAlertBackgroundOverdue  = "#%d 세션 %s 의 백그라운드 명령이 %d분째 끝나지 않음"
-	ladoAlertRestartResumed     = "#%d 세션 %s 를 재시작 뒤 다시 띄우고 이어서 진행하라는 문구를 보냄"
-	ladoAlertDeliveryFailed     = "#%d 세션 %s 에게 CI·리뷰 결과를 %d번 연달아 전하지 못함 — 데몬 로그에서 이유를 확인하세요"
-	ladoAlertUnknown            = "#%d 세션 %s 알림 %s"
+	ladoAlertTaskCost           = "%s작업 비용 추정 %s, 기준 %s 넘음"
+	ladoAlertTaskCostDoubled    = "%s작업 비용 추정 %s, 기준 %s 의 2배 넘음"
+	ladoAlertSessionCost        = "%s세션 %s 비용 추정 %s, 기준 %s 넘음"
+	ladoAlertSessionCostDoubled = "%s세션 %s 비용 추정 %s, 기준 %s 의 2배 넘음"
+	ladoAlertCompactions        = "%s세션 %s compact %d번(기준 %d번) — 파트를 다시 쪼갤지 확인하세요"
+	ladoAlertLimited            = "%s세션 %s 사용 한도로 멈춤"
+	ladoAlertLimitResumed       = "%s세션 %s 에 한도 재개 문구를 보냄(%d/%d)"
+	ladoAlertStallNudged        = "%s세션 %s 가 %d분 넘게 멈춰 재촉 문구를 보냄"
+	ladoAlertStalled            = "%s세션 %s 가 %d분 넘게 멈춤"
+	ladoAlertAgentUnavailable   = "%s에이전트 실행 파일을 쓸 수 없어 워커를 기다리게 함"
+	ladoAlertConflictUnresolved = "%s실행 %s 의 PR 충돌을 LADO가 풀지 못함 — 직접 해결하세요"
+	ladoAlertBackgroundOverdue  = "%s세션 %s 의 백그라운드 명령이 %d분째 끝나지 않음"
+	ladoAlertRestartResumed     = "%s세션 %s 를 재시작 뒤 다시 띄우고 이어서 진행하라는 문구를 보냄"
+	ladoAlertDeliveryFailed     = "%s세션 %s 에게 CI·리뷰 결과를 %d번 연달아 전하지 못함 — 데몬 로그에서 이유를 확인하세요"
+	ladoAlertUnknown            = "%s세션 %s 알림 %s"
 )
 
 // Line is the alert's one line for the orchestrator and the desktop:
-// LadoNoticePrefix, the task's issue number and the reason.
+// LadoNoticePrefix, the task's issue ("이슈 #42") and the reason.
 func (a LadoAlert) Line(issue int) string {
+	ref := ladoNoticeRef(issue)
 	session := string(a.SessionID)
 	doubled := a.Level >= LadoAlertLevelDoubled
 	switch a.Kind {
 	case LadoAlertTaskCost:
 		if doubled {
-			return ladoNoticeLine(ladoAlertTaskCostDoubled, issue, LadoCents(a.Value), LadoCents(a.Threshold))
+			return ladoNoticeLine(ladoAlertTaskCostDoubled, ref, LadoCents(a.Value), LadoCents(a.Threshold))
 		}
-		return ladoNoticeLine(ladoAlertTaskCost, issue, LadoCents(a.Value), LadoCents(a.Threshold))
+		return ladoNoticeLine(ladoAlertTaskCost, ref, LadoCents(a.Value), LadoCents(a.Threshold))
 	case LadoAlertSessionCost:
 		if doubled {
-			return ladoNoticeLine(ladoAlertSessionCostDoubled, issue, session, LadoCents(a.Value), LadoCents(a.Threshold))
+			return ladoNoticeLine(ladoAlertSessionCostDoubled, ref, session, LadoCents(a.Value), LadoCents(a.Threshold))
 		}
-		return ladoNoticeLine(ladoAlertSessionCost, issue, session, LadoCents(a.Value), LadoCents(a.Threshold))
+		return ladoNoticeLine(ladoAlertSessionCost, ref, session, LadoCents(a.Value), LadoCents(a.Threshold))
 	case LadoAlertSessionCompactions:
-		return ladoNoticeLine(ladoAlertCompactions, issue, session, a.Value, a.Threshold)
+		return ladoNoticeLine(ladoAlertCompactions, ref, session, a.Value, a.Threshold)
 	case LadoAlertLimited:
-		return ladoNoticeLine(ladoAlertLimited, issue, session)
+		return ladoNoticeLine(ladoAlertLimited, ref, session)
 	case LadoAlertLimitResumed:
-		return ladoNoticeLine(ladoAlertLimitResumed, issue, session, a.Value, a.Threshold)
+		return ladoNoticeLine(ladoAlertLimitResumed, ref, session, a.Value, a.Threshold)
 	case LadoAlertStallNudged:
-		return ladoNoticeLine(ladoAlertStallNudged, issue, session, a.Value)
+		return ladoNoticeLine(ladoAlertStallNudged, ref, session, a.Value)
 	case LadoAlertStalled:
-		return ladoNoticeLine(ladoAlertStalled, issue, session, a.Value)
+		return ladoNoticeLine(ladoAlertStalled, ref, session, a.Value)
 	case LadoAlertAgentUnavailable:
-		return ladoNoticeLine(ladoAlertAgentUnavailable, issue)
+		return ladoNoticeLine(ladoAlertAgentUnavailable, ref)
 	case LadoAlertConflictUnresolved:
-		return ladoNoticeLine(ladoAlertConflictUnresolved, issue, session)
+		return ladoNoticeLine(ladoAlertConflictUnresolved, ref, session)
 	case LadoAlertBackgroundOverdue:
-		return ladoNoticeLine(ladoAlertBackgroundOverdue, issue, session, a.Value)
+		return ladoNoticeLine(ladoAlertBackgroundOverdue, ref, session, a.Value)
 	case LadoAlertRestartResumed:
-		return ladoNoticeLine(ladoAlertRestartResumed, issue, session)
+		return ladoNoticeLine(ladoAlertRestartResumed, ref, session)
 	case LadoAlertDeliveryFailed:
-		return ladoNoticeLine(ladoAlertDeliveryFailed, issue, session, a.Value)
+		return ladoNoticeLine(ladoAlertDeliveryFailed, ref, session, a.Value)
 	}
-	return ladoNoticeLine(ladoAlertUnknown, issue, session, a.Kind)
+	return ladoNoticeLine(ladoAlertUnknown, ref, session, a.Kind)
 }
 
 // LadoCents formats cents as dollars: "$12.34".

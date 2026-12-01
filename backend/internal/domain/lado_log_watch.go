@@ -662,12 +662,13 @@ func LadoLogPlanHeldMinCount(minCount int) string {
 	return fmt.Sprintf("보류(%d회 미만)", minCount)
 }
 
-// The log watch notice lines (docs/LJY-PRD/TDD.md §5.1). The exception kind
-// and display names come from production logs and settings, so they are
+// The log watch notice lines (docs/LJY-PRD/TDD.md §5.1). An issue is written
+// "이슈 #12", never a bare "#12" (agent-orchestrator-fork#47). The exception
+// kind and display names come from production logs and settings, so they are
 // cleaned to one line without backticks before they go in.
 const (
-	ladoNoticeLogIncident   = "서버 오류 감지 — #%d (%s, %d회, %s)"
-	ladoNoticeLogRecurred   = "서버 오류 감지 — #%d (%s, 이전 #%d, %s)"
+	ladoNoticeLogIncident   = "서버 오류 감지 — 이슈 #%d (%s, %d회, %s)"
+	ladoNoticeLogRecurred   = "서버 오류 감지 — 이슈 #%d (%s, 이전 이슈 #%d, %s)"
 	ladoNoticeLogBurst      = "오류 폭주 — 시간당 이슈 상한 %d개에 닿아 이슈 없이 기록합니다"
 	ladoNoticeLogSourceDown = "로그 출처 끊김 — %s, %d분"
 	ladoLogNoticeKindRunes  = 120

@@ -199,7 +199,7 @@ func TestLadoDoesNotMergeAHeadThatChanged(t *testing.T) {
 	if m.State != domain.LadoMergeBlocked || !strings.Contains(m.Error, "head_changed") || f.scm.mergeCount() != 0 {
 		t.Fatalf("merge = %+v after %d merges, want blocked for head_changed before any", m, f.scm.mergeCount())
 	}
-	if n := f.notices(t); len(n) != 1 || !strings.Contains(n[0], "#12 병합 보류") || !strings.Contains(n[0], "head_changed") {
+	if n := f.notices(t); len(n) != 1 || !strings.Contains(n[0], "이슈 #12 (MR !7) 병합 보류") || !strings.Contains(n[0], "head_changed") {
 		t.Fatalf("notices = %q, want one held-back notice", n)
 	}
 	_, err := f.merges.RequestMerge(f.ctx, domain.LadoMergeRequest{SessionID: f.worker, PRURL: f.url, HeadSHA: f.head}, f.presence)

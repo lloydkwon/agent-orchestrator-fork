@@ -169,7 +169,7 @@ func TestTickRaisesCostAlertsOnceAndOnceMorePastDouble(t *testing.T) {
 		t.Fatalf("past twice the thresholds: %+v, want one more of each", got)
 	}
 	if a := got[alertKey{"", domain.LadoAlertTaskCost, domain.LadoAlertLevelDoubled}]; a.Value != 201_00 ||
-		Line(a) != "LADO 알림: #42 작업 비용 추정 $201.00, 기준 $100.00 의 2배 넘음" {
+		Line(a) != "LADO 알림: 이슈 #42 작업 비용 추정 $201.00, 기준 $100.00 의 2배 넘음" {
 		t.Fatalf("doubled task alert = %+v %q", a, Line(a))
 	}
 }

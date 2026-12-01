@@ -199,16 +199,16 @@ func TestTickQueuesOneLinePerEvent(t *testing.T) {
 	}
 	got := f.store.texts(false)
 	want := []string{
-		"LADO 알림: #27 계획 요청 접수 — 계획 워커가 씁니다",
-		"LADO 알림: #27 계획 요청 접수 — 계획 워커가 씁니다",
-		"LADO 알림: #27 계획 실패: 시간 초과",
-		"LADO 알림: #27 계획 리비전 2 — 칸반에서 확인",
-		"LADO 알림: #27 실행 시작",
-		"LADO 알림: #27 PR #41 열림",
-		"LADO 알림: #27 완료",
-		"LADO 알림: #28 실행 시작",
-		"LADO 알림: #28 실행 실패: PR 없이 끝남",
-		"LADO 알림: #29 실행 실패: 워커를 띄우지 못함",
+		"LADO 알림: 이슈 #27 계획 요청 접수 — 계획 워커가 씁니다",
+		"LADO 알림: 이슈 #27 계획 요청 접수 — 계획 워커가 씁니다",
+		"LADO 알림: 이슈 #27 계획 실패: 시간 초과",
+		"LADO 알림: 이슈 #27 계획 리비전 2 — 칸반에서 확인",
+		"LADO 알림: 이슈 #27 실행 시작",
+		"LADO 알림: 이슈 #27 PR #41 열림",
+		"LADO 알림: 이슈 #27 (PR #41) 완료",
+		"LADO 알림: 이슈 #28 실행 시작",
+		"LADO 알림: 이슈 #28 실행 실패: PR 없이 끝남",
+		"LADO 알림: 이슈 #29 실행 실패: 워커를 띄우지 못함",
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("notices =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -257,11 +257,11 @@ func TestTickTellsAPartsRunStartAndItsIntegration(t *testing.T) {
 	}
 	got := f.store.texts(false)
 	want := []string{
-		"LADO 알림: #31 실행 시작 (파트 4개)",
-		"LADO 알림: #32 실행 시작 (파트 2개)",
-		"LADO 알림: #32 통합 시작",
-		"LADO 알림: #32 PR #44 열림",
-		"LADO 알림: #33 실행 시작 (파트로 나눔)",
+		"LADO 알림: 이슈 #31 실행 시작 (파트 4개)",
+		"LADO 알림: 이슈 #32 실행 시작 (파트 2개)",
+		"LADO 알림: 이슈 #32 통합 시작",
+		"LADO 알림: 이슈 #32 PR #44 열림",
+		"LADO 알림: 이슈 #33 실행 시작 (파트로 나눔)",
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("notices =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -284,7 +284,7 @@ func TestNoticesWaitForAnIdleOrchestratorAndGoTogether(t *testing.T) {
 	}
 	f.orch.activity = domain.ActivityIdle
 	f.tick(t)
-	if len(f.orch.sent) != 1 || f.orch.sent[0] != "LADO 알림: #27 계획 요청 접수 — 계획 워커가 씁니다\nLADO 알림: #27 계획 리비전 1 — 칸반에서 확인" {
+	if len(f.orch.sent) != 1 || f.orch.sent[0] != "LADO 알림: 이슈 #27 계획 요청 접수 — 계획 워커가 씁니다\nLADO 알림: 이슈 #27 계획 리비전 1 — 칸반에서 확인" {
 		t.Fatalf("sent = %q", f.orch.sent)
 	}
 	if len(f.store.texts(true)) != 2 {
@@ -303,7 +303,7 @@ func TestNoticesWaitForAnIdleOrchestratorAndGoTogether(t *testing.T) {
 	}
 	f.now = f.now.Add(quietFor)
 	f.tick(t)
-	if len(f.orch.sent) != 2 || f.orch.sent[1] != "LADO 알림: #27 계획 리비전 2 — 칸반에서 확인" {
+	if len(f.orch.sent) != 2 || f.orch.sent[1] != "LADO 알림: 이슈 #27 계획 리비전 2 — 칸반에서 확인" {
 		t.Fatalf("sent = %q", f.orch.sent)
 	}
 }
@@ -359,8 +359,8 @@ func TestTickMovesWatchAlertsToTheOutboxOnce(t *testing.T) {
 	}
 	got := f.store.texts(false)
 	want := []string{
-		"LADO 알림: #42 작업 비용 추정 $120.00, 기준 $100.00 넘음",
-		"LADO 알림: #42 세션 demo-7 compact 3번(기준 3번) — 파트를 다시 쪼갤지 확인하세요",
+		"LADO 알림: 이슈 #42 작업 비용 추정 $120.00, 기준 $100.00 넘음",
+		"LADO 알림: 이슈 #42 세션 demo-7 compact 3번(기준 3번) — 파트를 다시 쪼갤지 확인하세요",
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("notices =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -396,10 +396,10 @@ func TestTickTellsAnIntegrationWaitOncePerHead(t *testing.T) {
 	f.tick(t)
 	got := f.store.texts(false)
 	want := []string{
-		"LADO 알림: #31 실행 시작",
-		"LADO 알림: #31 PR #41 열림",
-		"LADO 알림: #31 통합 승인 대기 — 칸반에서 승인",
-		"LADO 알림: #31 통합 승인 대기 — 칸반에서 승인",
+		"LADO 알림: 이슈 #31 실행 시작",
+		"LADO 알림: 이슈 #31 PR #41 열림",
+		"LADO 알림: 이슈 #31 (PR #41) 통합 승인 대기 — 칸반에서 승인",
+		"LADO 알림: 이슈 #31 (PR #41) 통합 승인 대기 — 칸반에서 승인",
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("notices =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -425,10 +425,10 @@ func TestTickTellsAnIntegrationWaitWithoutCIResults(t *testing.T) {
 	f.tick(t)
 	got := f.store.texts(false)
 	want := []string{
-		"LADO 알림: #32 실행 시작",
-		"LADO 알림: #32 PR #42 열림",
-		"LADO 알림: #32 통합 승인 대기 (CI 결과 없음) — 칸반에서 확인 후 승인",
-		"LADO 알림: #32 통합 승인 대기 — 칸반에서 승인",
+		"LADO 알림: 이슈 #32 실행 시작",
+		"LADO 알림: 이슈 #32 PR #42 열림",
+		"LADO 알림: 이슈 #32 (PR #42) 통합 승인 대기 (CI 결과 없음) — 칸반에서 확인 후 승인",
+		"LADO 알림: 이슈 #32 (PR #42) 통합 승인 대기 — 칸반에서 승인",
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("notices =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
