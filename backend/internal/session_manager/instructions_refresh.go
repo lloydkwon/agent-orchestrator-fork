@@ -8,11 +8,18 @@ package sessionmanager
 // the agent resumes the same native conversation with instructions built
 // afresh. A turn in progress, a pending decision or a draft in a TUI composer
 // keeps the orchestrator queued for a later try.
+//
+// LADO fork (#48): a new build can change the instructions too, while the
+// orchestrators it finds running keep the ones their launch wrote. When the
+// daemon starts, QueueOutdatedInstructions compares the two and queues the
+// orchestrators whose instructions differ, for the same relaunch.
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
+	"os"
 	"sort"
 	"strings"
 	"sync"
@@ -32,6 +39,15 @@ const (
 	// instructionRefreshStepLimit bounds the waits before an orchestrator is
 	// stopped: admitted input draining and the chat provider's checks.
 	instructionRefreshStepLimit = 10 * time.Second
+)
+
+// Why an orchestrator was queued for a relaunch, as its log line says.
+const (
+	// instructionRefreshModeChanged: its project's LADO mode changed.
+	instructionRefreshModeChanged = "LADO mode changed"
+	// instructionRefreshNewBuild: this build gives it other instructions than
+	// the ones its launch wrote («새 빌드 지시문»).
+	instructionRefreshNewBuild = "new build instructions"
 )
 
 // InstructionRefreshOutcome is the result of one try to relaunch an
@@ -56,11 +72,17 @@ const (
 
 // instructionRefreshQueue holds the projects whose LADO mode changed and the
 // orchestrators waiting for a relaunch, each with the launch generation it
-// was queued for. The zero value is ready to use.
+// was queued for and why. The zero value is ready to use.
 type instructionRefreshQueue struct {
 	mu       sync.Mutex
 	projects map[domain.ProjectID]struct{}
-	sessions map[domain.SessionID]string
+	sessions map[domain.SessionID]queuedInstructionRefresh
+}
+
+// queuedInstructionRefresh is one orchestrator waiting for a relaunch.
+type queuedInstructionRefresh struct {
+	generation string
+	reason     string
 }
 
 func (q *instructionRefreshQueue) noteProject(projectID domain.ProjectID) {
@@ -84,13 +106,13 @@ func (q *instructionRefreshQueue) takeProjects() []domain.ProjectID {
 	return projects
 }
 
-func (q *instructionRefreshQueue) addSession(id domain.SessionID, generation string) {
+func (q *instructionRefreshQueue) addSession(id domain.SessionID, generation, reason string) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	if q.sessions == nil {
-		q.sessions = map[domain.SessionID]string{}
+		q.sessions = map[domain.SessionID]queuedInstructionRefresh{}
 	}
-	q.sessions[id] = generation
+	q.sessions[id] = queuedInstructionRefresh{generation: generation, reason: reason}
 }
 
 // waiting returns the queued orchestrators in a stable order.
@@ -105,11 +127,11 @@ func (q *instructionRefreshQueue) waiting() []domain.SessionID {
 	return ids
 }
 
-func (q *instructionRefreshQueue) generation(id domain.SessionID) (string, bool) {
+func (q *instructionRefreshQueue) entry(id domain.SessionID) (queuedInstructionRefresh, bool) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	generation, ok := q.sessions[id]
-	return generation, ok
+	entry, ok := q.sessions[id]
+	return entry, ok
 }
 
 // finish drops id unless it was queued again for another generation since
@@ -117,7 +139,7 @@ func (q *instructionRefreshQueue) generation(id domain.SessionID) (string, bool)
 func (q *instructionRefreshQueue) finish(id domain.SessionID, generation string) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	if current, ok := q.sessions[id]; ok && current == generation {
+	if current, ok := q.sessions[id]; ok && current.generation == generation {
 		delete(q.sessions, id)
 	}
 }
@@ -157,11 +179,11 @@ func (m *Manager) RefreshPendingInstructions(ctx context.Context) (int, error) {
 	}
 	waiting := 0
 	for _, id := range m.instructionRefresh.waiting() {
-		generation, ok := m.instructionRefresh.generation(id)
+		queued, ok := m.instructionRefresh.entry(id)
 		if !ok {
 			continue
 		}
-		outcome, err := m.refreshOrchestratorInstructions(ctx, id, generation)
+		outcome, err := m.refreshOrchestratorInstructions(ctx, id, queued.generation)
 		if err != nil {
 			errs = append(errs, fmt.Errorf("refresh instructions of %s: %w", id, err))
 		}
@@ -170,11 +192,11 @@ func (m *Manager) RefreshPendingInstructions(ctx context.Context) (int, error) {
 			waiting++
 			continue
 		case InstructionRefreshDone:
-			m.logger.Info("orchestrator relaunched with refreshed instructions", "sessionID", id)
+			m.logger.Info("orchestrator relaunched with refreshed instructions", "sessionID", id, "reason", queued.reason)
 		case InstructionRefreshUnsupported:
-			m.logger.Warn("orchestrator keeps its instructions until it next launches", "sessionID", id)
+			m.logger.Warn("orchestrator keeps its instructions until it next launches", "sessionID", id, "reason", queued.reason)
 		}
-		m.instructionRefresh.finish(id, generation)
+		m.instructionRefresh.finish(id, queued.generation)
 	}
 	return waiting, errors.Join(errs...)
 }
@@ -185,14 +207,107 @@ func (m *Manager) queueProjectOrchestrators(ctx context.Context, projectID domai
 		return fmt.Errorf("list orchestrators of %s: %w", projectID, err)
 	}
 	for _, rec := range recs {
-		if rec.Kind != domain.KindOrchestrator || rec.IsTerminated || rec.Activity.State == domain.ActivityExited {
+		if !liveOrchestrator(rec) {
 			continue
 		}
 		if generation := agentGeneration(rec); generation != "" {
-			m.instructionRefresh.addSession(rec.ID, generation)
+			m.instructionRefresh.addSession(rec.ID, generation, instructionRefreshModeChanged)
 		}
 	}
 	return nil
+}
+
+func liveOrchestrator(rec domain.SessionRecord) bool {
+	return rec.Kind == domain.KindOrchestrator && !rec.IsTerminated && rec.Activity.State != domain.ActivityExited
+}
+
+// QueueOutdatedInstructions compares, for each live orchestrator of the given
+// projects, the standing instructions this build gives it with the ones its
+// launch wrote to its system prompt file, and queues the orchestrators whose
+// instructions differ for the relaunch RefreshPendingInstructions makes. An
+// orchestrator whose file is missing is left alone: what it received is not
+// known. It returns how many orchestrators it queued; a failure for one
+// project or orchestrator does not stop the others.
+func (m *Manager) QueueOutdatedInstructions(ctx context.Context, projectIDs []domain.ProjectID) (int, error) {
+	queued := 0
+	var errs []error
+	for _, projectID := range projectIDs {
+		project, ok, err := m.store.GetProject(ctx, string(projectID))
+		if err != nil {
+			errs = append(errs, fmt.Errorf("load project %s: %w", projectID, err))
+			continue
+		}
+		if !ok || !project.ArchivedAt.IsZero() {
+			continue
+		}
+		recs, err := m.store.ListSessions(ctx, projectID)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("list orchestrators of %s: %w", projectID, err))
+			continue
+		}
+		for _, rec := range recs {
+			generation := agentGeneration(rec)
+			if !liveOrchestrator(rec) || generation == "" {
+				continue
+			}
+			outdated, err := m.instructionsOutdated(ctx, rec)
+			if err != nil {
+				errs = append(errs, fmt.Errorf("compare instructions of %s: %w", rec.ID, err))
+				continue
+			}
+			if outdated {
+				m.instructionRefresh.addSession(rec.ID, generation, instructionRefreshNewBuild)
+				queued++
+			}
+		}
+	}
+	return queued, errors.Join(errs...)
+}
+
+// recordChatLaunchInstructions writes the instructions a Chat orchestrator's
+// provider launched with to its system prompt file, as a TUI launch does for
+// its agent to read. A Chat resume hands them to the provider directly, so
+// without this the file would keep an earlier launch's instructions and
+// QueueOutdatedInstructions would relaunch the orchestrator on every daemon
+// start. A failure is logged: it costs at most a needless relaunch.
+func (m *Manager) recordChatLaunchInstructions(rec domain.SessionRecord, systemPrompt string) {
+	if rec.Kind != domain.KindOrchestrator {
+		return
+	}
+	if _, err := m.writeSystemPromptFile(rec.ID, systemPrompt); err != nil {
+		m.logger.Warn("cannot record the instructions of a Chat orchestrator's launch", "sessionID", rec.ID, "err", err)
+	}
+}
+
+// instructionsOutdated reports whether the instructions a relaunch of rec
+// would build differ from the ones its launch wrote. It builds them as the
+// relaunch does (resumeAgentRecordWithReservedGeneration for a TUI, a Chat
+// resume for a Chat).
+func (m *Manager) instructionsOutdated(ctx context.Context, rec domain.SessionRecord) (bool, error) {
+	if strings.TrimSpace(m.dataDir) == "" {
+		return false, nil
+	}
+	launched, err := os.ReadFile(m.systemPromptFilePath(rec.ID))
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("read the instructions of its launch: %w", err)
+	}
+	chat := domain.NormalizeSessionMode(rec.Mode) == domain.SessionModeChat
+	current, err := m.buildSystemPrompt(ctx, rec.Kind, rec.ProjectID, rec.ID, rec.RequestedOutput, chat)
+	if err != nil {
+		return false, fmt.Errorf("build its instructions: %w", err)
+	}
+	current, err = m.systemPromptForNativeRestore(ctx, rec, current)
+	if err != nil {
+		return false, fmt.Errorf("build its instructions: %w", err)
+	}
+	if current == "" {
+		// A launch writes no file for empty instructions.
+		return false, nil
+	}
+	return systemPromptFileText(current) != string(launched), nil
 }
 
 // RefreshOrchestratorInstructions tries once to relaunch a live orchestrator

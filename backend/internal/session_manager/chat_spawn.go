@@ -617,6 +617,9 @@ func (m *Manager) resumeChatController(
 				// Chat retains this callback for controller rebuilds. Consume the
 				// reservation after publication so those rebuilds resume normally.
 				providerHandoff = nil
+				if !started.LiveReconnect {
+					m.recordChatLaunchInstructions(rec, systemPrompt) // LADO fork (#48)
+				}
 			}
 			completionErr = commitErr
 			return ChatControllerCommit{
