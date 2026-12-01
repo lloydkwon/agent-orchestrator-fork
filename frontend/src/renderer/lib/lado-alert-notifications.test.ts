@@ -96,16 +96,28 @@ describe("showLadoAlertNotifications", () => {
 		},
 	);
 
-	it.each(["session_compactions", "limited", "stalled", "agent_unavailable", "conflict_unresolved", "background_overdue", "delivery_failed"])(
-		"shows a %s alert, which the owner has to look at",
-		async (kind) => {
-			// delivery_failed stands for a kind a newer daemon adds: it must not
-			// silently lose its notification.
-			const d = deps([alert({ kind: kind as LadoAlert["kind"] })]);
-			await showLadoAlertNotifications([event(7)], d);
-			expect(d.show).toHaveBeenCalledTimes(1);
-		},
-	);
+	// delivery_failed (#27): AO could not tell a worker of its PR's CI and
+	// review changes, which the owner looks into in the daemon log.
+	it.each([
+		"session_compactions",
+		"limited",
+		"stalled",
+		"agent_unavailable",
+		"conflict_unresolved",
+		"background_overdue",
+		"delivery_failed",
+	] as const)("shows a %s alert, which the owner has to look at", async (kind) => {
+		const d = deps([alert({ kind })]);
+		await showLadoAlertNotifications([event(7)], d);
+		expect(d.show).toHaveBeenCalledTimes(1);
+	});
+
+	// A kind a newer daemon adds must not silently lose its notification.
+	it("shows an alert of a kind it does not know", async () => {
+		const d = deps([alert({ kind: "some_future_kind" as LadoAlert["kind"] })]);
+		await showLadoAlertNotifications([event(7)], d);
+		expect(d.show).toHaveBeenCalledTimes(1);
+	});
 
 	it("shows nothing again for a replay, a reload or a second window sharing the ring", async () => {
 		const d = deps([alert()]);

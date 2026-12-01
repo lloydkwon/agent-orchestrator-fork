@@ -69,6 +69,11 @@ describe("ladoNoticeToastType", () => {
 		"log_source_down:run-1:1764000000",
 		"db_failed:run-1:1764000000000",
 		"db_after_deploy:run-1:1764000000000",
+		// LADO did not merge an approved PR (#31): the owner merges it again in the app.
+		"merge_blocked:lado-approval-1:1764000000000",
+		"merge_failed:lado-approval-1:1764000000000",
+		// An instruction the developer sent in the app did not reach its worker (#41).
+		"relay_failed:lado-relay-1",
 	])("makes %s a banner", (key) => {
 		expect(ladoNoticeToastType(key)).toBe("lado_notice_urgent");
 	});
@@ -83,6 +88,11 @@ describe("ladoNoticeToastType", () => {
 		"completed:water_ai-21",
 		"account_limit:water_ai:claude:1:1764000000",
 		"account_released:water_ai:claude:1:1764000000",
+		// The relay outcomes (#41) that ask nothing of the developer: one they sent
+		// and LADO delivered, one they rejected, one whose deadline passed.
+		"relay_delivered:lado-relay-1",
+		"relay_rejected:lado-relay-1",
+		"relay_expired:lado-relay-1",
 	])("shows no notification for %s, which only reports progress", (key) => {
 		expect(ladoNoticeToastType(key)).toBeNull();
 	});

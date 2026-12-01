@@ -40,8 +40,10 @@ type ShownNotice = { id: number; projectId: string };
 /**
  * The kinds (a notice key's part before its first colon) a person has to act
  * on: a plan revision or an integration waiting for approval, a plan or a
- * run that failed, a production log incident, and every production database
- * change notice, which each asks for the app.
+ * run that failed, a production log incident, an approved PR LADO did not or
+ * could not merge (#31), an instruction the developer sent that did not reach
+ * its worker (#41), and every production database change notice, which each
+ * asks for the app.
  */
 const URGENT_KINDS: ReadonlySet<string> = new Set([
 	"revision",
@@ -52,14 +54,19 @@ const URGENT_KINDS: ReadonlySet<string> = new Set([
 	"log",
 	"log_burst",
 	"log_source_down",
+	"merge_blocked",
+	"merge_failed",
+	"relay_failed",
 ]);
 
 /**
  * LADO fork (2026-11-30, owner's decision): the kinds that only report
  * progress — a plan request taken, a run or its parts started, a PR opened, a
- * task completed, an account limit held or released. They ask nothing of the
- * owner, so they raise no desktop notification; the orchestrator's
- * conversation and the board still show them.
+ * task completed, an account limit held or released, and a relay (#41)
+ * delivered once the developer sent it, rejected by the developer, or expired
+ * unconfirmed. They ask nothing of the owner, so they raise no desktop
+ * notification; the orchestrator's conversation and the board still show
+ * them, and the task view's Relays tab a relay's outcome.
  */
 const QUIET_KINDS: ReadonlySet<string> = new Set([
 	"request",
@@ -69,6 +76,9 @@ const QUIET_KINDS: ReadonlySet<string> = new Set([
 	"completed",
 	"account_limit",
 	"account_released",
+	"relay_delivered",
+	"relay_rejected",
+	"relay_expired",
 ]);
 
 /**
