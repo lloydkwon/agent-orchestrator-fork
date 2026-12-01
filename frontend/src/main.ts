@@ -183,6 +183,7 @@ import { keepDaemonAlive, shouldLinkOnAttach } from "./main/daemon-owner";
 import { createLadoDesktop, registerLadoDesktopIpc } from "./main/lado-desktop";
 // LADO fork: plan approvals confirmed and signed here (ADR 0002).
 import { registerLadoPresenceIpc } from "./main/lado-presence";
+import { showAttachedMessageBox } from "./main/attached-message-box";
 import { readMigrationState, updateMigration, writeAppStateMarker, type MigrationState } from "./main/app-state";
 import { isAllowedAppExternalURL, openAllowedAppExternalURL } from "./main/external-open";
 import {
@@ -1054,7 +1055,7 @@ async function createWindowInternal(): Promise<void> {
 		},
 		reportSwitchFailure: (message, labels) => {
 			if (!mainWindow || mainWindow.isDestroyed()) return;
-			void dialog.showMessageBox(mainWindow, {
+			void showAttachedMessageBox(dialog, mainWindow, {
 				type: "error",
 				title: labels.switchTitle,
 				message,
@@ -2610,7 +2611,7 @@ ipcMain.handle("menu:action", (_event, action: string) => {
 			shell?.focus();
 			return shell?.send(KEYBOARD_SHORTCUTS_HELP_CHANNEL);
 		case "help.about":
-			void dialog.showMessageBox(win, {
+			void showAttachedMessageBox(dialog, win, {
 				type: "info",
 				title: `About ${APP_DISPLAY_NAME}`,
 				message: APP_DISPLAY_NAME,

@@ -76,6 +76,7 @@ import {
 	type LadoPresenceSetupRestore,
 } from "../shared/lado-presence";
 import type { AppLocale } from "../shared/ui-locale";
+import { showAttachedMessageBox } from "./attached-message-box";
 // Main's own catalog: the dialog's words never come from the renderer.
 import { trayCatalogs, type TrayMessageKey } from "./tray-catalog.generated";
 
@@ -1553,13 +1554,23 @@ async function confirm(
 	return (await showDialog(deps, options)) === 1;
 }
 
-// The button the developer pressed, attached to the app window when there is one.
+const openDialogs = new WeakSet<LadoPresenceDeps>();
+
+// The button the developer pressed, attached to the app window when there is
+// one. One dialog at a time: the app window stays usable while one is open (on
+// Linux showAttachedMessageBox enables it again; without a window there is
+// nothing to disable), so another request would otherwise stack a second box
+// whose late answer would still be acted on. That request gets the cancel
+// button.
 async function showDialog(deps: LadoPresenceDeps, options: MessageBoxOptions): Promise<number> {
-	const parent = deps.parentWindow();
-	const { response } = parent
-		? await deps.dialog.showMessageBox(parent, options)
-		: await deps.dialog.showMessageBox(options);
-	return response;
+	if (openDialogs.has(deps)) return options.cancelId ?? 0;
+	openDialogs.add(deps);
+	try {
+		const { response } = await showAttachedMessageBox(deps.dialog, deps.parentWindow(), options);
+		return response;
+	} finally {
+		openDialogs.delete(deps);
+	}
 }
 
 // The integration approval's choice (#31): cancel, approve only, or approve
