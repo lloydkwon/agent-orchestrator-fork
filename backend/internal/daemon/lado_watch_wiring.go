@@ -94,7 +94,7 @@ type ladoWatchHooks struct {
 // notifier tells the owner a worker waits on them; nil tells nothing.
 func wireLadoWatch(cfg config.Config, store *sqlite.Store, hooks ladoWatchHooks, accounts ladowatch.Accounts, sender ladoMessageSender, notifier ladowatch.Notifier, log *slog.Logger) ladoWatchServices {
 	launch := ladolaunch.New(ladolaunch.Options{DataDir: cfg.DataDir, Store: store, Projects: store, Log: log})
-	usage := ladousage.New(ladousage.Deps{Store: store, Usage: usagesvc.NewSummaryReader(store), Log: log})
+	usage := ladousage.New(ladousage.Deps{Store: store, Usage: usagesvc.NewLadoSessionUsageReader(store), Log: log})
 	deps := ladowatch.Deps{
 		Store:          store,
 		Sessions:       ladoWatchSessionRecords{store: store},

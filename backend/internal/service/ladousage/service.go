@@ -37,10 +37,11 @@ type Store interface {
 	ListLadoSessionTranscriptSources(ctx context.Context, session domain.SessionID) ([]domain.LadoTranscriptSource, error)
 }
 
-// UsageReader is AO's per-session usage summary (*usage.SummaryReader). A
+// UsageReader is one session's usage (*usage.LadoSessionUsageReader; #63
+// moved it off upstream's per-session summary, which v0.15.8 dropped). A
 // session AO no longer has is an apierr NotFound.
 type UsageReader interface {
-	Get(ctx context.Context, sessionID domain.SessionID) (domain.SessionUsageSummary, error)
+	Get(ctx context.Context, sessionID domain.SessionID) (domain.LadoSessionUsage, error)
 }
 
 // Deps are the service's collaborators. Clock and Log default to the wall
@@ -346,13 +347,12 @@ func (s *Service) sessionUsage(ctx context.Context, session taskSession, detail 
 		return SessionUsage{}, err
 	}
 	out.Incomplete = summary.Incomplete
-	totals := summary.Totals
-	if totals.EstimatedCost != nil {
-		out.CostNanos = totals.EstimatedCost.TotalNanos
+	if summary.EstimatedCost != nil {
+		out.CostNanos = summary.EstimatedCost.TotalNanos
 	}
-	out.InputTokens = deref(totals.InputTokens)
-	out.CachedInputTokens = deref(totals.CachedInputTokens)
-	out.OutputTokens = deref(totals.OutputTokens)
+	out.InputTokens = deref(summary.InputTokens)
+	out.CachedInputTokens = deref(summary.CachedInputTokens)
+	out.OutputTokens = deref(summary.OutputTokens)
 	sub, err := s.deps.Store.LadoSessionSubagentUsage(ctx, session.id)
 	if err != nil {
 		return SessionUsage{}, err
