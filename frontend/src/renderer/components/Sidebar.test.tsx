@@ -2384,6 +2384,154 @@ describe("Sidebar", () => {
 		expect(screen.getByLabelText("Open fix login")).toBeInTheDocument();
 	});
 
+	describe("LADO fork: issue number in front of the session row title (#52)", () => {
+		const rowName = (button: HTMLElement) => button.querySelector("[data-session-name]")?.textContent;
+		const scratchpad = (sessions: WorkspaceSession[]): WorkspaceSummary => ({
+			id: STANDALONE_WORKSPACE_ID,
+			name: "Scratchpad",
+			kind: STANDALONE_PROJECT_KIND,
+			path: "",
+			sessions,
+		});
+
+		it("shows a GitHub issue's number in front of its worker row", () => {
+			renderSidebar({
+				workspaces: [
+					{
+						...workspace,
+						sessions: [{ ...session, title: "LADO: 확인 창이 뜰 때", issueId: "github:lloydkwon/agent-orchestrator-fork#51" }],
+					},
+				],
+			});
+
+			const row = screen.getByRole("button", { name: "Open #51 LADO: 확인 창이 뜰 때" });
+			expect(rowName(row)).toBe("#51 LADO: 확인 창이 뜰 때");
+		});
+
+		it("shows GitLab issue numbers, self-managed hosts included", () => {
+			renderSidebar({
+				workspaces: [
+					{
+						...workspace,
+						sessions: [
+							{ ...session, id: "proj-1-1", title: "[rasfloor] 발주처 2차 회신", issueId: "gitlab:si/water_ai#41" },
+							{ ...session, id: "proj-1-2", title: "배포 스크립트", issueId: "gitlab:si/water_ai#42@gitlab.example.com" },
+						],
+					},
+				],
+			});
+
+			expect(rowName(screen.getByRole("button", { name: "Open #41 [rasfloor] 발주처 2차 회신" }))).toBe("#41 [rasfloor] 발주처 2차 회신");
+			expect(rowName(screen.getByRole("button", { name: "Open #42 배포 스크립트" }))).toBe("#42 배포 스크립트");
+		});
+
+		it("moves the number of plan and critic rows in front of the role word", () => {
+			renderSidebar({
+				workspaces: [
+					{
+						...workspace,
+						sessions: [
+							{ ...session, id: "proj-1-1", title: "계획 #51 확인 창", issueId: "github:lloydkwon/agent-orchestrator-fork#51" },
+							// 검수 세션은 백엔드가 issueId 없이 띄운다(planworker.go startCritic).
+							{ ...session, id: "proj-1-2", title: "검수 #18 확인 창" },
+						],
+					},
+				],
+			});
+
+			expect(rowName(screen.getByRole("button", { name: "Open #51 계획 확인 창" }))).toBe("#51 계획 확인 창");
+			expect(rowName(screen.getByRole("button", { name: "Open #18 검수 확인 창" }))).toBe("#18 검수 확인 창");
+		});
+
+		it("shows the numbered title in the Pinned section too", () => {
+			renderSidebar({
+				workspaces: [
+					{
+						...workspace,
+						sessions: [
+							{
+								...session,
+								title: "LADO: 확인 창이 뜰 때",
+								issueId: "github:lloydkwon/agent-orchestrator-fork#51",
+								isPinned: true,
+								pinnedAt: "2026-06-30T01:00:00Z",
+							},
+						],
+					},
+				],
+			});
+
+			const pinnedList = screen.getByTestId("pinned-session-list");
+			const row = within(pinnedList).getByRole("button", { name: "Open #51 LADO: 확인 창이 뜰 때" });
+			expect(rowName(row)).toBe("#51 LADO: 확인 창이 뜰 때");
+		});
+
+		it("does not repeat a number the title already starts with", () => {
+			renderSidebar({
+				workspaces: [
+					{
+						...workspace,
+						sessions: [{ ...session, title: "#51: 확인 창", issueId: "github:lloydkwon/agent-orchestrator-fork#51" }],
+					},
+				],
+			});
+
+			expect(rowName(screen.getByRole("button", { name: "Open #51: 확인 창" }))).toBe("#51: 확인 창");
+		});
+
+		it("leaves rows without an issue, scratchpad rows and the orchestrator button as they are", () => {
+			renderSidebar({
+				workspaces: [
+					{ ...workspace, sessions: [session, exitedOrchestrator] },
+					scratchpad([
+						{ ...session, id: "adhoc-1", title: "계획 #3 x", workspaceId: STANDALONE_WORKSPACE_ID, workspaceName: "Scratchpad" },
+					]),
+				],
+			});
+
+			expect(rowName(screen.getByRole("button", { name: "Open fix login" }))).toBe("fix login");
+			expect(rowName(screen.getByRole("button", { name: "Open 계획 #3 x" }))).toBe("계획 #3 x");
+			expect(screen.getByRole("button", { name: "Open Project One orchestrator" })).toBeInTheDocument();
+		});
+
+		it("names the rename controls with the numbered title", async () => {
+			const user = userEvent.setup();
+			renderSidebar({
+				workspaces: [
+					{
+						...workspace,
+						sessions: [{ ...session, title: "LADO: 확인 창이 뜰 때", issueId: "github:lloydkwon/agent-orchestrator-fork#51" }],
+					},
+				],
+			});
+
+			fireEvent.contextMenu(screen.getByRole("button", { name: "Open #51 LADO: 확인 창이 뜰 때" }));
+			await user.click(await screen.findByRole("menuitem", { name: "Rename #51 LADO: 확인 창이 뜰 때" }));
+
+			expect(screen.getByRole("textbox", { name: "Rename #51 LADO: 확인 창이 뜰 때" })).toHaveFocus();
+		});
+
+		it("hands the rename editor the stored title, without the number", async () => {
+			const user = userEvent.setup();
+			renderSidebar({
+				workspaces: [
+					{
+						...workspace,
+						sessions: [{ ...session, title: "LADO: 확인 창이 뜰 때", issueId: "github:lloydkwon/agent-orchestrator-fork#51" }],
+					},
+				],
+			});
+
+			// 보이는 제목에 번호가 붙든 아니든 같은 행을 찾는다. 이 시험은 편집 칸의 값만 본다.
+			await user.dblClick(screen.getByText(/LADO: 확인 창이 뜰 때$/));
+			const input = document.querySelector<HTMLInputElement>("[data-session-inline-editor]");
+			expect(input).toHaveValue("LADO: 확인 창이 뜰 때");
+			await user.type(input!, "{Enter}");
+
+			expect(renameSessionMock).not.toHaveBeenCalled();
+		});
+	});
+
 	it("always shows action icons and reserves padding for them", () => {
 		renderSidebar();
 
