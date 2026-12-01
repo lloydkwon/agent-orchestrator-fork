@@ -119,7 +119,7 @@ func TestAuthStatusForRuntimeProbesSavedSetupToken(t *testing.T) {
 	}
 	t.Cleanup(func() { claudeValidator = previousValidator })
 
-	status, _, _, err := (&Plugin{resolvedBinary: "/fixture/claude"}).AuthStatusForRuntime(context.Background(), dataDir)
+	status, _, _, err := (&Plugin{resolvedBinary: fixtureClaude(t)}).AuthStatusForRuntime(context.Background(), dataDir)
 	if err != nil || status != ports.AgentAuthStatusAuthorized {
 		t.Fatalf("AuthStatusForRuntime = %q, err = %v; want the saved token verified", status, err)
 	}
@@ -184,7 +184,7 @@ func TestAuthStatusForRuntimeHoldsBackWhatTheCallerWithholds(t *testing.T) {
 	}
 	t.Cleanup(func() { claudeValidator = previousValidator })
 	ctx := ports.WithAuthEnvironment(context.Background(), map[string]string{"ANTHROPIC_API_KEY": ""})
-	_, _, _, _ = (&Plugin{resolvedBinary: "/fixture/claude"}).AuthStatusForRuntime(ctx, dataDir)
+	_, _, _, _ = (&Plugin{resolvedBinary: fixtureClaude(t)}).AuthStatusForRuntime(ctx, dataDir)
 	if value, ok := probed["ANTHROPIC_API_KEY"]; !ok || value != "" {
 		t.Fatalf("probe env = %v, want ANTHROPIC_API_KEY blanked", probed)
 	}
@@ -297,7 +297,7 @@ func TestAuthStatusForRuntimeOffersTheCloudTokenWhenTheExportedKeyIsHeldBack(t *
 	}
 	t.Cleanup(func() { claudeValidator = previousValidator })
 	ctx := ports.WithAuthEnvironment(context.Background(), map[string]string{"ANTHROPIC_API_KEY": ""})
-	_, _, _, _ = (&Plugin{resolvedBinary: "/fixture/claude"}).AuthStatusForRuntime(ctx, dataDir)
+	_, _, _, _ = (&Plugin{resolvedBinary: fixtureClaude(t)}).AuthStatusForRuntime(ctx, dataDir)
 	if probed["CLAUDE_CODE_OAUTH_TOKEN"] != testCloudToken {
 		t.Fatalf("probe env = %v, want the AO Cloud token", probed)
 	}

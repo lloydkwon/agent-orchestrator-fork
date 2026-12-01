@@ -50,7 +50,7 @@ func TestSubmitPostsGitLabReviewWithCommentsAndReviewedSHA(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SubmitMany: %v", err)
 	}
-	if len(runs) != 1 || runs[0].Status != domain.ReviewRunComplete {
+	if len(runs) != 1 || runs[0].Status != domain.ReviewRunCompleted {
 		t.Fatalf("runs = %+v, want one complete run", runs)
 	}
 	if runs[0].GithubReviewID != "" || store.run.GithubReviewID != "" {
@@ -72,7 +72,7 @@ func TestSubmitPostsGitLabReviewWithCommentsAndReviewedSHA(t *testing.T) {
 	if !strings.Contains(post.Summary, "changes requested") || !strings.Contains(post.Summary, "two problems") {
 		t.Fatalf("summary = %q, want verdict and body", post.Summary)
 	}
-	got := sink.named("ao.review.submitted")
+	got := sink.named("ao.reviews.submitted")
 	if len(got) != 1 || got[0].Payload["posted_to_provider"] != true {
 		t.Fatalf("submitted events = %+v, want posted_to_provider=true", got)
 	}
@@ -98,13 +98,13 @@ func TestSubmitGitLabPostFailureStillCompletesRun(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Submit must not fail when posting fails: %v", err)
 	}
-	if run.Status != domain.ReviewRunComplete {
+	if run.Status != domain.ReviewRunCompleted {
 		t.Fatalf("run = %+v, want complete", run)
 	}
 	if len(poster.posts) != 1 {
 		t.Fatalf("posts = %d, want one attempt", len(poster.posts))
 	}
-	got := sink.named("ao.review.submitted")
+	got := sink.named("ao.reviews.submitted")
 	if len(got) != 1 || got[0].Payload["posted_to_provider"] != false {
 		t.Fatalf("submitted events = %+v, want posted_to_provider=false", got)
 	}
@@ -139,7 +139,7 @@ func TestSubmitGitLabWithoutPosterIsNotPosted(t *testing.T) {
 	if _, err := svc.Submit(context.Background(), "mer-1", "run-1", domain.VerdictApproved, "", ""); err != nil {
 		t.Fatalf("Submit: %v", err)
 	}
-	got := sink.named("ao.review.submitted")
+	got := sink.named("ao.reviews.submitted")
 	if len(got) != 1 || got[0].Payload["posted_to_provider"] != false {
 		t.Fatalf("submitted events = %+v, want posted_to_provider=false", got)
 	}

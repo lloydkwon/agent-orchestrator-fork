@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	chatsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/chat"
 )
 
 // LADO fork (#4): ReleaseIdleChat stops a quiet orchestrator's provider so its
@@ -54,7 +55,9 @@ func TestReleaseIdleChatKeepsABusyOrchestratorRunning(t *testing.T) {
 		change func(*domain.SessionRecord)
 		inBg   bool
 	}{
-		"activity inside the quiet time": {quiet: time.Minute},
+		// The harness leaves the last activity chatsvc.IdleBeforeHibernate ago
+		// (upstream v0.15.8, #63).
+		"activity inside the quiet time": {quiet: chatsvc.IdleBeforeHibernate + time.Minute},
 		"turn in progress": {quiet: 5 * time.Second, change: func(rec *domain.SessionRecord) {
 			rec.Activity.State = domain.ActivityActive
 		}},

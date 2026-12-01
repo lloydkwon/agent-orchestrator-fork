@@ -27,7 +27,7 @@ func preflightService(t *testing.T, harness domain.AgentHarness, resolve func(co
 		resolve: resolve,
 		auth:    func(context.Context) (ports.AgentAuthStatus, error) { return ports.AgentAuthStatusAuthorized, nil },
 	}}
-	svc := newService([]agentregistry.HarnessAgent{readinessHarness(string(harness), string(harness), agent)}, nil, nil, nil)
+	svc := newService([]agentregistry.HarnessAgent{readinessHarness(string(harness), string(harness), agent)}, nil, nil)
 	return svc, agent
 }
 
@@ -139,7 +139,7 @@ func TestPreflightLaunchLeavesTheModelCatalogsAlone(t *testing.T) {
 		auth:    func(context.Context) (ports.AgentAuthStatus, error) { return ports.AgentAuthStatusAuthorized, nil },
 	}}
 	cache := &listCountingModelCache{fakeModelCache: &fakeModelCache{}}
-	svc := newService([]agentregistry.HarnessAgent{readinessHarness(string(domain.HarnessClaudeCode), string(domain.HarnessClaudeCode), agent)}, cache, nil, nil)
+	svc := newService([]agentregistry.HarnessAgent{readinessHarness(string(domain.HarnessClaudeCode), string(domain.HarnessClaudeCode), agent)}, cache, nil)
 	for range 3 {
 		if err := svc.PreflightLaunch(context.Background(), domain.HarnessClaudeCode); err != nil {
 			t.Fatalf("PreflightLaunch = %v", err)

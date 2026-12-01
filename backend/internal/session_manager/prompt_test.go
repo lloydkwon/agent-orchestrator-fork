@@ -493,9 +493,10 @@ var goldenWorkspaceRepos = []domain.WorkspaceRepoRecord{
 }
 
 // Pinned from origin/main before LADO's orchestrator role (#51): an
-// orchestrator outside LADO mode keeps AO's prompt byte for byte.
+// orchestrator outside LADO mode keeps AO's prompt byte for byte. #63 took
+// upstream v0.15.8's prompt; its own code gives these sums for this config.
 const (
-	goldenOrchestratorPromptSHA256 = "282112f7a4c0d63e02614c47d34409fa30807d471d37b5dd662592dc2c41699c"
+	goldenOrchestratorPromptSHA256 = "bf8ad04e7d936b653faf2aeaa3cf94d2710e1bb1f49f7c239d5c0bc7ac2184a9"
 	goldenWorkspaceOrchestratorSHA = "08f87c332fd0a01a456ef6ff39a74937844aab993965caa3a7f686a36642fd9c"
 )
 
