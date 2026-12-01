@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -65,7 +67,8 @@ func TestChatMCPListsCarryAdoptedCodexServers(t *testing.T) {
 	if _, err := mgr.RestoreWithMode(ctx, codex.ID); err != nil {
 		t.Fatalf("RestoreWithMode: %v", err)
 	}
-	if _, err := spawn(domain.HarnessClaudeCode); err != nil {
+	claude, err := spawn(domain.HarnessClaudeCode)
+	if err != nil {
 		t.Fatalf("Spawn Claude Code: %v", err)
 	}
 	if len(launcher.started) != 3 {
@@ -89,32 +92,45 @@ func TestChatMCPListsCarryAdoptedCodexServers(t *testing.T) {
 		t.Fatalf("spawn with a failing hook = %v with %d controllers, want its error and no new one", err, len(launcher.started))
 	}
 
-	// A Chat agent switch to Codex gets them for its target, whose standing
+	// A Chat provider switch to Codex gets them for its target, whose standing
 	// instructions LADO builds for Codex although the row still names the
-	// source.
-	manager, store, _ := newSwitchTestManager(t, &fakeRestartRuntime{fakeRuntime: &fakeRuntime{}})
-	rec := store.sessions["proj-1"]
-	rec.Mode = domain.SessionModeChat
-	rec.Activity = domain.Activity{State: domain.ActivityIdle, LastActivityAt: time.Now().UTC()}
-	rec.Metadata.RuntimeHandleID, rec.Metadata.RuntimeLaunchID, rec.Metadata.AgentSessionID = "", "", ""
-	rec.Metadata.ProviderConversationID = "source-chat-native"
-	rec.Metadata.ControllerGeneration = "source-chat-generation"
-	store.sessions[rec.ID] = rec
-	switcher := &switchAgentChatLauncher{recordingLauncher: &recordingLauncher{}, store: store, live: true}
-	manager.chat = switcher
-	manager.executable = mgr.executable
+	// source. Upstream's switch copies the source's launch; LadoChatSwitchTarget
+	// gives the target LADO's parts for its agent (#63).
 	lado.err, lado.asked = nil, nil
-	manager.SetLadoChatServers(lado.servers)
 	source := &recordingLadoSource{}
-	manager.SetLadoPrompt(source.section)
-	if _, err := switchAgentSynchronously(ctx, manager, rec.ID, SwitchAgentConfig{TargetHarness: domain.HarnessCodex, IdempotencyKey: "lado-codex"}); err != nil {
-		t.Fatalf("SwitchAgent: %v", err)
+	mgr.SetLadoPrompt(source.section)
+	aoServer := ports.ChatMCPServerConfig{Name: "ao", Type: "stdio", Command: "/opt/ao/bin/ao-mcp"}
+	sourceLaunch := ports.ChatControllerStart{Harness: domain.HarnessCodex, SystemPrompt: "source prompt", MCPServers: []ports.ChatMCPServerConfig{aoServer}}
+	target, err := mgr.LadoChatSwitchTarget(ctx, claude.ID, domain.HarnessCodex, sourceLaunch)
+	if err != nil {
+		t.Fatalf("LadoChatSwitchTarget to Codex: %v", err)
 	}
-	if len(switcher.started) != 1 || !reflect.DeepEqual(serverNames(switcher.started[0].MCPServers), []string{"ao", "docs"}) || len(lado.asked) != 1 {
-		t.Fatalf("switch target started %+v after %d asks, want AO's server and the adopted one", switcher.started, len(lado.asked))
+	if got := serverNames(target.MCPServers); !reflect.DeepEqual(got, []string{"ao", "docs"}) || len(lado.asked) != 1 || lado.asked[0].ID != claude.ID {
+		t.Fatalf("switch target servers %v after asks %+v, want AO's server and the adopted one", got, lado.asked)
 	}
-	if asked := source.asked(); len(asked) == 0 || asked[0].harness != domain.HarnessCodex {
+	if !reflect.DeepEqual(serverNames(sourceLaunch.MCPServers), []string{"ao"}) {
+		t.Fatalf("the source's launch changed to %v", serverNames(sourceLaunch.MCPServers))
+	}
+	if asked := source.asked(); len(asked) == 0 || asked[0].harness != domain.HarnessCodex || asked[0].sessionID != claude.ID {
 		t.Fatalf("the target's LADO section was asked for %+v, want Codex", asked)
+	}
+	if target.SystemPrompt == sourceLaunch.SystemPrompt || !strings.Contains(target.SystemPrompt, ladoWorkerSection) {
+		t.Fatalf("switch target prompt = %q, want one built with LADO's section", target.SystemPrompt)
+	}
+
+	// Back to Claude Code, the managed servers leave with the Codex source.
+	back, err := mgr.LadoChatSwitchTarget(ctx, claude.ID, domain.HarnessClaudeCode, target)
+	if err != nil {
+		t.Fatalf("LadoChatSwitchTarget to Claude Code: %v", err)
+	}
+	if got := serverNames(back.MCPServers); !reflect.DeepEqual(got, []string{"ao"}) {
+		t.Fatalf("Claude Code target servers = %v, want AO's only", got)
+	}
+
+	// A failure refuses the switch rather than start the target without them.
+	lado.err = errors.New("LADO_SETUP_CODEX_FAILED")
+	if _, err := mgr.LadoChatSwitchTarget(ctx, claude.ID, domain.HarnessCodex, sourceLaunch); !errors.Is(err, lado.err) {
+		t.Fatalf("switch target with a failing hook = %v, want its error", err)
 	}
 }
 
@@ -147,14 +163,41 @@ func TestLadoPromptSectionKnowsTheHarness(t *testing.T) {
 		t.Fatalf("asked %+v, want %+v", got, want)
 	}
 
-	// A terminal agent switch builds its target's prompt for the target.
-	manager, _, _ := newSwitchTestManager(t, &fakeRestartRuntime{fakeRuntime: &fakeRuntime{}})
-	switched := &recordingLadoSource{}
-	manager.SetLadoPrompt(switched.section)
-	if _, err := switchAgentSynchronously(ctx, manager, "proj-1", SwitchAgentConfig{TargetHarness: domain.HarnessCodex, IdempotencyKey: "lado-tui"}); err != nil {
-		t.Fatalf("SwitchAgent: %v", err)
+}
+
+// A terminal provider switch publishes the target's row before its relaunch
+// builds the prompt, so the section the source reads for the row's agent is
+// the target's (#63: upstream's SwitchTUIProvider replaced SwitchAgent, which
+// named the target in the context).
+func TestTUIProviderSwitchBuildsTheTargetsLadoSection(t *testing.T) {
+	ctx := context.Background()
+	settle, poll := tuiSwitchTargetSettle, tuiSwitchTargetSettlePoll
+	tuiSwitchTargetSettle, tuiSwitchTargetSettlePoll = 20*time.Millisecond, 5*time.Millisecond
+	t.Cleanup(func() { tuiSwitchTargetSettle, tuiSwitchTargetSettlePoll = settle, poll })
+	st := newFakeStore()
+	st.projects["mer"] = domain.ProjectRecord{ID: "mer", Config: testRoleAgents()}
+	rec := mkLive("mer-1")
+	rec.Harness, rec.Mode, rec.Kind = domain.HarnessClaudeCode, domain.SessionModeTUI, domain.KindWorker
+	rec.Metadata.Branch, rec.Metadata.AgentSessionID = "branch", "source-native"
+	rec.Activity.State = domain.ActivityIdle
+	st.sessions[rec.ID] = rec
+	runtime := &childProbeRuntime{fakeRuntime: &fakeRuntime{}, childAlive: true}
+	m := New(Deps{Runtime: runtime, Agents: singleAgent{agent: &recordingAgent{}},
+		Workspace: &fakeWorkspace{}, Store: &launchOptionsFakeStore{fakeStore: st}, Messenger: &fakeMessenger{}, Lifecycle: &fakeLCM{store: st},
+		LookPath: func(string) (string, error) { return "/bin/true", nil }})
+	var read []domain.AgentHarness
+	m.SetLadoPrompt(func(_ context.Context, _ domain.SessionKind, _ domain.ProjectID, id domain.SessionID, harness domain.AgentHarness) (domain.LadoStandingSection, error) {
+		if harness == "" {
+			harness = st.sessions[id].Harness
+		}
+		read = append(read, harness)
+		return domain.LadoStandingSection{Text: ladoWorkerSection}, nil
+	})
+
+	if err := m.SwitchTUIProvider(ctx, rec.ID, domain.ProviderSwitchRequest{TargetHarness: domain.HarnessCodex}); err != nil {
+		t.Fatalf("SwitchTUIProvider: %v", err)
 	}
-	if asked := switched.asked(); len(asked) == 0 || asked[0].harness != domain.HarnessCodex {
-		t.Fatalf("the target's LADO section was asked for %+v, want Codex", asked)
+	if len(read) == 0 || !slices.Contains(read, domain.HarnessCodex) || slices.Contains(read, domain.HarnessClaudeCode) {
+		t.Fatalf("the LADO section was read for %v, want the Codex target only", read)
 	}
 }

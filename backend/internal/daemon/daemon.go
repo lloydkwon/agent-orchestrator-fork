@@ -753,6 +753,10 @@ func Run(buildVersion string) (retErr error) {
 	if recorder, ok := wiredSessMgr.(chatsvc.AgentChoiceRecorder); ok {
 		chatSvc.SetAgentChoiceRecorder(recorder)
 	}
+	// LADO fork (#63): a Chat switch target gets LADO's prompt and servers for its agent.
+	if builder, ok := wiredSessMgr.(chatsvc.LadoSwitchTargetBuilder); ok {
+		chatSvc.SetLadoSwitchTarget(builder.LadoChatSwitchTarget)
+	}
 	agentAccountSvc = newAgentAccounts(cfg, store, codexHome, agentDeps.CodexAccounts, log)
 	agentAccountSvc.SetLimitLog(store)
 	go agentAccountSvc.KeepReadingLimits(ctx, time.Minute)

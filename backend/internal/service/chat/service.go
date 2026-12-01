@@ -57,7 +57,9 @@ type SessionReader interface {
 // Service owns the live Chat controllers.
 type Service struct {
 	// LADO fork: see lado_gate.go.
-	workGate               ports.WorkGate
+	workGate ports.WorkGate
+	// LADO fork (#63): see lado_provider_switch.go.
+	ladoSwitchTarget       LadoSwitchTarget
 	findMu                 sync.Mutex
 	findCache              map[string]cachedFind
 	store                  Store

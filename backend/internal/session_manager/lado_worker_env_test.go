@@ -42,7 +42,7 @@ func TestApplyLadoSetupHomeMarksExecutionWorkers(t *testing.T) {
 	for id, crid := range ids {
 		st.sessions[id] = domain.SessionRecord{ID: id, ProjectID: "mer", ClientRequestID: crid}
 	}
-	m := New(Deps{Store: st, Agents: switchTestAgents{domain.HarnessClaudeCode: claude, domain.HarnessCodex: fakeAgent{}}})
+	m := New(Deps{Store: st, Agents: testAgentRegistry{domain.HarnessClaudeCode: claude, domain.HarnessCodex: fakeAgent{}}})
 	m.SetLadoSetupHome(&fakeLadoHome{home: t.TempDir()})
 	for id := range ids {
 		env := map[string]string{"PATH": "/bin", domain.LadoWorkerEnv: "1", domain.LadoBaseBranchesEnv: "x"}
@@ -77,7 +77,7 @@ func TestApplyLadoSetupHomeListsWorkspaceBaseBranches(t *testing.T) {
 		{ProjectID: "ws", Name: "docs", RelativePath: "docs", DefaultBranch: "develop"},
 	}
 	st.sessions["s-1"] = domain.SessionRecord{ID: "s-1", ProjectID: "ws", ClientRequestID: "lado:lado-queue-1/integration/1"}
-	m := New(Deps{Store: st, Agents: switchTestAgents{domain.HarnessClaudeCode: claude, domain.HarnessCodex: fakeAgent{}}})
+	m := New(Deps{Store: st, Agents: testAgentRegistry{domain.HarnessClaudeCode: claude, domain.HarnessCodex: fakeAgent{}}})
 	m.SetLadoSetupHome(&fakeLadoHome{home: t.TempDir()})
 	env := map[string]string{"PATH": "/bin"}
 	if err := m.applyLadoSetupHome(ctx, claude, "s-1", env); err != nil {
@@ -99,7 +99,7 @@ func TestApplyLadoSetupHomeMarksWorkerWithoutProject(t *testing.T) {
 	claude := claudeagent.New()
 	st := newFakeStore()
 	st.sessions["s-1"] = domain.SessionRecord{ID: "s-1", ProjectID: "mer", ClientRequestID: "lado:lado-queue-1/1"}
-	m := New(Deps{Store: st, Agents: switchTestAgents{domain.HarnessClaudeCode: claude, domain.HarnessCodex: fakeAgent{}}})
+	m := New(Deps{Store: st, Agents: testAgentRegistry{domain.HarnessClaudeCode: claude, domain.HarnessCodex: fakeAgent{}}})
 	m.SetLadoSetupHome(&fakeLadoHome{home: t.TempDir()})
 	env := map[string]string{"PATH": "/bin"}
 	if err := m.applyLadoSetupHome(ctx, claude, "s-1", env); err != nil {

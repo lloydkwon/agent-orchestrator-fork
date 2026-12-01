@@ -92,7 +92,7 @@ func TestApplyLadoSetupHomeGivesClaudeChromeToTheStartingAgent(t *testing.T) {
 	claude := claudeagent.New()
 	st := newFakeStore()
 	st.sessions["s-1"] = domain.SessionRecord{ID: "s-1", ProjectID: "mer", Harness: domain.HarnessCodex, Mode: domain.SessionModeChat}
-	m := New(Deps{Store: st, Agents: switchTestAgents{domain.HarnessClaudeCode: claude, domain.HarnessCodex: fakeAgent{}}})
+	m := New(Deps{Store: st, Agents: testAgentRegistry{domain.HarnessClaudeCode: claude, domain.HarnessCodex: fakeAgent{}}})
 	chrome := &recordingChrome{}
 	m.SetLadoClaudeChrome(chrome)
 

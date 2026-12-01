@@ -226,6 +226,12 @@ func (s *Service) messageDelivered(ctx context.Context, id domain.SessionID, cli
 // switchProvider moves the session to request's agent and, when that changed
 // the agent, records the choice. A failed record is logged, not the switch's error.
 func (s *Service) switchProvider(ctx context.Context, id domain.SessionID, request domain.ProviderSwitchRequest, result *domain.ProviderSwitchResult) error {
+	// LADO fork: a LADO execution keeps its approved agent and settings
+	// (lado_gate.go). The refusal also keeps picks for the running agent from
+	// going around the approval ceiling.
+	if err := s.authorizeLadoExecutionChange(ctx, id); err != nil {
+		return err
+	}
 	var before domain.AgentHarness
 	if stored, found, err := s.sessions.GetSession(ctx, id); err == nil && found {
 		before = stored.Harness
@@ -428,6 +434,10 @@ func (s *Service) switchProviderAgent(ctx context.Context, id domain.SessionID, 
 	}
 	targetCfg.Model, targetCfg.Effort = request.Model, request.Effort
 	targetCfg.Permissions = permissions
+	// LADO fork (#63): LADO's parts of the launch are built for the target.
+	if targetCfg, err = s.ladoSwitchTargetLaunch(operationCtx, id, targetCfg); err != nil {
+		return fmt.Errorf("start target provider: %w", restore(err))
+	}
 	targetCfg.ControllerReady = func(started StartResult) (ControllerCommit, error) {
 		// The target's launch wrote its browser credential to the session, and the
 		// user may have renamed or pinned it meanwhile, so the row is read again.

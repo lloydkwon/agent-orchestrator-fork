@@ -193,7 +193,7 @@ func TestApplyLadoSetupHomePutsTheCompactWindowOnEveryAgentStart(t *testing.T) {
 	st.sessions["orch"] = domain.SessionRecord{ID: "orch", ProjectID: "lado", Kind: domain.KindOrchestrator, Harness: domain.HarnessClaudeCode}
 	st.sessions["plain"] = domain.SessionRecord{ID: "plain", ProjectID: "other", Harness: domain.HarnessClaudeCode}
 	st.sessions["codex"] = domain.SessionRecord{ID: "codex", ProjectID: "lado", Harness: domain.HarnessCodex}
-	m := New(Deps{Store: st, Agents: switchTestAgents{domain.HarnessClaudeCode: claude, domain.HarnessCodex: fakeAgent{}}})
+	m := New(Deps{Store: st, Agents: testAgentRegistry{domain.HarnessClaudeCode: claude, domain.HarnessCodex: fakeAgent{}}})
 	m.SetLadoLaunchValues(compactValues(t, map[domain.ProjectID]bool{"lado": true}, nil))
 
 	env := map[string]string{"PATH": "/bin", domain.LadoClaudeCompactWindowEnv: "900000"}
