@@ -356,7 +356,8 @@ func TestLadoMigrateCreatesQueueTables(t *testing.T) {
 		}
 	}
 	var settingsTriggers int
-	if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND tbl_name IN ('lado_dispatch_settings', 'lado_project_settings')`).Scan(&settingsTriggers); err != nil {
+	// Upstream's timestamp repair triggers (ao_timestamp_*) publish nothing either.
+	if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND tbl_name IN ('lado_dispatch_settings', 'lado_project_settings') AND name NOT GLOB 'ao_timestamp_*'`).Scan(&settingsTriggers); err != nil {
 		t.Fatalf("count settings triggers: %v", err)
 	}
 	if settingsTriggers != 0 {
@@ -423,8 +424,20 @@ func TestLadoMigrateCreatesQueueTables(t *testing.T) {
 }
 
 // ladoMigrationProvider opens the LADO track on db the way migrateLado does.
+// #63: upstream's timestamp repair puts triggers naming each TIMESTAMP column
+// on every table, LADO's too, and a down step's DROP COLUMN cannot pass them.
+// Upstream's migrate swaps them for guards that name no column while it runs;
+// this does the same for the track's steps (the daemon never runs them down).
 func ladoMigrationProvider(t *testing.T, db *sql.DB) *goose.Provider {
 	t.Helper()
+	ctx := context.Background()
+	triggers, err := timestampProgressTriggerDefinitions(ctx, db)
+	if err != nil {
+		t.Fatalf("read timestamp triggers: %v", err)
+	}
+	if err := suspendTimestampProgressTriggers(ctx, db, triggers); err != nil {
+		t.Fatalf("suspend timestamp triggers: %v", err)
+	}
 	migrations, err := fs.Sub(ladoMigrationsFS, "migrations_lado")
 	if err != nil {
 		t.Fatalf("open LADO migrations: %v", err)

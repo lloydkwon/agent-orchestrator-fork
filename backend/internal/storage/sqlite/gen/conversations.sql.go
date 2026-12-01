@@ -547,6 +547,73 @@ func (q *Queries) CancelQueuedConversationTurns(ctx context.Context, arg CancelQ
 	return err
 }
 
+const clearedBranchUntouched = `-- name: ClearedBranchUntouched :one
+SELECT EXISTS (
+SELECT 1 FROM conversation_branches
+WHERE conversation_branches.id = ?1
+  AND conversation_branches.conversation_id = ?2
+  AND conversation_branches.parent_branch_id IS NOT NULL
+  AND conversation_branches.replaced_turn_id IS NULL
+  AND conversation_branches.provider_conversation_id = ?3
+  AND EXISTS (
+      SELECT 1 FROM conversations AS c
+      WHERE c.id = conversation_branches.conversation_id
+        AND c.active_branch_id = conversation_branches.id
+        AND c.current_session_id = ?4
+        AND (c.session_id = ?4 OR (c.scope = 'project' AND c.session_id IS NULL))
+        AND c.latest_sequence <= COALESCE((
+            SELECT boundary.sequence FROM conversation_activities AS boundary
+            WHERE boundary.branch_id = conversation_branches.id
+              AND boundary.provider_item_id = ?5
+        ), conversation_branches.fork_after_sequence)
+  )
+  AND NOT EXISTS (
+      SELECT 1 FROM conversation_turns AS t WHERE t.branch_id = conversation_branches.id
+  )
+  AND NOT EXISTS (
+      SELECT 1 FROM conversation_messages AS m WHERE m.branch_id = conversation_branches.id
+  )
+  AND NOT EXISTS (
+      SELECT 1 FROM conversation_activities AS a
+      WHERE a.branch_id = conversation_branches.id
+        AND a.provider_item_id <> ?5
+  )
+)
+`
+
+type ClearedBranchUntouchedParams struct {
+	BranchID                       string
+	ConversationID                 string
+	ExpectedProviderConversationID string
+	SessionID                      *domain.SessionID
+	BoundaryProviderItemID         string
+}
+
+// Proves that the active branch a Chat /clear created has recorded nothing
+// since the clear, so a provider that never persisted its conversation can be
+// moved to a fresh one without dropping history. The only row allowed on the
+// branch is the /clear boundary activity (named by boundary_provider_item_id);
+// the boundary write may also be missing. Edit branches (replaced_turn_id set)
+// never qualify. Rows are not the whole proof: latest_sequence must not pass
+// the boundary row (or the fork point when there is none), so a row that was
+// hidden or removed after the clear still counts. Provider events are not part
+// of the proof: ACP may send config notifications right after session/new and
+// before any prompt, and they allocate no conversation sequence.
+// ReplaceUntouchedClearedBranchProvider repeats this WHERE clause verbatim;
+// keep the two in step.
+func (q *Queries) ClearedBranchUntouched(ctx context.Context, arg ClearedBranchUntouchedParams) (bool, error) {
+	row := q.db.QueryRowContext(ctx, clearedBranchUntouched,
+		arg.BranchID,
+		arg.ConversationID,
+		arg.ExpectedProviderConversationID,
+		arg.SessionID,
+		arg.BoundaryProviderItemID,
+	)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const completeQueuedConversationBatchMember = `-- name: CompleteQueuedConversationBatchMember :execrows
 UPDATE conversation_turns
 SET state = 'completed',
@@ -673,6 +740,32 @@ type ConversationActivityExistsForProviderItemParams struct {
 // where output arrives before item/started creates the activity.
 func (q *Queries) ConversationActivityExistsForProviderItem(ctx context.Context, arg ConversationActivityExistsForProviderItemParams) (bool, error) {
 	row := q.db.QueryRowContext(ctx, conversationActivityExistsForProviderItem, arg.ConversationID, arg.ProviderItemID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const conversationActivityExistsForRequest = `-- name: ConversationActivityExistsForRequest :one
+SELECT EXISTS(
+    SELECT 1
+    FROM conversation_activities
+    WHERE conversation_id = ?1
+      AND request_id = ?2
+)
+`
+
+type ConversationActivityExistsForRequestParams struct {
+	ConversationID string
+	RequestID      string
+}
+
+// Whether the conversation already recorded a provider request. A daemon
+// restart replays the retained provider events, and an approval or input
+// request without a provider item id is known only by its request id. The
+// request id carries the chat host's own random identity, so a match is the
+// same request being projected again.
+func (q *Queries) ConversationActivityExistsForRequest(ctx context.Context, arg ConversationActivityExistsForRequestParams) (bool, error) {
+	row := q.db.QueryRowContext(ctx, conversationActivityExistsForRequest, arg.ConversationID, arg.RequestID)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
@@ -2208,6 +2301,66 @@ type ReleaseUntouchedConversationProviderParams struct {
 // records the orchestrator that created it, not the one that holds it now.
 func (q *Queries) ReleaseUntouchedConversationProvider(ctx context.Context, arg ReleaseUntouchedConversationProviderParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, releaseUntouchedConversationProvider, arg.ProviderScopeID, arg.SessionID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const replaceUntouchedClearedBranchProvider = `-- name: ReplaceUntouchedClearedBranchProvider :execrows
+UPDATE conversation_branches
+SET provider_conversation_id = ?1
+WHERE conversation_branches.id = ?2
+  AND conversation_branches.conversation_id = ?3
+  AND conversation_branches.parent_branch_id IS NOT NULL
+  AND conversation_branches.replaced_turn_id IS NULL
+  AND conversation_branches.provider_conversation_id = ?4
+  AND EXISTS (
+      SELECT 1 FROM conversations AS c
+      WHERE c.id = conversation_branches.conversation_id
+        AND c.active_branch_id = conversation_branches.id
+        AND c.current_session_id = ?5
+        AND (c.session_id = ?5 OR (c.scope = 'project' AND c.session_id IS NULL))
+        AND c.latest_sequence <= COALESCE((
+            SELECT boundary.sequence FROM conversation_activities AS boundary
+            WHERE boundary.branch_id = conversation_branches.id
+              AND boundary.provider_item_id = ?6
+        ), conversation_branches.fork_after_sequence)
+  )
+  AND NOT EXISTS (
+      SELECT 1 FROM conversation_turns AS t WHERE t.branch_id = conversation_branches.id
+  )
+  AND NOT EXISTS (
+      SELECT 1 FROM conversation_messages AS m WHERE m.branch_id = conversation_branches.id
+  )
+  AND NOT EXISTS (
+      SELECT 1 FROM conversation_activities AS a
+      WHERE a.branch_id = conversation_branches.id
+        AND a.provider_item_id <> ?6
+  )
+`
+
+type ReplaceUntouchedClearedBranchProviderParams struct {
+	ProviderConversationID         string
+	BranchID                       string
+	ConversationID                 string
+	ExpectedProviderConversationID string
+	SessionID                      *domain.SessionID
+	BoundaryProviderItemID         string
+}
+
+// Same proof as ClearedBranchUntouched. Rebinds the empty /clear branch to the
+// fresh provider id and keeps its provider scope, which is part of the
+// persistent provider host's identity.
+func (q *Queries) ReplaceUntouchedClearedBranchProvider(ctx context.Context, arg ReplaceUntouchedClearedBranchProviderParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, replaceUntouchedClearedBranchProvider,
+		arg.ProviderConversationID,
+		arg.BranchID,
+		arg.ConversationID,
+		arg.ExpectedProviderConversationID,
+		arg.SessionID,
+		arg.BoundaryProviderItemID,
+	)
 	if err != nil {
 		return 0, err
 	}
@@ -4443,6 +4596,87 @@ LIMIT 1
 // SelectConversationTurns, independently of where late timeline items occur.
 func (q *Queries) SelectLatestConversationTurn(ctx context.Context, conversationID string) (ConversationTurn, error) {
 	row := q.db.QueryRowContext(ctx, selectLatestConversationTurn, conversationID)
+	var i ConversationTurn
+	err := row.Scan(
+		&i.ID,
+		&i.ConversationID,
+		&i.HandledBySessionID,
+		&i.ProviderTurnID,
+		&i.ControllerGeneration,
+		&i.State,
+		&i.ErrorMessage,
+		&i.RequestedAt,
+		&i.StartedAt,
+		&i.CompletedAt,
+		&i.DiffJson,
+		&i.RolledBackAt,
+		&i.PlanJson,
+		&i.BranchID,
+		&i.PromotionStartedAt,
+		&i.PromotedToTurnID,
+		&i.RetryOfTurnID,
+		&i.HandledByReviewID,
+		&i.UsageLimitResetsAt,
+		&i.UsageLimitAutoResume,
+		&i.UsageLimitResumeError,
+		&i.BatchedInput,
+		&i.ProviderInputText,
+		&i.FailureCode,
+		&i.BatchDeliveryKind,
+		&i.BatchDeliverySteerID,
+		&i.ArtifactsJson,
+	)
+	return i, err
+}
+
+const selectLatestPromptedConversationTurn = `-- name: SelectLatestPromptedConversationTurn :one
+WITH RECURSIVE active_path(branch_id, max_sequence) AS (
+    SELECT conversations.active_branch_id, CAST(NULL AS INTEGER)
+    FROM conversations
+    WHERE conversations.id = ?1
+    UNION ALL
+    SELECT branch.parent_branch_id,
+           CASE
+               WHEN path.max_sequence IS NULL THEN branch.fork_after_sequence
+               WHEN branch.fork_after_sequence < path.max_sequence THEN branch.fork_after_sequence
+               ELSE path.max_sequence
+           END
+    FROM active_path AS path
+    JOIN conversation_branches AS branch ON branch.id = path.branch_id
+    WHERE branch.parent_branch_id IS NOT NULL
+)
+SELECT conversation_turns.id, conversation_turns.conversation_id, conversation_turns.handled_by_session_id, conversation_turns.provider_turn_id, conversation_turns.controller_generation, conversation_turns.state, conversation_turns.error_message, conversation_turns.requested_at, conversation_turns.started_at, conversation_turns.completed_at, conversation_turns.diff_json, conversation_turns.rolled_back_at, conversation_turns.plan_json, conversation_turns.branch_id, conversation_turns.promotion_started_at, conversation_turns.promoted_to_turn_id, conversation_turns.retry_of_turn_id, conversation_turns.handled_by_review_id, conversation_turns.usage_limit_resets_at, conversation_turns.usage_limit_auto_resume, conversation_turns.usage_limit_resume_error, conversation_turns.batched_input, conversation_turns.provider_input_text, conversation_turns.failure_code, conversation_turns.batch_delivery_kind, conversation_turns.batch_delivery_steer_id, conversation_turns.artifacts_json FROM conversation_turns
+JOIN active_path AS path ON path.branch_id = conversation_turns.branch_id
+WHERE conversation_turns.conversation_id = ?1
+  AND conversation_turns.promoted_to_turn_id IS NULL
+  AND conversation_turns.rolled_back_at IS NULL
+  AND (conversation_turns.provider_turn_id IS NULL
+       OR substr(conversation_turns.provider_turn_id, 1, length(CAST(?2 AS TEXT)))
+          <> CAST(?2 AS TEXT))
+  AND (path.max_sequence IS NULL OR EXISTS (
+      SELECT 1 FROM conversation_messages AS lineage_message
+      WHERE lineage_message.turn_id = conversation_turns.id
+        AND lineage_message.sequence <= path.max_sequence
+      UNION ALL
+      SELECT 1 FROM conversation_activities AS lineage_activity
+      WHERE lineage_activity.turn_id = conversation_turns.id
+        AND lineage_activity.sequence <= path.max_sequence
+  ))
+ORDER BY conversation_turns.requested_at DESC, conversation_turns.rowid DESC
+LIMIT 1
+`
+
+type SelectLatestPromptedConversationTurnParams struct {
+	ConversationID          string
+	ProviderInitiatedPrefix string
+}
+
+// The latest prompted turn is SelectLatestConversationTurn without the turns
+// the provider opened on its own (issue #6): their provider_turn_id starts with
+// the caller's prefix (ports.ProviderInitiatedTurnPrefix). A queued turn has no
+// provider_turn_id yet and is a prompted turn.
+func (q *Queries) SelectLatestPromptedConversationTurn(ctx context.Context, arg SelectLatestPromptedConversationTurnParams) (ConversationTurn, error) {
+	row := q.db.QueryRowContext(ctx, selectLatestPromptedConversationTurn, arg.ConversationID, arg.ProviderInitiatedPrefix)
 	var i ConversationTurn
 	err := row.Scan(
 		&i.ID,

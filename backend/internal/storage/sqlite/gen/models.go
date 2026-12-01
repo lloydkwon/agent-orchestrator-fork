@@ -484,6 +484,824 @@ type KeptArtifactSession struct {
 	KeptAt    time.Time
 }
 
+type LadoAccountLimit struct {
+	AccountKey      string
+	SessionID       string
+	ResetAt         time.Time
+	ResetGuess      int64
+	DetectedAt      time.Time
+	UpdatedAt       time.Time
+	Identity        string
+	ReleasedAt      sql.NullTime
+	ReleaseReason   string
+	ReleasedWaiting int64
+}
+
+type LadoAlert struct {
+	ID        int64
+	TaskID    string
+	SessionID string
+	Kind      string
+	Level     int64
+	Value     int64
+	Threshold int64
+	CreatedAt time.Time
+	SeenAt    sql.NullTime
+}
+
+type LadoAuditEvent struct {
+	ID          int64
+	At          time.Time
+	Actor       string
+	Action      string
+	SubjectKind string
+	SubjectID   string
+	PayloadJson string
+	PrevSha256  string
+}
+
+type LadoCheckRun struct {
+	ID                 string
+	ExecutionSessionID string
+	HeadSha            string
+	Name               string
+	Command            string
+	Status             string
+	ExitCode           sql.NullInt64
+	LogSha256          string
+	ErrorMessage       string
+	WorktreeSha256     string
+	StartedAt          time.Time
+	FinishedAt         sql.NullTime
+}
+
+type LadoConflictAcceptance struct {
+	ID            string
+	Code          string
+	ItemID        string
+	Detail        string
+	ContentSha256 string
+	Scope         string
+	ScopeID       string
+	Actor         string
+	CreatedAt     time.Time
+	RevokedAt     sql.NullTime
+}
+
+type LadoDbChangeApplication struct {
+	ID                 string
+	ProjectID          string
+	Repo               string
+	Path               string
+	BlobSha            string
+	Phase              string
+	Result             string
+	RunID              string
+	ExecutionSessionID string
+	TaskID             string
+	PRURL              string
+	HeadSha            string
+	ExitCode           sql.NullInt64
+	OutputSha256       string
+	Message            string
+	Actor              string
+	StartedAt          time.Time
+	FinishedAt         sql.NullTime
+}
+
+type LadoDbChangeRun struct {
+	ID                 string
+	ProjectID          string
+	Repo               string
+	ExecutionSessionID string
+	TaskID             string
+	PRURL              string
+	HeadSha            string
+	Kind               string
+	RunTrigger         string
+	State              string
+	ApprovalID         string
+	Attempts           int64
+	Error              string
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+}
+
+type LadoDbChangeSetting struct {
+	ProjectID       string
+	Repo            string
+	Enabled         int64
+	PathsJson       string
+	Command         string
+	TimeoutMinutes  int64
+	SecretNamesJson string
+	BaselineCommit  string
+	EnabledAt       sql.NullTime
+	UpdatedAt       time.Time
+}
+
+type LadoDbChangeStatusHold struct {
+	ApprovalID string
+	HeldAt     time.Time
+}
+
+type LadoDispatchSetting struct {
+	ID                     int64
+	MaxConcurrent          int64
+	MaxRunMinutes          int64
+	HoldOnMemoryTight      int64
+	UpdatedAt              time.Time
+	MaxPlanWorkers         int64
+	PlanReviewSkip         int64
+	PlanReviewSkipMaxPaths int64
+	PlanReviewPatterns     string
+	MaxWorkers             int64
+	HoldOnDiskLow          int64
+	MinFreeDiskGb          int64
+	RestoreOnStart         int64
+}
+
+type LadoEvidenceLink struct {
+	ID                 string
+	ExecutionSessionID string
+	HeadSha            string
+	Criterion          int64
+	State              string
+	RefKind            string
+	RefKey             string
+	Sha                string
+	CreatedAt          time.Time
+}
+
+type LadoExecution struct {
+	SessionID            string
+	TaskID               string
+	QueueEntryID         string
+	PlanRevisionID       string
+	PlanApprovalID       string
+	PolicySnapshotID     string
+	Attempt              int64
+	PlanBaseSha          string
+	DispatchBaseSha      string
+	BaseCommitsAhead     sql.NullInt64
+	StartedAt            time.Time
+	DeadlineAt           sql.NullTime
+	TimedOutAt           sql.NullTime
+	BaseBranch           string
+	BaseRemote           string
+	DispatchLocalBaseSha string
+	IntegrationGated     int64
+	SettledAt            sql.NullTime
+	SettledPRURL         string
+	SettledPRState       string
+	Role                 string
+	PartID               string
+	Branch               string
+	StartSha             string
+	PRReposJson          string
+	PRReposFirm          int64
+}
+
+type LadoExecutionPR struct {
+	ExecutionSessionID string
+	PRURL              string
+	RepoKey            string
+	Position           int64
+	TrackedAt          time.Time
+	ReplacedAt         sql.NullTime
+	SettledAt          sql.NullTime
+	SettledPRState     string
+}
+
+type LadoExecutionReview struct {
+	ReviewRunID        string
+	ExecutionSessionID string
+	HeadSha            string
+	Round              int64
+	CreatedAt          time.Time
+	CancelledAt        sql.NullTime
+	PRURL              string
+}
+
+type LadoExecutionTiming struct {
+	SessionID         string
+	PRURL             string
+	PRSeenAt          sql.NullTime
+	PRSeenEstimated   int64
+	VerifiedAt        sql.NullTime
+	VerifiedEstimated int64
+}
+
+type LadoIntegrationApproval struct {
+	ID                 string
+	ExecutionSessionID string
+	PRURL              string
+	HeadSha            string
+	TargetBranch       string
+	VerificationSha256 string
+	AcknowledgedJson   string
+	ProofNonce         string
+	Actor              string
+	ApprovedAt         time.Time
+	StatusState        string
+	StatusAttempts     int64
+	StatusPostedAt     sql.NullTime
+	StatusError        string
+	ApprovedBaseSha    string
+	RevokedAt          sql.NullTime
+	RevokedReason      string
+}
+
+type LadoIntegrationMerge struct {
+	ApprovalID         string
+	ExecutionSessionID string
+	PRURL              string
+	HeadSha            string
+	Mode               string
+	RecommendedMode    string
+	RecommendationJson string
+	State              string
+	Error              string
+	Attempts           int64
+	StartedAt          sql.NullTime
+	RequestedBy        string
+	ProofNonce         sql.NullString
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+}
+
+type LadoLogCursor struct {
+	TargetID  string
+	Instance  string
+	Since     time.Time
+	UpdatedAt time.Time
+}
+
+type LadoLogFingerprint struct {
+	ID                  int64
+	ProjectID           string
+	Fingerprint         string
+	Service             string
+	ExceptionKind       string
+	Location            string
+	Count               int64
+	FirstSeenAt         time.Time
+	LastSeenAt          time.Time
+	TaskID              sql.NullString
+	IssueRef            sql.NullString
+	PreviousIssueRef    string
+	IssueCreatedAt      sql.NullTime
+	AutoPlanRequestedAt sql.NullTime
+	AutoPlanHeld        string
+	Ignored             int64
+	IgnoredAt           sql.NullTime
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+}
+
+type LadoLogInstanceCount struct {
+	FingerprintID int64
+	Instance      string
+	ImageTag      string
+	Count         int64
+	LastSeenAt    time.Time
+}
+
+type LadoLogSource struct {
+	ID             string
+	ProjectID      string
+	Kind           string
+	DisplayName    string
+	Endpoint       string
+	Tls            int64
+	CertKey        string
+	Paused         int64
+	Position       int64
+	DownSince      sql.NullTime
+	DownNotifiedAt sql.NullTime
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+type LadoLogTarget struct {
+	ID             string
+	SourceID       string
+	Kind           string
+	Value          string
+	ComposeProject string
+	Service        string
+	Paused         int64
+	Position       int64
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	Repository     string
+}
+
+type LadoLogWatchSetting struct {
+	ProjectID              string
+	Enabled                int64
+	Repository             string
+	IncludeJson            string
+	ExcludeJson            string
+	HourlyIssueCap         int64
+	AutoPlan               int64
+	AutoPlanDailyCap       int64
+	AutoPlanMinCount       int64
+	DisconnectAlertMinutes int64
+	BurstNotifiedAt        sql.NullTime
+	UpdatedAt              time.Time
+}
+
+type LadoNoticeState struct {
+	ID    int64
+	Since time.Time
+}
+
+type LadoOrchestratorNotice struct {
+	ID         int64
+	ProjectID  string
+	NoticeKey  string
+	Text       string
+	OccurredAt time.Time
+	CreatedAt  time.Time
+	SentAt     sql.NullTime
+	SentTo     string
+	DroppedAt  sql.NullTime
+}
+
+type LadoPRResolf struct {
+	ExecutionSessionID string
+	TaskID             string
+	QueueEntryID       string
+	State              string
+	Attempts           int64
+	Spawns             int64
+	SessionID          string
+	StartHeadSha       string
+	BaseTipSha         string
+	SpawnRequest       string
+	SpawnExpiresAt     sql.NullTime
+	DoneSeenAt         sql.NullTime
+	NotifiedHeadSha    string
+	Error              string
+	Version            int64
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+	PRURL              string
+}
+
+type LadoPartRun struct {
+	QueueEntryID         string
+	TaskID               string
+	ProjectID            string
+	PlanRevisionID       string
+	RepoDir              string
+	Branch               string
+	BaseSha              string
+	HeadSha              string
+	PlanBaseSha          string
+	BaseCommitsAhead     sql.NullInt64
+	BaseBranch           string
+	BaseRemote           string
+	DispatchLocalBaseSha string
+	StartedAt            time.Time
+	IntegrationAttempts  int64
+	IntegrationRetryAt   sql.NullTime
+}
+
+type LadoPartRunRepo struct {
+	QueueEntryID         string
+	RelativePath         string
+	Position             int64
+	RepoDir              string
+	BaseSha              string
+	HeadSha              string
+	BaseBranch           string
+	BaseRemote           string
+	DispatchLocalBaseSha string
+	BaseCommitsAhead     sql.NullInt64
+}
+
+type LadoPhonePasskey struct {
+	ID               string
+	CredentialID     []byte
+	CredentialJson   string
+	RpID             string
+	DeviceHint       string
+	Login            string
+	Fingerprint      string
+	SignCount        int64
+	CloneWarning     int64
+	CreatedAt        time.Time
+	LastUsedAt       sql.NullTime
+	RevokedAt        sql.NullTime
+	EnrollProofNonce string
+}
+
+type LadoPhoneSetting struct {
+	ID               int64
+	Enabled          int64
+	RpID             string
+	Origin           string
+	OwnerLogin       string
+	UserHandle       []byte
+	ServePort        int64
+	SocketPath       string
+	EnableProofNonce sql.NullString
+	UpdatedAt        time.Time
+}
+
+type LadoPlanApproval struct {
+	ID         string
+	RevisionID string
+	TaskID     string
+	Sha256     string
+	ProofNonce string
+	ApprovedAt time.Time
+}
+
+type LadoPlanCritique struct {
+	ID            string
+	RequestID     string
+	Attempt       int64
+	SessionID     string
+	State         string
+	SkipReason    string
+	FailureReason string
+	FindingsJson  string
+	StartedAt     time.Time
+	FinishedAt    sql.NullTime
+}
+
+type LadoPlanRequest struct {
+	ID                  string
+	TaskID              string
+	SessionID           string
+	IssueSnapshotSha256 string
+	SourceCommentID     string
+	Note                string
+	BasedOnRevisionID   string
+	RequestedAt         time.Time
+	DeliveredAt         sql.NullTime
+	DeliveryAttempts    int64
+	DeliveryError       string
+	FailedAt            sql.NullTime
+	Kind                string
+	WaitingReason       string
+	WorkerAttempts      int64
+	WorkerStartedAt     sql.NullTime
+	DraftSha256         string
+	DraftSubmittedAt    sql.NullTime
+	FeedbackSentAt      sql.NullTime
+	FinalSha256         string
+	SubmittedAt         sql.NullTime
+	FixRequestedAt      sql.NullTime
+	RemindedAt          sql.NullTime
+	CleanedAt           sql.NullTime
+	FailureCode         string
+}
+
+type LadoPlanRevision struct {
+	ID                  string
+	TaskID              string
+	RequestID           string
+	Number              int64
+	SessionID           string
+	Path                string
+	ArtifactVersion     int64
+	Source              string
+	Sha256              string
+	BaseRef             string
+	BaseSha             string
+	IssueSnapshotSha256 string
+	ProblemsJson        string
+	CreatedAt           time.Time
+}
+
+type LadoPlanRevisionMetric struct {
+	RevisionID        string
+	RequestID         string
+	DesignMs          int64
+	CritiqueMs        int64
+	ReviseMs          int64
+	Review            string
+	P1Count           int64
+	MajorCount        int64
+	MinorCount        int64
+	AddressedCount    int64
+	NotAddressedCount int64
+	SessionsJson      string
+	ChangeKindsJson   string
+	UpdatedAt         time.Time
+}
+
+type LadoPolicySnapshot struct {
+	ID           string
+	ApprovalID   string
+	Sha256       string
+	SnapshotJson string
+	Blocking     int64
+	CreatedAt    time.Time
+}
+
+type LadoPolicySnapshotRule struct {
+	SnapshotID    string
+	RuleID        string
+	RuleVersionID string
+}
+
+type LadoPolicySnapshotSetup struct {
+	SnapshotID    string
+	ItemVersionID string
+}
+
+type LadoPresenceProof struct {
+	Nonce     string
+	Action    string
+	SubjectID string
+	Dev       int64
+	ExpiresAt time.Time
+	UsedAt    time.Time
+	Via       string
+}
+
+type LadoProjectSetting struct {
+	ProjectID           string
+	LadoMode            int64
+	UpdatedAt           time.Time
+	MaxConcurrent       int64
+	CheckCommands       string
+	CheckTimeoutMinutes int64
+	OverlapWait         int64
+	OverlapIgnoreJson   sql.NullString
+	RunDirectly         int64
+	MergeDeploys        int64
+}
+
+type LadoQueueEntry struct {
+	ID                   string
+	TaskID               string
+	ProjectID            string
+	PlanApprovalID       string
+	PolicySnapshotID     string
+	EnqueuedAt           time.Time
+	AttemptCount         int64
+	NextAttemptAt        sql.NullTime
+	LeaseToken           sql.NullString
+	ClaimedAt            sql.NullTime
+	LeaseExpiresAt       sql.NullTime
+	WaitingReason        string
+	ReviewRequiredReason string
+	BlockedReason        string
+	ErrorMessage         string
+	DispatchedSessionID  sql.NullString
+	FailedAt             sql.NullTime
+	SupersededAt         sql.NullTime
+	CancelledAt          sql.NullTime
+	PartsStartedAt       sql.NullTime
+	PartSpawnRequest     string
+	PartSpawnExpiresAt   sql.NullTime
+	WaitingDetail        string
+}
+
+type LadoRelay struct {
+	ID                     string
+	TaskID                 string
+	ProjectID              string
+	OrchestratorSessionID  string
+	WorkerSessionID        string
+	WorkerRole             string
+	PartID                 string
+	Instruction            string
+	Evidence               string
+	EvidenceMessageID      string
+	EvidenceAt             sql.NullTime
+	BeyondEvidence         int64
+	OutsidePlan            int64
+	OutsidePlanReasonsJson string
+	State                  string
+	Failure                string
+	CreatedAt              time.Time
+	DeliveredAt            sql.NullTime
+	ConfirmBy              sql.NullTime
+	ConfirmedAt            sql.NullTime
+	ConfirmedBy            string
+	ConfirmProofNonce      sql.NullString
+	ClosedAt               sql.NullTime
+	ClosedBy               string
+}
+
+type LadoReportedPRRefusal struct {
+	ExecutionSessionID string
+	PRURL              string
+	Reason             string
+	RefusedAt          time.Time
+}
+
+type LadoRule struct {
+	ID         string
+	Builtin    int64
+	Protected  int64
+	CreatedAt  time.Time
+	ArchivedAt sql.NullTime
+}
+
+type LadoRuleBinding struct {
+	RuleID    string
+	Scope     string
+	ScopeID   string
+	State     string
+	UpdatedAt time.Time
+}
+
+type LadoRuleVersion struct {
+	ID              string
+	RuleID          string
+	Number          int64
+	Name            string
+	Category        string
+	Instruction     string
+	EnforcementJson string
+	ConfigJson      string
+	ConflictsJson   string
+	Sha256          string
+	Actor           string
+	CreatedAt       time.Time
+}
+
+type LadoSessionBackground struct {
+	SessionID string
+	TasksJson string
+	Source    string
+	UpdatedAt time.Time
+}
+
+type LadoSessionMetric struct {
+	SessionID       string
+	TaskID          string
+	Role            string
+	ToolCalls       int64
+	ReadCalls       int64
+	SearchCalls     int64
+	CommandCalls    int64
+	EditCalls       int64
+	FirstActivityAt sql.NullTime
+	FirstEditAt     sql.NullTime
+	LastActivityAt  sql.NullTime
+	InvestigateMs   int64
+	UpdatedAt       time.Time
+}
+
+type LadoSessionWatch struct {
+	SessionID       string
+	TaskID          string
+	ReadOffsetsJson string
+	Compactions     int64
+	CompactedAt     sql.NullTime
+	LimitState      string
+	LimitResetAt    sql.NullTime
+	LimitResetGuess int64
+	LimitSeenAt     sql.NullTime
+	Resumes         int64
+	ResumedAt       sql.NullTime
+	LimitStops      int64
+	StallState      string
+	StalledAt       sql.NullTime
+	Nudges          int64
+	NudgedAt        sql.NullTime
+	Stalls          int64
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+}
+
+type LadoSetupAdoption struct {
+	ID             string
+	CreatedAt      time.Time
+	Actor          string
+	Os             string
+	PlanSha256     string
+	ManifestSha256 string
+	State          string
+	ErrorMessage   string
+	RestoredAt     sql.NullTime
+	RestoreReport  string
+}
+
+type LadoSetupBinding struct {
+	ItemID    string
+	Scope     string
+	ScopeID   string
+	State     string
+	UpdatedAt time.Time
+}
+
+type LadoSetupItem struct {
+	ID         string
+	Tool       string
+	Kind       string
+	Name       string
+	OriginPath string
+	AdoptionID sql.NullString
+	CreatedAt  time.Time
+	DeletedAt  sql.NullTime
+	RestoredAt sql.NullTime
+}
+
+type LadoSetupItemVersion struct {
+	ID          string
+	ItemID      string
+	Version     int64
+	ContentKind string
+	Sha256      string
+	SizeBytes   int64
+	Executable  int64
+	Actor       string
+	CreatedAt   time.Time
+}
+
+type LadoTask struct {
+	ID                  string
+	ProjectID           string
+	IssueRepo           string
+	IssueRef            sql.NullString
+	Agent               string
+	Model               string
+	IssueTitle          string
+	IssueState          string
+	IssueURL            string
+	IssueSnapshotSha256 string
+	IssueObservedAt     sql.NullTime
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+	CancelledAt         sql.NullTime
+	Source              string
+}
+
+type LadoTaskPart struct {
+	QueueEntryID      string
+	PartID            string
+	TaskID            string
+	Title             string
+	Position          int64
+	Phase             int64
+	StepsJson         string
+	PathsJson         string
+	DependsOnJson     string
+	State             string
+	Attempts          int64
+	MergeAttempts     int64
+	WaitingReason     string
+	WaitingDetail     string
+	SessionID         string
+	Branch            string
+	StartSha          string
+	MergeFromSha      string
+	MergeTipSha       string
+	MergedSha         string
+	MergeSessionID    string
+	MergeBranch       string
+	Summary           string
+	ErrorMessage      string
+	UpdatedAt         time.Time
+	MergeRepo         string
+	MergeAttemptsBase int64
+}
+
+type LadoTaskPartRepo struct {
+	QueueEntryID string
+	PartID       string
+	RelativePath string
+	StartSha     string
+	MergeFromSha string
+	MergeTipSha  string
+	MergedSha    string
+}
+
+type LadoVerification struct {
+	ExecutionSessionID string
+	HeadSha            string
+	PRURL              string
+	Outcome            string
+	Reason             string
+	ContentJson        string
+	Sha256             string
+	NotifiedJson       string
+	ProtectionError    string
+	ComputedAt         time.Time
+}
+
+type LadoWatchSetting struct {
+	ProjectID          string
+	CompactWindow      sql.NullInt64
+	TaskCostCents      sql.NullInt64
+	SessionCostCents   sql.NullInt64
+	SessionCompactions sql.NullInt64
+	StallMinutes       sql.NullInt64
+	WakeEnabled        sql.NullInt64
+	UpdatedAt          time.Time
+	AwaitMinutes       sql.NullInt64
+}
+
 type ManagedHarnessRelease struct {
 	Harness   string
 	Release   string
@@ -665,7 +1483,7 @@ type Project struct {
 type Report struct {
 	ID                     string
 	SessionID              string
-	ProjectID              string
+	ProjectID              *domain.ProjectID
 	State                  string
 	Note                   string
 	Message                string

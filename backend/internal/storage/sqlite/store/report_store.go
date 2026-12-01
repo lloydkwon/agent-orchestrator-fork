@@ -215,7 +215,7 @@ func (s *Store) FailReportBatch(ctx context.Context, projectID domain.ProjectID,
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	rows, err := s.qw.FailReportBatch(ctx, gen.FailReportBatchParams{
-		ProjectID: string(projectID), ClaimToken: token, LastError: lastError,
+		ProjectID: optionalProjectID(projectID), ClaimToken: token, LastError: lastError,
 	})
 	if err != nil {
 		return 0, fmt.Errorf("fail project report batch: %w", err)
@@ -235,7 +235,7 @@ func (s *Store) RetryUnacknowledgedReportBatch(ctx context.Context, projectID do
 	failed := 0
 	err := s.inTx(ctx, "retry unacknowledged report batch", func(q *gen.Queries) error {
 		attempts, err := q.IncrementUnacknowledgedReportBatch(ctx, gen.IncrementUnacknowledgedReportBatchParams{
-			ProjectID: string(projectID), ClaimToken: token,
+			ProjectID: optionalProjectID(projectID), ClaimToken: token,
 		})
 		if err != nil || len(attempts) == 0 {
 			return err
@@ -243,14 +243,14 @@ func (s *Store) RetryUnacknowledgedReportBatch(ctx context.Context, projectID do
 		for _, count := range attempts {
 			if count >= int64(limit) {
 				rows, err := q.FailReportBatch(ctx, gen.FailReportBatchParams{
-					ProjectID: string(projectID), ClaimToken: token, LastError: lastError,
+					ProjectID: optionalProjectID(projectID), ClaimToken: token, LastError: lastError,
 				})
 				failed = len(rows)
 				return err
 			}
 		}
 		_, err = q.DeferReportBatch(ctx, gen.DeferReportBatchParams{
-			ProjectID: string(projectID), ClaimToken: token, AvailableAt: retryAt, LastError: lastError,
+			ProjectID: optionalProjectID(projectID), ClaimToken: token, AvailableAt: retryAt, LastError: lastError,
 		})
 		return err
 	})
