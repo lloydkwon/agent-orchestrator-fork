@@ -115,3 +115,31 @@ func TestOnlyTheLadoOrchestratorGetsHowToAnswer(t *testing.T) {
 		}
 	}
 }
+
+// LADO fork (agent-orchestrator-fork#46): before the orchestrator says what
+// waits, runs or merged, or that nothing is left for the developer, it reads
+// LADO's own computation: `ao lado todo` or the status line that closes the
+// notice it just received, not `gh`, a part of the API, a worker's report or
+// its memory. The notices' rule says the line closes each delivery.
+func TestOrchestratorSectionReadsLADOStateBeforeItTellsIt(t *testing.T) {
+	for _, runDirectly := range []bool{true, false} {
+		section := orchestratorSection(runDirectly)
+		_, answers, _ := strings.Cut(section, orchestratorAnswersHeading)
+		for _, want := range []string{
+			"Before you tell the developer that something waits for them",
+			"or that there is nothing for them to do, read LADO's state now: run `ao lado todo`",
+			"or use the \"" + domain.LadoStatusPrefix + "\" line of the notice you just received",
+			"the same as the AO desktop app's board",
+			"Do not piece the state together from `gh`, a part of LADO's API, a worker's report or what you remember",
+			"When the line says \"" + domain.LadoStatusNoHumanWork + "\", that is the answer to what the developer has to do.",
+		} {
+			if !strings.Contains(answers, want) {
+				t.Fatalf("answers (runDirectly %t) lack %q:\n%s", runDirectly, want, answers)
+			}
+		}
+		relay, _, _ := strings.Cut(section, orchestratorAnswersHeading)
+		if !strings.Contains(relay, "LADO closes each delivery of its notices with one line that starts with \""+domain.LadoStatusPrefix+"\"") {
+			t.Fatalf("the notices' rule (runDirectly %t) does not tell of the status line:\n%s", runDirectly, relay)
+		}
+	}
+}

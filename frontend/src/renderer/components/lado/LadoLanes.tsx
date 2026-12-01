@@ -69,9 +69,10 @@ export function LadoLanes({ projectId }: { projectId: string }) {
 	const incidentOf = useLadoBoardLogIncidents(projectId, all.some(ladoLogIncidentShown));
 	// The lanes show only for a project in LADO mode, so its summaries are read here.
 	const dbChanges = useLadoBoardDBChanges(projectId, true);
-	const queued = orderQueue(all.filter(isQueued));
-	const reviewing = orderPlanReview(all.filter(inPlanReview));
-	const planned = orderTasks(all.filter((task) => !isQueued(task) && !inPlanReview(task)));
+	const inLane = (lane: LadoTaskLane) => all.filter((task) => ladoTaskLane(task) === lane);
+	const queued = orderQueue(inLane("queued"));
+	const reviewing = orderPlanReview(inLane("plan_review"));
+	const planned = orderTasks(inLane("plan"));
 	const cardProps = {
 		repositories: repositories.data ?? [],
 		incidentOf,
@@ -185,6 +186,22 @@ function LadoLane({
 			{overlays}
 		</section>
 	);
+}
+
+/** The column of the board a task shows in: a lane, or board for a task its session card stands for. */
+export type LadoTaskLane = "plan" | "plan_review" | "queued" | "board";
+
+/**
+ * The lane a task shows in. The daemon computes the same lanes for the
+ * orchestrator's «지금 사람이 할 일» (domain.LadoTaskLaneAt,
+ * agent-orchestrator-fork#46); lado-lanes.fixture.json, which its golden test
+ * writes, holds both to the same answer for the same task.
+ */
+export function ladoTaskLane(task: LadoTask): LadoTaskLane {
+	if (!inLanes(task)) return "board";
+	if (isQueued(task)) return "queued";
+	if (inPlanReview(task)) return "plan_review";
+	return "plan";
 }
 
 // The states of a task whose worker started: its session card carries it,

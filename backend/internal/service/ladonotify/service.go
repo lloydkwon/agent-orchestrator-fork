@@ -13,7 +13,9 @@
 // before the outbox existed are never told. Notices wait while the
 // orchestrator works, and go together in one message once it is idle; LADO
 // never starts an orchestrator for them, and a notice nobody takes within a
-// day is dropped.
+// day is dropped. The message ends with the project's status line as of
+// sending: what waits for the developer, what runs and what completed lately
+// (agent-orchestrator-fork#46).
 package ladonotify
 
 import (
@@ -62,10 +64,20 @@ type Orchestrators interface {
 	Send(ctx context.Context, id domain.SessionID, message string) error
 }
 
+// Status sums a project's LADO work up in one line, the status line LADO
+// puts after the notices it sends (service/ladoattention,
+// agent-orchestrator-fork#46).
+type Status interface {
+	StatusLine(ctx context.Context, projectID domain.ProjectID) (string, error)
+}
+
 // Deps wires a Service.
 type Deps struct {
 	Store         Store
 	Orchestrators Orchestrators
+	// Status gives the status line; nil sends the notices without one. The
+	// daemon sets it with SetStatus once the services it reads exist.
+	Status Status
 	// Clock stamps notices; nil uses time.Now.
 	Clock func() time.Time
 	Log   *slog.Logger
@@ -79,6 +91,7 @@ type Service struct {
 	// read again on the next tick costs no write.
 	mu     sync.Mutex
 	queued map[string]bool
+	status Status
 }
 
 // New returns a Service.
@@ -89,7 +102,31 @@ func New(deps Deps) *Service {
 	if deps.Log == nil {
 		deps.Log = slog.Default()
 	}
-	return &Service{deps: deps, queued: map[string]bool{}}
+	return &Service{deps: deps, queued: map[string]bool{}, status: deps.Status}
+}
+
+// SetStatus sets what gives the status line after the notices.
+func (s *Service) SetStatus(status Status) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.status = status
+}
+
+// statusLine is the project's status line as of now, or the line that says
+// LADO could not read it; "" without a Status.
+func (s *Service) statusLine(ctx context.Context, project domain.ProjectID) string {
+	s.mu.Lock()
+	status := s.status
+	s.mu.Unlock()
+	if status == nil {
+		return ""
+	}
+	line, err := status.StatusLine(ctx, project)
+	if err != nil {
+		s.deps.Log.Warn("LADO could not sum up a project's work for its notices", "project", project, "err", err)
+		return domain.LadoStatusUnreadable
+	}
+	return line
 }
 
 // Tick adds a notice for each event since notices started, then sends each
@@ -118,7 +155,7 @@ func (s *Service) collect(ctx context.Context, since, now time.Time) error {
 		}
 		n := issueNumber(req.IssueRef)
 		if !req.RequestedAt.Before(since) {
-			s.add(ctx, req.ProjectID, "request:"+string(req.ID), domain.LadoNoticeRequested(n), req.RequestedAt, now)
+			s.add(ctx, req.ProjectID, "request:"+string(req.ID), requestedLine(req, n), req.RequestedAt, now)
 		}
 		if !req.FailedAt.IsZero() && !req.FailedAt.Before(since) && req.FailureCode != domain.LadoPlanRequestReplaced {
 			s.add(ctx, req.ProjectID, "plan_failed:"+string(req.ID), domain.LadoNoticePlanFailed(n, req.FailureCode), req.FailedAt, now)
@@ -150,6 +187,22 @@ func (s *Service) collect(ctx context.Context, since, now time.Time) error {
 		problems = append(problems, err)
 	}
 	return errors.Join(problems...)
+}
+
+// requestedLine says what became of a plan request LADO took, as the plan
+// loop left it just before this pass: its plan worker writes, it waits for
+// its turn, it failed before it started, or the loop has not taken it yet
+// (no wait recorded), which is not said to be a wait for a slot
+// (agent-orchestrator-fork#46).
+func requestedLine(req domain.LadoPlanRequestNoticeFact, issue int) string {
+	switch {
+	case !req.WorkerStartedAt.IsZero():
+		return domain.LadoNoticeRequested(issue)
+	case !req.FailedAt.IsZero():
+		return domain.LadoNoticeRequestedOnly(issue)
+	default:
+		return domain.LadoNoticeRequestedWaiting(issue, req.WaitingReason)
+	}
 }
 
 // collectAlerts adds a notice for each watch alert raised since notices
@@ -296,11 +349,17 @@ func (s *Service) send(ctx context.Context, now time.Time) error {
 		if !ok || (activity != domain.ActivityIdle && activity != domain.ActivityWaitingInput) {
 			continue
 		}
-		lines := make([]string, 0, len(notices))
+		lines := make([]string, 0, len(notices)+1)
 		ids := make([]int64, 0, len(notices))
 		for _, n := range notices {
 			lines = append(lines, n.Text)
 			ids = append(ids, n.ID)
+		}
+		// The status as of sending closes the message, so the orchestrator
+		// tells the developer what waits from LADO's own sum and not from
+		// the lines alone (agent-orchestrator-fork#46).
+		if status := s.statusLine(ctx, project); status != "" {
+			lines = append(lines, status)
 		}
 		if err := s.deps.Orchestrators.Send(ctx, id, strings.Join(lines, "\n")); err != nil {
 			s.deps.Log.Debug("LADO could not send notices; it tries again", "project", project, "orchestrator", id, "err", err)

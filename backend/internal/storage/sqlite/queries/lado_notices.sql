@@ -35,7 +35,8 @@ SET dropped_at = ?
 WHERE id = ? AND sent_at IS NULL AND dropped_at IS NULL;
 
 -- name: ListLadoPlanRequestNoticeFacts :many
-SELECT r.id, t.project_id, t.issue_ref, r.kind, r.requested_at, r.failed_at, r.failure_code
+SELECT r.id, t.project_id, t.issue_ref, r.kind, r.requested_at, r.failed_at, r.failure_code,
+    r.worker_started_at, r.waiting_reason
 FROM lado_plan_requests r
 JOIN lado_tasks t ON t.id = r.task_id
 WHERE t.issue_ref IS NOT NULL AND (r.requested_at >= sqlc.arg(since) OR r.failed_at >= sqlc.arg(since))

@@ -343,11 +343,32 @@ func TestLadoNoticeFacts(t *testing.T) {
 	rev := ladoRevision("lado-plan-1", "lado-task-1", "req-old", 1, ladoSHA('a'))
 	rev.CreatedAt = recent.Add(2 * time.Minute)
 	mustPin(t, s, rev)
+	// A request whose plan worker waits for its turn, and one whose worker
+	// started, tell so (agent-orchestrator-fork#46).
+	mustCreateLadoTask(t, s, importedLadoTask("lado-task-2", "github:acme/demo#13"))
+	mustLadoWorkerRequest(t, s, "req-waiting", "lado-task-2", recent.Add(3*time.Minute))
+	if err := s.SetLadoPlanRequestWaiting(ctx, "req-waiting", domain.LadoPlanWaitingCapacity); err != nil {
+		t.Fatal(err)
+	}
+	mustCreateLadoTask(t, s, importedLadoTask("lado-task-3", "github:acme/demo#14"))
+	mustLadoWorkerRequest(t, s, "req-started", "lado-task-3", recent.Add(4*time.Minute))
+	if _, ok, err := s.BeginLadoPlanWorkerAttempt(ctx, "req-started"); err != nil || !ok {
+		t.Fatalf("attempt = %v, %v", ok, err)
+	}
+	if ok, err := s.StartLadoPlanWorker(ctx, "req-started", "mer-3", recent.Add(5*time.Minute), nil); err != nil || !ok {
+		t.Fatalf("start = %v, %v", ok, err)
+	}
 	since := recent.Add(-time.Hour)
 	requests, err := s.ListLadoPlanRequestNoticeFacts(ctx, since)
-	if err != nil || len(requests) != 1 || requests[0].ID != "req-new" || requests[0].IssueRef != "github:acme/demo#12" ||
+	if err != nil || len(requests) != 3 || requests[0].ID != "req-new" || requests[0].IssueRef != "github:acme/demo#12" ||
 		requests[0].FailureCode != domain.LadoPlanWorkerNoPlan || requests[0].ProjectID != "mer" {
 		t.Fatalf("request facts = %+v, %v", requests, err)
+	}
+	if w := requests[1]; w.ID != "req-waiting" || w.WaitingReason != domain.LadoPlanWaitingCapacity || !w.WorkerStartedAt.IsZero() {
+		t.Fatalf("waiting request facts = %+v", w)
+	}
+	if w := requests[2]; w.ID != "req-started" || w.WaitingReason != "" || !w.WorkerStartedAt.Equal(recent.Add(5*time.Minute)) {
+		t.Fatalf("started request facts = %+v", w)
 	}
 	revisions, err := s.ListLadoPlanRevisionNoticeFacts(ctx, since)
 	if err != nil || len(revisions) != 1 || revisions[0].Number != 1 || revisions[0].TaskID != "lado-task-1" {

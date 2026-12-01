@@ -202,6 +202,8 @@ func TestEmbeddedLadoGuidanceReleasesAccountLimits(t *testing.T) {
 	}
 	text := strings.Join(strings.Fields(string(body)), " ")
 	for _, want := range []string{
+		"ao lado todo [--project <id>] [--json]",
+		"GET /api/v1/lado/projects/{projectId}/attention",
 		"ao lado limits [--json]",
 		"ao lado limits release <account-key> --reason <text>",
 		"`--reason` is required",
