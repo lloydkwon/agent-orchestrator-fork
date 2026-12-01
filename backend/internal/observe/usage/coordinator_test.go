@@ -307,7 +307,9 @@ func TestCoordinatorLogsTranscriptChangedRetriesQuietly(t *testing.T) {
 	})
 	logs := &coordinatorTestLogs{}
 
-	_, cancel, done := startCoordinatorTest(t, store, ingestor, watcher, CoordinatorConfig{Workers: 1, Logger: slog.New(logs)})
+	coordinator, cancel, done := startCoordinatorTest(t, store, ingestor, watcher, CoordinatorConfig{Workers: 1, Logger: slog.New(logs)})
+	// Upstream v0.15.8 reads an unread source when Flush asks (#63).
+	go coordinator.Flush(context.Background())
 	waitForCoordinatorSignal(t, last, "scripted ingestions did not finish")
 	stopCoordinatorTest(t, cancel, done)
 

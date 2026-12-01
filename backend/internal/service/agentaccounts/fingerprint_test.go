@@ -49,12 +49,13 @@ func TestAccountFingerprint(t *testing.T) {
 	}
 
 	// No email (a token login) and signed out are unknown, not an error.
+	// Upstream's fake reports a key login's email when it has one (#63).
 	claude.apiKey[""] = true
+	delete(claude.signedInAs, "")
 	if fp, err := svc.AccountFingerprint(ctx, device); err != nil || fp != "" {
 		t.Fatalf("token login fingerprint = %q, %v; want empty", fp, err)
 	}
 	delete(claude.apiKey, "")
-	delete(claude.signedInAs, "")
 	if fp, err := svc.AccountFingerprint(ctx, device); err != nil || fp != "" {
 		t.Fatalf("signed out fingerprint = %q, %v; want empty", fp, err)
 	}

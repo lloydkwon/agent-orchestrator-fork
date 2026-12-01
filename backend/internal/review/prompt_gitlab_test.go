@@ -63,7 +63,8 @@ func TestGitHubQueuePromptIsUnchangedByGitLabSupport(t *testing.T) {
 	}
 	for _, want := range []string{
 		"gh api --method POST repos/{owner}/{repo}/pulls/{number}/reviews --input - --jq '.id'",
-		`"githubReviewId": "<id-from-step-1-or-empty>"`,
+		// Upstream v0.15.8 records a GitHub review with flags (#63).
+		"ao review submit --session mer-1 --run <run-id> --verdict <approved|changes_requested> --review-id <id-from-step-1> --body -",
 		"* 1. https://github.com/o/r/pull/1 (head commit sha1, run run-1)\n",
 	} {
 		if !strings.Contains(prompt, want) {

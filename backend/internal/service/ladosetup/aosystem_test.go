@@ -211,7 +211,11 @@ func chatMCPServerInSource(t *testing.T, path string) (string, []string) {
 				case "Args":
 					list, ok := kv.Value.(*ast.CompositeLit)
 					if !ok {
-						t.Fatalf("%s: Args is not a literal", path)
+						// #63: upstream v0.15.8 takes the arguments from
+						// mcpServerCommand, whose `ao mcp` fallback the
+						// layer records (the ao-mcp helper serves the same
+						// tools).
+						list = mcpFallbackArgsInSource(t, path, file)
 					}
 					for _, a := range list.Elts {
 						args = append(args, str(a))
@@ -229,4 +233,31 @@ func chatMCPServerInSource(t *testing.T, path string) (string, []string) {
 		t.Fatalf("%s: found %d tool server literals in aoMCPServers, want 1", path, found)
 	}
 	return name, args
+}
+
+// mcpFallbackArgsInSource is the argument list literal mcpServerCommand in
+// file returns last: the `ao mcp` it falls back to without the ao-mcp helper.
+func mcpFallbackArgsInSource(t *testing.T, path string, file *ast.File) *ast.CompositeLit {
+	t.Helper()
+	var last *ast.CompositeLit
+	for _, decl := range file.Decls {
+		fn, ok := decl.(*ast.FuncDecl)
+		if !ok || fn.Name.Name != "mcpServerCommand" {
+			continue
+		}
+		ast.Inspect(fn.Body, func(n ast.Node) bool {
+			ret, ok := n.(*ast.ReturnStmt)
+			if !ok || len(ret.Results) != 2 {
+				return true
+			}
+			if list, ok := ret.Results[1].(*ast.CompositeLit); ok {
+				last = list
+			}
+			return true
+		})
+	}
+	if last == nil {
+		t.Fatalf("%s: mcpServerCommand returns no argument list literal", path)
+	}
+	return last
 }

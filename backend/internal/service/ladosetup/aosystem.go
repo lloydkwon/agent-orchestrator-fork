@@ -22,7 +22,9 @@ import (
 )
 
 // aoMCPServerName and aoMCPServerArgs are the tool server every Chat session
-// gets, `ao mcp` (session_manager's aoMCPServers).
+// gets, `ao mcp` (session_manager's aoMCPServers). Since #63 (upstream
+// v0.15.8) AO may start the ao-mcp helper next to ao instead; it serves the
+// same tools, so the layer keeps `ao mcp`.
 const aoMCPServerName = "ao"
 
 var aoMCPServerArgs = []string{"mcp"}
