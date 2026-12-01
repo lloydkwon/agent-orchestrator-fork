@@ -96,7 +96,8 @@ describe("ChatMarkdown", () => {
 		const view = render(<ChatLinkProvider workspacePaths={paths} onFileOpen={before} onLinkOpen={before}>{content}</ChatLinkProvider>);
 		view.rerender(<ChatLinkProvider workspacePaths={paths} onFileOpen={after} onLinkOpen={after}>{content}</ChatLinkProvider>);
 		await userEvent.click(screen.getByRole("button", { name: "Open src/app.ts in Files" }));
-		await userEvent.click(screen.getByRole("link", { name: "website" }));
+		// LADO fork (TDD §11): a plain click opens the system browser, so the panel handler takes a modifier-click.
+		fireEvent.click(screen.getByRole("link", { name: "website" }), { ctrlKey: true });
 		expect(before).not.toHaveBeenCalled();
 		expect(after).toHaveBeenCalledWith("src/app.ts", 12);
 		expect(after).toHaveBeenCalledWith("https://example.com");
@@ -588,7 +589,8 @@ describe("ChatMarkdown", () => {
 		const user = userEvent.setup();
 		await user.click(screen.getByRole("link", { name: "open" }));
 		expect(onSessionLinkOpen).toHaveBeenCalledWith("ao://sessions/project/session");
-		await user.click(screen.getByRole("link", { name: "site" }));
+		// LADO fork (TDD §11): a plain click opens the system browser, so the panel handler takes a modifier-click.
+		fireEvent.click(screen.getByRole("link", { name: "site" }), { metaKey: true });
 		expect(onLinkOpen).toHaveBeenCalledWith("https://example.com");
 	});
 

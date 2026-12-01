@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,13 +17,27 @@ vi.mock("../../hooks/useSettings", () => ({
 	useSettings: () => ({ settings: undefined, isLoading: false, error: null }),
 	useUpdateSessionInterface: () => ({ update: vi.fn(), saving: false, error: null }),
 	useUpdateCloudOffering: () => ({ update: vi.fn(), saving: false, error: null }),
+	useUpdateVersionRefresh: () => ({ update: vi.fn(), saving: false, error: null }),
+	useUpdateSessionRetention: () => ({ update: vi.fn(), saving: false, error: null }),
 }));
+// Upstream v0.15.8 added the default-editor and data-retention rows to General.
+vi.mock("../../hooks/useEditorHandoff", () => ({
+	useEditorPreference: () => ({ data: { editors: [] }, isPending: false, isError: false }),
+	useSetPreferredEditor: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
+}));
+vi.mock("./DataRetentionSection", () => ({ DataRetentionSection: () => null }));
 vi.mock("../lado/LadoBackgroundSection", () => ({ LadoBackgroundSection: () => null }));
 vi.mock("../lado/LadoClaudeChromeSection", () => ({ LadoClaudeChromeSection: () => null }));
 vi.mock("./DefaultCloudSandboxRow", () => ({ DefaultCloudSandboxSection: () => null }));
 vi.mock("./CliLinkSettingsRow", () => ({ CliLinkSettings: () => null }));
 
 const restart = aoBridge.daemon.restart as ReturnType<typeof vi.fn>;
+
+// Upstream v0.15.8's General rows read queries (terminal shells and others), so the section needs a client.
+function renderSection() {
+	const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+	render(<QueryClientProvider client={client}><GeneralSettingsSection /></QueryClientProvider>);
+}
 
 function advancedSection() {
 	return screen.getByRole("heading", { name: "Advanced" }).closest("section") as HTMLElement;
@@ -47,7 +62,7 @@ beforeEach(async () => {
 
 describe("DaemonRestartRow", () => {
 	it("shows in General > Advanced with Developer mode off", () => {
-		render(<GeneralSettingsSection />);
+		renderSection();
 		const advanced = advancedSection();
 		expect(within(advanced).getByText("Restart daemon")).toBeInTheDocument();
 		expect(within(advanced).getByText(/saved tokens take effect without a restart/)).toBeInTheDocument();
@@ -58,7 +73,7 @@ describe("DaemonRestartRow", () => {
 		let finish: (status: DaemonStatus) => void = () => undefined;
 		restart.mockImplementation(() => new Promise<DaemonStatus>((resolve) => { finish = resolve; }));
 		const user = userEvent.setup();
-		render(<GeneralSettingsSection />);
+		renderSection();
 		await confirmRestart(user);
 		expect(restart).toHaveBeenCalledOnce();
 		expect(restartButton()).toBeDisabled();
@@ -72,7 +87,7 @@ describe("DaemonRestartRow", () => {
 	it("shows the failure when the new daemon does not come up", async () => {
 		restart.mockResolvedValue({ state: "error", code: "spawn_failed", message: "port 3001 is busy" } as DaemonStatus);
 		const user = userEvent.setup();
-		render(<GeneralSettingsSection />);
+		renderSection();
 		await confirmRestart(user);
 		expect(await within(advancedSection()).findByRole("alert")).toHaveTextContent("port 3001 is busy");
 		expect(restartButton()).toBeEnabled();
@@ -80,7 +95,7 @@ describe("DaemonRestartRow", () => {
 
 	it("does not restart when the confirmation is cancelled", async () => {
 		const user = userEvent.setup();
-		render(<GeneralSettingsSection />);
+		renderSection();
 		await user.click(restartButton());
 		const dialog = await screen.findByRole("dialog", { name: "Restart the AO daemon?" });
 		await user.click(within(dialog).getByRole("button", { name: "Cancel" }));

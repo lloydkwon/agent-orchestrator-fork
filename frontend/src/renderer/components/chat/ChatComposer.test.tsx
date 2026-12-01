@@ -3669,7 +3669,7 @@ describe("browser mentions", () => {
 			"@browser:read_page",
 		]);
 		expect(options[5]).toContain("browser-notes.md");
-		expect(screen.getByText("Mentions and files")).toBeInTheDocument();
+		// Upstream v0.15.8 dropped the menu's heading, so no "Mentions and files" line (#63).
 	});
 
 	it("offers only @browser for a bare at-sign", async () => {
@@ -3809,7 +3809,8 @@ describe("terminal-only commands", () => {
 			clientMessageId: "terminal-only-recovery",
 		});
 		const onSend = vi.fn(async (_text: string) => undefined);
-		const view = render(<ChatComposer onSend={onSend} draftSessionId={sessionId} />);
+		// As upstream's recovery tests: a parked send offers no retry button (v0.15.8, #63).
+		const view = render(<ChatComposer parkUnsentSends={false} onSend={onSend} draftSessionId={sessionId} />);
 		try {
 			await userEvent.click(await screen.findByRole("button", { name: "Retry message safely" }));
 			await waitFor(() => expect(onSend).toHaveBeenCalled());
@@ -3827,7 +3828,8 @@ describe("/clear", () => {
 		const { field } = renderComposer({ onClear: vi.fn() });
 		await typeInComposer(field, "/");
 		const option = screen.getByRole("option", { name: /clear/i });
-		expect(option).toHaveTextContent("AO");
+		// Upstream v0.15.8 labels AO's own commands "Orchestrator" (#63).
+		expect(option).toHaveTextContent("Orchestrator");
 	});
 
 	it("does not offer clear without onClear and explains it like any terminal-only command", async () => {

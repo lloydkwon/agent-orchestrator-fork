@@ -3781,13 +3781,14 @@ describe("Sidebar", () => {
 
 	it("fills the dot for a session the user has not opened since it changed, and leaves a hollow ring once read", () => {
 		useSessionReadStore.setState({ baseline: 0, readAt: { [sessionReadKey({ id: "proj-1-read" })]: Date.parse("2026-07-01T00:00:00Z") } });
-		const idle = { state: "idle", lastActivityAt: "2026-06-30T00:00:00Z" } as const;
+		// LADO fork (#63): a live idle agent shows ✅ instead (the emoji rule); upstream's read dot is
+		// for a session whose agent state is not known, so these sessions carry no activity.
 		renderSidebar({
 			workspaces: [{
 				...workspace,
 				sessions: [
-					{ ...session, id: "proj-1-unread", title: "unread task", status: "idle", activity: idle },
-					{ ...session, id: "proj-1-read", title: "read task", status: "idle", activity: idle },
+					{ ...session, id: "proj-1-unread", title: "unread task", status: "idle", activity: undefined },
+					{ ...session, id: "proj-1-read", title: "read task", status: "idle", activity: undefined },
 				],
 			}],
 		});
@@ -4142,11 +4143,13 @@ describe("Sidebar", () => {
 			],
 		});
 
-		const dot = screen
+		// LADO fork (#63): working activity shows mux's ⏳ in the status cell instead of upstream's spinner.
+		const glyph = screen
 			.getByLabelText("Open idle task receiving work")
 			.querySelector<HTMLElement>("[data-session-status]");
-		expect(dot).toHaveAttribute("data-session-spinner");
-		expect(dot).toHaveClass("animate-spin");
+		expect(glyph).toHaveAttribute("data-status-glyph", "working");
+		expect(glyph).toHaveTextContent("⏳");
+		expect(glyph).not.toHaveAttribute("data-session-spinner");
 	});
 
 	it("keeps idle sessions quiet and shows a review marker without motion", async () => {
@@ -4178,13 +4181,14 @@ describe("Sidebar", () => {
 		});
 
 
-		const idleActivityDot = screen.getByLabelText("Open idle activity task").querySelector("[data-session-idle]");
+		const idleActivity = screen.getByLabelText("Open idle activity task");
 		const idleDraft = screen.getByLabelText("Open idle draft task");
 
-		expect(idleActivityDot).toHaveAttribute("data-session-idle", "idle");
-		// A draft is still the author's, so it gets the quiet dot, not a review marker.
+		// LADO fork (#63): a live idle agent shows ✅ whatever its PR (the emoji rule), never a marker.
+		expect(idleActivity.querySelector("[data-status-glyph]")).toHaveAttribute("data-status-glyph", "done");
+		// A draft is still the author's, so it gets the quiet glyph, not a review marker.
 		expect(idleDraft.querySelector("[data-session-marker]")).not.toBeInTheDocument();
-		expect(idleDraft.querySelector("[data-session-idle]")).toBeInTheDocument();
+		expect(idleDraft.querySelector("[data-status-glyph]")).toHaveAttribute("data-status-glyph", "done");
 	});
 
 	it("shows sessions on load and hides them once collapsed", async () => {

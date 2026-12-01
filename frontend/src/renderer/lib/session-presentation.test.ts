@@ -381,9 +381,11 @@ describe("session presentation", () => {
 			).toEqual({ glyph: "dot", symbol: "", dotClassName: "bg-status-needs-you", ageClassName: "" });
 		});
 
-		it("keeps the dot in its board-section tone when there is no live activity to show", () => {
+		// #63: with no live activity the glyph falls back to upstream v0.15.8's dot, which takes the
+		// board column's tone (an idle session without a PR sits in the Working column).
+		it("falls back to the board column's dot when there is no live activity to show", () => {
 			const dot = (dotClassName: string) => ({ glyph: "dot", symbol: "", dotClassName, ageClassName: "" });
-			expect(getSessionStatusGlyphView(sessionWith({ status: "idle" }))).toEqual(dot("bg-status-idle"));
+			expect(getSessionStatusGlyphView(sessionWith({ status: "idle" }))).toEqual(dot("bg-status-working"));
 			expect(
 				getSessionStatusGlyphView(sessionWith({ status: "exited", activity: { state: "exited", lastActivityAt: at } })),
 			).toEqual(dot("bg-passive"));
@@ -391,7 +393,8 @@ describe("session presentation", () => {
 				getSessionStatusGlyphView(
 					sessionWith({ status: "unknown", scmStatus: "pr_open", activity: { state: "unknown", lastActivityAt: at } }),
 				),
-			).toEqual(dot("bg-status-in-review"));
+				// Upstream v0.15.8 paints an unknown session with the needs-you tone, whatever its PR.
+			).toEqual(dot("bg-status-needs-you"));
 		});
 
 		// LADO fork (2026-11-27): a worker that rests idle after asking its owner has an open

@@ -27,17 +27,21 @@ function mockPosthog() {
 	}));
 }
 
+// LADO fork: the fork ships no default PostHog key (docs/LJY-PRD/TDD.md §11), so
+// every test supplies one; init returns early without a key, and these tests
+// exercise what happens after it.
+beforeEach(() => {
+	vi.stubEnv("VITE_AO_POSTHOG_KEY", "phc_test_key");
+});
+
+afterEach(() => {
+	vi.unstubAllEnvs();
+});
+
 describe("initTelemetry recovery", () => {
 	beforeEach(() => {
 		vi.resetModules();
 		vi.clearAllMocks();
-		// The LADO fork ships no default PostHog key, so supply one; init returns
-		// early without a key and these tests exercise what happens after it.
-		vi.stubEnv("VITE_AO_POSTHOG_KEY", "phc_test_key");
-	});
-
-	afterEach(() => {
-		vi.unstubAllEnvs();
 	});
 
 	async function initializedUpdateCapture() {

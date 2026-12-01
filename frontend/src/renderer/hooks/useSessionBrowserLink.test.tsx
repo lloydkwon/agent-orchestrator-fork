@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ChatLinkProvider, ChatMarkdown } from "../components/chat/ChatMarkdown";
@@ -100,7 +100,8 @@ describe("useSessionBrowserLink", () => {
 		const cloudSession = { ...session, cloud: { orgId: "org-1" } } as WorkspaceSession;
 		const { openInBrowser } = renderChat("See [the PR](https://github.com/o/r/pull/1) and [report](reports/index.html).", cloudSession);
 
-		await userEvent.click(screen.getByRole("link", { name: "the PR" }));
+		// LADO fork (TDD §11): a plain click opens a web link in the system browser, so the Browser tab takes a modifier-click.
+		fireEvent.click(screen.getByRole("link", { name: "the PR" }), { ctrlKey: true });
 		await userEvent.click(screen.getByRole("link", { name: "report" }));
 
 		await waitFor(() => expect(openInBrowser).toHaveBeenCalledExactlyOnceWith("https://github.com/o/r/pull/1"));

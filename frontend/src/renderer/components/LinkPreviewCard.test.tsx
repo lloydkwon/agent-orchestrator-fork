@@ -121,7 +121,8 @@ describe("AppLink link preview", () => {
 		expect(fallback).toHaveTextContent("broken.example.org");
 		expect(fallback).toHaveTextContent("/docs/page?tab=1");
 		expect(screen.getByRole("status")).toHaveTextContent("No preview available");
-		fireEvent.click(screen.getByRole("link", { name: "broken.example.org" }));
+		// LADO fork (TDD §11): a plain click opens the system browser, so the in-app handler takes a modifier-click.
+		fireEvent.click(screen.getByRole("link", { name: "broken.example.org" }), { metaKey: true });
 		expect(open).toHaveBeenCalledExactlyOnceWith(brokenUrl);
 	});
 
