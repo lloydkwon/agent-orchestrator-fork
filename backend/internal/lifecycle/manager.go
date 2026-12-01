@@ -283,6 +283,10 @@ type Manager struct {
 	// that have not been marked terminated yet. A runtime death seen in between
 	// is the end they asked for, not a crash. Guarded by mu.
 	handEnds map[domain.SessionID]bool
+	// deferredMergeEnds are the sessions whose end on merge waits for their
+	// agent to stop working, each with the launch it waits in (LADO fork:
+	// merge_end_deferred.go). Guarded by mu.
+	deferredMergeEnds map[domain.SessionID]string
 	// pendingLaunches closes the small ordering gap between starting a supervised
 	// process and durably recording its generation in MarkSpawned. A hook from
 	// that exact generation waits on ready instead of being discarded as stale.
@@ -1122,6 +1126,9 @@ retryProjection:
 		m.mu.Unlock()
 		return nil
 	}
+	// LADO fork (#48): an end on merge deferred while the agent worked is due
+	// once its activity comes to rest (merge_end_deferred.go).
+	endDeferredMerge := restingActivity(next.Activity.State) && m.takeDeferredMergeEndLocked(next)
 	// Transition into the needs-input family (waiting_input or blocked) pings
 	// the user; an in-family escalation (waiting_input -> blocked) does not
 	// re-notify — the user was already pinged once for this pause.
@@ -1139,6 +1146,9 @@ retryProjection:
 	resolutions := needsInputResolutions(rec, next, now)
 	waitingEvents := m.waitingInputEvents(next, prevState, prevAt, now)
 	m.mu.Unlock()
+	if endDeferredMerge {
+		m.endSessionDeferredAtMerge(ctx, id)
+	}
 	if err := m.acknowledgeAgentSwitchTarget(ctx, id, s, now); err != nil {
 		return err
 	}

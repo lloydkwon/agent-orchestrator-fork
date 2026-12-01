@@ -121,37 +121,7 @@ func (m *Manager) ApplyPRObservation(ctx context.Context, id domain.SessionID, o
 	// PR row before calling lifecycle, so the store already reflects this
 	// transition when sessionComplete reads it.
 	if o.Merged || o.Closed {
-		rec, ok, err := m.store.GetSession(ctx, id)
-		if err != nil || !ok {
-			return err
-		}
-		if rec.IsTerminated || !rec.TerminateOnPRMerge {
-			return nil
-		}
-		// A merge must not race the still-working agent (#2879). A session whose
-		// agent is still ActivityActive is genuinely mid-climb: with one PR merged
-		// it is very likely raising the next PR in the same session, and
-		// flag-terminating it now (#2811's flag-only lane) would drop it from the
-		// SCM observer roster — the follow-up PR would never be attributed,
-		// enriched, or nudged alert. Defer the completed-session teardown until the
-		// agent has actually quiesced: the observer keeps polling this live session
-		// regardless because it is still observed, so the next observation of the
-		// still-merged PR re-runs this reaction after the agent exits and lands the
-		// termination then. The is_terminated / needs-input dead-session gates that
-		// the rest of reactions.go consults (see ApplyRuntimeObservation) still
-		// bound this lane at each poll; only the "sessionComplete reads PR rows"
-		// bar must additionally wait on genuine agent quiescence.
-		if rec.Activity.State == domain.ActivityActive {
-			return nil
-		}
-		done, err := m.sessionComplete(ctx, id)
-		if err != nil {
-			return err
-		}
-		if done {
-			return m.terminateCompletedSession(ctx, id)
-		}
-		return nil
+		return m.endSessionAfterMerge(ctx, id)
 	}
 	rec, ok, err := m.store.GetSession(ctx, id)
 	if err != nil || !ok {
@@ -369,6 +339,44 @@ func (m *Manager) ApplyPRObservation(ctx context.Context, id domain.SessionID, o
 		return blockedCheckErr
 	}
 	return rearmErr
+}
+
+// endSessionAfterMerge ends a session set to end on merge once its PR set is
+// complete: at least one PR merged and none open.
+func (m *Manager) endSessionAfterMerge(ctx context.Context, id domain.SessionID) error {
+	rec, ok, err := m.store.GetSession(ctx, id)
+	if err != nil || !ok {
+		return err
+	}
+	if rec.IsTerminated || !rec.TerminateOnPRMerge {
+		return nil
+	}
+	// A merge must not race the still-working agent (#2879). A session whose
+	// agent is still ActivityActive is genuinely mid-climb: with one PR merged
+	// it is very likely raising the next PR in the same session, and
+	// flag-terminating it now (#2811's flag-only lane) would drop it from the
+	// SCM observer roster — the follow-up PR would never be attributed,
+	// enriched, or nudged alert. Defer the completed-session teardown until the
+	// agent has actually quiesced. The is_terminated / needs-input dead-session
+	// gates that the rest of reactions.go consults (see ApplyRuntimeObservation)
+	// still bound this lane; only the "sessionComplete reads PR rows" bar must
+	// additionally wait on genuine agent quiescence.
+	//
+	// LADO fork (#48): the observer acknowledges this observation and does not
+	// deliver the still-merged PR again, so the deferred end is remembered and
+	// tried when the agent's activity comes to rest (merge_end_deferred.go).
+	if rec.Activity.State == domain.ActivityActive {
+		m.deferMergeEnd(ctx, rec)
+		return nil
+	}
+	done, err := m.sessionComplete(ctx, id)
+	if err != nil {
+		return err
+	}
+	if done {
+		return m.terminateCompletedSession(ctx, id)
+	}
+	return nil
 }
 
 func (m *Manager) terminateCompletedSession(ctx context.Context, id domain.SessionID) error {
