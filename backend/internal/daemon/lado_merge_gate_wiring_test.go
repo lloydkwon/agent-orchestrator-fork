@@ -29,6 +29,8 @@ type ladoSCM struct {
 	err     error
 	fetched bool
 	merges  int
+	// methods are the merge methods AO's merge requested, in order (#62).
+	methods []ports.SCMMergeMethod
 	// target and state are what the host has of the PR beyond its head.
 	target string
 	state  string
@@ -52,8 +54,9 @@ func (s *ladoSCM) FetchReviewThreads(context.Context, ports.SCMPRRef) (ports.SCM
 	return ports.SCMReviewObservation{}, nil
 }
 
-func (s *ladoSCM) MergePullRequest(context.Context, ports.SCMMergeRequest) (ports.SCMMergeResult, error) {
+func (s *ladoSCM) MergePullRequest(_ context.Context, request ports.SCMMergeRequest) (ports.SCMMergeResult, error) {
 	s.merges++
+	s.methods = append(s.methods, request.Method)
 	return ports.SCMMergeResult{MergeCommitSHA: strings.Repeat("ef", 20)}, nil
 }
 
@@ -310,5 +313,115 @@ func TestLadoLiveHeadsReadThePRFromItsHost(t *testing.T) {
 	failing := &ladoSCM{err: errors.New("the host answered 502")}
 	if _, err := (ladoLiveHeads{reader: failing}).LivePR(ctx, pr); err == nil || !strings.Contains(err.Error(), "502") {
 		t.Errorf("LivePR when the host fails = %v, want its error", err)
+	}
+}
+
+// ladoMergeGateApproved is a LADO execution's merge request into main whose
+// head has a stored record, every item passing and commit_messages holding
+// upstream when it is not nil, and AO's merge with the daemon's gate. approve
+// records the developer's integration approval of the head into main.
+type ladoMergeGateApproved struct {
+	scm     *ladoSCM
+	merge   func() (prsvc.MergeResult, error)
+	approve func()
+}
+
+func newLadoMergeGateApproved(t *testing.T, upstream *domain.LadoUpstreamSync) ladoMergeGateApproved {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	useLadoStoredTokens(t, nil)
+	cfg := config.Config{DataDir: t.TempDir(), StateDir: t.TempDir()}
+	store := sqlitetest.MustOpen(t)
+	at := time.Now().UTC().Truncate(time.Second)
+	worker := seedLadoVerifyExecution(t, store, cfg, at)
+	head := strings.Repeat("ab", 20)
+	url := "https://gitlab.com/acme/demo/-/merge_requests/7"
+	if err := store.WriteSCMObservation(ctx, domain.PullRequest{
+		URL: url, SessionID: worker, Number: 7, HeadSHA: head, TargetBranch: "main", Title: "원본 정식판 v0.15.8 을 받는다", UpdatedAt: at,
+		Provider: "gitlab", Host: "gitlab.com", Repo: "acme/demo", Mergeability: domain.MergeMergeable,
+	}, nil, nil, nil, nil, ports.ReviewWritePreserve); err != nil {
+		t.Fatalf("write the merge request: %v", err)
+	}
+	repoDir, baseTip := ladoGateRepo(t)
+	if err := store.UpsertProject(ctx, domain.ProjectRecord{ID: "mer", Path: repoDir, RepoOriginURL: "https://gitlab.com/acme/demo.git", RegisteredAt: at}); err != nil {
+		t.Fatalf("point the project at its repository: %v", err)
+	}
+	verify := wireLadoWork(ctx, cfg, store, &recordingProjectCloner{}, ladoWorkDeps{}, slog.New(slog.DiscardHandler)).verify
+	scm := &ladoSCM{fetched: true}
+	actions := prsvc.NewActionService(prsvc.ActionDeps{Store: store, Reader: scm, Merger: scm})
+	installLadoMergeGate(actions, nil, verify)
+
+	var items []domain.LadoVerifyItem
+	for _, kind := range domain.LadoVerifyKinds() {
+		var details any
+		if kind == domain.LadoVerifyCommitMessages && upstream != nil {
+			details = domain.LadoCommitMessagesDetails{Upstream: upstream}
+		}
+		item, err := domain.NewLadoVerifyItem(kind, domain.LadoVerifyPass, "", details)
+		if err != nil {
+			t.Fatal(err)
+		}
+		items = append(items, item)
+	}
+	record := domain.LadoVerification{ExecutionSessionID: worker, HeadSHA: head, PRURL: url, Items: items, ComputedAt: at}
+	sum, err := record.SHA256()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.UpsertLadoVerification(ctx, record); err != nil {
+		t.Fatalf("UpsertLadoVerification: %v", err)
+	}
+	return ladoMergeGateApproved{
+		scm: scm,
+		merge: func() (prsvc.MergeResult, error) {
+			return actions.Merge(ctx, prsvc.MergeRequest{PRID: "7", PRURL: url, ExpectedHeadSHA: head})
+		},
+		approve: func() {
+			t.Helper()
+			proof := domain.LadoPresenceProof{Nonce: "DDDDDDDDDDDDDDDDDDDDDD", Action: domain.LadoPresenceIntegrationApprove, SubjectID: string(worker) + "@" + head, ExpiresAt: at.Add(time.Minute), UsedAt: at}
+			if err := store.ApproveLadoIntegrations(ctx, []domain.LadoIntegrationApproval{{
+				ID: "lado-integration-sync", ExecutionSessionID: worker, PRURL: url, HeadSHA: head, TargetBranch: "main", VerificationSHA256: sum,
+				Actor: "human", ApprovedAt: at, StatusState: domain.LadoIntegrationStatusNotApplicable, BaseTipSHA: baseTip,
+			}}, proof, domain.LadoAuditEvent{At: at, Actor: "human", Action: "integration.approved", SubjectKind: "execution", SubjectID: string(worker), Payload: []byte("{}")}); err != nil {
+				t.Fatalf("ApproveLadoIntegrations: %v", err)
+			}
+		},
+	}
+}
+
+// #62: AO's merge of a head whose approved record holds an upstream sync
+// asks the provider for a merge commit, and the result says so; a head whose
+// approved record holds none merges with a squash. LADO's gates stay as they
+// were for the sync: no approval, and a target branch the host changed after
+// the approval, refuse the merge before any request.
+func TestLadoMergeGateMergesAnApprovedUpstreamSync(t *testing.T) {
+	sync := &domain.LadoUpstreamSync{
+		Remote: domain.LadoUpstreamRemote, URL: "https://github.com/OrchestratorInc/agent-orchestrator.git", Base: strings.Repeat("0a", 20),
+		Merges:    []domain.LadoUpstreamMerge{{Commit: strings.Repeat("1b", 20), Tag: "v0.15.8", TagCommit: strings.Repeat("2c", 20)}},
+		OwnMerges: []string{strings.Repeat("1b", 20)},
+		Commits:   1187,
+	}
+	m := newLadoMergeGateApproved(t, sync)
+	var apiErr *apierr.Error
+	if _, err := m.merge(); !errors.As(err, &apiErr) || apiErr.Code != "LADO_INTEGRATION_APPROVAL_REQUIRED" || m.scm.merges != 0 {
+		t.Fatalf("merge of the sync before the approval = %v after %d merges; want LADO_INTEGRATION_APPROVAL_REQUIRED before any", err, m.scm.merges)
+	}
+	m.approve()
+	m.scm.target = "release"
+	if _, err := m.merge(); !errors.As(err, &apiErr) || apiErr.Code != "LADO_INTEGRATION_TARGET_CHANGED" || m.scm.merges != 0 {
+		t.Fatalf("merge of the sync into another branch = %v after %d merges; want LADO_INTEGRATION_TARGET_CHANGED before any", err, m.scm.merges)
+	}
+	m.scm.target = "main"
+	result, err := m.merge()
+	if err != nil || !slices.Equal(m.scm.methods, []ports.SCMMergeMethod{ports.SCMMergeMerge}) || result.Method != string(ports.SCMMergeMerge) {
+		t.Fatalf("merge of the approved sync = %+v, %v with requests %v; want one merge commit", result, err, m.scm.methods)
+	}
+
+	ordinary := newLadoMergeGateApproved(t, nil)
+	ordinary.approve()
+	result, err = ordinary.merge()
+	if err != nil || !slices.Equal(ordinary.scm.methods, []ports.SCMMergeMethod{ports.SCMMergeSquash}) || result.Method != string(ports.SCMMergeSquash) {
+		t.Fatalf("merge of an approved ordinary head = %+v, %v with requests %v; want one squash", result, err, ordinary.scm.methods)
 	}
 }
