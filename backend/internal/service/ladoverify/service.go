@@ -281,6 +281,11 @@ type Service struct {
 	// ci keeps the reads of the CI runs of heads without checks (ci.go,
 	// agent-orchestrator-fork#22).
 	ci ciRuns
+	// upstreamTags holds, by remote URL, the last read of the upstream
+	// remote's release tags (upstream.go, LADO fork #62). upstreamMu guards
+	// it alone and is never held while git reads a remote.
+	upstreamMu   sync.Mutex
+	upstreamTags map[string]upstreamTagRead
 }
 
 // New returns a Service.
@@ -328,6 +333,7 @@ func New(deps Deps) *Service {
 		verified:       map[domain.SessionID]bool{},
 		dirtySince:     map[domain.SessionID]dirtyWait{},
 		reviewSeen:     map[domain.SessionID]reviewSeen{},
+		upstreamTags:   map[string]upstreamTagRead{}, // LADO fork #62
 	}
 }
 

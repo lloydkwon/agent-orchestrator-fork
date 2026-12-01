@@ -7,6 +7,10 @@ package ladoverify
 // the commits of the head (PRD gate 9). The judgement is a heuristic: a
 // subject with Hangul is Korean, a sentence of English words is not, and a
 // subject that is short or only code goes to the developer to confirm.
+//
+// LADO fork (#62): for a head that takes in upstream releases
+// (upstream.go), the upstream commits are neither judged nor counted: only
+// the commits of ours are, and the details name the sync.
 
 import (
 	"fmt"
@@ -92,13 +96,31 @@ func JudgeBody(body string) string {
 // Korean subject over an English body, needs the developer's confirmation.
 // Without a commit nothing lands on the base branch, and the item passes.
 func EvaluateCommits(cfg *domain.LadoCommitLocaleConfig, commits []Commit, prTitle string) (domain.LadoVerifyItem, error) {
+	return evaluateCommits(cfg, commits, prTitle, nil)
+}
+
+// EvaluateUpstreamCommits is EvaluateCommits for a head that takes in
+// upstream releases (LADO fork #62, upstream.go): ours are the commits of
+// ours only, the upstream commits left out, and the item's details hold the
+// sync, those of the not_required item without the rule too.
+func EvaluateUpstreamCommits(cfg *domain.LadoCommitLocaleConfig, ours []Commit, prTitle string, sync domain.LadoUpstreamSync) (domain.LadoVerifyItem, error) {
+	return evaluateCommits(cfg, ours, prTitle, &sync)
+}
+
+// evaluateCommits is EvaluateCommits with the upstream sync, if any, in the
+// details.
+func evaluateCommits(cfg *domain.LadoCommitLocaleConfig, commits []Commit, prTitle string, upstream *domain.LadoUpstreamSync) (domain.LadoVerifyItem, error) {
 	if cfg == nil {
+		if upstream != nil {
+			return domain.NewLadoVerifyItem(domain.LadoVerifyCommitMessages, domain.LadoVerifyInfo, domain.LadoCodeNotRequired,
+				domain.LadoCommitMessagesDetails{Upstream: upstream})
+		}
 		return domain.NewLadoVerifyItem(domain.LadoVerifyCommitMessages, domain.LadoVerifyInfo, domain.LadoCodeNotRequired, nil)
 	}
 	if cfg.Language != "" && cfg.Language != "ko" {
 		return domain.LadoVerifyItem{}, fmt.Errorf("evaluate the commit messages: LADO judges Korean only, not %q", cfg.Language)
 	}
-	details := domain.LadoCommitMessagesDetails{PRTitle: domain.LadoVerifyText{Text: prTitle, Result: JudgeSubject(*cfg, prTitle)}}
+	details := domain.LadoCommitMessagesDetails{PRTitle: domain.LadoVerifyText{Text: prTitle, Result: JudgeSubject(*cfg, prTitle)}, Upstream: upstream}
 	results := []string{details.PRTitle.Result}
 	for _, commit := range commits {
 		subject, body, _ := strings.Cut(commit.Message, "\n")

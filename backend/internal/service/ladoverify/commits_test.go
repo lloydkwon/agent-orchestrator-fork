@@ -193,3 +193,65 @@ func TestNoVerifyCommitIsJudged(t *testing.T) {
 		PRTitle: domain.LadoVerifyText{Text: "feat: 기능 추가", Result: MessageOK},
 	})
 }
+
+// LADO fork (#62): the item of an upstream sync judges the commits of ours
+// it is given and names the sync in its details, the not_required item's
+// too; the item of any other head keeps its details, and its hash, as they
+// were.
+func TestUpstreamCommitsItemNamesTheSync(t *testing.T) {
+	cfg := domain.DefaultLadoCommitLocaleConfig()
+	sync := domain.LadoUpstreamSync{
+		Remote: domain.LadoUpstreamRemote, URL: "https://github.com/acme/upstream.git", Base: strings.Repeat("0b", 20),
+		Merges:    []domain.LadoUpstreamMerge{{Commit: strings.Repeat("0c", 20), Tag: "v1.2.3", TagCommit: strings.Repeat("0d", 20)}},
+		OwnMerges: []string{strings.Repeat("0c", 20)},
+		Commits:   42,
+	}
+	ours := []Commit{{SHA: strings.Repeat("0e", 20), Message: "fix: 동기화 뒤 빌드를 고친다"}}
+
+	got, err := EvaluateUpstreamCommits(&cfg, ours, "chore: 원본 정식판 v1.2.3 을 받는다", sync)
+	if err != nil {
+		t.Fatalf("EvaluateUpstreamCommits = %v", err)
+	}
+	want, err := domain.NewLadoVerifyItem(domain.LadoVerifyCommitMessages, domain.LadoVerifyPass, "", domain.LadoCommitMessagesDetails{
+		Commits:  []domain.LadoVerifyCommit{{SHA: ours[0].SHA, Subject: "fix: 동기화 뒤 빌드를 고친다", Result: MessageOK}},
+		PRTitle:  domain.LadoVerifyText{Text: "chore: 원본 정식판 v1.2.3 을 받는다", Result: MessageOK},
+		Upstream: &sync,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("commit_messages = %s %q %s\nwant %s %q %s", got.Outcome, got.Code, got.Details, want.Outcome, want.Code, want.Details)
+	}
+
+	// Without the rule the item stays not_required and still names the sync.
+	off, err := EvaluateUpstreamCommits(nil, ours, "chore: 원본 정식판 v1.2.3 을 받는다", sync)
+	if err != nil {
+		t.Fatalf("EvaluateUpstreamCommits without the rule = %v", err)
+	}
+	if off.Outcome != domain.LadoVerifyInfo || off.Code != domain.LadoCodeNotRequired {
+		t.Fatalf("commit_messages without the rule = %s %q, want info %s", off.Outcome, off.Code, domain.LadoCodeNotRequired)
+	}
+	record := domain.LadoVerification{Items: []domain.LadoVerifyItem{off}}
+	if read, ok, err := record.UpstreamSync(); err != nil || !ok || !reflect.DeepEqual(read, sync) {
+		t.Fatalf("UpstreamSync of the not_required item = %+v %v %v, want %+v", read, ok, err, sync)
+	}
+
+	// Any other head's item has no upstream key, as before #62.
+	plain, err := EvaluateCommits(&cfg, ours, "fix: 로그인 오류를 고친다")
+	if err != nil {
+		t.Fatalf("EvaluateCommits = %v", err)
+	}
+	none, err := EvaluateCommits(nil, nil, "")
+	if err != nil {
+		t.Fatalf("EvaluateCommits without the rule = %v", err)
+	}
+	for _, item := range []domain.LadoVerifyItem{plain, none} {
+		if strings.Contains(string(item.Details), "upstream") {
+			t.Errorf("details of a head that is no sync = %s, want no upstream", item.Details)
+		}
+	}
+	if string(none.Details) != "{}" {
+		t.Errorf("details of the not_required item = %s, want {}", none.Details)
+	}
+}
