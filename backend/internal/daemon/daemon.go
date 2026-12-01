@@ -708,7 +708,7 @@ func Run() error {
 	ladoConnections, ladoTasks, ladoRules, ladoQueue, ladoSetup, ladoVerify := lado.connections, lado.tasks, lado.rules, lado.queue, lado.setup, lado.verify
 	// LADO fork: sessions a reboot stopped start again at the startup health
 	// pass below (lado_startup_restore_wiring.go).
-	wireLadoStartupRestore(sessMgr, ladoQueue, lado.watch.watch, store, ladoStartupHold, log)
+	wireLadoStartupRestore(sessMgr, ladoQueue, lado.watch.watch, store, lcStack.LCM, ladoStartupHold, log)
 	ladoTasksDone := ladoTasks.Start(ctx)
 	ladoSetupDone := startLadoSetup(ctx, ladoSetup, log)
 	reportSessions, ok := sessMgr.(reportSemanticSession)
@@ -1222,6 +1222,12 @@ func Run() error {
 			close(reviewerChatsRecovered)
 			if reconcileErr := sessMgr.ReconcileBackground(ctx); reconcileErr != nil {
 				log.Error("background session reconciliation on boot failed", "err", reconcileErr)
+			}
+			// LADO fork (#60): end the merged sessions a restart left live. It
+			// runs after the reconcile above adopted runtimes, reconnected Chats
+			// and recorded refused restores, and whether or not that failed.
+			if endErr := lcStack.LCM.EndMergedSessionsAfterRestart(ctx); endErr != nil {
+				log.Error("ending merged sessions after a restart failed", "err", endErr)
 			}
 			if reconcileErr := lcStack.ReconcileRuntime(ctx); reconcileErr != nil {
 				log.Error("background agent-process reconciliation on boot failed", "err", reconcileErr)
