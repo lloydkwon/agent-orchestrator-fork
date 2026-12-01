@@ -1383,7 +1383,7 @@ export function useConversationCommands(
 					params: { path: { sessionId: sessionId as string } },
 				},
 			);
-			if (error) throw new Error(apiErrorMessage(error, "The agent's context could not be cleared. Try again."));
+			if (error) throw apiErrorException(error, "The agent's context could not be cleared. Try again.");
 			return data;
 		},
 		onSuccess: (data) => {

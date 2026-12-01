@@ -2,7 +2,8 @@
 // agents left running. A session idle on them waits on its own work: the sidebar shows 💻 and the
 // kanban card says so instead of «Needs review». A session absent from the list is not known.
 import type { components } from "../../api/schema";
-import { apiClient, apiErrorMessage } from "./api-client";
+import { apiClient } from "./api-client";
+import { apiErrorException } from "./api-error-exception";
 
 export type LadoSessionBackground = components["schemas"]["LadoSessionBackgroundResponse"];
 export type LadoBackgroundTask = components["schemas"]["LadoBackgroundTaskResponse"];
@@ -13,7 +14,7 @@ export async function fetchLadoBackground(signal?: AbortSignal): Promise<LadoSes
 	const { data, error, response } = await apiClient.GET("/api/v1/lado/background-tasks", { signal });
 	// An older daemon has no such route: nothing is known.
 	if (response?.status === 404 || response?.status === 501) return [];
-	if (error) throw new Error(apiErrorMessage(error, "Could not load the sessions' background tasks"));
+	if (error) throw apiErrorException(error, "Could not load the sessions' background tasks");
 	return data?.sessions ?? [];
 }
 

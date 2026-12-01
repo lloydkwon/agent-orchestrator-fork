@@ -4,6 +4,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { components } from "../../api/schema";
 import { apiClient } from "../lib/api-client";
+import { apiErrorException } from "../lib/api-error-exception";
 import { ladoClaudeChromeSessionQueryKey } from "../lib/lado-chrome";
 import type { BrowserMentionState } from "../components/chat/browserMention";
 
@@ -13,7 +14,7 @@ export async function fetchLadoSessionClaudeChrome(sessionId: string): Promise<L
 	const { data, error } = await apiClient.GET("/api/v1/lado/sessions/{sessionId}/claude-chrome", {
 		params: { path: { sessionId } },
 	});
-	if (error || !data) throw error ?? new Error("Could not read the session's Claude in Chrome state");
+	if (error || !data) throw apiErrorException(error, "Could not read the session's Claude in Chrome state");
 	return data;
 }
 
