@@ -1060,7 +1060,7 @@ func formatReviewChangesRequestedMessage(review domain.PullRequestReview) string
 // the same message as before.
 func formatReviewCommentsMessage(prNumber int, comments, omitted []ports.PRCommentObservation) string {
 	if len(comments) == 0 {
-		return "A reviewer left feedback on your PR. Address it and push. Fetch the review details only if you need additional context beyond what Orchestrator has provided here.\n\n" + reviewThreadResolveInstruction
+		return "A reviewer left feedback on your PR. Address it and push. Fetch the review details only if you need additional context beyond what Orchestrator has provided here.\n\n" + reviewThreadResolveInstructions(prNumber)
 	}
 	var msg strings.Builder
 	fmt.Fprintf(&msg, "The following %d unresolved review comment(s) are on your PR as of just now. You should not need to re-fetch this data unless you need additional context.", len(comments))
@@ -1313,8 +1313,25 @@ func (m *Manager) sendReviewCommentBatch(ctx context.Context, id domain.SessionI
 		m.react.loaded[prURL] = true
 	}
 
+	// LADO fork (#63): a Chat session takes the batch as upstream's
+	// per-comment feedback goes (review_comment_batch_chat.go).
+	chat, chatMode, err := m.reviewBatchChat(ctx, id)
+	if err != nil {
+		return sendOnceSuppressed, err
+	}
+	settled := false
 	due := make([]reviewCommentNudge, 0, len(b.comments))
 	for _, c := range b.comments {
+		if chatMode {
+			inFlight, changed, err := m.settleReviewBatchCommentLocked(ctx, chat, id, c)
+			if err != nil {
+				return sendOnceSuppressed, err
+			}
+			settled = settled || changed
+			if inFlight {
+				continue
+			}
+		}
 		if m.react.seen[c.key] == c.sig {
 			continue
 		}
@@ -1324,6 +1341,9 @@ func (m *Manager) sendReviewCommentBatch(ctx context.Context, id domain.SessionI
 		due = append(due, c)
 	}
 	if len(due) == 0 {
+		if settled && prURL != "" {
+			return sendOnceAccounted, m.persistPRSignaturesLocked(ctx, prURL)
+		}
 		return sendOnceAccounted, nil
 	}
 	fit := reviewCommentBatchFit(due)
@@ -1339,7 +1359,12 @@ func (m *Manager) sendReviewCommentBatch(ctx context.Context, id domain.SessionI
 
 	// Same guard semantics as sendOnce: a suppressed paste records nothing so
 	// the whole batch re-fires once the session is workable again.
-	outcome, err := m.guard.Nudge(ctx, id, msg)
+	sendCtx, clientID := ctx, ""
+	if chatMode {
+		clientID = reviewBatchClientID(prURL, due[:fit], m.react.attempts)
+		sendCtx = ports.WithClientMessageID(ctx, clientID)
+	}
+	outcome, err := m.guard.Nudge(sendCtx, id, msg)
 	if err != nil {
 		if outcome != sessionguard.Sent {
 			return sendOnceSuppressed, err
@@ -1350,17 +1375,24 @@ func (m *Manager) sendReviewCommentBatch(ctx context.Context, id domain.SessionI
 		return sendOnceSuppressed, nil
 	}
 	// Send → in-memory mutation → durable persist, as in sendOnce. Only the
-	// comments whose bodies went in are recorded.
+	// comments whose bodies went in are recorded. A Chat relay is an attempt
+	// until its turn starts.
 	for _, c := range due[:fit] {
-		m.react.seen[c.key] = c.sig
+		if !chatMode {
+			m.react.seen[c.key] = c.sig
+		}
 		m.react.attempts[c.key]++
+	}
+	var readErr error
+	if chatMode {
+		readErr = m.rememberReviewBatchLocked(ctx, chat, id, clientID, due[:fit])
 	}
 	if prURL != "" {
 		if err := m.persistPRSignaturesLocked(ctx, prURL); err != nil {
 			return sendOnceAccounted, err
 		}
 	}
-	return sendOnceAccounted, nil
+	return sendOnceAccounted, readErr
 }
 
 // reviewCommentBatchFit reports how many leading comments of due go into one

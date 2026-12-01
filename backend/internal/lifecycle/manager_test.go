@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -2524,8 +2525,10 @@ func TestPRObservation_PRAuthorRepliesAreNotInjected(t *testing.T) {
 			t.Fatalf("missing %q from nudges:\n%s", want, all)
 		}
 	}
-	if len(msg.msgs) != 5 {
-		t.Fatalf("want 5 per-comment nudges, got %d:\n%s", len(msg.msgs), all)
+	// LADO fork: one message carries the comments that arrive together
+	// (review_comment_batch_test.go), where upstream sends one per comment.
+	if len(msg.msgs) != 1 {
+		t.Fatalf("want the 5 comments in one nudge, got %d:\n%s", len(msg.msgs), all)
 	}
 }
 
