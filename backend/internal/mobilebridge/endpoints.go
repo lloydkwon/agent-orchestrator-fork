@@ -39,6 +39,10 @@ type Endpoint struct {
 type EndpointInputs struct {
 	LANHosts       []string
 	TailscaleHosts []string
+	// TailscaleServe lists the HTTPS sites `tailscale serve` publishes on this
+	// node. Only those forwarding to Port are advertised, as secure tailscale
+	// endpoints. LADO fork (#56).
+	TailscaleServe []TailscaleServeRoute
 	Port           int
 	// Tunnel is nil when remote access is off.
 	Tunnel *TunnelEndpoint
@@ -61,6 +65,16 @@ func Endpoints(in EndpointInputs) []Endpoint {
 	}
 	for _, h := range in.TailscaleHosts {
 		out = append(out, Endpoint{Kind: KindTailscale, Host: h, Port: in.Port})
+	}
+	// LADO fork (#56): an iPhone cannot use plain-HTTP Tailscale, and the phone
+	// lets this list replace every stored endpoint of a kind it mentions. A
+	// `tailscale serve` HTTPS route the user set up to this listener must
+	// therefore be named here, or the phone drops it the first time another
+	// route wins a race and goes offline once the quick tunnel rotates.
+	for _, r := range in.TailscaleServe {
+		if r.TargetPort == in.Port {
+			out = append(out, Endpoint{Kind: KindTailscale, Host: r.Host, Port: r.Port, Secure: true})
+		}
 	}
 	if in.Tunnel != nil && in.Tunnel.Ready && in.Tunnel.Hostname != "" {
 		out = append(out, Endpoint{Kind: KindTunnel, Host: in.Tunnel.Hostname, Port: tunnelPort, Secure: true})
