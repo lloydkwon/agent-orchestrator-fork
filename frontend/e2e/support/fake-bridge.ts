@@ -399,6 +399,7 @@ export async function installFakeBridge(page: Page, opts: FakeBridgeOptions = {}
 						applyDbChanges: async () => null,
 						enablePhoneApproval: async () => null,
 						enrollPhonePasskey: async () => null,
+						confirmRelay: async () => null,
 					},
 				},
 			} satisfies AoBridge;
@@ -1285,6 +1286,7 @@ export async function installFakeAgent(page: Page, opts: FakeAgentOptions = {}):
 						applyDbChanges: async () => null,
 						enablePhoneApproval: async () => null,
 						enrollPhonePasskey: async () => null,
+						confirmRelay: async () => null,
 					},
 				},
 			} satisfies AoBridge;
