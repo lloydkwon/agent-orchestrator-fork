@@ -53,7 +53,7 @@ func (m *Manager) checkSessionHealth(ctx context.Context, rec domain.SessionReco
 			workspaceInfo(rec), false, true, "", domain.SessionInterfaceTransitionHistoryStrict)
 		if errors.Is(err, ports.ErrChatHostNotRunning) {
 			// LADO fork: may start it again (lado_startup_restore.go).
-			return m.agentMissingAtStartup(ctx, rec)
+			return m.agentMissingAtStartup(ctx, rec, m.recordAgentExited)
 		}
 		return err
 	}
@@ -71,7 +71,7 @@ func (m *Manager) checkSessionHealth(ctx context.Context, rec domain.SessionReco
 		return nil
 	}
 	// LADO fork: may start it again (lado_startup_restore.go).
-	return m.agentMissingAtStartup(ctx, rec)
+	return m.agentMissingAtStartup(ctx, rec, m.recordTerminalStoppedAtStartup)
 }
 
 // recordTerminalStoppedAtStartup keeps a terminal whose runtime ended while AO
