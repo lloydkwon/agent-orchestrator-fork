@@ -1734,6 +1734,1503 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/lado/account-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the account usage limits LADO recorded, held or released; new workers on an account wait while its limit is active */
+        get: operations["listLadoAccountLimits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/account-limits/{accountKey}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Release an active account usage limit by hand, such as after logging in to another account; LADO records the reason in the audit log, tells the LADO projects' orchestrators, checks the account_limited waits again and resumes the workers the limit stopped */
+        post: operations["releaseLadoAccountLimit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/alerts/{alertId}/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark an alert seen; an alert seen before keeps its first time */
+        post: operations["markLadoAlertSeen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/background-tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the background tasks (shells, Monitors, subagents) of the live sessions AO knows them of; a session idle on them waits on its own work */
+        get: operations["listLadoSessionBackground"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/bindings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Turn a rule on or off at Global, or force it for a project or task, or show what that reaches with dryRun */
+        put: operations["setLadoBinding"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/claude-chrome": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get which Claude Code Chat sessions start with Claude in Chrome */
+        get: operations["getLadoClaudeChrome"];
+        /** Replace the Claude in Chrome setting; turning anything on needs a human-presence proof, and it applies from each session's next controller start */
+        put: operations["updateLadoClaudeChrome"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Store the host token, then link or clone the project */
+        post: operations["createLadoConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/connections/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check a repository token, repository access and SSH; writes nothing */
+        post: operations["checkLadoConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the hosts with a stored token; no response carries a token */
+        get: operations["listLadoCredentials"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/credentials/{host}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Check a host token with the host, then store it */
+        put: operations["storeLadoCredential"];
+        post?: never;
+        /** Delete a host's stored token */
+        delete: operations["deleteLadoCredential"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/dispatch-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the dispatch settings: the cap on running executions, their maximum run time and the memory hold */
+        get: operations["getLadoDispatchSettings"];
+        /** Replace the dispatch settings; needs no human-presence proof */
+        put: operations["updateLadoDispatchSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/effective": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resolve the rules for a project, or for a task at its latest plan revision */
+        get: operations["getLadoEffective"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/executions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the execution a worker session runs: its task, plan, rule snapshot, base and run, and what LADO verified about its PR's current head */
+        get: operations["getLadoExecution"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/executions/{sessionId}/checks/{checkRunId}/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the end of a check command run's output, at most 1 MiB, as plain text */
+        get: operations["getLadoCheckLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/executions/{sessionId}/checks/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run the project's check commands again on the current head of an execution's PR */
+        post: operations["runLadoChecks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/executions/{sessionId}/db-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get an execution's production database changes per PR: each SQL file with its phase and how far it got, the applied files the head changes, and the runs */
+        get: operations["getLadoExecutionDBChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/executions/{sessionId}/db-changes/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply a PR head's SQL files of one phase with a human-presence proof: after-deploy SQL after the deploy, pre-merge SQL of a PR merged outside LADO, or a retry of a run that stopped; files applied already are skipped */
+        post: operations["applyLadoDBChanges"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/executions/{sessionId}/db-changes/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a SQL file's content at a blob the execution's database changes list, at most 256 KiB */
+        get: operations["getLadoDBChangeFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/executions/{sessionId}/integration-approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve the integration of the heads of an execution's open PRs together with one human-presence proof, or preview it with dryRun and LADO's merge recommendation; LADO then posts each lado/integration status and, when the developer chose merge_now, merges the heads in merge order through AO's merge path once the check before the merge passes; approve_only leaves the merge to the Merge button. A task whose approved heads have pre-merge production database SQL merges now only: LADO applies the SQL first, then posts the status and merges (ADR 0013, ADR 0015) */
+        post: operations["approveLadoIntegration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/executions/{sessionId}/integration-merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Merge an approved head with one human-presence proof: the Merge button of a head approved only, or of one whose merge LADO stopped. LADO runs the check before the merge first (the host's head is the approved head, AO's merge gate holds, no merge blocker LADO's status does not explain) and refuses without queuing when it fails; a dryRun runs the check only. 202 queues the merge, which LADO's merge loop then takes (ADR 0015) */
+        post: operations["mergeLadoIntegration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/executions/{sessionId}/integration-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post the lado/integration status of an open PR's approved current head again, its attempts started over; needs no presence proof */
+        post: operations["repostLadoIntegrationStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/knowledge/notes/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Write a knowledge note for a running session of a LADO mode project into that session's project; an update sends the revision it read as baseRevision */
+        put: operations["writeLadoKnowledgeNote"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/notices/{noticeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one orchestrator notice, for the desktop notification its change event names */
+        get: operations["getLadoNotice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/phone/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Turn phone approval off; needs no human-presence proof. Clears tailscale serve only while it points at the socket */
+        post: operations["disableLadoPhone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/phone/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Turn phone approval on with a human-presence proof (phone_approval.on, subject phone-approval): opens the socket and points tailscale serve at it; refused off Linux, when tailscaled runs as the daemon's user, or when the port serves something else or has funnel on */
+        post: operations["enableLadoPhone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/phone/enroll-window": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open a ten-minute phone passkey enrollment, discarding one already open; enrolls nothing by itself */
+        post: operations["openLadoPhoneEnrollWindow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/phone/pairings/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Look up the passkey a phone made by the code only the phone shows; five wrong codes close the enrollment */
+        post: operations["lookupLadoPhonePairing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/phone/passkeys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the enrolled phone passkeys, revoked ones too */
+        get: operations["listLadoPhonePasskeys"];
+        put?: never;
+        /** Enroll the passkey a phone made with a human-presence proof (phone_passkey.enroll, subject the credential's sha256); the pairing is used up whatever the outcome */
+        post: operations["enrollLadoPhonePasskey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/phone/passkeys/{passkeyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke a phone passkey; needs no human-presence proof. Its row stays, so the credential cannot be enrolled again */
+        delete: operations["revokeLadoPhonePasskey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/phone/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get phone approval's state: whether it is on, what turning it on fixed, whether its socket listens and the open enrollment */
+        get: operations["getLadoPhoneStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/plan-requests/{requestId}/critique": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit a critic's findings on a plan worker's draft; only the request's running critic session may */
+        post: operations["submitLadoPlanCritique"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/plan-requests/{requestId}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit a plan worker's draft or final plan; only the request's designer session may */
+        post: operations["submitLadoPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/plans/{revisionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a plan revision with its pinned content */
+        get: operations["getLadoPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/plans/{revisionId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve one exact plan revision; needs a human-presence proof from the AO desktop app */
+        post: operations["approveLadoPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/projects/{projectId}/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a project's one-line worker watch alerts, newest first: cost and compaction thresholds, usage limits and stalls */
+        get: operations["listLadoProjectAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/projects/{projectId}/alerts/unseen-counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Count each of a project's tasks' alerts nobody marked seen, over all of them, for the board's badges */
+        get: operations["countLadoUnseenAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/projects/{projectId}/attention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get what a project's LADO work needs from the developer now (plans and integrations to approve, merges, workers waiting for an answer, relays to confirm, conflicts, blocked and failed tasks), what runs, and what completed in the last 24 hours, with the board's lane counts and the status line LADO appends to its notices. Computed at call time with the desktop app's lane rules; an archived project says so with empty lists */
+        get: operations["getLadoProjectAttention"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/projects/{projectId}/db-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a project's PRs whose production database SQL still needs something, for the board's badges: waiting, applying, failed, blocked before applying, merged outside LADO unapplied, or after-deploy SQL left */
+        get: operations["listLadoProjectDBChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/projects/{projectId}/db-changes/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a project's production database change settings, one entry per repository (each child repository of a workspace), with the names of the secrets LADO stores and never their values */
+        get: operations["getLadoDBChangeSettings"];
+        /** Replace one repository's production database change settings with a human-presence proof; turning them on or changing the paths records the default branch's matching SQL files as applied, and secret values go to a file under ~/.ao only */
+        put: operations["updateLadoDBChangeSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/projects/{projectId}/issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the open issues without a task in each of a project's repositories */
+        get: operations["listLadoProjectIssues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/projects/{projectId}/knowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a project's knowledge folder: its notes with their freshness against the base branch, whether the folder belongs to another repository, and the other knowledge folders it can import from */
+        get: operations["getLadoProjectKnowledge"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/projects/{projectId}/knowledge/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make the project the owner of its knowledge folder when the folder came from another repository, and get the folder again */
+        post: operations["claimLadoProjectKnowledge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/projects/{projectId}/knowledge/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Copy notes into a project's knowledge from Claude Code's memory of a project path or from another knowledge folder; the source is only read and a slug the project has is skipped */
+        post: operations["importLadoProjectKnowledge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/projects/{projectId}/log-watch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a project's production log watch settings, its Docker hosts and their targets, which TLS copies LADO keeps and how the daemon follows each source; the defaults when the project never saved any */
+        get: operations["getLadoLogWatch"];
+        /** Replace a project's production log watch settings; endpoints are tcp://host:port only, a source or target left out is deleted with its read cursors, and LADO only reads from the Engine API */
+        put: operations["updateLadoLogWatch"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/projects/{projectId}/log-watch/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check a saved log source: its Engine and API versions and the running containers each target matches; a failed connection is ok false */
+        post: operations["checkLadoLogWatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/projects/{projectId}/log-watch/fingerprints/{fingerprintId}/ignore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ignore a log incident fingerprint, so it makes no issue, or stop ignoring it */
+        post: operations["setLadoLogFingerprintIgnored"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/projects/{projectId}/log-watch/import-ci": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read the project's .gitlab-ci.yml files for Docker host and compose project candidates; saves nothing */
+        post: operations["importLadoLogWatchCI"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/projects/{projectId}/log-watch/incidents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a project's log incident fingerprints with their counts per instance: every one of an open task and the newest 200 others */
+        get: operations["listLadoLogWatchIncidents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/projects/{projectId}/log-watch/sources/{sourceId}/tls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Copy a log source's CA and, optionally, client certificate and key under ~/.ao after checking them; encrypted keys are refused and nothing returns their content or paths */
+        post: operations["importLadoLogWatchTLS"];
+        /** Delete LADO's copies of a log source's TLS material */
+        delete: operations["deleteLadoLogWatchTLS"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/projects/{projectId}/protection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the protection of the base branch of each of a project's repositories */
+        get: operations["getLadoProjectProtection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/projects/{projectId}/repositories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the repositories a project's issues can live in */
+        get: operations["listLadoProjectRepositories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/projects/{projectId}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a project's LADO settings */
+        get: operations["getLadoProjectSettings"];
+        /** Change a project's LADO mode, its cap on running executions or its check commands and their time limit; turning LADO mode off and changing the check commands need a human-presence proof */
+        put: operations["updateLadoProjectSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/projects/{projectId}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the usage totals of each of a project's tasks that is not cancelled, for its board */
+        get: operations["getLadoProjectUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/projects/{projectId}/watch-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a project's worker watch settings over the global ones */
+        get: operations["getLadoProjectWatchSettings"];
+        /** Replace a project's worker watch settings; null follows the global value, and a change applies from each session's next start */
+        put: operations["updateLadoProjectWatchSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the approved plans waiting for the dispatcher, in the order it takes them */
+        get: operations["listLadoQueue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/relays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Relay a developer's instruction from a LADO project's orchestrator to a running execution worker of a task; LADO checks the caller, the task and the worker and marks an instruction outside the approved plan. A Chat orchestrator's evidence must be a sentence the developer typed in its conversation; LADO marks an instruction beyond it, sends it as LADO and answers 201. A terminal orchestrator's relay is recorded as awaiting_confirmation and answers 202: nothing reaches the worker until the developer sends it in the AO app or on the phone (issue #41) */
+        post: operations["createLadoRelay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/relays/{relayId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one relay with its task's issue, what the confirmation window shows */
+        get: operations["getLadoRelay"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/relays/{relayId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a terminal orchestrator's relay that awaits the developer's confirmation, with one human-presence proof (relay.confirm on the relay id) over a body naming the worker and the instruction's sha256 as the developer saw them. LADO checks the worker again and delivers; it refuses without a proof, with a used one, past the deadline or for another worker or instruction */
+        post: operations["confirmLadoRelay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/relays/{relayId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject a relay that awaits the developer's confirmation: LADO closes it without sending anything and tells the orchestrator; needs no presence proof */
+        post: operations["rejectLadoRelay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the rules with their active versions and bindings */
+        get: operations["listLadoRules"];
+        put?: never;
+        /** Create a user rule, or show what creating it reaches with dryRun */
+        post: operations["createLadoRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/rules/{ruleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a rule with its versions */
+        get: operations["getLadoRule"];
+        put?: never;
+        post?: never;
+        /** Delete a user rule no approval used */
+        delete: operations["deleteLadoRule"];
+        options?: never;
+        head?: never;
+        /** Edit, archive or unarchive a rule, or show what the change reaches with dryRun; the permission ceiling's mode and the protected paths' globs need a human-presence proof */
+        patch: operations["updateLadoRule"];
+        trace?: never;
+    };
+    "/api/v1/lado/sessions/{sessionId}/claude-chrome": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get whether a session has Claude in Chrome: the value its running controller started with, or what its next start gets */
+        get: operations["getLadoSessionClaudeChrome"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/setup/adoptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview an adoption of local setup with dryRun, or adopt the previewed plan with a human-presence proof */
+        post: operations["adoptLadoSetup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/setup/adoptions/{adoptionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get an adoption with its items, its backup and its restore's report */
+        get: operations["getLadoSetupAdoption"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/setup/adoptions/{adoptionId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put back what an adoption removed; needs a human-presence proof from the AO desktop app */
+        post: operations["restoreLadoSetupAdoption"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/setup/bindings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Turn a managed setup item on or off at Global, for a project or for a task; any binding of an item that can run code or widen access needs a human-presence proof */
+        put: operations["setLadoSetupBinding"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/setup/conflicts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the setup conflicts and their acceptances at Global, for a project or for a task */
+        get: operations["listLadoSetupConflicts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/setup/conflicts/acceptances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept a setup conflict warning for an item's current content in a scope, or show it with dryRun */
+        post: operations["acceptLadoSetupConflict"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/setup/conflicts/acceptances/{acceptanceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke a setup conflict acceptance, or show it with dryRun */
+        delete: operations["revokeLadoSetupConflictAcceptance"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/setup/inventory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the local Claude Code and Codex setup, the managed items, drift and adoptions, from the last scan */
+        get: operations["getLadoSetupInventory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/setup/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the managed setup items of both tools as they resolve at Global, for a project or for a task */
+        get: operations["listLadoSetupItems"];
+        put?: never;
+        /** Make a managed setup item, or show it with dryRun; an item that can run code or widen access needs a human-presence proof, and an OS LADO has not verified refuses */
+        post: operations["createLadoSetupItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/setup/items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a managed setup item with the content of every version */
+        get: operations["getLadoSetupItem"];
+        put?: never;
+        post?: never;
+        /** Delete a managed setup item, or show what it reaches with dryRun; its versions stay readable, and an item that can run code or widen access needs a human-presence proof */
+        delete: operations["deleteLadoSetupItem"];
+        options?: never;
+        head?: never;
+        /** Edit a text item, or show the edit with dryRun; content that can run code or widen access needs a human-presence proof */
+        patch: operations["updateLadoSetupItem"];
+        trace?: never;
+    };
+    "/api/v1/lado/setup/items/{itemId}/drift": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Keep a managed copy's drift as a new version or revert the copy; keeping code or wider access needs a human-presence proof */
+        post: operations["resolveLadoSetupDrift"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/setup/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Scan the local setup again and list it */
+        post: operations["scanLadoSetup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a project's tasks */
+        get: operations["listLadoTasks"];
+        put?: never;
+        /** Create an issue on the project's repository, then its task */
+        post: operations["createLadoTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/tasks/{taskId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the task view: the task, its issue and comments read again, and its plan history */
+        get: operations["getLadoTask"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change a task's agent or model */
+        patch: operations["updateLadoTask"];
+        trace?: never;
+    };
+    "/api/v1/lado/tasks/{taskId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a task; the issue is never closed or edited */
+        post: operations["cancelLadoTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/tasks/{taskId}/issue-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pin the issue and a plan LADO writes from the issue text the developer read, without a plan worker; the developer approves it next */
+        post: operations["planLadoTaskFromIssue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/tasks/{taskId}/parts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the parts run of a task's newest approval: its integration branch and each part's progress */
+        get: operations["getLadoTaskParts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/tasks/{taskId}/plan-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pin the issue with its trusted comments and ask a plan worker for a plan or a changed plan */
+        post: operations["requestLadoPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/tasks/{taskId}/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a task's plan requests, revisions and approvals */
+        get: operations["listLadoPlans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/tasks/{taskId}/relays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the developer instructions LADO relayed to a task's workers, newest first */
+        get: operations["listLadoTaskRelays"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/tasks/{taskId}/timings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get how long a task's stages took, from intake to merge, and what each of its plan and execution sessions spent on investigation */
+        get: operations["getLadoTaskTimings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/tasks/{taskId}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get what a task's sessions spent: the estimated cost at API prices, tokens, the subagents' share and the elapsed time together, and each plan and execution session's cost, tokens, context size and compactions */
+        get: operations["getLadoTaskUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/tasks/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import open issues as tasks; writes nothing to the tracker */
+        post: operations["importLadoTasks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/timings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a project's timing baseline: its newest tasks' timings, the median and longest time between adjacent stages, and each session role's median investigation */
+        get: operations["getLadoTimings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/watch-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the global worker watch settings: the compact window, the cost and compaction alert thresholds, the stall time and the wake messages */
+        get: operations["getLadoWatchSettings"];
+        /** Replace the global worker watch settings; null follows the default, and a change applies from each session's next start */
+        put: operations["updateLadoWatchSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/link-preview": {
         parameters: {
             query?: never;
@@ -2182,6 +3679,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{id}/orchestrator-memo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the orchestrator's project memo and its kept earlier revisions */
+        get: operations["getProjectOrchestratorMemo"];
+        /** Replace the orchestrator's project memo; the old one is kept as a revision */
+        put: operations["saveProjectOrchestratorMemo"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{id}/orchestrator-memo/revisions/{revisionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read one revision of the orchestrator's project memo */
+        get: operations["getProjectOrchestratorMemoRevision"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{id}/permissions": {
         parameters: {
             query?: never;
@@ -2583,7 +4115,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List persisted project reports without changing delivery state */
+        /** List persisted reports of one project or one session without changing delivery state */
         get: operations["listReports"];
         put?: never;
         /** Persist a worker report for later orchestrator delivery */
@@ -3207,6 +4739,23 @@ export interface paths {
         put?: never;
         /** Resume a durable conversation branch without sending */
         post: operations["activateSessionConversationBranch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{sessionId}/conversation/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a fresh agent context in a chat session, keeping the timeline */
+        post: operations["clearSessionConversation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5372,6 +6921,19 @@ export interface components {
             reporting_owner?: "http";
             requestId?: string;
         };
+        AcceptLadoSetupConflictRequest: {
+            /** @description A warning's code; blocking and info results cannot be accepted. */
+            code: string;
+            /** @description The result's detail. */
+            detail?: string;
+            /** @description Show the change without making it. */
+            dryRun?: boolean;
+            itemId: string;
+            /** @enum {string} */
+            scope: "global" | "project" | "task";
+            /** @description The project or task id; empty at global. */
+            scopeId?: string;
+        };
         AcknowledgeSessionInterfaceTransitionNoticeResponse: {
             ok: boolean;
             sessionId: string;
@@ -5390,6 +6952,13 @@ export interface components {
             name?: null | string;
             path: string;
             projectId?: null | string;
+        };
+        AdoptLadoSetupRequest: {
+            /** @description Preview the adoption without making it; needs no presence proof. */
+            dryRun?: boolean;
+            entries: components["schemas"]["LadoSetupAdoptEntryRequest"][];
+            /** @description The preview's planSha256; an adoption refuses another one. */
+            planSha256?: string;
         };
         AgentAccountActivity: {
             currentStreakDays?: null | number;
@@ -5728,6 +7297,48 @@ export interface components {
             processCount: number;
             reviewers?: components["schemas"]["ControllersReviewerMemoryResponse"][];
             rssBytes: number;
+        };
+        ApplyLadoDBChangesRequest: {
+            /** @description The files the developer confirmed, all of the phase; others than the run's refuse the request. */
+            files: components["schemas"]["LadoDBChangeFileRefBody"][];
+            headSha: string;
+            /** @enum {string} */
+            phase: "pre_merge" | "after_deploy";
+            prUrl: string;
+        };
+        ApproveLadoIntegrationPR: {
+            /** @description The head record's confirm codes the developer acknowledged, from the dry run's confirm. A dry run needs none. */
+            acknowledge?: string[];
+            /** @description The head the developer approves; another live head refuses the approval. */
+            headSha: string;
+            prUrl: string;
+            /** @description The hash of the head's record the developer saw, from the dry run; another record refuses the approval. A dry run needs none. */
+            verificationSha256?: string;
+        };
+        ApproveLadoIntegrationRequest: {
+            /** @description The confirm codes the developer acknowledged: exactly the record's, from the dry run's confirm. A dry run needs none. */
+            acknowledge?: string[];
+            /** @description Read each PR's live head, the base branch and its rules again and answer each head's record, its hash and the codes to confirm, without a presence proof and without approving. */
+            dryRun?: boolean;
+            /** @description The head the developer approves, without prs; another live head refuses the approval. */
+            headSha?: string;
+            /**
+             * @description What the developer chose (#31): merge_now, and LADO merges the heads once their status is posted, or approve_only, and the developer merges them later with the Merge button. A real approval needs it, else LADO_INTEGRATION_MERGE_MODE_REQUIRED; a head with pre-merge database SQL takes merge_now only, else LADO_INTEGRATION_MERGE_MODE_FIXED, and a head LADO cannot tell has such SQL is refused with LADO_INTEGRATION_DB_CHANGE_UNREADABLE (503). A dry run ignores it.
+             * @enum {string}
+             */
+            mergeMode?: "merge_now" | "approve_only";
+            /** @description The PR approved, without prs. */
+            prUrl?: string;
+            /** @description The PRs approved together: every open PR LADO tracks for the execution (#64), else LADO_INTEGRATION_PRS_CHANGED; a dry run may name any of them. Leave prUrl, headSha, verificationSha256 and acknowledge out when sending it. */
+            prs?: components["schemas"]["ApproveLadoIntegrationPR"][];
+            /** @description The hash of the record the developer saw, from the dry run; another record refuses the approval. A dry run needs none. */
+            verificationSha256?: string;
+        };
+        ApproveLadoPlanRequest: {
+            /** @description The sha256 of the rule snapshot the developer reviewed for this approval. The service requires it and refuses the approval when the rules changed since. */
+            policySha256?: string;
+            /** @description The revision's sha256 the developer reviewed. */
+            sha256: string;
         };
         ArtifactFileResponse: {
             /** @description Hex SHA-256 of the file's content. */
@@ -6137,6 +7748,17 @@ export interface components {
         ChatPermissionModesResponse: {
             agents: components["schemas"]["ChatAgentPermissionModes"][];
         };
+        CheckLadoConnectionRequest: {
+            /** @description Optional private key file for the repository. LADO stores the path, never the key. */
+            sshKeyPath?: string;
+            /** @description A new access token for the repository's host. Empty checks the host's existing token. */
+            token?: string;
+            /** @description The repository's SSH URL, such as git@github.com:owner/repo.git. */
+            url: string;
+        };
+        CheckLadoLogSourceRequest: {
+            sourceId: string;
+        };
         CheckProviderKeyRequest: {
             secret?: string;
         };
@@ -6162,6 +7784,22 @@ export interface components {
             code: "dirty" | "locked_worktree" | "missing_repo" | "archived_project_unresolvable" | "permission_error" | "cleanup_script_failed" | "worktree_busy" | "in_use_by_live_session" | "shell_terminal_open" | "cleanup_running" | "attachment_preservation_failed" | "outside_managed_root" | "teardown_failed";
             reason: string;
             sessionId: string;
+        };
+        ClearConversationMemoResponse: {
+            code?: string;
+            message?: string;
+            revision?: string;
+            /** @enum {string} */
+            status: "saved" | "failed" | "skipped";
+            /** Format: date-time */
+            updatedAt?: null | string;
+        };
+        ClearConversationResponse: {
+            activeBranchId: string;
+            cleared: boolean;
+            /** Format: date-time */
+            clearedAt: string;
+            memo?: components["schemas"]["ClearConversationMemoResponse"];
         };
         ClearNotificationsResponse: {
             /** @description Daemon epoch for ordering notification clears across one daemon lifetime. */
@@ -6481,6 +8119,12 @@ export interface components {
             updateAvailable: boolean;
             version?: string;
         };
+        ConfirmLadoRelayRequest: {
+            /** @description The sha256 (lowercase hex) of the instruction's UTF-8 bytes as the window showed it. */
+            instructionSha256: string;
+            /** @description The worker the confirmation window showed. */
+            workerSessionId: string;
+        };
         ConsumeAgentAccountResetCreditRequest: {
             idempotencyKey: string;
         };
@@ -6562,8 +8206,78 @@ export interface components {
             callerSessionId?: string;
             deleteArtifacts?: boolean;
         };
+        ControllersLadoIntegrationMergeResponse: {
+            /** @description Merges the host refused so far. */
+            attempts: number;
+            /** @description Why LADO stopped or tries again, without secrets: a merge blocker, a LADO_ error code or the host's refusal. */
+            error?: string;
+            headSha: string;
+            /**
+             * @description What the developer chose: LADO merges the head once its status is posted, or the developer merges it with the Merge button.
+             * @enum {string}
+             */
+            mode: "merge_now" | "approve_only";
+            prUrl: string;
+            /** @description Why LADO recommended it. */
+            reasons: components["schemas"]["ControllersLadoMergeReasonResponse"][];
+            /**
+             * @description What LADO recommended; omitted for approvals given before LADO recommended.
+             * @enum {string}
+             */
+            recommendedMode?: "merge_now" | "approve_only";
+            /** @description Who pressed the Merge button last: human, human:dev-presence or human:phone. */
+            requestedBy?: string;
+            /**
+             * Format: date-time
+             * @description When LADO began to merge.
+             */
+            startedAt?: null | string;
+            /**
+             * @description waiting: approved only, for the Merge button; queued: LADO merges it once the PRs before it merged and its status is posted; merging: LADO asked AO to merge and tries a refusal again for 15 minutes; merged; blocked: the check before the merge failed, so LADO did not merge; failed: the host kept refusing the merge; db_change: the database change service applies the head's SQL and merges it. The Merge button queues waiting, blocked and failed.
+             * @enum {string}
+             */
+            state: "waiting" | "queued" | "merging" | "merged" | "blocked" | "failed" | "db_change";
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ControllersLadoMergeReasonResponse: {
+            /**
+             * @description db_change: a head has pre-merge production database SQL LADO applies and then merges, so only merging now is possible; earlier_overlap: a task of the project imported before this one has not merged and its open PR changes the same paths; approved_waiting: another approved PR of the project waits to be merged; merge_deploys: the project marks a merge into its base branch as a deploy; unknown: LADO could not read what it needs.
+             * @enum {string}
+             */
+            code: "db_change" | "earlier_overlap" | "approved_waiting" | "merge_deploys" | "unknown";
+            /** @description The other task's issue number; omitted without one. */
+            issue?: number;
+            /** @description For earlier_overlap, up to 5 of the paths both change, sorted. */
+            paths?: string[];
+            /** @description The other task's PR number. */
+            prNumber?: number;
+            /** @description The other task's PR. */
+            prUrl?: string;
+            /** @description The other task, for earlier_overlap and approved_waiting. */
+            taskId?: string;
+        };
+        ControllersLadoMergeRecommendationResponse: {
+            /** @description Only mode is possible: a head with pre-merge database SQL merges right after LADO applies it. */
+            fixed: boolean;
+            /**
+             * @description The choice LADO recommends, which the approval window selects first.
+             * @enum {string}
+             */
+            mode: "merge_now" | "approve_only";
+            /** @description Why, the reason that decides first; empty when nothing speaks against merging now. */
+            reasons: components["schemas"]["ControllersLadoMergeReasonResponse"][];
+        };
         ControllersListKeptArtifactsResponse: {
             sets: components["schemas"]["ControllersKeptArtifactsView"][];
+        };
+        ControllersMergeLadoIntegrationRequest: {
+            /** @description Run the check before the merge only, without a presence proof and without queuing the merge. */
+            dryRun?: boolean;
+            /** @description The approved head; another head refuses the request. */
+            headSha: string;
+            /** @description The open PR LADO tracks for the execution. */
+            prUrl: string;
         };
         ControllersPairDeviceRequest: {
             /** @description Name shown in the host's device list. */
@@ -6782,6 +8496,7 @@ export interface components {
             lastInteractionAt?: null | string;
             /** Format: date-time */
             lastUserMessageAt?: null | string;
+            lastUserMessagePreview?: string;
             /** @enum {string} */
             mode: "chat" | "tui";
             model?: string;
@@ -7234,6 +8949,87 @@ export interface components {
         CreateConversationSideChatResponse: {
             side: components["schemas"]["SideConversation"];
         };
+        CreateLadoConnectionRequest: {
+            /** @description Directory to clone into, or for new_workspace the directory to create the workspace folder in. */
+            destinationParent?: string;
+            /**
+             * @description Where to clone when no registered project has the repository: a project of its own (the default), the first repository of a new workspace, or one more repository of a registered workspace.
+             * @enum {string}
+             */
+            placement?: "standalone" | "new_workspace" | "workspace";
+            /** @description Optional private key file. The repository's core.sshCommand then uses that key. */
+            sshKeyPath?: string;
+            /** @description A new access token for the repository's host. LADO stores it for the host. Empty keeps the host's existing token. */
+            token?: string;
+            /** @description The repository's SSH URL, such as git@github.com:owner/repo.git. */
+            url: string;
+            /** @description Registered workspace project to clone into. */
+            workspaceId?: string;
+            /** @description Folder and project name of a new workspace. */
+            workspaceName?: string;
+        };
+        CreateLadoIssuePlanRequest: {
+            /** @description The sha256 of the issue's title and body as the developer read them (the task view's issue.sha256, or the created task's issue.sha256); LADO refuses when the issue changed since. */
+            issueSha256: string;
+        };
+        CreateLadoPlanRequestRequest: {
+            /** @description What to change in the latest revision; makes this a change request. */
+            note?: string;
+            /** @description An issue comment that holds the plan; the plan worker converts it faithfully. */
+            sourceCommentId?: string;
+        };
+        CreateLadoRelayRequest: {
+            /** @description The developer's sentence the instruction rests on, quoted as the developer typed it in the orchestrator's conversation. LADO matches it against a Chat orchestrator's conversation; a terminal orchestrator's quote is shown to the developer as it is. */
+            evidence: string;
+            /** @description The instruction the worker receives; best the developer's own words. */
+            message: string;
+            /** @description The orchestrator marks the instruction as leaving the approved plan (a new step or another path). */
+            outsidePlan?: boolean;
+            /** @description The orchestrator asking (AO_SESSION_ID); it must be a live orchestrator of a project in LADO mode. A Chat orchestrator's relay is delivered at once; a terminal orchestrator's waits until the developer sends it in the AO app or on the phone. */
+            sessionId: string;
+            /** @description The task: its id (lado-task-…), an issue number (#49 or 49) or a canonical issue id of the orchestrator's project. */
+            task: string;
+            /** @description The worker to relay to, an execution of the task; omitted picks the task's one live worker. */
+            workerSessionId?: string;
+        };
+        CreateLadoRuleRequest: {
+            category?: string;
+            /** @description Rules that cannot be on together with this one. */
+            conflictsWith?: string[];
+            /** @description Show the change and what it reaches without making it. */
+            dryRun?: boolean;
+            instruction: string;
+            name: string;
+            /** @description Turn the rule on at Global; only for scope global. */
+            on?: boolean;
+            /**
+             * @description Where the rule starts. At global it is on or off for every LADO project as on says; for a project or a task it is off at Global and forced on there.
+             * @enum {string}
+             */
+            scope: "global" | "project" | "task";
+            /** @description The project or task id; empty at global. */
+            scopeId?: string;
+        };
+        CreateLadoSetupItemRequest: {
+            /** @description A string with the text for a file or a one-file skill's SKILL.md; the value itself for a setting or an MCP server. */
+            content: unknown;
+            /** @description Show the change without making it; needs no presence proof. */
+            dryRun?: boolean;
+            /** @enum {string} */
+            kind: "instructions" | "setting" | "skill" | "agent" | "command" | "output_style" | "mcp_server";
+            name: string;
+            /** @enum {string} */
+            tool: "claude-code" | "codex";
+        };
+        CreateLadoTaskRequest: {
+            agent?: string;
+            model?: string;
+            projectId: string;
+            /** @description Canonical id of the repository to create the issue in. Optional when the project has one repository. */
+            repository?: string;
+            /** @description New Task text: the first line becomes the issue title and the rest its body. */
+            text: string;
+        };
         CreateReportRequest: {
             message?: string;
             note?: string;
@@ -7398,8 +9194,14 @@ export interface components {
             retainedContent?: null | number[];
             text: string;
         };
+        /** @description The empty object {}; the presence proof signs exactly these bytes. */
+        EnableLadoPhoneRequest: Record<string, never>;
         EndpointsResponse: {
             endpoints: components["schemas"]["MobileEndpoint"][];
+        };
+        EnrollLadoPhonePasskeyRequest: {
+            code: string;
+            credentialSha256: string;
         };
         EnsureAgentReadinessRequest: {
             agentIds?: string[];
@@ -7506,6 +9308,30 @@ export interface components {
         IdentityResponse: {
             apiVersion: number;
             hostId: string;
+        };
+        ImportLadoKnowledgeRequest: {
+            fromProjectId?: string;
+            path?: string;
+            /** @enum {string} */
+            source: "claude_memory" | "project";
+        };
+        ImportLadoLogTLSRequest: {
+            /** @description PEM CA certificate the Engine's server certificate is checked against. */
+            caPath: string;
+            /** @description PEM client certificate; together with keyPath or not at all. */
+            certPath?: string;
+            /** @description PEM client key without a passphrase; together with certPath or not at all. */
+            keyPath?: string;
+        };
+        ImportLadoTasksRequest: {
+            /** @description Canonical ids of the issues to import. */
+            issueRefs: string[];
+            projectId: string;
+        };
+        ImportLadoTasksResponse: {
+            /** @description Issues left out because they already have a task. */
+            skipped: string[];
+            tasks: components["schemas"]["LadoTaskResponse"][];
         };
         ImportReport: {
             dryRun: boolean;
@@ -7637,6 +9463,2976 @@ export interface components {
             freed?: boolean;
             ok: boolean;
             sessionId: string;
+        };
+        LadoAORuleResponse: {
+            chars: number;
+            /** @enum {string} */
+            kind: "worker_instructions" | "worker_instructions_file" | "orchestrator_instructions";
+            /** @description The configured agentRulesFile; empty for the other kinds. */
+            path: string;
+            /** @description Why the file was not read; empty when it was. */
+            readError: string;
+            /** @description Hash of the trimmed text; empty when the file was not read. */
+            sha256: string;
+        };
+        LadoAccountLimitListResponse: {
+            limits: components["schemas"]["LadoAccountLimitResponse"][];
+        };
+        LadoAccountLimitResponse: {
+            accountId: string;
+            /** @description <provider>:<account id>; device-claude and device-codex are the device's own login. */
+            accountKey: string;
+            /** @description The limit still holds: it was not released and its reset has not come. New workers on the account wait while it holds. */
+            active: boolean;
+            /** Format: date-time */
+            detectedAt: string;
+            /** @description LADO recorded which login hit the limit, so it can tell when the key is logged in to another account. */
+            identityKnown: boolean;
+            /** @enum {string} */
+            provider: "claude" | "codex";
+            /**
+             * @description Why LADO released the limit.
+             * @enum {string}
+             */
+            releaseReason?: "reset" | "account_changed" | "manual" | "turn_completed";
+            /**
+             * Format: date-time
+             * @description When LADO released the limit; omitted while it holds.
+             */
+            releasedAt?: null | string;
+            /** @description How many account_limited waits there were when LADO released the limit. */
+            releasedWaiting: number;
+            /** Format: date-time */
+            resetAt: string;
+            /** @description LADO guessed the reset time; the limit message did not say it. */
+            resetGuessed: boolean;
+            /** @description The session LADO saw the limit in. */
+            sessionId?: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        LadoAlertListResponse: {
+            alerts: components["schemas"]["LadoAlertResponse"][];
+        };
+        LadoAlertResponse: {
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int64 */
+            id: number;
+            issueRef: string;
+            /** @enum {string} */
+            kind: "task_cost" | "session_cost" | "session_compactions" | "limited" | "limit_resumed" | "stall_nudged" | "stalled" | "agent_unavailable" | "conflict_unresolved" | "background_overdue" | "restart_resumed" | "delivery_failed";
+            /** @description 1 past a cost threshold, 2 past twice it; the resume's number for limit_resumed, the stop's for limited, the stall's for stalled and the failure run's for delivery_failed; otherwise 1. */
+            level: number;
+            /** @description The alert's one line, as the orchestrator gets it. */
+            line: string;
+            /** @description The desktop notification id: lado-alert:<id>. */
+            notificationId: string;
+            projectId: string;
+            /**
+             * Format: date-time
+             * @description null until someone marks it seen.
+             */
+            seenAt: null | string;
+            /** @description The session; empty for an alert of the task's total or of the task itself. */
+            sessionId: string;
+            taskId: string;
+            /**
+             * Format: int64
+             * @description The threshold the value is held against, in the value's unit; 0 when there is none.
+             */
+            threshold: number;
+            /**
+             * Format: int64
+             * @description Cents for a cost, a count for compactions, minutes for a stall, the reset's Unix seconds for limited, the failed resolve workers in a row for conflict_unresolved, the failed deliveries of PR changes in a row for delivery_failed.
+             */
+            value: number;
+        };
+        LadoApprovedRulesResponse: {
+            /** @description The setup warnings accepted at the approval. */
+            accepted: components["schemas"]["LadoSetupAcceptedConflictResponse"][];
+            /** @description Rules on now but not at the approval. */
+            added: string[];
+            /** @description The AO system layer at the approval; empty when it fixed no local setup. */
+            aoSystemSha256: string;
+            /** Format: date-time */
+            approvedAt: string;
+            /** @description The approved snapshot holds a blocking problem. */
+            blocking: boolean;
+            /** @description Rules on in both with another version or binding. */
+            changed: string[];
+            /** @description The rules still give the approved snapshot. */
+            matches: boolean;
+            /** @description Rules on at the approval but not now. */
+            removed: string[];
+            /** @description The approved plan revision's number. */
+            revision: number;
+            /** @description The setup items on at the approval. */
+            setup: components["schemas"]["LadoSnapshotSetupItemResponse"][];
+            /** @description Setup items on now but not at the approval. */
+            setupAdded: string[];
+            /** @description Setup items on in both with another version or binding, or with other plugins installed for an enabledPlugins setting. */
+            setupChanged: string[];
+            /** @description Setup items on at the approval but not now; setup names them. */
+            setupRemoved: string[];
+            /** @description Hash of the rule snapshot fixed in the approval. */
+            snapshotSha256: string;
+        };
+        LadoAttentionIssueResponse: {
+            /** @description The issue or merge request number; omitted for a task without one. */
+            number?: number;
+            /** @description The task's canonical issue id. */
+            ref: string;
+            title: string;
+            url?: string;
+        };
+        LadoAttentionItemResponse: {
+            /**
+             * @description What the developer does in the app; omitted for work in progress and recent work.
+             * @enum {string}
+             */
+            action?: "approve_plan" | "approve_again" | "request_plan" | "review_task" | "approve_integration" | "merge" | "answer_worker" | "confirm_relay" | "resolve_conflict";
+            /** @description The action in Korean. */
+            actionText?: string;
+            issue: components["schemas"]["LadoAttentionIssueResponse"];
+            /**
+             * @description What the item is about. The developer's: plan_approval (a plan revision waits for its approval), approve_again (the approval no longer holds, see reason; issue_edited needs a new plan), plan_invalid, plan_failed, integration_approval (an open PR's head waits for its integration approval), merge (approved only, or LADO's merge stopped: the Merge button), worker_input (a worker waits for the developer's decision or input), relay_confirmation (an orchestrator's instruction to a worker waits for the developer's Send), conflict, blocked, failed. In progress: plan_writing, plan_waiting (the plan worker has not started: it waits for a slot, see reason, or, without a reason, LADO has not taken the request yet), queued, dispatching, running, validating, integrating. Recent: completed.
+             * @enum {string}
+             */
+            kind: "plan_approval" | "approve_again" | "plan_invalid" | "plan_failed" | "integration_approval" | "merge" | "worker_input" | "relay_confirmation" | "conflict" | "blocked" | "failed" | "plan_writing" | "plan_waiting" | "queued" | "dispatching" | "running" | "validating" | "integrating" | "completed";
+            /** @description The kind in Korean, as the notices say it. */
+            label: string;
+            /**
+             * @description The lane of the desktop app's board that shows the task; board when its session card stands for it.
+             * @enum {string}
+             */
+            lane?: "plan" | "plan_review" | "queued" | "board";
+            /** @description An open PR waits for its integration approval with no CI result though its repository runs CI. */
+            noCiResult?: boolean;
+            /** @description How many parts the running task has and how many merged. */
+            parts?: components["schemas"]["LadoTaskPartsSummaryResponse"];
+            /** @description The run's open pull requests the item is about, in merge order; the merged ones for completed work; empty before a PR. */
+            prs: components["schemas"]["LadoAttentionPRResponse"][];
+            /** @description The task's stateReason; for plan_writing the plan worker's phase, for plan_waiting why it waits. */
+            reason?: string;
+            /** @description The reason in Korean. */
+            reasonText?: string;
+            /** @description The relay that waits for the developer's confirmation. */
+            relayId?: string;
+            /** @description The plan revision a plan item is about. */
+            revisionNumber?: number;
+            /** @description The worker session the item is about: the one waiting for the developer, the one a relay waits to reach, the plan worker, or the run's. */
+            sessionId?: string;
+            /**
+             * Format: date-time
+             * @description When the item reached its state, as far as LADO records it; omitted when LADO keeps no time for it.
+             */
+            since?: null | string;
+            /** @description The task's state, as the task routes send it. */
+            state: string;
+            taskId: string;
+        };
+        LadoAttentionLanesResponse: {
+            /** @description Tasks whose worker started; their session cards stand for them. It counts every such task the project keeps, finished ones too, so it can exceed the session cards the board shows. */
+            board: number;
+            /** @description Drafts: no plan requested yet, a failed plan request, or an issue closed before any run. */
+            plan: number;
+            /** @description From the plan request until its approval, approved tasks that need review or are blocked, and failed runs. */
+            planReview: number;
+            /** @description Approved tasks LADO starts next, and tasks whose parts run before their integration worker starts. */
+            queued: number;
+        };
+        LadoAttentionPRResponse: {
+            number: number;
+            url: string;
+        };
+        LadoAttentionResponse: {
+            /** @description The project is archived: it has no LADO work and the lists are empty. */
+            archived: boolean;
+            /**
+             * Format: date-time
+             * @description When LADO computed the lists; tell the developer the state as of this time.
+             */
+            computedAt: string;
+            /** @description What waits for the developer now. */
+            human: components["schemas"]["LadoAttentionItemResponse"][];
+            /** @description What LADO or a worker does now: plans being written or waiting for a plan worker slot, approved tasks waiting to start, runs, verification and integration. */
+            inProgress: components["schemas"]["LadoAttentionItemResponse"][];
+            /** @description The project runs in LADO mode. With it off the app shows no lanes, but the lists still tell what LADO's tasks wait for. */
+            ladoMode: boolean;
+            lanes: components["schemas"]["LadoAttentionLanesResponse"];
+            projectId: string;
+            /** @description Work that completed (merged) within the last 24 hours. */
+            recent: components["schemas"]["LadoAttentionItemResponse"][];
+            /** @description The one line LADO puts after each delivery of its notices to the project's orchestrator, as of computedAt in the daemon's time zone. */
+            statusLine: string;
+        };
+        LadoBackgroundListResponse: {
+            sessions: components["schemas"]["LadoSessionBackgroundResponse"][];
+        };
+        LadoBackgroundTaskResponse: {
+            /** @description The command's first line or the task's description, at most 80 characters. */
+            description: string;
+            /**
+             * Format: date-time
+             * @description When the task started; omitted when unknown.
+             */
+            startedAt?: null | string;
+            /** @description shell, subagent, monitor or workflow, as the agent names it. */
+            type: string;
+        };
+        LadoBranchProtectionResponse: {
+            /** @description The base branch workers start from; empty when LADO could not tell it. */
+            branch: string;
+            /**
+             * Format: date-time
+             * @description When LADO asked the host.
+             */
+            checkedAt?: null | string;
+            /** @description Why the rules could not be read, without secrets. */
+            error?: string;
+            /** @description What the rules lack, for unprotected. GitHub: pull_request, required_status_checks:lado/integration (or required_status_checks:lado/integration:any_source when the rules take the check from one app only, which LADO's status cannot satisfy), non_fast_forward, deletion. GitLab: protected_branch, push_access (someone may push), force_push, pipeline_must_succeed (Pipelines must succeed is off), skipped_pipeline (skipped pipelines count as successful), integration_status (LADO cannot post its status: the token is below Developer, lacks the api scope, or LADO's last post failed). */
+            missing: string[];
+            /** @description Canonical id of the repository, such as github:owner/repo. */
+            repository: string;
+            /** @description The checks the rules require, lado/integration left out. */
+            requiredChecks: string[];
+            /**
+             * @description protected: on GitHub the rules require a pull request, the lado/integration status, no force pushes and no deletion; on GitLab the branch is protected with push allowed to no one and no force push, the project requires a succeeding pipeline and does not count skipped ones, and LADO can post its status; unknown: they could not be read; unsupported: the GitLab client reads no protection, LADO only detects.
+             * @enum {string}
+             */
+            state: "protected" | "unprotected" | "unknown" | "unsupported";
+        };
+        LadoCapabilityResponse: {
+            /** @enum {string} */
+            class: "prompt" | "permission_mode";
+            /** @enum {string} */
+            status: "supported" | "degraded" | "unsupported" | "unverified";
+        };
+        LadoCheckCommandBody: {
+            /** @description One line, run with sh -c (cmd /d /s /c on Windows) in the execution's worktree, outside any agent sandbox. */
+            command: string;
+            /** @description Unique within the project; evidence names a command by it. */
+            name: string;
+        };
+        LadoClaudeChromeSettingsResponse: {
+            chatSessions: boolean;
+            ladoWorkers: boolean;
+        };
+        LadoCompactWarningResponse: {
+            /** @description The file it was found in; omitted for an environment. */
+            path?: string;
+            /** @enum {string} */
+            setting: "autoCompactEnabled" | "DISABLE_AUTO_COMPACT" | "DISABLE_COMPACT";
+            /**
+             * @description Where it was found.
+             * @enum {string}
+             */
+            source: "project_settings" | "project_local_settings" | "user_settings" | "user_config" | "lado_settings" | "project_env" | "launch_env" | "daemon_env";
+        };
+        LadoConnectionCheckResponse: {
+            /** @description Host the token belongs to. */
+            host: string;
+            /** @description Registered project with the same repository. Connecting links it; without one, connecting clones the repository. */
+            project?: components["schemas"]["LadoLinkedProjectResponse"];
+            /** @enum {string} */
+            provider: "github" | "gitlab";
+            /** @description Whether connecting can go ahead. */
+            ready: boolean;
+            /** @description Repository path on the host. */
+            repository: string;
+            ssh: components["schemas"]["LadoSSHCheckResponse"];
+            token: components["schemas"]["LadoTokenCheckResponse"];
+        };
+        LadoConnectionResponse: {
+            /** @enum {string} */
+            outcome: "linked" | "cloned";
+            projectId: string;
+        };
+        LadoCredentialListResponse: {
+            credentials: components["schemas"]["LadoCredentialResponse"][];
+        };
+        LadoCredentialResponse: {
+            host: string;
+            /** @description Account the token belongs to, returned right after storing it. */
+            login?: string;
+            /** @enum {string} */
+            provider: "github" | "gitlab";
+        };
+        LadoDBChangeExecutionResponse: {
+            prs: components["schemas"]["LadoDBChangePRResponse"][];
+            sessionId: string;
+            taskId: string;
+        };
+        LadoDBChangeFileContentResponse: {
+            blobSha: string;
+            content: string;
+            path: string;
+            /** @description LADO cut the content at 256 KiB. */
+            truncated: boolean;
+        };
+        LadoDBChangeFileRefBody: {
+            blobSha: string;
+            path: string;
+            /**
+             * @description after_deploy: the file's first line that is not blank is '-- lado:after-deploy', so LADO applies it only by the developer's button after the merge.
+             * @enum {string}
+             */
+            phase: "pre_merge" | "after_deploy";
+        };
+        LadoDBChangeFileResponse: {
+            /** Format: date-time */
+            appliedAt?: null | string;
+            attempts: number;
+            blobSha: string;
+            /** @description The last application's one-line message, without secrets. */
+            lastMessage?: string;
+            /** @description The hash of the last application's redacted output. */
+            outputSha256?: string;
+            path: string;
+            /** @enum {string} */
+            phase: "pre_merge" | "after_deploy";
+            /**
+             * @description interrupted: the daemon stopped while the command ran, so whether the SQL took effect is unknown; LADO treats the file as not applied.
+             * @enum {string}
+             */
+            status: "pending" | "applying" | "applied" | "failed" | "interrupted";
+        };
+        LadoDBChangeModifiedResponse: {
+            /** @description The blob LADO applied or recorded as the baseline. */
+            appliedBlobSha: string;
+            deleted: boolean;
+            /** @description The head's blob; empty when deleted. */
+            headBlobSha: string;
+            path: string;
+        };
+        LadoDBChangePRResponse: {
+            files: components["schemas"]["LadoDBChangeFileResponse"][];
+            headSha: string;
+            modified: components["schemas"]["LadoDBChangeModifiedResponse"][];
+            prUrl: string;
+            repo: string;
+            runs: components["schemas"]["LadoDBChangeRunResponse"][];
+        };
+        LadoDBChangeRepoSettingsResponse: {
+            /** @description The default branch's commit whose matching files LADO recorded as already applied when the settings were turned on or their paths changed. */
+            baselineCommit?: string;
+            /** @description The line the shell runs for each file, with {file} for its path. */
+            command: string;
+            enabled: boolean;
+            /** Format: date-time */
+            enabledAt?: null | string;
+            /** @description The repository's display name. */
+            name: string;
+            /** @description Globs of the SQL files, relative to the repository's root. */
+            paths: string[];
+            /** @description The child repository's folder in a workspace project; empty in a single-repository project. */
+            repo: string;
+            /** @description The environment variables the command gets from the repository's secrets file. */
+            secretNames: string[];
+            /** @description The hash of the repository's saved settings, which a change sends as base; empty for a repository that never saved any. */
+            sha256: string;
+            /** @description The secret names whose values LADO stores; the values never leave the daemon. */
+            storedSecretNames: string[];
+            /** @description The command's time limit for one file; 0 is the default of 10 minutes. */
+            timeoutMinutes: number;
+            /**
+             * Format: date-time
+             * @description Omitted for a repository that never saved settings.
+             */
+            updatedAt?: null | string;
+        };
+        LadoDBChangeRunResponse: {
+            approvalId?: string;
+            attempts: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description The last stop's reason, one line without secrets, such as the merge blockers a preflight found. */
+            error?: string;
+            headSha: string;
+            id: string;
+            /** @enum {string} */
+            kind: "pre_merge" | "after_deploy";
+            prUrl: string;
+            repo: string;
+            sessionId: string;
+            /**
+             * @description awaiting_human waits for the developer's button; failed and merge_failed wait for a retry.
+             * @enum {string}
+             */
+            state: "awaiting_human" | "queued" | "applying" | "failed" | "applied" | "merging" | "merge_failed" | "done";
+            taskId: string;
+            /**
+             * @description approval: the integration approval; merged_unapplied: the PR merged outside LADO with pre-merge SQL not applied; after_merge: after-deploy SQL waits after the merge.
+             * @enum {string}
+             */
+            trigger: "approval" | "merged_unapplied" | "after_merge";
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        LadoDBChangeSecretsRequest: {
+            /** @description Secret names whose stored values are deleted. */
+            remove?: string[];
+            /** @description Values to store by secret name; each name must be one of secretNames. The values are written to a file under ~/.ao only and never returned. */
+            set?: {
+                [key: string]: string;
+            };
+        };
+        LadoDBChangeSettingsResponse: {
+            projectId: string;
+            repositories: components["schemas"]["LadoDBChangeRepoSettingsResponse"][];
+            /** @description The hash of every repository's settings, in order. */
+            sha256: string;
+        };
+        LadoDBChangeSummaryListResponse: {
+            summaries: components["schemas"]["LadoDBChangeSummaryResponse"][];
+        };
+        LadoDBChangeSummaryResponse: {
+            /** @description How many of the PR's files failed their last application. */
+            failed: number;
+            /** @description The last stop's reason, one line without secrets. */
+            message?: string;
+            /** @description How many of the PR's files are not applied yet. */
+            pending: number;
+            prUrl: string;
+            repo: string;
+            sessionId: string;
+            /**
+             * @description apply_waiting: approved SQL waits for LADO's loop; preflight_blocked: LADO did not apply the SQL since the PR could not merge; merged_unapplied: the PR merged outside LADO with pre-merge SQL not applied; after_deploy_pending: after-deploy SQL waits for the developer.
+             * @enum {string}
+             */
+            state: "apply_waiting" | "applying" | "apply_failed" | "preflight_blocked" | "merge_failed" | "after_deploy_pending" | "merged_unapplied";
+            taskId: string;
+        };
+        LadoDispatchSettingsResponse: {
+            /** @description Keep new runs and parts waiting while the free disk space is under minFreeDiskGb. */
+            holdOnDiskLow: boolean;
+            /** @description Keep queued work and plan requests waiting while memory pressure is tight. */
+            holdOnMemoryTight: boolean;
+            /** @description How many tasks run at once across projects; a task split into parts counts once. Each project has its own cap too. */
+            maxConcurrent: number;
+            /** @description How many plan requests run their plan workers at once across projects, apart from the executions' caps; a designer and its critic count as one. */
+            maxPlanWorkers: number;
+            /**
+             * @description How long an execution may run before LADO stops it; 0 means no limit.
+             * @enum {integer}
+             */
+            maxRunMinutes: 0 | 60 | 120 | 240 | 480 | 720 | 1440;
+            /** @description How many LADO workers run at once across projects: single, part, merge and integration workers, apart from plan workers. maxConcurrent and the projects' caps count tasks. */
+            maxWorkers: number;
+            /** @description The free disk space, in gigabytes, under which new runs and parts wait. */
+            minFreeDiskGb: number;
+            /** @description When LADO skips the review of a plan worker's draft. */
+            planReview: components["schemas"]["LadoPlanReviewSettings"];
+            /** @description At the daemon's start, start again the agent of each session a reboot stopped, in its own worktree and conversation, and tell a LADO worker whose turn was cut off to go on. Off leaves them stopped until a person restores them. */
+            restoreOnStart: boolean;
+            /**
+             * Format: date-time
+             * @description When the settings last changed; omitted while the defaults apply.
+             */
+            updatedAt?: null | string;
+        };
+        LadoEffectiveAgentResponse: {
+            /** @description Empty when nobody chose an agent. */
+            harness: string;
+            model: string;
+            /** @description task or project: whose choice it is; empty when nobody chose an agent. */
+            source: string;
+        };
+        LadoEffectiveResponse: {
+            agent: components["schemas"]["LadoEffectiveAgentResponse"];
+            /** @description The project's AO instructions; the snapshot keeps only the worker kinds. */
+            aoRules: components["schemas"]["LadoAORuleResponse"][];
+            /** @description The task's valid approval next to now; missing without one, and for an approval given before LADO had rules. */
+            approved?: components["schemas"]["LadoApprovedRulesResponse"];
+            blocking: boolean;
+            /** @description What a task's rules need from its agent; empty for a project. */
+            capabilities: components["schemas"]["LadoCapabilityResponse"][];
+            /** @description The project is in LADO mode, so its new sessions get compactWindow; false leaves them on the agent's own default. */
+            compactApplies: boolean;
+            /** @description Settings that turn Claude Code's auto-compact off, so compactWindow does nothing. */
+            compactWarnings: components["schemas"]["LadoCompactWarningResponse"][];
+            /** @description The token count the project's Claude Code sessions compact at: the project's watch setting over the global one over the default. */
+            compactWindow: number;
+            /** @enum {string} */
+            permissionCeiling: "accept-edits" | "auto" | "bypass-permissions";
+            /**
+             * @description The mode an execution runs with: the plan's ceiling, lowered to the rules' ceiling.
+             * @enum {string}
+             */
+            permissionMode: "accept-edits" | "auto" | "bypass-permissions";
+            /** @description Sorted by severity, code and rules. */
+            problems: components["schemas"]["LadoPolicyProblemResponse"][];
+            projectId: string;
+            /** @description The rule text a worker gets; empty when no rule has any. */
+            prompt: string;
+            /** @description Rules that are not archived, oldest first. */
+            rules: components["schemas"]["LadoEffectiveRuleResponse"][];
+            /** @description The local setup of the agent's tool, which the snapshot fixes with the rules. */
+            setup: components["schemas"]["LadoEffectiveSetupResponse"];
+            /** @description Hash of the rule snapshot; an approval sends it as policySha256. */
+            snapshotSha256: string;
+            /** @description Empty for a project. */
+            taskId: string;
+        };
+        LadoEffectiveRuleResponse: {
+            builtin: boolean;
+            category: string;
+            enforcement: string[];
+            /** @enum {string} */
+            global: "on" | "off";
+            name: string;
+            on: boolean;
+            /**
+             * @description The rule's binding for the project; a protected rule ignores it.
+             * @enum {string}
+             */
+            project: "inherit" | "force_on" | "force_off";
+            protected: boolean;
+            ruleId: string;
+            source: components["schemas"]["LadoRuleSourceResponse"];
+            /** @enum {string} */
+            strength: "prevents" | "detects" | "advisory";
+            /**
+             * @description The rule's binding for the task; inherit for a project.
+             * @enum {string}
+             */
+            task: "inherit" | "force_on" | "force_off";
+            version: number;
+        };
+        LadoEffectiveSetupResponse: {
+            /** @description The warnings an acceptance covers. */
+            accepted: components["schemas"]["LadoSetupAcceptedConflictResponse"][];
+            /** @description Hash of what AO adds to every session; empty when LADO resolved no local setup. */
+            aoSystemSha256: string;
+            /** @description The conflicts of the on items that no acceptance covers; problems holds them too. */
+            conflicts: components["schemas"]["LadoPolicyProblemResponse"][];
+            /** @description The managed items of the agent's tool, on or off; empty without an agent LADO manages setup for. */
+            items: components["schemas"]["LadoSetupItemStateResponse"][];
+        };
+        LadoEvidenceCriterionResponse: {
+            /** @description The criterion's 1-based position in the plan's acceptanceCriteria. */
+            index: number;
+            refs: components["schemas"]["LadoEvidenceRefResponse"][];
+            /**
+             * @description linked: an entry names a record of the head; stale: the evidence file describes another head; claimed: entries, none of them a record; inferred: the file does not list the criterion.
+             * @enum {string}
+             */
+            state: "linked" | "stale" | "claimed" | "inferred";
+        };
+        LadoEvidenceRefResponse: {
+            /** @description pr_check: the check's name; lado_check_run: the check run id; commit: the commit; claim: what the entry named. */
+            key: string;
+            /**
+             * @description claim: the entry matched no record of the head.
+             * @enum {string}
+             */
+            kind: "pr_check" | "review_run" | "artifact_version" | "lado_check_run" | "commit" | "claim" | "none";
+            /** @description The head for a check or a check run, the commit for a commit; empty for a claim. */
+            sha: string;
+        };
+        LadoExecutionBaseResponse: {
+            /** @description How many commits the base moved between the two; omitted when unknown. */
+            commitsAhead?: null | number;
+            /** @description The commit the worker's base named when LADO started it. */
+            dispatchSha?: string;
+            /** @description The commit the plan's base_ref named when LADO pinned the plan. */
+            planSha?: string;
+        };
+        LadoExecutionPRResponse: {
+            /** @description Closed without a merge. */
+            closed: boolean;
+            /** @description The PR's head as AO last observed it, which LADO verifies; omitted until AO observed it. */
+            headSha?: string;
+            /**
+             * @description Whether the host can merge the PR into its target as AO last observed it.
+             * @enum {string}
+             */
+            mergeability?: "unknown" | "mergeable" | "conflicting" | "blocked" | "unstable";
+            merged: boolean;
+            number: number;
+            /** @description The branch the PR merges into. */
+            targetBranch?: string;
+            title?: string;
+            url: string;
+        };
+        LadoExecutionPlanResponse: {
+            /** Format: date-time */
+            approvedAt: string;
+            number: number;
+            revisionId: string;
+            /** @description Hash of the approved plan file. */
+            sha256: string;
+        };
+        LadoExecutionResolveResponse: {
+            /** @description Resolve workers that failed in a row; a resolved PR starts again from 0. */
+            attempts: number;
+            /** @description The last failure, without secrets. */
+            error?: string;
+            /** @description The tracked PR the resolve is for, the first in merge order that conflicts or whose base overlaps; omitted for a resolve recorded before LADO tracked several PRs, which is for the run's PR. */
+            prUrl?: string;
+            /** @description The newest resolve worker's AO session. */
+            sessionId?: string;
+            /**
+             * @description resolving: a resolve worker runs, or LADO waits for its push to show; needs_human: the workers failed twice in a row, or one asked for a person. Omitted when none runs and none gave up.
+             * @enum {string}
+             */
+            state?: "resolving" | "needs_human";
+        };
+        LadoExecutionResponse: {
+            /** @description The attempt that started the worker, from 1. */
+            attempt: number;
+            base: components["schemas"]["LadoExecutionBaseResponse"];
+            /** @description The branch LADO started the worker on; omitted when AO named it. */
+            branch?: string;
+            /**
+             * Format: date-time
+             * @description When LADO stops the run; omitted without a limit.
+             */
+            deadlineAt?: null | string;
+            /** @description The integration approval of the PR's current head; omitted without one. */
+            integration?: components["schemas"]["LadoIntegrationApprovalResponse"];
+            /** @description The part a part or merge worker works on. */
+            partId?: string;
+            plan: components["schemas"]["LadoExecutionPlanResponse"];
+            /** @description The first PR LADO tracks for the run in merge order, else the newest PR of the worker session; omitted while it has none. */
+            pr?: components["schemas"]["LadoExecutionPRResponse"];
+            /** @description The repositories, as slash-separated folders under the workspace's, the run is expected to open a PR in, in the order the PRs merge; omitted when the plan named no order. */
+            prRepos?: string[];
+            /** @description Omitted when false. prRepos are the repositories the run's parts changed (an integration run), so each needs a PR; otherwise they are what the plan declared, and one without a PR stops being waited for once the worker reported done or its session ended. */
+            prReposFirm?: boolean;
+            /** @description What LADO's resolve workers did for the PR once it conflicted, or its base moved under its head with a change to the same paths, while the run's own session no longer ran; omitted while none was needed. */
+            resolve?: components["schemas"]["LadoExecutionResolveResponse"];
+            /**
+             * @description What the worker does in a task split into parts: one part, the merge of one part, or the integration that opens the pull request; omitted for a task's one worker.
+             * @enum {string}
+             */
+            role?: "part" | "merge" | "integration";
+            sessionEnded: boolean;
+            sessionId: string;
+            snapshot: components["schemas"]["LadoExecutionSnapshotResponse"];
+            /** Format: date-time */
+            startedAt: string;
+            /**
+             * @description The state the run gives its task, as the daemon derives it: running without a PR, failed when it timed out or ended without one, and once a PR is open that PR's verification and integration.
+             * @enum {string}
+             */
+            state: "running" | "validating" | "integration_pending" | "integrating" | "failed" | "completed" | "closed_unmerged";
+            /**
+             * @description Why the run is in its state, as the task's stateReason says it; reported_pr_untracked while the worker reported a pull request its session does not track.
+             * @enum {string}
+             */
+            stateReason?: "timed_out" | "ended_without_pr" | "reported_pr_untracked" | "verifying" | "checks_pending" | "checks_failed" | "ci_not_started" | "commands_running" | "worktree_not_at_head" | "worktree_dirty" | "worktree_changed" | "head_unavailable" | "commands_failed" | "command_timed_out" | "worktree_missing" | "commit_messages_failed" | "protected_path" | "pr_repo_not_in_workspace" | "review_pending" | "changes_requested" | "db_change_secrets_missing" | "status_not_posted" | "merge_waiting" | "merging" | "merge_blocked" | "merge_failed" | "merged_without_approval" | "base_overlap" | "merge_conflict" | "resolving" | "conflict_unresolved" | "pr_missing";
+            task: components["schemas"]["LadoExecutionTaskResponse"];
+            /**
+             * Format: date-time
+             * @description When LADO stopped the run at its deadline.
+             */
+            timedOutAt?: null | string;
+            /** @description The PRs LADO tracks for the run, one per repository, in merge order, each with its head's full record and approval when verification is wired; an execution LADO tracks no PR for yet lists its newest PR alone. Omitted while the run has no PR. The task's integration approval names the open ones together. */
+            trackedPrs?: components["schemas"]["LadoExecutionTrackedPRResponse"][];
+            /** @description The worker session's other open PRs, newest first, which LADO does not track or verify; omitted while it has none. */
+            untrackedPrs?: components["schemas"]["LadoExecutionPRResponse"][];
+            /** @description What LADO verified about the PR's current head; omitted until LADO computed it, while the task is validating with verifying. */
+            verification?: components["schemas"]["LadoVerificationResponse"];
+        };
+        LadoExecutionRuleResponse: {
+            id: string;
+            /** @description The rule's name when the plan was approved. A built-in rule keeps its English seed name, which the app translates. */
+            name: string;
+            version: number;
+        };
+        LadoExecutionSetupItemResponse: {
+            itemId: string;
+            /** @enum {string} */
+            kind: "instructions" | "setting" | "skill" | "agent" | "command" | "output_style" | "hook_script" | "mcp_server";
+            name: string;
+            /** @enum {string} */
+            tool: "claude-code" | "codex";
+            version: number;
+        };
+        LadoExecutionSnapshotResponse: {
+            /** @description The agent harness the worker runs, such as claude-code. */
+            agent: string;
+            model?: string;
+            /**
+             * @description The highest mode a turn of the worker may use.
+             * @enum {string}
+             */
+            permissionCeiling: "accept-edits" | "auto" | "bypass-permissions";
+            /**
+             * @description The mode the worker started with.
+             * @enum {string}
+             */
+            permissionMode: "accept-edits" | "auto" | "bypass-permissions";
+            /** @description The rules text in the worker's system prompt; empty when no rule adds any. */
+            prompt: string;
+            /** @description The rules that were on, by id. */
+            rules: components["schemas"]["LadoExecutionRuleResponse"][];
+            /** @description The local setup items that were on, the versions the worker's session gets. */
+            setup: components["schemas"]["LadoExecutionSetupItemResponse"][];
+            sha256: string;
+        };
+        LadoExecutionTaskResponse: {
+            id: string;
+            issueRef: string;
+            issueUrl: string;
+            /** @description The issue's title as LADO last read it. */
+            title: string;
+        };
+        LadoExecutionTrackedPRResponse: {
+            /** @description The integration approval of the PR's current head that holds; only GET /api/v1/lado/executions/{sessionId} reads it, and omits it without one. */
+            approval?: components["schemas"]["LadoIntegrationApprovalResponse"];
+            /** @description Closed without a merge. */
+            closed: boolean;
+            /** @description The PR's head as AO last observed it, which LADO verifies; omitted until AO observed it. */
+            headSha?: string;
+            integration: components["schemas"]["LadoTrackedPRIntegrationResponse"];
+            /**
+             * @description Whether the host can merge the PR into its target as AO last observed it.
+             * @enum {string}
+             */
+            mergeability?: "unknown" | "mergeable" | "conflicting" | "blocked" | "unstable";
+            merged: boolean;
+            number: number;
+            /** @description The PR's place in the merge order, from 0: the order of the plan's repos, else the order LADO began tracking the PRs. */
+            position: number;
+            /** @description The full verification record of the PR's current head; only GET /api/v1/lado/executions/{sessionId} reads it, and omits it until LADO computed it. */
+            record?: components["schemas"]["LadoVerificationResponse"];
+            /** @description The repository the PR is open in, as its slash-separated folder under the workspace's; empty for a single-repository project. */
+            repo: string;
+            /** @description LADO's verification settled the PR once it merged or closed. */
+            settled: boolean;
+            /**
+             * @description The state this PR alone gives its task: validating while LADO verifies its head or it conflicts, integration_pending while its head waits for the developer's approval, integrating once that head is approved, completed once it merged, closed_unmerged once it closed without a merge.
+             * @enum {string}
+             */
+            state: "running" | "validating" | "integration_pending" | "integrating" | "failed" | "completed" | "closed_unmerged";
+            /**
+             * @description Why the PR is in its state, as the task's stateReason says it.
+             * @enum {string}
+             */
+            stateReason?: "verifying" | "checks_pending" | "checks_failed" | "ci_not_started" | "commands_running" | "worktree_not_at_head" | "worktree_dirty" | "worktree_changed" | "head_unavailable" | "commands_failed" | "command_timed_out" | "worktree_missing" | "commit_messages_failed" | "protected_path" | "pr_repo_not_in_workspace" | "review_pending" | "changes_requested" | "db_change_secrets_missing" | "status_not_posted" | "merge_waiting" | "merging" | "merge_blocked" | "merge_failed" | "merged_without_approval" | "base_overlap" | "merge_conflict" | "resolving" | "conflict_unresolved";
+            /** @description The branch the PR merges into. */
+            targetBranch?: string;
+            title?: string;
+            url: string;
+            /** @description What LADO verified about the PR's current head, in short; omitted until LADO computed it. */
+            verification?: components["schemas"]["LadoTrackedPRVerificationResponse"];
+        };
+        LadoImpactProjectResponse: {
+            id: string;
+            name: string;
+        };
+        LadoImpactTaskResponse: {
+            id: string;
+            issueRef: string;
+            projectId: string;
+            /** @description The issue's title as LADO last read it. */
+            title: string;
+        };
+        LadoIntegrationApprovalResponse: {
+            /** @description The confirm codes the developer acknowledged, sorted. */
+            acknowledged: string[];
+            /** @description human, or human:dev-presence for a proof made without the desktop app's key. */
+            actor: string;
+            /** Format: date-time */
+            approvedAt: string;
+            headSha: string;
+            id: string;
+            /** @description What the developer chose for the approved head, LADO's recommendation and where LADO's merge of it stands; omitted for an approval LADO keeps no merge for. */
+            merge?: components["schemas"]["ControllersLadoIntegrationMergeResponse"];
+            /** @description Attempts to post the status so far; LADO stops after 12. */
+            statusAttempts: number;
+            /** @description Why the last post failed, without secrets. */
+            statusError?: string;
+            /** Format: date-time */
+            statusPostedAt?: null | string;
+            /**
+             * @description How posting the lado/integration commit status went; not_applicable on GitLab approvals given before LADO posted statuses there.
+             * @enum {string}
+             */
+            statusState: "pending" | "posted" | "failed" | "not_applicable";
+            /** @description The branch the PR merged into when the head was approved; the approval holds for that branch only. */
+            targetBranch: string;
+            /** @description The record hash the approval signed. */
+            verificationSha256: string;
+        };
+        LadoIntegrationApprovePRResponse: {
+            /** @description The head's approval: recorded now, or recorded before for a head approved already; omitted for a dry run. */
+            approval?: components["schemas"]["LadoIntegrationApprovalResponse"];
+            /** @description The record's confirm codes, sorted: what an approval sends as this PR's acknowledge. */
+            confirm: string[];
+            prUrl: string;
+            verification: components["schemas"]["LadoVerificationResponse"];
+            verificationSha256: string;
+        };
+        LadoIntegrationApproveResponse: {
+            /** @description The recorded approval; omitted for a dry run. */
+            approval?: components["schemas"]["LadoIntegrationApprovalResponse"];
+            /** @description The record's confirm codes, sorted: what an approval sends as acknowledge. */
+            confirm: string[];
+            /** @description Each PR the request named, in merge order; one for a request that named one. */
+            prs?: components["schemas"]["LadoIntegrationApprovePRResponse"][];
+            /** @description What LADO recommends for these heads (#31): the approval window selects it first and shows its first reason. */
+            recommendation: components["schemas"]["ControllersLadoMergeRecommendationResponse"];
+            verification: components["schemas"]["LadoVerificationResponse"];
+            verificationSha256: string;
+        };
+        LadoInvestigationSummaryResponse: {
+            medianCalls: number;
+            /** Format: int64 */
+            medianInvestigateMs: number;
+            medianInvestigationCalls: number;
+            /** @enum {string} */
+            role: "designer" | "critic" | "worker" | "part" | "merge" | "integration";
+            sessions: number;
+        };
+        LadoIssueCommentResponse: {
+            author: string;
+            /** @description The author can work on the repository. */
+            authorTrusted: boolean;
+            body: string;
+            /** @description LADO wrote this comment; it is never read back into a plan. */
+            byLado: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            id: string;
+            /** @description A plan request pins this comment for the plan worker. */
+            included: boolean;
+            url?: string;
+        };
+        LadoIssueResponse: {
+            labels: string[];
+            number: number;
+            ref: string;
+            repository: components["schemas"]["LadoRepositoryResponse"];
+            title: string;
+            url: string;
+        };
+        LadoIssueTextResponse: {
+            body: string;
+            /** @description Hash of this title and body; a plan from the issue binds to it. */
+            sha256?: string;
+            /** @enum {string} */
+            state: "open" | "in_progress" | "review" | "done" | "cancelled";
+            title: string;
+            url: string;
+        };
+        LadoKnowledgeImportResponse: {
+            imported: string[];
+            skipped: components["schemas"]["LadoKnowledgeImportSkipResponse"][];
+        };
+        LadoKnowledgeImportSkipResponse: {
+            name: string;
+            /** @enum {string} */
+            reason: "claude_memory_not_found" | "exists" | "link" | "not_a_file" | "too_large" | "invalid_name" | "invalid_note" | "secret" | "limit" | "unreadable";
+        };
+        LadoKnowledgeImportableResponse: {
+            notes: number;
+            ownerPath?: string;
+            projectId: string;
+            registered: boolean;
+        };
+        LadoKnowledgeNoteResponse: {
+            author: string;
+            kind: string;
+            revision: number;
+            slug: string;
+            /** @enum {string} */
+            state: "fresh" | "stale" | "unchecked";
+            title: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        LadoKnowledgeOwnerResponse: {
+            /** Format: date-time */
+            claimedAt: string;
+            path: string;
+            projectId: string;
+            rootCommit?: string;
+        };
+        LadoKnowledgeResponse: {
+            dir: string;
+            foreign: boolean;
+            importable: components["schemas"]["LadoKnowledgeImportableResponse"][];
+            notes: components["schemas"]["LadoKnowledgeNoteResponse"][];
+            owner?: components["schemas"]["LadoKnowledgeOwnerResponse"];
+            projectId: string;
+            truncated: boolean;
+        };
+        LadoLinkedProjectResponse: {
+            id: string;
+            name: string;
+            path: string;
+            /** @description The workspace repository that has the connection's repository. Empty for a single-repo project. */
+            repository?: string;
+        };
+        LadoLogCIFileResponse: {
+            composeProjects: string[];
+            hosts: components["schemas"]["LadoLogCIHostResponse"][];
+            notes: string[];
+            path: string;
+            /** @description The repository folder relative to a workspace project; empty for a single repository project. */
+            repo: string;
+            /** @description Canonical id of the repository the file belongs to; omitted for a file of the project root or one whose origin LADO cannot read. */
+            repository?: string;
+        };
+        LadoLogCIHostResponse: {
+            displayName: string;
+            /** @description tcp://host:port; empty while unresolved. */
+            endpoint: string;
+            /** @description The variable reference LADO could not resolve, such as $PROD_HOST; the developer fills it in. */
+            unresolved?: string;
+            /** @description The *_HOST variable it came from. */
+            variable?: string;
+        };
+        LadoLogCIImportResponse: {
+            files: components["schemas"]["LadoLogCIFileResponse"][];
+        };
+        LadoLogFingerprintResponse: {
+            /**
+             * @description Why LADO did not request a plan.
+             * @enum {string}
+             */
+            autoPlanHeld?: "cap" | "min_count" | "off" | "failed";
+            /** Format: date-time */
+            autoPlanRequestedAt?: null | string;
+            count: number;
+            exceptionKind: string;
+            fingerprint: string;
+            /** Format: date-time */
+            firstSeenAt: string;
+            /** Format: int64 */
+            id: number;
+            ignored: boolean;
+            /** Format: date-time */
+            ignoredAt?: null | string;
+            instances: components["schemas"]["LadoLogInstanceCountResponse"][];
+            /** Format: date-time */
+            issueCreatedAt?: null | string;
+            issueRef?: string;
+            /** Format: date-time */
+            lastSeenAt: string;
+            location?: string;
+            /** @description The closed issue a recurrence links to. */
+            previousIssueRef?: string;
+            projectId: string;
+            service: string;
+            /** @description How many instances of the service LADO follows now across the project's sources, the n of 'm of n instances'; 0 when none is attached. */
+            serviceInstances: number;
+            /** @description The task LADO created for it; omitted before it did or after that task was deleted unconfirmed. */
+            taskId?: string;
+        };
+        LadoLogIncidentListResponse: {
+            fingerprints: components["schemas"]["LadoLogFingerprintResponse"][];
+        };
+        LadoLogInstanceCountResponse: {
+            count: number;
+            image?: string;
+            /** @description <source display name>/<container name>. */
+            instance: string;
+            /** Format: date-time */
+            lastSeenAt: string;
+        };
+        LadoLogInstanceResponse: {
+            /** @description Container id. */
+            id: string;
+            image: string;
+            name: string;
+            /** @description The service name its fingerprints use. */
+            service: string;
+            state?: string;
+            targetId: string;
+        };
+        LadoLogSourceResponse: {
+            /** @description The only name of the host that issues and notices show. */
+            displayName: string;
+            /** @description tcp://host:port of the Docker Engine API. */
+            endpoint: string;
+            id: string;
+            /** @enum {string} */
+            kind: "docker_tcp";
+            paused: boolean;
+            status: components["schemas"]["LadoLogSourceStatusResponse"];
+            targets: components["schemas"]["LadoLogTargetResponse"][];
+            tls: boolean;
+            tlsStored: components["schemas"]["LadoLogTLSStoredResponse"];
+        };
+        LadoLogSourceStatusResponse: {
+            /** @description What the follower last reported, such as why it does not connect. */
+            detail?: string;
+            /**
+             * Format: date-time
+             * @description Since when the source has been disconnected; omitted while it is connected.
+             */
+            downSince?: null | string;
+            /** @description The source does not use TLS: the Engine API is unauthenticated and the logs cross the network in plain text. */
+            insecure: boolean;
+            /**
+             * @description off: LADO does not connect (the watch, the project's LADO mode or the source is off, or TLS lacks its CA); connecting; watching; backoff: it waits to connect again; error.
+             * @enum {string}
+             */
+            state: "off" | "connecting" | "watching" | "backoff" | "error";
+        };
+        LadoLogTLSStoredResponse: {
+            /** @description A CA certificate copy is stored. */
+            ca: boolean;
+            /** @description A client certificate copy is stored. */
+            cert: boolean;
+            /** @description A client key copy is stored. */
+            key: boolean;
+        };
+        LadoLogTargetResponse: {
+            /** @description The compose project a compose_service target is narrowed to. */
+            composeProject?: string;
+            id: string;
+            /** @enum {string} */
+            kind: "compose_project" | "compose_service" | "name" | "label";
+            paused: boolean;
+            /** @description Canonical id of the repository the target's issues go to; omitted when the target uses the project's default repository. */
+            repository?: string;
+            /** @description The service name the target's fingerprints use instead of the compose labels. */
+            service?: string;
+            status: components["schemas"]["LadoLogTargetStatusResponse"];
+            /** @description The compose project, compose service, exact container name, or label key or key=value the kind selects by. */
+            value: string;
+        };
+        LadoLogTargetStatusResponse: {
+            /** @description How many containers of the target LADO follows. */
+            instances: number;
+            /**
+             * Format: date-time
+             * @description When the newest line LADO read of the target was written; omitted before one.
+             */
+            lastLineAt?: null | string;
+        };
+        LadoLogWatchCheckResponse: {
+            apiVersion?: string;
+            detail?: string;
+            engineVersion?: string;
+            /** @description The source does not use TLS. */
+            insecure: boolean;
+            /** @description The running containers each target matches. */
+            instances: components["schemas"]["LadoLogInstanceResponse"][];
+            ok: boolean;
+        };
+        LadoLogWatchResponse: {
+            /** @description Request a plan for a new incident's task. */
+            autoPlan: boolean;
+            /** @description Automatic plan requests in the last 24 hours at most. */
+            autoPlanDailyCap: number;
+            /** @description How often a fingerprint must be seen before LADO requests its plan. */
+            autoPlanMinCount: number;
+            /**
+             * Format: date-time
+             * @description When LADO last told of the hourly issue cap; omitted when it never did.
+             */
+            burstNotifiedAt?: null | string;
+            /** @description How long a source may stay disconnected before LADO tells the orchestrator once. */
+            disconnectAlertMinutes: number;
+            enabled: boolean;
+            /** @description RE2 patterns of lines that are never errors. */
+            exclude: string[];
+            hourlyIssueCap: number;
+            /** @description RE2 patterns of lines that are errors besides the built-in rules. */
+            include: string[];
+            /** @description The project's LADO mode; the log watch connects only while it is on. */
+            ladoMode: boolean;
+            projectId: string;
+            /** @description Canonical id of the repository the issues go to; empty when the project has one repository. */
+            repository: string;
+            sources: components["schemas"]["LadoLogSourceResponse"][];
+            /**
+             * Format: date-time
+             * @description When the settings were last saved; omitted before they were.
+             */
+            updatedAt?: null | string;
+        };
+        LadoNoticeResponse: {
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int64 */
+            id: number;
+            /** @description What the notice tells of, as kind:subject; the kind before the first colon sorts it (revision, integration, failed, started, ...). */
+            key: string;
+            /** Format: date-time */
+            occurredAt: string;
+            projectId: string;
+            /** @description The line, starting with "LADO 알림: "; it never carries plan text. */
+            text: string;
+        };
+        LadoPartRunRepoResponse: {
+            /** @description The repository's base branch the dispatch resolved. */
+            baseBranch?: string;
+            /** @description The commit the repository's integration branch started from. */
+            baseSha: string;
+            /** @description Where LADO last moved the repository's integration branch; its base while no part changed the repository. */
+            headSha: string;
+            /** @description The repository's place in the run's order, from 0: the order of the plan's repos, in which the PRs merge. */
+            position: number;
+            /** @description The repository's slash-separated folder under the workspace's; empty for a single-repository project, or a run in the issue's repository alone that started before runs had repositories. */
+            repo: string;
+        };
+        LadoPermissionResponse: {
+            /** @description What is missing, or why it cannot be verified. */
+            detail?: string;
+            /** @enum {string} */
+            name: "repository" | "issues" | "pull_requests" | "branch_rules" | "commit_statuses";
+            /**
+             * @description Unverified means the host cannot tell without trying the write.
+             * @enum {string}
+             */
+            status: "ok" | "missing" | "unverified";
+        };
+        LadoPhonePairingResponse: {
+            /** Format: date-time */
+            createdAt: string;
+            /** @description The credential id's sha256 in hex, the subject of the enrollment's presence proof. */
+            credentialSha256: string;
+            deviceHint: string;
+            /** @description The first eight hex characters of the credential id's sha256. */
+            fingerprint: string;
+            login: string;
+        };
+        LadoPhonePasskeyListResponse: {
+            passkeys: components["schemas"]["LadoPhonePasskeyResponse"][];
+        };
+        LadoPhonePasskeyResponse: {
+            /** @description The passkey's sign count once went back; it is refused from then on. */
+            cloneWarning: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            deviceHint: string;
+            fingerprint: string;
+            id: string;
+            /** Format: date-time */
+            lastUsedAt?: null | string;
+            login: string;
+            revoked: boolean;
+            /** Format: date-time */
+            revokedAt?: null | string;
+            rpId: string;
+        };
+        LadoPhoneRevokeResponse: {
+            revoked: boolean;
+        };
+        LadoPhoneStatusResponse: {
+            enabled: boolean;
+            enrollUrl?: string;
+            /** Format: date-time */
+            enrollWindowExpiresAt?: null | string;
+            listening: boolean;
+            /** @description https://<MagicDNS name>:<serve port>, the phone pages' origin. */
+            origin: string;
+            /** @description The tailnet login that turned phone approval on; only its requests pass. */
+            ownerLogin: string;
+            pairingPending: boolean;
+            /** @description WebAuthn relying party id: the machine's MagicDNS name. */
+            rpId: string;
+            /** @description The tailnet HTTPS port phone approval serves on: the one turning it on fixed while it is on, otherwise the one turning it on would use (default 8444). */
+            servePort: number;
+            supported: boolean;
+        };
+        LadoPlanApprovalResponse: {
+            /** Format: date-time */
+            approvedAt: string;
+            id: string;
+            revisionId: string;
+            sha256: string;
+            taskId: string;
+        };
+        LadoPlanContentResponse: {
+            acceptanceCriteria: string[];
+            affectedPaths: string[];
+            baseRef?: string;
+            /** @description The Markdown after the front matter. */
+            body: string;
+            /** @description The changes the plan declares: db_schema, external_api, auth or data_deletion. */
+            changeKinds: string[];
+            /** @description The 1-based numbers of the steps no part takes, which the integration worker does once every part is merged; empty without parts. */
+            integrationSteps: number[];
+            /** @description The parts LADO runs in parallel workers, in the plan's order; empty when one worker runs the whole plan. */
+            parts: components["schemas"]["LadoPlanPartResponse"][];
+            permissionCeiling?: string;
+            /** @description issue, or comment:<id> for a plan converted from an issue comment. */
+            planSource?: string;
+            reviewRequired: boolean;
+            reviewer?: string;
+            risk?: string;
+            steps: string[];
+            testCommands: string[];
+            /** @description What the plan view warns about without blocking the approval: unsplit_large_plan for six or more steps without parts, split_small_plan for parts in a plan of four or fewer steps. */
+            warnings: string[];
+        };
+        LadoPlanCritiqueResponse: {
+            /** @description 1 and 2 for the critic sessions, 0 for a skipped review. */
+            attempt: number;
+            /** @description Why the critic gave no result. */
+            failureReason?: string;
+            findings: components["schemas"]["LadoPlanFindingResponse"][];
+            /** Format: date-time */
+            finishedAt?: null | string;
+            requestId: string;
+            /** @description The critic session. */
+            sessionId?: string;
+            /** @description Why LADO skipped the review. */
+            skipReason?: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** @enum {string} */
+            state: "running" | "done" | "failed" | "skipped";
+        };
+        LadoPlanFindingInput: {
+            failure_scenario?: string;
+            id: string;
+            /** @enum {string} */
+            severity: "P1" | "major" | "minor";
+            suggestion?: string;
+            title: string;
+            where?: string;
+        };
+        LadoPlanFindingResponse: {
+            /**
+             * @description How the plan's review section answers the finding; omitted when it does not.
+             * @enum {string}
+             */
+            answer?: "addressed" | "not_addressed";
+            failureScenario?: string;
+            id: string;
+            /** @enum {string} */
+            severity: "P1" | "major" | "minor";
+            suggestion?: string;
+            title: string;
+            where?: string;
+        };
+        LadoPlanHistoryResponse: {
+            approvals: components["schemas"]["LadoPlanApprovalResponse"][];
+            critiques: components["schemas"]["LadoPlanCritiqueResponse"][];
+            requests: components["schemas"]["LadoPlanRequestResponse"][];
+            revisions: components["schemas"]["LadoPlanRevisionResponse"][];
+        };
+        LadoPlanMetricsResponse: {
+            /** @description P1 and major findings the plan says it took. */
+            addressed: number;
+            changeKinds: string[];
+            /**
+             * Format: int64
+             * @description Over every critic session of the review.
+             */
+            critiqueMs: number;
+            /**
+             * Format: int64
+             * @description From the designer's start to its draft.
+             */
+            designMs: number;
+            major: number;
+            minor: number;
+            /** @description P1 and major findings the plan says it did not take, with a reason. */
+            notAddressed: number;
+            p1: number;
+            /** @enum {string} */
+            review: "done" | "skipped" | "failed" | "none";
+            /**
+             * Format: int64
+             * @description From the review's result to the final plan.
+             */
+            reviseMs: number;
+            sessions: components["schemas"]["LadoPlanSessionUsageResponse"][];
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        LadoPlanPartResponse: {
+            affectedPaths: string[];
+            /** @description The parts merged before this one starts. */
+            dependsOn: string[];
+            id: string;
+            /** @description The display phase: 1 for a part without dependencies, one more than the latest of its dependencies otherwise; 0 on a dependency cycle. */
+            phase: number;
+            /** @description 1-based numbers into the plan's steps. */
+            steps: number[];
+            title: string;
+            /** @description The sizing limits the part is over, without blocking the approval; empty when it is within them. */
+            warnings: components["schemas"]["LadoPlanPartWarningResponse"][];
+        };
+        LadoPlanPartWarningResponse: {
+            /**
+             * @description part_many_steps: more steps than the limit; part_many_paths: more affected_paths than the limit; part_many_files: more files under its paths at the revision's base commit than the limit.
+             * @enum {string}
+             */
+            code: "part_many_steps" | "part_many_paths" | "part_many_files";
+            /** @description The largest count within the limit. */
+            limit: number;
+            /** @description The part's count. */
+            value: number;
+        };
+        LadoPlanProblemResponse: {
+            /**
+             * @description Stable problem code the app translates. plan_review_missing: a plan worker's plan has no review section; plan_review_unaddressed: it does not answer the P1 and major findings that detail lists.
+             * @enum {string}
+             */
+            code: "too_large" | "not_text" | "missing_front_matter" | "invalid_front_matter" | "missing_field" | "invalid_field" | "wrong_task" | "wrong_issue" | "unknown_source_comment" | "wrong_source" | "unknown_base_ref" | "plan_review_missing" | "plan_review_unaddressed";
+            /** @description The offending value, or the parser's message. */
+            detail?: string;
+            /** @description The front matter key the problem is about. */
+            field?: string;
+        };
+        LadoPlanRequestResponse: {
+            /** @description The revision a change request starts from. */
+            basedOn?: string;
+            /** Format: date-time */
+            deliveredAt?: null | string;
+            deliveryAttempts: number;
+            deliveryError?: string;
+            /**
+             * Format: date-time
+             * @description When the request failed: LADO stopped delivering it to the orchestrator, or its plan worker failed.
+             */
+            failedAt?: null | string;
+            /** @enum {string} */
+            failureCode?: "plan_worker_spawn_failed" | "plan_worker_no_plan" | "plan_worker_timed_out" | "plan_worker_agent_unsupported" | "replaced";
+            id: string;
+            /**
+             * @description Who writes the plan: a plan worker, LADO from the issue itself without a plan worker, or, for a request made before plan workers, the orchestrator.
+             * @enum {string}
+             */
+            kind: "orchestrator" | "worker" | "issue";
+            /** @description What the developer asked to change. */
+            note?: string;
+            /**
+             * @description Where a plan worker request is; omitted for a request to an orchestrator.
+             * @enum {string}
+             */
+            phase?: "waiting" | "designing" | "critiquing" | "revising" | "submitted" | "fixing" | "done" | "failed" | "replaced";
+            /** Format: date-time */
+            requestedAt: string;
+            /** @description The session that writes the plan: the orchestrator asked, or the plan worker's designer; empty while a plan worker waits to start, and for a plan from the issue. */
+            sessionId: string;
+            /** @description The issue comment the developer named as the plan. */
+            sourceCommentId?: string;
+            taskId: string;
+            /** @enum {string} */
+            waitingReason?: "plan_worker_capacity" | "memory_tight" | "account_limited" | "agent_unavailable";
+        };
+        LadoPlanResponse: {
+            /** @description A valid approval covers this revision. */
+            approved: boolean;
+            /** @description The pinned plan file; empty when the pin is missing. */
+            content: string;
+            critique?: components["schemas"]["LadoPlanCritiqueResponse"];
+            /** @description This is the task's newest revision. */
+            latest: boolean;
+            plan: components["schemas"]["LadoPlanContentResponse"];
+            revision: components["schemas"]["LadoPlanRevisionResponse"];
+            task: components["schemas"]["LadoTaskResponse"];
+        };
+        LadoPlanReviewSettings: {
+            /** @description The most affected paths a plan may name and skip the review. */
+            maxPaths: number;
+            /** @description Globs that infer a change kind (db_schema, external_api, auth, data_deletion) from a plan's affected paths. */
+            patterns: {
+                [key: string]: string[];
+            } | null;
+            /** @description Skip the review of small plans; off reviews every draft. */
+            skip: boolean;
+        };
+        LadoPlanRevisionResponse: {
+            baseRef?: string;
+            /** @description The commit base_ref named when LADO pinned the revision. */
+            baseSha?: string;
+            /** Format: date-time */
+            createdAt: string;
+            id: string;
+            /** @description The pinned issue snapshot the plan was made from. */
+            issueSnapshotSha256: string;
+            metrics?: components["schemas"]["LadoPlanMetricsResponse"];
+            number: number;
+            problems: components["schemas"]["LadoPlanProblemResponse"][];
+            requestId: string;
+            sha256: string;
+            /**
+             * @description Who wrote the plan: the agent, a person editing it in the artifact viewer, or LADO from the issue itself.
+             * @enum {string}
+             */
+            source: "agent" | "user" | "issue";
+            taskId: string;
+            valid: boolean;
+        };
+        LadoPlanRevisionSummaryResponse: {
+            /** Format: date-time */
+            createdAt: string;
+            id: string;
+            /** @description The task's revisions count from 1. */
+            number: number;
+            /** @description Hash of the pinned plan file. An approval binds to it. */
+            sha256: string;
+            /**
+             * @description Who wrote the version: the orchestrator, a person editing it in the artifact viewer, or LADO from the issue itself.
+             * @enum {string}
+             */
+            source: "agent" | "user" | "issue";
+            /** @description False when the plan has problems; such a plan cannot be approved. */
+            valid: boolean;
+        };
+        LadoPlanSessionUsageResponse: {
+            /**
+             * Format: int64
+             * @description The part of inputTokens read from the provider's cache.
+             */
+            cacheReadTokens: number;
+            /**
+             * Format: int64
+             * @description The part of inputTokens written to the provider's cache.
+             */
+            cacheWriteTokens: number;
+            /** @description AO's cost estimate in nano dollars; omitted when AO priced none of the session's events. */
+            costNanos?: null | number;
+            /**
+             * Format: int64
+             * @description All input, as AO counts it: cache reads and writes included.
+             */
+            inputTokens: number;
+            /** Format: int64 */
+            outputTokens: number;
+            /** @enum {string} */
+            role: "design" | "critique";
+            sessionId: string;
+        };
+        LadoPlanWorkerResponse: {
+            /** @description The newest critic session of the draft's review, once one started. */
+            criticSessionId?: string;
+            /** @description The designer session, once it started. */
+            designerSessionId?: string;
+            /**
+             * @description Why the request failed, for the app to translate.
+             * @enum {string}
+             */
+            failureCode?: "plan_worker_spawn_failed" | "plan_worker_no_plan" | "plan_worker_timed_out" | "plan_worker_agent_unsupported" | "replaced";
+            /**
+             * @description waiting: for a plan worker slot or for memory; designing: the designer drafts the plan; critiquing: a critic reviews the draft, or LADO decides to skip the review; revising: the designer answers the review; submitted: LADO pins the final plan; fixing: the designer fixes the pinned plan's problems, once; done: the plan is pinned and the sessions stopped; failed and replaced end the request.
+             * @enum {string}
+             */
+            phase: "waiting" | "designing" | "critiquing" | "revising" | "submitted" | "fixing" | "done" | "failed" | "replaced";
+            requestId: string;
+            /**
+             * @description How the newest review of the draft went; omitted before one.
+             * @enum {string}
+             */
+            review?: "running" | "done" | "failed" | "skipped";
+            /**
+             * Format: date-time
+             * @description When the designer started.
+             */
+            startedAt?: null | string;
+            /**
+             * @description Why the request waits: every plan worker slot of the Runs settings is taken, memory is tight, the account a new plan worker would run on is at its usage limit, or its agent cannot start.
+             * @enum {string}
+             */
+            waitingReason?: "plan_worker_capacity" | "memory_tight" | "account_limited" | "agent_unavailable";
+        };
+        LadoPolicyProblemResponse: {
+            /** @description Stable problem code the app translates. */
+            code: string;
+            /** @description The values the code is about, such as the plan's and the rules' ceiling. */
+            details: {
+                [key: string]: string;
+            };
+            rules: string[];
+            /**
+             * @description A blocking problem blocks the task.
+             * @enum {string}
+             */
+            severity: "blocking" | "warning" | "info";
+        };
+        LadoProjectIssuesResponse: {
+            failures: components["schemas"]["LadoRepositoryFailureResponse"][];
+            issues: components["schemas"]["LadoIssueResponse"][];
+        };
+        LadoProjectProtectionResponse: {
+            projectId: string;
+            repositories: components["schemas"]["LadoBranchProtectionResponse"][];
+        };
+        LadoProjectRepositoriesResponse: {
+            repositories: components["schemas"]["LadoRepositoryResponse"][];
+        };
+        LadoProjectSettingsResponse: {
+            /** @description The commands LADO runs, in order, on each head of an execution's PR. */
+            checkCommands: components["schemas"]["LadoCheckCommandBody"][];
+            /** @description The hash of the check commands, which a change sends back as checkCommandsBase. */
+            checkCommandsSha256: string;
+            /** @description Each check command's time limit in minutes, 5 to 120. */
+            checkTimeoutMinutes: number;
+            /** @description Whether the project's workers are under LADO's worker gate. */
+            ladoMode: boolean;
+            /** @description How many tasks run at once in the project, 1 to 8; a task split into parts counts once. */
+            maxConcurrent: number;
+            /** @description A merge into the project's base branch is a deploy (#31): LADO recommends approving only in the integration approval window. Off for a new project. */
+            mergeDeploys: boolean;
+            /** @description The globs whose overlap does not hold work back, between tasks and between a task's parts. */
+            overlapIgnore: string[];
+            /** @description overlapIgnore is LADO's default list. */
+            overlapIgnoreIsDefault: boolean;
+            /** @description Hold a task while a live run of another task of the project may touch the same files. */
+            overlapWait: boolean;
+            projectId: string;
+            /** @description New Task starts with Run without plan review on: LADO writes the plan from the issue, and each run is still approved in the desktop app. On until the project turns it off. */
+            runDirectly: boolean;
+        };
+        LadoProjectUsageResponse: {
+            projectId: string;
+            tasks: components["schemas"]["LadoTaskUsageSummaryResponse"][];
+        };
+        LadoQueueItemResponse: {
+            /** @description Attempts to start the worker so far. LADO gives up after three; waiting for a slot, memory or the issue is not an attempt. */
+            attempts: number;
+            /**
+             * Format: date-time
+             * @description When the plan was approved.
+             */
+            enqueuedAt: string;
+            /** @description Why the last attempt failed, without secrets. */
+            error?: string;
+            id: string;
+            issueRef: string;
+            /**
+             * Format: date-time
+             * @description When LADO looks at the entry again; omitted once that is due.
+             */
+            nextAttemptAt?: null | string;
+            projectId: string;
+            /**
+             * @description Why the entry waits, needs review or is blocked, for the app to translate.
+             * @enum {string}
+             */
+            reason?: "rules_changed" | "issue_edited" | "plan_superseded" | "blocking_snapshot" | "base_ref_mismatch" | "agent_unsupported" | "slot_global" | "slot_project" | "slot_workers" | "memory_tight" | "disk_low" | "paths_overlap" | "issue_unreadable" | "retry" | "lado_mode_off" | "run_live" | "account_limited" | "agent_unavailable";
+            /**
+             * @description Derived entry state. The queue lists open entries: queued, waiting (reason says why) and dispatching, while LADO starts the worker.
+             * @enum {string}
+             */
+            state: "queued" | "waiting" | "dispatching" | "running_parts" | "dispatched" | "failed" | "review_required" | "blocked" | "superseded" | "cancelled";
+            taskId: string;
+            /** @description The issue's title as LADO last read it. */
+            title: string;
+            /** @description What the entry waits for where its reason names something: the issue of the other task whose live run may touch the same files, for paths_overlap. */
+            waitingDetail?: string;
+        };
+        LadoQueueResponse: {
+            entries: components["schemas"]["LadoQueueItemResponse"][];
+        };
+        LadoReflogEntryResponse: {
+            commit: string;
+            /** @description The entry's reflog selector. */
+            selector: string;
+            /** @description The reflog entry's message. */
+            subject: string;
+        };
+        LadoRelayDetailResponse: {
+            /** @description The task's canonical issue id. */
+            issueRef: string;
+            /** @description The issue's title as LADO last read it. */
+            issueTitle: string;
+            relay: components["schemas"]["LadoRelayResponse"];
+        };
+        LadoRelayListResponse: {
+            relays: components["schemas"]["LadoRelayResponse"][];
+        };
+        LadoRelayResponse: {
+            /** @description The instruction is not part of the developer's message; the worker was told to judge by the developer's words. */
+            beyondEvidence: boolean;
+            /**
+             * Format: date-time
+             * @description When a relay was rejected or expired.
+             */
+            closedAt?: null | string;
+            /** @description Who rejected it (api for the desktop app, human:passkey:<fingerprint> for the phone), or lado when it expired. */
+            closedBy?: string;
+            /**
+             * Format: date-time
+             * @description Until when the developer can send a relay that needs a confirmation; omitted for a Chat orchestrator's relay.
+             */
+            confirmBy?: null | string;
+            /**
+             * Format: date-time
+             * @description When the developer sent it in the app.
+             */
+            confirmedAt?: null | string;
+            /** @description Who confirmed it: the presence proof's actor (human, human:passkey:<fingerprint>). */
+            confirmedBy?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            deliveredAt?: null | string;
+            /** @description The developer's sentence the instruction rests on, as the orchestrator quoted it. */
+            evidence: string;
+            /**
+             * Format: date-time
+             * @description When the developer wrote that message; omitted for a terminal orchestrator's relay.
+             */
+            evidenceAt?: null | string;
+            /** @description The developer's message of the orchestrator's conversation that contains the evidence; empty for a terminal orchestrator's relay, which the developer confirms instead. */
+            evidenceMessageId: string;
+            /** @description Why a failed relay was not delivered. */
+            failure?: string;
+            id: string;
+            /** @description What the worker is told. */
+            instruction: string;
+            /** @description The orchestrator that asked for the relay. */
+            orchestratorSessionId: string;
+            /** @description The instruction may leave the approved plan; outsidePlanReasons say why. */
+            outsidePlan: boolean;
+            outsidePlanReasons: string[];
+            /** @description The part of a part or merge worker. */
+            partId?: string;
+            projectId: string;
+            /**
+             * @description awaiting_confirmation: a terminal orchestrator's relay waits until the developer sends it in the AO app or on the phone; rejected: the developer rejected it; expired: nobody confirmed it before confirmBy.
+             * @enum {string}
+             */
+            state: "sending" | "delivered" | "failed" | "awaiting_confirmation" | "rejected" | "expired";
+            taskId: string;
+            /**
+             * @description What the worker does in a task split into parts; omitted for a task's one worker.
+             * @enum {string}
+             */
+            workerRole?: "part" | "merge" | "integration";
+            /** @description The execution worker it is for. */
+            workerSessionId: string;
+        };
+        LadoRepositoryFailureResponse: {
+            problem: string;
+            repository: components["schemas"]["LadoRepositoryResponse"];
+        };
+        LadoRepositoryResponse: {
+            host: string;
+            /** @description The workspace child's folder name, or the project's name. */
+            name: string;
+            /** @description Repository path on the host. */
+            path: string;
+            /** @enum {string} */
+            provider: "github" | "gitlab";
+            /** @description Canonical repository id, such as github:owner/repo. */
+            ref: string;
+        };
+        LadoRuleCeiling: {
+            /**
+             * @description The highest permission mode a LADO execution may run with.
+             * @enum {string}
+             */
+            mode: "accept-edits" | "auto" | "bypass-permissions";
+        };
+        LadoRuleChangeResponse: {
+            /** @description False for a dry run, which changes nothing. */
+            applied: boolean;
+            impact: components["schemas"]["LadoRuleImpactResponse"];
+            /** @description The rule after the change, or as it would be after a dry run. */
+            rule?: components["schemas"]["LadoRuleResponse"];
+        };
+        LadoRuleDetailResponse: {
+            rule: components["schemas"]["LadoRuleResponse"];
+            versions: components["schemas"]["LadoRuleVersionResponse"][];
+        };
+        LadoRuleImpactResponse: {
+            projects: components["schemas"]["LadoImpactProjectResponse"][];
+            /** @description Tasks whose approval matches the rules now and would need a new one after the change. */
+            tasks: components["schemas"]["LadoImpactTaskResponse"][];
+        };
+        LadoRuleListResponse: {
+            rules: components["schemas"]["LadoRuleResponse"][];
+        };
+        LadoRuleOverrideResponse: {
+            /** @description The project's name or the task's issue title; empty when LADO no longer finds the scope. */
+            label: string;
+            /** @enum {string} */
+            scope: "project" | "task";
+            scopeId: string;
+            /** @enum {string} */
+            state: "force_on" | "force_off";
+        };
+        LadoRulePaths: {
+            /** @description 1 to 50 globs, each relative with / separators, no .. and path.Match syntax per segment; ** matches any number of segments and a glob without a wildcard covers everything below it. A changed path one matches fails verification unless the approved plan's affected_paths names it. */
+            globs: string[];
+        };
+        LadoRuleResponse: {
+            archived: boolean;
+            /** Format: date-time */
+            archivedAt?: null | string;
+            /** @description LADO's own rule, which is never deleted. */
+            builtin: boolean;
+            category: string;
+            /** @description The permission ceiling's setting; only that rule has one. */
+            ceiling?: components["schemas"]["LadoRuleCeiling"];
+            /** @description Rules that cannot be on together with this one. */
+            conflictsWith: string[];
+            /** Format: date-time */
+            createdAt: string;
+            /** @description How LADO applies the rule: prompt, validator, tool_policy or workflow_gate; plan_role for a plan worker role's instructions, which reach plan workers only. */
+            enforcement: string[];
+            /**
+             * @description The Global binding, which applies to every LADO project.
+             * @enum {string}
+             */
+            global: "on" | "off";
+            id: string;
+            /** @description The text workers get while the rule is on. */
+            instruction: string;
+            name: string;
+            /** @description Project and task bindings; a scope without one inherits. */
+            overrides: components["schemas"]["LadoRuleOverrideResponse"][];
+            /** @description The protected paths' globs; only paths.protected has them. */
+            paths?: components["schemas"]["LadoRulePaths"];
+            /** @description Always on: it takes no binding and is never archived; only the permission ceiling's mode changes. */
+            protected: boolean;
+            /** @description Hash of the active version's content. */
+            sha256: string;
+            /** @enum {string} */
+            strength: "prevents" | "detects" | "advisory";
+            /**
+             * Format: date-time
+             * @description When the active version was made.
+             */
+            updatedAt: string;
+            /** @description The active version's number; an edit sends it back as baseVersion. */
+            version: number;
+            versionId: string;
+        };
+        LadoRuleSourceResponse: {
+            /** @enum {string} */
+            scope: "global" | "project" | "task";
+            scopeId: string;
+            /** @enum {string} */
+            state: "on" | "off" | "force_on" | "force_off";
+        };
+        LadoRuleVersionResponse: {
+            /** @description Who made the version: lado for a built-in's seed, api for an unverified caller, human or human:dev-presence for a confirmed change. */
+            actor: string;
+            category: string;
+            ceiling?: components["schemas"]["LadoRuleCeiling"];
+            conflictsWith: string[];
+            /** Format: date-time */
+            createdAt: string;
+            enforcement: string[];
+            id: string;
+            instruction: string;
+            name: string;
+            number: number;
+            paths?: components["schemas"]["LadoRulePaths"];
+            sha256: string;
+        };
+        LadoRunChecksResponse: {
+            /** @description The commands that run, in order: all of the project's but those still running, which finish first. Empty when the project has none. */
+            commands: string[];
+            /** @description The head the commands run on. */
+            headSha: string;
+        };
+        LadoSSHCheckResponse: {
+            ok: boolean;
+            /** @description Why SSH failed, in English with the details. */
+            problem?: string;
+            /**
+             * @description Why SSH failed, for the app to translate.
+             * @enum {string}
+             */
+            problemCode?: "key_home_unknown" | "key_path_relative" | "key_missing" | "key_not_a_file" | "host_key_untrusted" | "key_refused" | "ssh_failed";
+            /** @description What git or ssh printed, when there is one to show. */
+            problemDetail?: string;
+        };
+        LadoSessionBackgroundResponse: {
+            sessionId: string;
+            /**
+             * @description bridge: the agent bridge's own report; transcript: read from the conversation file and the process table.
+             * @enum {string}
+             */
+            source: "bridge" | "transcript";
+            tasks: components["schemas"]["LadoBackgroundTaskResponse"][];
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        LadoSessionClaudeChromeResponse: {
+            /** @enum {string} */
+            basis?: "launch" | "setting";
+            enabled: boolean;
+            /** @enum {string} */
+            kind?: "chat" | "lado_worker";
+            sessionId: string;
+            settingOn: boolean;
+            supported: boolean;
+        };
+        LadoSessionMetricsResponse: {
+            /** @description Commands that neither read nor search. */
+            commandCalls: number;
+            editCalls: number;
+            /** Format: date-time */
+            firstActivityAt?: null | string;
+            /** Format: date-time */
+            firstEditAt?: null | string;
+            /**
+             * Format: int64
+             * @description Milliseconds from the first tool call to the first edit, or to the last activity without one.
+             */
+            investigateMs: number;
+            /** @description Read and search calls. */
+            investigationCalls: number;
+            /** Format: date-time */
+            lastActivityAt?: null | string;
+            readCalls: number;
+            /** @enum {string} */
+            role: "designer" | "critic" | "worker" | "part" | "merge" | "integration";
+            searchCalls: number;
+            sessionId: string;
+            /** @description False when the metrics were computed at read time from the session's activities. */
+            stored: boolean;
+            /** @description Commands, file changes and MCP tool calls. */
+            toolCalls: number;
+            /**
+             * Format: date-time
+             * @description When the stored row was written; omitted for computed metrics.
+             */
+            updatedAt?: null | string;
+        };
+        LadoSessionUsageResponse: {
+            /** @description The session's attempt from 1; 0 when it cannot be read, as for a deleted session. */
+            attempt: number;
+            /** @description How often the session compacted, as the watch loop counted it. */
+            compactions: number;
+            /**
+             * Format: int64
+             * @description Tokens in the session's context now; 0 before the provider reports.
+             */
+            contextUsed: number;
+            /** Format: int64 */
+            contextWindow: number;
+            /** @description AO knows it did not collect the session's usage in full. */
+            incomplete: boolean;
+            /** @description The part of a part or merge worker. */
+            partId?: string;
+            /** @description The queue entry of the execution the session ran; omitted for a plan session. Sessions of one execution, retries included, share it. */
+            queueEntryId?: string;
+            /**
+             * @description The role the task's timings show for the session.
+             * @enum {string}
+             */
+            role: "designer" | "critic" | "worker" | "part" | "merge" | "integration";
+            sessionId: string;
+            totals: components["schemas"]["LadoUsageTotalsResponse"];
+            /** @description AO no longer has the session; its usage was deleted with it and counts as nothing. */
+            usageMissing: boolean;
+        };
+        LadoSetupAcceptanceResponse: {
+            actor: string;
+            code: string;
+            contentSha256: string;
+            /** Format: date-time */
+            createdAt: string;
+            detail: string;
+            /** @description Empty in a dry run, for an acceptance not given yet. */
+            id: string;
+            itemId: string;
+            /** Format: date-time */
+            revokedAt?: null | string;
+            /** @enum {string} */
+            scope: "global" | "project" | "task";
+            scopeId: string;
+        };
+        LadoSetupAcceptedConflictResponse: {
+            acceptanceId: string;
+            code: string;
+            detail: string;
+            itemId: string;
+        };
+        LadoSetupAdoptEntryRequest: {
+            /** @enum {string} */
+            action: "move" | "keep";
+            /** @enum {string} */
+            kind: "instructions" | "setting" | "skill" | "agent" | "command" | "output_style" | "hook_script" | "mcp_server";
+            name: string;
+            /** @enum {string} */
+            tool: "claude-code" | "codex";
+        };
+        LadoSetupAdoptResponse: {
+            /** @description Empty for a preview. */
+            adoptionId: string;
+            /** @description False for a preview, which changes nothing. */
+            applied: boolean;
+            items: components["schemas"]["LadoSetupAdoptedItemResponse"][];
+            preview: components["schemas"]["LadoSetupAdoptionPreviewResponse"];
+            /** @description completed for an adoption made; empty for a preview. */
+            state: string;
+            verification: components["schemas"]["LadoSetupVerifyCheckResponse"][];
+            warnings: string[];
+        };
+        LadoSetupAdoptedItemResponse: {
+            itemId: string;
+            /** @enum {string} */
+            kind: "instructions" | "setting" | "skill" | "agent" | "command" | "output_style" | "hook_script" | "mcp_server";
+            managedPath: string;
+            name: string;
+            sha256: string;
+            /** @enum {string} */
+            tool: "claude-code" | "codex";
+            versionId: string;
+        };
+        LadoSetupAdoptionDetailResponse: {
+            adoption: components["schemas"]["LadoSetupAdoptionResponse"];
+            /** @description The originals the backup holds, in backup order; empty when it is unreadable. */
+            backup: components["schemas"]["LadoSetupBackupEntryResponse"][];
+            /** @description False when the backup's manifest cannot be read as the adoption recorded it; a restore refuses then too. */
+            backupReadable: boolean;
+            /** @description The items the adoption recorded; a restore puts back the originals of all of them. */
+            items: components["schemas"]["LadoSetupItemResponse"][];
+            /** @description What holds a restore back now: the live AO sessions and the programs of the tools it puts back (unverified is always empty: restore runs on every OS). Omitted once restored or when the backup cannot be restored. */
+            preconditions?: components["schemas"]["LadoSetupPreconditionsResponse"];
+            /** @description The restore's report; omitted before a restore. */
+            report?: components["schemas"]["LadoSetupRestoreReportResponse"];
+        };
+        LadoSetupAdoptionPreviewResponse: {
+            /** @description What the moved entries bring; a value naming a moved file that cannot follow it (LADO_SETUP_HOOK_PATH_MOVED, LADO_SETUP_PATH_USED_IN_PLACE) blocks the adoption. */
+            conflicts: components["schemas"]["LadoSetupConflictResponse"][];
+            entries: components["schemas"]["LadoSetupPreviewEntryResponse"][];
+            os: string;
+            /** @description The hash the desktop app's confirmation signs. */
+            planSha256: string;
+            preconditions: components["schemas"]["LadoSetupPreconditionsResponse"];
+            rewrites: components["schemas"]["LadoSetupHookRewriteResponse"][];
+            /** @description Stable codes, such as LADO_SETUP_DIRECT_USE_STOPS. */
+            warnings: string[];
+        };
+        LadoSetupAdoptionResponse: {
+            /** @description human, or human:dev-presence in a lab. */
+            actor: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Why a partial adoption stopped. */
+            errorMessage: string;
+            id: string;
+            /** @description How many items the adoption recorded. */
+            itemCount: number;
+            /** @description Hash of the backup's manifest. */
+            manifestSha256: string;
+            /** @description The GOOS the adoption ran on. */
+            os: string;
+            /** @description Hash of the adoption plan the desktop app's confirmation signed. */
+            planSha256: string;
+            /**
+             * Format: date-time
+             * @description When the adoption was restored; omitted before.
+             */
+            restoredAt?: null | string;
+            /**
+             * @description pending: removing the originals is under way. partial: removing them stopped, or a daemon stopped meanwhile; what moved is managed, and restore puts back what was removed.
+             * @enum {string}
+             */
+            state: "pending" | "completed" | "partial";
+        };
+        LadoSetupBackupEntryResponse: {
+            /** @enum {string} */
+            action: "move" | "keep";
+            /** @enum {string} */
+            kind: "instructions" | "setting" | "skill" | "agent" | "command" | "output_style" | "hook_script" | "mcp_server";
+            name: string;
+            /** @description Under root, with slashes and #<key> after a key's file; the inventory's roots give the folder. */
+            path: string;
+            /** @enum {string} */
+            root: "claude_dir" | "claude_json" | "codex_home";
+            sha256: string;
+            /** Format: int64 */
+            size: number;
+            /** @enum {string} */
+            tool: "claude-code" | "codex";
+            /** @enum {string} */
+            type: "file" | "dir" | "keys";
+        };
+        LadoSetupBindingResponse: {
+            itemId: string;
+            /** @enum {string} */
+            scope: "global" | "project" | "task";
+            scopeId: string;
+            /** @enum {string} */
+            state: "on" | "off" | "inherit" | "force_on" | "force_off";
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        LadoSetupChangeResponse: {
+            acceptance?: components["schemas"]["LadoSetupAcceptanceResponse"];
+            /** @description Who made the change: human or human:dev-presence with a confirmation, api without one; empty for a dry run. */
+            actor: string;
+            /** @description The content after the change; omitted for a delete, a binding or an acceptance. */
+            after?: components["schemas"]["LadoSetupContentResponse"];
+            /** @description False for a dry run, which changes nothing. */
+            applied: boolean;
+            /** @description The content before the change; omitted for a create, a binding or an acceptance. */
+            before?: components["schemas"]["LadoSetupContentResponse"];
+            binding?: components["schemas"]["LadoSetupBindingResponse"];
+            /** @description Hash of the change without dryRun, which the desktop app's confirmation signs. */
+            changeSha256: string;
+            conflictsAdded: components["schemas"]["LadoSetupConflictResponse"][];
+            conflictsRemoved: components["schemas"]["LadoSetupConflictResponse"][];
+            impact: components["schemas"]["LadoRuleImpactResponse"];
+            /** @description The item the change is about, as the change leaves it; a dry run's new item has no id. */
+            item: components["schemas"]["LadoSetupItemResponse"];
+            /** @description Making the change needs the desktop app's confirmation for changeSha256. */
+            needsPresence: boolean;
+            /** @enum {string} */
+            op: "create" | "edit" | "delete" | "binding" | "drift_keep" | "drift_revert" | "accept" | "revoke";
+            /** @description Rule snapshots that pinned a version of a deleted item; they keep reading it. */
+            pins: number;
+            /** @description The item's version after a create, an edit or a drift keep or revert. */
+            version?: components["schemas"]["LadoSetupItemVersionResponse"];
+            /** @description Stable codes, such as LADO_SETUP_PREVIEW_INCOMPLETE. */
+            warnings: string[];
+        };
+        LadoSetupConflictListResponse: {
+            /** @description By severity, code and item; accepted warnings are marked. */
+            conflicts: components["schemas"]["LadoSetupConflictResponse"][];
+        };
+        LadoSetupConflictResponse: {
+            /** @description The live acceptance that covers a warning; empty when none does. */
+            acceptanceId: string;
+            /** @description Stable conflict code the app translates. */
+            code: string;
+            /** @description The content the result was found in; an acceptance holds for that content only. */
+            contentSha256: string;
+            /** @description Tells apart results of one code on one item, such as the hook event; an acceptance names it. */
+            detail: string;
+            /** @description The values the app shows: item or origin, and by code event, matcher, rule, key, mode, ceiling, plugin, path and commands, the protected git commands an allow rule covers, comma-separated. */
+            details: {
+                [key: string]: string;
+            };
+            /** @description The managed item; empty for setup without an item, which path names. */
+            itemId: string;
+            path: string;
+            /**
+             * @description Only a warning can be accepted.
+             * @enum {string}
+             */
+            severity: "blocking" | "warning" | "info";
+        };
+        LadoSetupContentResponse: {
+            /** @enum {string} */
+            contentKind: "file" | "json" | "tree";
+            executable: boolean;
+            /** @description A folder's files. */
+            files: components["schemas"]["LadoSetupTreeFileResponse"][];
+            sha256: string;
+            /** Format: int64 */
+            size: number;
+            /** @description A file's text, a one-file skill's SKILL.md, or a JSON value with two-space indents; empty for a folder and for content that is no text or larger than 1 MiB. */
+            text: string;
+        };
+        LadoSetupDriftResponse: {
+            /** @description The managed item that drifted; for a new local entry, the live item of its tool, kind and name if there is one. */
+            itemId: string;
+            /** @enum {string} */
+            itemKind: "instructions" | "setting" | "skill" | "agent" | "command" | "output_style" | "hook_script" | "mcp_server";
+            /**
+             * @description edited: a managed copy no longer holds its item's latest version. new_local: an original location holds new adoptable setup, which is never moved by itself.
+             * @enum {string}
+             */
+            kind: "edited" | "new_local";
+            name: string;
+            /** @description What changed: the managed copy for an edit, the entry at its original location for a new local one. */
+            path: string;
+            /** @description Its content hash now; keeping an edit sends it back. */
+            sha256: string;
+            /** @enum {string} */
+            tool: "claude-code" | "codex";
+        };
+        LadoSetupEntryResponse: {
+            /** @description move or keep for an adoptable entry; empty for the others. */
+            defaultAction: string;
+            /** @description The managed item of a managed entry; empty for the others. */
+            itemId: string;
+            /** @description What stays at the entry's location when it is adopted: the login variables of Claude Code's env setting. */
+            keptInPlace: string[];
+            /** @description The item kind the entry is or would be adopted as: instructions, setting, skill, agent, command, output_style, hook_script or mcp_server. Empty for an entry that is no setup item, such as credentials. */
+            kind: string;
+            /** @enum {string} */
+            location: "claude_dir" | "claude_json" | "codex_home" | "project" | "managed";
+            /** @description The item's name in its tool and kind; for an entry that is no item, its file name, its path in the tool folder or its config key. */
+            name: string;
+            /** @description Absolute path, with #<key> after the file for a key. Entries of one name can share it, so the app keys its list by path. */
+            path: string;
+            /** @description The project of an entry found in a project; empty for the others. */
+            projectId: string;
+            /** @description Why the entry is not adoptable, a stable code the app translates; empty for managed and adoptable entries. */
+            reason: string;
+            /** @description Content hash of an adoptable, managed or repository-tracked entry; empty for the others. */
+            sha256: string;
+            /**
+             * Format: int64
+             * @description Content size of an adoptable, managed or repository-tracked entry; 0 for the others.
+             */
+            size: number;
+            /** @enum {string} */
+            status: "managed" | "adoptable" | "not_adoptable" | "never" | "not_managed" | "repo_tracked";
+            /** @enum {string} */
+            tool: "claude-code" | "codex";
+            /** @description The project's repository tracks the file. */
+            tracked: boolean;
+        };
+        LadoSetupHookRewriteResponse: {
+            after: string;
+            before: string;
+            /** @description The hook event; empty for statusLine. */
+            event: string;
+            matcher: string;
+            /** @description The moved entries the command names, under the Claude folder. */
+            paths: string[];
+            /** @enum {string} */
+            setting: "hooks" | "statusLine";
+        };
+        LadoSetupInventoryResponse: {
+            /** @description Oldest first. */
+            adoptions: components["schemas"]["LadoSetupAdoptionResponse"][];
+            drift: components["schemas"]["LadoSetupDriftResponse"][];
+            entries: components["schemas"]["LadoSetupEntryResponse"][];
+            /** @description The managed items of both tools as they resolve at Global. */
+            items: components["schemas"]["LadoSetupItemStateResponse"][];
+            /** @description The GOOS the daemon runs on. */
+            os: string;
+            projects: components["schemas"]["LadoSetupProjectScanResponse"][];
+            roots: components["schemas"]["LadoSetupRootResponse"][];
+            /** Format: date-time */
+            scannedAt: string;
+            /** @description For each tool, whether LADO measured that sessions get adopted setup on this OS; adoption is refused where it did not. */
+            verified: {
+                [key: string]: boolean;
+            };
+        };
+        LadoSetupItemDetailResponse: {
+            item: components["schemas"]["LadoSetupItemResponse"];
+            /** @description Where a live item's managed copy is; a folder item's files are edited there. Empty for an item that is not live. */
+            managedPath: string;
+            /** @description Oldest first. */
+            versions: components["schemas"]["LadoSetupVersionDetailResponse"][];
+            warnings: string[];
+        };
+        LadoSetupItemListResponse: {
+            items: components["schemas"]["LadoSetupItemStateResponse"][];
+        };
+        LadoSetupItemResponse: {
+            /** @description Empty for an item made in LADO. */
+            adoptionId: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            deletedAt?: null | string;
+            id: string;
+            /** @enum {string} */
+            kind: "instructions" | "setting" | "skill" | "agent" | "command" | "output_style" | "hook_script" | "mcp_server";
+            /** @description Neither deleted nor restored: only a live item is delivered. */
+            live: boolean;
+            name: string;
+            /** @description Where adoption found the item; empty for an item made in LADO. */
+            originPath: string;
+            /** Format: date-time */
+            restoredAt?: null | string;
+            /** @enum {string} */
+            tool: "claude-code" | "codex";
+        };
+        LadoSetupItemStateResponse: {
+            /**
+             * @description The Global binding; an item without one is on.
+             * @enum {string}
+             */
+            global: "on" | "off";
+            /** @description Hash of the plugins an on enabledPlugins setting turns on, as Claude Code has them installed; empty for every other item. */
+            installedSha256: string;
+            itemId: string;
+            /** @enum {string} */
+            kind: "instructions" | "setting" | "skill" | "agent" | "command" | "output_style" | "hook_script" | "mcp_server";
+            name: string;
+            /** @description Sessions of the scope get the item. */
+            on: boolean;
+            /**
+             * @description The binding for the resolved project; inherit at Global.
+             * @enum {string}
+             */
+            project: "inherit" | "force_on" | "force_off";
+            sha256: string;
+            /** @description The binding that decided it; Global without a stored binding is on. */
+            source: components["schemas"]["LadoRuleSourceResponse"];
+            /**
+             * @description The binding for the resolved task; inherit for Global and a project.
+             * @enum {string}
+             */
+            task: "inherit" | "force_on" | "force_off";
+            /** @enum {string} */
+            tool: "claude-code" | "codex";
+            version: number;
+            versionId: string;
+        };
+        LadoSetupItemVersionResponse: {
+            /** @description Who made the version: api, human, or human:dev-presence in a lab. */
+            actor: string;
+            /** @enum {string} */
+            contentKind: "file" | "json" | "tree";
+            /** Format: date-time */
+            createdAt: string;
+            executable: boolean;
+            /** @description Empty in a dry run, for a version not made yet. */
+            id: string;
+            itemId: string;
+            sha256: string;
+            /** Format: int64 */
+            size: number;
+            /** @description Counts from 1; an edit sends the latest back as baseVersion. */
+            version: number;
+        };
+        LadoSetupPreconditionsResponse: {
+            /** @description Nothing holds the adoption back. */
+            ok: boolean;
+            os: string;
+            processes: components["schemas"]["LadoSetupRunningProcessResponse"][];
+            /** @description A lab daemon leaves the programs out. */
+            processesIgnored: boolean;
+            sessions: components["schemas"]["LadoSetupRunningSessionResponse"][];
+            /** @description Tools whose delivery LADO has not measured on this OS. */
+            unverified: string[];
+        };
+        LadoSetupPreviewEntryResponse: {
+            /** @enum {string} */
+            action: "move" | "keep";
+            /** @description How sessions get a moved entry: home (Claude Code's per-session config home) or overlay (Codex launch options); empty for a kept one. */
+            delivery: string;
+            /** @description The login variables a moved env setting leaves in place. */
+            keptInPlace: string[];
+            /** @enum {string} */
+            kind: "instructions" | "setting" | "skill" | "agent" | "command" | "output_style" | "hook_script" | "mcp_server";
+            /** @description Where a moved entry goes; empty for a kept one. */
+            managedPath: string;
+            name: string;
+            originPath: string;
+            sha256: string;
+            /** Format: int64 */
+            size: number;
+            /** @enum {string} */
+            tool: "claude-code" | "codex";
+        };
+        LadoSetupProjectScanResponse: {
+            /** @description Why the project could not be read; its entries are then missing. */
+            error: string;
+            id: string;
+            name: string;
+            path: string;
+        };
+        LadoSetupRestoreReportResponse: {
+            entries: components["schemas"]["LadoSetupRestoredEntryResponse"][];
+        };
+        LadoSetupRestoreResponse: {
+            adoptionId: string;
+            applied: boolean;
+            report: components["schemas"]["LadoSetupRestoreReportResponse"];
+            /** Format: date-time */
+            restoredAt: string;
+            warnings: string[];
+        };
+        LadoSetupRestoredEntryResponse: {
+            /** @description The copy written beside the path, under root; empty unless restored_beside. */
+            beside: string;
+            /** @description Why a failed original could not be put back. */
+            error: string;
+            itemId: string;
+            /** @enum {string} */
+            kind: "instructions" | "setting" | "skill" | "agent" | "command" | "output_style" | "hook_script" | "mcp_server";
+            name: string;
+            /**
+             * @description kept_in_lado: LADO made later versions of the item, which stay readable in LADO; omitted otherwise.
+             * @enum {string}
+             */
+            note?: "kept_in_lado";
+            /** @description Under root, with slashes and #<key> after a key's file. */
+            path: string;
+            /** @enum {string} */
+            root: "claude_dir" | "claude_json" | "codex_home";
+            /**
+             * @description restored_beside: something new held the path, so the original is beside it; key_kept: the file has the key now, which stays; skipped_deleted: the item was deleted in LADO, so its original stays out.
+             * @enum {string}
+             */
+            status: "restored" | "restored_beside" | "key_kept" | "failed" | "skipped_deleted";
+            /** @enum {string} */
+            tool: "claude-code" | "codex";
+        };
+        LadoSetupRootResponse: {
+            /** @description Why it could not be read; its entries are then missing. */
+            error: string;
+            found: boolean;
+            /** @enum {string} */
+            location: "claude_dir" | "claude_json" | "codex_home";
+            /** @description Empty when the daemon knows none. */
+            path: string;
+            /** @enum {string} */
+            tool: "claude-code" | "codex";
+        };
+        LadoSetupRunningProcessResponse: {
+            name: string;
+            pid: number;
+            /** @enum {string} */
+            tool: "claude-code" | "codex";
+        };
+        LadoSetupRunningSessionResponse: {
+            id: string;
+            /** @enum {string} */
+            tool: "claude-code" | "codex";
+        };
+        LadoSetupTreeFileResponse: {
+            /** @enum {string} */
+            mode: "file" | "exec";
+            path: string;
+            sha256: string;
+            /** Format: int64 */
+            size: number;
+        };
+        LadoSetupVerifyCheckResponse: {
+            /** @enum {string} */
+            check: "managed_copy" | "codex_override" | "home";
+            error: string;
+            itemId: string;
+            ok: boolean;
+        };
+        LadoSetupVersionDetailResponse: {
+            /** @description Omitted when LADO could not read it. */
+            content?: components["schemas"]["LadoSetupContentResponse"];
+            version: components["schemas"]["LadoSetupItemVersionResponse"];
+        };
+        LadoSnapshotSetupItemResponse: {
+            installedSha256: string;
+            itemId: string;
+            /** @enum {string} */
+            kind: "instructions" | "setting" | "skill" | "agent" | "command" | "output_style" | "hook_script" | "mcp_server";
+            name: string;
+            sha256: string;
+            source: components["schemas"]["LadoRuleSourceResponse"];
+            /** @enum {string} */
+            tool: "claude-code" | "codex";
+            version: number;
+            versionId: string;
+        };
+        LadoTaskExecutionResponse: {
+            /**
+             * Format: date-time
+             * @description When LADO stops the run; omitted without a limit.
+             */
+            deadlineAt?: null | string;
+            /** @description The plan revision the worker runs. */
+            planRevisionId: string;
+            /** @description That revision's number; omitted once a newer revision is pinned. GET /api/v1/lado/executions/{sessionId} always has it. */
+            planRevisionNumber?: number;
+            /** @description Hash of the rule snapshot the worker runs under; omitted for the run of an older approval. GET /api/v1/lado/executions/{sessionId} always has it. */
+            policySha256?: string;
+            /** @description The first PR LADO tracks for the run in merge order, else the newest PR of the worker session; omitted while it has none. */
+            pr?: components["schemas"]["LadoExecutionPRResponse"];
+            /** @description The repositories, as slash-separated folders under the workspace's, the run is expected to open a PR in, in the order the PRs merge; omitted when the plan named no order. A repository among them without a tracked PR keeps the task validating with pr_missing. */
+            prRepos?: string[];
+            /** @description The worker session ended. While it lives, the task cannot be approved again. */
+            sessionEnded: boolean;
+            sessionId: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** @description LADO stopped the run at its deadline. */
+            timedOut: boolean;
+            /** @description The PRs LADO tracks for the run, one per repository, in merge order; an execution LADO tracks no PR for yet lists its newest PR alone. Omitted while the run has no PR. */
+            trackedPrs?: components["schemas"]["LadoExecutionTrackedPRResponse"][];
+            /** @description The worker session's other open PRs, newest first, which LADO does not track or verify, such as a second open PR in a repository whose tracked PR is still open; omitted while it has none. */
+            untrackedPrs?: components["schemas"]["LadoExecutionPRResponse"][];
+        };
+        LadoTaskIssueResponse: {
+            number: number;
+            /** Format: date-time */
+            observedAt: string;
+            /** @description Canonical issue id, in the form AO stores in sessions.issue_id. */
+            ref: string;
+            /** @description Hash of the title and body LADO last read; a plan from the issue binds to it. */
+            sha256?: string;
+            /**
+             * @description Normalized issue state. GitHub reports a not-planned close as cancelled.
+             * @enum {string}
+             */
+            state: "open" | "in_progress" | "review" | "done" | "cancelled";
+            title: string;
+            url: string;
+        };
+        LadoTaskListResponse: {
+            tasks: components["schemas"]["LadoTaskResponse"][];
+        };
+        LadoTaskPartRepoResponse: {
+            /** @description The part left the repository as it found it: it has no commits there. */
+            empty: boolean;
+            /** @description The repository's integration branch commit once the part was merged there. */
+            mergedSha?: string;
+            /** @description The repository's slash-separated folder under the workspace's; empty for a run in one repository. */
+            repo: string;
+            /** @description The repository's integration branch commit the part's branch started from there. */
+            startSha?: string;
+        };
+        LadoTaskPartResponse: {
+            affectedPaths: string[];
+            /** @description Workers started for the part so far; LADO gives up after two. */
+            attempts: number;
+            branch?: string;
+            dependsOn: string[];
+            /** @description Why the part's last worker did not finish it. */
+            error?: string;
+            id: string;
+            mergeAttempts: number;
+            /** @description The repository, as its slash-separated folder under the workspace's, whose merge of the part conflicted and where its merge worker resolves it; omitted while no merge conflicts and for a run in one repository. */
+            mergeRepo?: string;
+            /** @description The merge worker resolving the part's conflict. */
+            mergeSessionId?: string;
+            /** @description The integration branch's commit once the part was merged. */
+            mergedSha?: string;
+            /** @description The display phase, as the plan view shows it. */
+            phase: number;
+            /** @description How the part went in each of the run's repositories, in the run's order; one with an empty repo for a run in one repository. */
+            repos?: components["schemas"]["LadoTaskPartRepoResponse"][];
+            /** @description The part's newest worker session. */
+            sessionId?: string;
+            /** @description The integration branch's commit the part's branch started from. */
+            startSha?: string;
+            /**
+             * @description waiting until it can start; running in its worker; done once its worker reported done; merging while LADO merges it; merged once its commits are on the integration branch; conflict while a merge worker resolves its merge; failed once its attempts ran out.
+             * @enum {string}
+             */
+            state: "waiting" | "running" | "done" | "merging" | "merged" | "conflict" | "failed";
+            steps: number[];
+            /** @description The part worker's done report, with the merge worker's note when it had one. */
+            summary?: string;
+            title: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** @description The parts it waits for (part_dependency) or the running part whose paths overlap (part_overlap). */
+            waitingDetail?: string;
+            /**
+             * @description Why a waiting part, or a conflict waiting for its merge worker, has not started; retry after a worker that did not start, until its next start; account_limited while the account a new worker would run on is at its usage limit (waitingDetail is the reset time), agent_unavailable while its agent cannot start (waitingDetail is the agent).
+             * @enum {string}
+             */
+            waitingReason?: "part_dependency" | "part_overlap" | "slot_workers" | "memory_tight" | "disk_low" | "retry" | "account_limited" | "agent_unavailable";
+        };
+        LadoTaskPartsResponse: {
+            /** @description The approved base commit the integration branch started from. */
+            baseSha?: string;
+            /** @description The integration branch, named the same in each of the run's repositories; omitted while the newest approval runs no parts. */
+            branch?: string;
+            /** @description Where LADO last moved the integration branch. */
+            headSha?: string;
+            parts: components["schemas"]["LadoTaskPartResponse"][];
+            /** @description The queue entry of the run shown: the sessions of the task's usage with this queueEntryId are this run's, retries included. Omitted while the newest approval runs no parts. */
+            queueEntryId?: string;
+            /** @description The repositories the run has an integration branch in, each named branch, in the order the plan's repos give; branch, baseSha and headSha above are the first's. Omitted while the newest approval runs no parts. */
+            repos?: components["schemas"]["LadoPartRunRepoResponse"][];
+            /** Format: date-time */
+            startedAt?: null | string;
+        };
+        LadoTaskPartsSummaryResponse: {
+            /** @description The parts merged into the integration branch so far. */
+            merged: number;
+            total: number;
+        };
+        LadoTaskPlanResponse: {
+            /** @description The latest revision's id while a valid approval covers it. */
+            approvedRevisionId?: string;
+            latest?: components["schemas"]["LadoPlanRevisionSummaryResponse"];
+            /** @description Why the newest request failed, when it did: the details behind its failure code. */
+            requestError?: string;
+            /** @description The newest plan request still waits for its plan. */
+            requestPending: boolean;
+            /**
+             * Format: date-time
+             * @description When the newest plan request was made.
+             */
+            requestedAt?: null | string;
+            worker?: components["schemas"]["LadoPlanWorkerResponse"];
+        };
+        LadoTaskQueueResponse: {
+            /** @description Attempts to start the worker so far; LADO gives up after three. */
+            attempts: number;
+            /**
+             * Format: date-time
+             * @description When the plan was approved; the dispatcher takes the oldest first.
+             */
+            enqueuedAt: string;
+            /** @description Why starting the worker failed, without secrets; for a parts run that failed, which part and why. */
+            error?: string;
+            /**
+             * Format: date-time
+             * @description When LADO looks at the entry again; omitted once that is due.
+             */
+            nextAttemptAt?: null | string;
+            /**
+             * @description Why the entry waits, needs review or is blocked.
+             * @enum {string}
+             */
+            reason?: "rules_changed" | "issue_edited" | "plan_superseded" | "blocking_snapshot" | "base_ref_mismatch" | "agent_unsupported" | "slot_global" | "slot_project" | "slot_workers" | "memory_tight" | "disk_low" | "paths_overlap" | "issue_unreadable" | "retry" | "lado_mode_off" | "run_live" | "account_limited" | "agent_unavailable";
+            /** @enum {string} */
+            state: "queued" | "waiting" | "dispatching" | "running_parts" | "dispatched" | "failed" | "review_required" | "blocked" | "superseded" | "cancelled";
+            /** @description The issue of the other task whose live run may touch the same files, for paths_overlap. */
+            waitingDetail?: string;
+        };
+        LadoTaskResponse: {
+            /** @description Agent chosen for the task's execution. */
+            agent?: string;
+            /** Format: date-time */
+            cancelledAt?: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description The execution that opens the task's pull request for the newest approval, or one of an older approval that still decides the task's state because its session lives, its PR is open, integrated or merged: its one worker, or for a task split into parts its integration worker; omitted before that worker started. */
+            execution?: components["schemas"]["LadoTaskExecutionResponse"];
+            id: string;
+            issue: components["schemas"]["LadoTaskIssueResponse"];
+            /** @description Model chosen for the task's execution. */
+            model?: string;
+            /** @description How far the parts run of the newest approval got; omitted for a task without parts. GET /api/v1/lado/tasks/{taskId}/parts lists the parts. */
+            parts?: components["schemas"]["LadoTaskPartsSummaryResponse"];
+            plan: components["schemas"]["LadoTaskPlanResponse"];
+            /** @description The newest execution when it belongs to an older approval and ended without a merge (it timed out or its session ended without a PR, or its PR closed), so it no longer decides the task's state; omitted otherwise. The daemon refuses a new approval while its session lives. */
+            previousExecution?: components["schemas"]["LadoTaskExecutionResponse"];
+            projectId: string;
+            /** @description The queue entry of the newest approval; omitted without one. */
+            queue?: components["schemas"]["LadoTaskQueueResponse"];
+            /** @description Canonical id of the repository that holds the issue, such as github:owner/repo. */
+            repository: string;
+            /**
+             * @description How the task came to be: log for a task the production log watch created from an incident; omitted for a task the developer created or imported.
+             * @enum {string}
+             */
+            source?: "log";
+            /**
+             * @description Derived task state. review_required: the plan needs a new approval; blocked: the plan or the setup must change first; queued: the approved plan waits for the dispatcher; dispatching: LADO starts its worker; running: the worker session lives without a PR; validating: LADO verifies the open PR's current head, and stateReason says what it waits for or what fails; integration_pending: the head passed, or needs confirming, and waits for the developer's integration approval; integrating: the head's integration is approved; failed: the worker did not start, timed out or ended without a PR; completed: the PR merged; closed_unmerged: the PR or the issue closed without a merge. approved is no longer sent.
+             * @enum {string}
+             */
+            state: "draft" | "planned" | "review_required" | "blocked" | "approved" | "queued" | "dispatching" | "running" | "validating" | "integration_pending" | "integrating" | "failed" | "completed" | "cancelled" | "closed_unmerged";
+            /**
+             * @description Why the task needs review, is blocked or failed, or what its queued plan waits for; reported_pr_untracked for running while the worker reported a pull request its session does not track, and for validating while LADO still tries to track one before an approval; for validating, pr_missing while a repository the task is expected to open a pull request in has none yet (a workspace task across repositories), conflict_unresolved when LADO's resolve workers could not resolve the open PR, resolving while one takes the base into it, merge_conflict while the PR conflicts with its base and base_overlap when the base moved under the head with a change to the same paths, all four before an approval; else verifying while LADO has not verified the head yet, else the code of the verification item that fails or waits; status_not_posted for integrating while LADO could not post the lado/integration status; merged_without_approval for completed when the merged head had no integration approval. For the app to translate.
+             * @enum {string}
+             */
+            stateReason?: "rules_changed" | "issue_edited" | "plan_superseded" | "approved_before_queue" | "blocking_snapshot" | "base_ref_mismatch" | "agent_unsupported" | "attempts_exhausted" | "timed_out" | "ended_without_pr" | "reported_pr_untracked" | "slot_global" | "slot_project" | "slot_workers" | "memory_tight" | "disk_low" | "paths_overlap" | "issue_unreadable" | "retry" | "lado_mode_off" | "run_live" | "account_limited" | "agent_unavailable" | "verifying" | "checks_pending" | "checks_failed" | "ci_not_started" | "commands_running" | "worktree_not_at_head" | "worktree_dirty" | "worktree_changed" | "head_unavailable" | "commands_failed" | "command_timed_out" | "worktree_missing" | "commit_messages_failed" | "protected_path" | "pr_repo_not_in_workspace" | "review_pending" | "changes_requested" | "db_change_secrets_missing" | "status_not_posted" | "merge_waiting" | "merging" | "merge_blocked" | "merge_failed" | "merged_without_approval" | "base_overlap" | "merge_conflict" | "resolving" | "conflict_unresolved" | "pr_missing";
+        };
+        LadoTaskTimelineResponse: {
+            approvals: number;
+            planRequests: number;
+            /** @description A stage the task did not reach has no point. */
+            points: components["schemas"]["LadoTimingPointResponse"][];
+            revisions: number;
+            /** @description The executions that open the task's pull request. */
+            runs: number;
+            /**
+             * Format: int64
+             * @description Milliseconds from intake to merge; 0 before the merge.
+             */
+            totalMs: number;
+        };
+        LadoTaskTimingsResponse: {
+            issueRef?: string;
+            sessions: components["schemas"]["LadoSessionMetricsResponse"][];
+            taskId: string;
+            timeline: components["schemas"]["LadoTaskTimelineResponse"];
+            title: string;
+        };
+        LadoTaskUsageResponse: {
+            /** @description The plan sessions, the earlier plan worker attempts, then the executions. */
+            sessions: components["schemas"]["LadoSessionUsageResponse"][];
+            task: components["schemas"]["LadoTaskUsageSummaryResponse"];
+        };
+        LadoTaskUsageSummaryResponse: {
+            compactions: number;
+            /**
+             * Format: int64
+             * @description From intake to the merge (the timings' total), the cancellation, the close without a merge of the pull request, or now.
+             */
+            elapsedMs: number;
+            /** @enum {string} */
+            endReason: "merged" | "cancelled" | "closed" | "in_progress";
+            /**
+             * Format: date-time
+             * @description When the elapsed time ends: now while the task is in progress.
+             */
+            endedAt: string;
+            inProgress: boolean;
+            /** @description Some session's usage is incomplete. */
+            incomplete: boolean;
+            issueRef?: string;
+            /** @description How many of the task's sessions AO no longer has. */
+            sessionsMissing: number;
+            /**
+             * Format: date-time
+             * @description The task's intake.
+             */
+            startedAt?: null | string;
+            taskId: string;
+            title: string;
+            totals: components["schemas"]["LadoUsageTotalsResponse"];
+        };
+        LadoTaskViewResponse: {
+            comments: components["schemas"]["LadoIssueCommentResponse"][];
+            history: components["schemas"]["LadoPlanHistoryResponse"];
+            /** @description Missing when the tracker could not be read. */
+            issue?: components["schemas"]["LadoIssueTextResponse"];
+            /** @description The issue or a comment a plan may use changed since the latest revision was planned. */
+            issueChangedSincePlan: boolean;
+            issueReadError?: string;
+            task: components["schemas"]["LadoTaskResponse"];
+        };
+        LadoTimingGapResponse: {
+            /** @description The tasks that went from one stage straight to the other. */
+            count: number;
+            /** @enum {string} */
+            from: "received" | "plan_requested" | "revision" | "approved" | "run_started" | "pr_opened" | "verified" | "integration_approved" | "merged";
+            /** Format: int64 */
+            maxMs: number;
+            /** Format: int64 */
+            medianMs: number;
+            /** @enum {string} */
+            to: "received" | "plan_requested" | "revision" | "approved" | "run_started" | "pr_opened" | "verified" | "integration_approved" | "merged";
+        };
+        LadoTimingPointResponse: {
+            /** Format: date-time */
+            at: string;
+            /** @description The time was inferred for an execution that ran before LADO recorded it; an estimated verified time is an upper bound. */
+            estimated: boolean;
+            /**
+             * Format: int64
+             * @description Milliseconds since the point before; 0 for the first point.
+             */
+            sincePrevMs: number;
+            /** @enum {string} */
+            stage: "received" | "plan_requested" | "revision" | "approved" | "run_started" | "pr_opened" | "verified" | "integration_approved" | "merged";
+        };
+        LadoTimingsSummaryResponse: {
+            gaps: components["schemas"]["LadoTimingGapResponse"][];
+            investigation: components["schemas"]["LadoInvestigationSummaryResponse"][];
+            projectId: string;
+            tasks: components["schemas"]["LadoTaskTimingsResponse"][];
+        };
+        LadoTokenCheckResponse: {
+            /** @description Whether the check used a newly entered token. */
+            entered: boolean;
+            /** @description Account the token belongs to. */
+            login?: string;
+            permissions: components["schemas"]["LadoPermissionResponse"][];
+            /** @description Why the token cannot be used, in English with the details. */
+            problem?: string;
+            /**
+             * @description Why the token cannot be used, for the app to translate.
+             * @enum {string}
+             */
+            problemCode?: "token_missing" | "token_unusable" | "token_rejected" | "token_check_failed";
+            /** @description The underlying error, when there is one to show. */
+            problemDetail?: string;
+            /** @description Whether LADO already keeps a token for the host. */
+            stored: boolean;
+        };
+        LadoTrackedPRIntegrationResponse: {
+            /** @description The PR's current head has an integration approval into its target that holds. */
+            headApproved: boolean;
+            /** @description Why LADO stopped or tries again the merge, without secrets. */
+            mergeError?: string;
+            /**
+             * @description What the developer chose for the approved head (#31); omitted without an approval or for one LADO keeps no merge for.
+             * @enum {string}
+             */
+            mergeMode?: "merge_now" | "approve_only";
+            /**
+             * @description Where LADO's merge of the approved head stands (#31); the Merge button shows for waiting, blocked and failed. Omitted without an approval or for one LADO keeps no merge for.
+             * @enum {string}
+             */
+            mergeState?: "waiting" | "queued" | "merging" | "merged" | "blocked" | "failed" | "db_change";
+            /**
+             * @description Why LADO withdrew the head's approval, while it has none that holds: base_overlap when the base moved under this head with a change to the same paths (only a new head can be approved), sibling_revoked when that happened to another unmerged PR of the same task, which approves the PRs again together, this head included. Only GET /api/v1/lado/executions/{sessionId} reads it.
+             * @enum {string}
+             */
+            revokedReason?: "base_overlap" | "sibling_revoked";
+            /**
+             * @description How posting that approval's lado/integration status went; omitted without an approval.
+             * @enum {string}
+             */
+            statusState?: "pending" | "posted" | "failed" | "not_applicable";
+        };
+        LadoTrackedPRVerificationResponse: {
+            /** @description The head the record verified; another head than the PR's means LADO has not verified its current head yet. */
+            headSha: string;
+            /** @enum {string} */
+            outcome: "pass" | "wait" | "fail" | "confirm";
+            /** @description The code of the first item that fails, else of the first that waits, as LadoVerificationResponse's reason; omitted otherwise. */
+            reason?: string;
+        };
+        LadoUnseenAlertCountResponse: {
+            taskId: string;
+            unseen: number;
+        };
+        LadoUnseenAlertCountsResponse: {
+            /** @description Each task with an unseen alert, by task id; a task without one is left out. */
+            tasks: components["schemas"]["LadoUnseenAlertCountResponse"][];
+        };
+        LadoUpstreamMergeResponse: {
+            /** @description The merge commit of ours. */
+            commit: string;
+            /** @description The release tag whose commit the merge takes in; the release name even when the merge named another tag of the same commit, as an rc. */
+            tag: string;
+            /** @description The commit that tag points to. */
+            tagCommit: string;
+        };
+        LadoUpstreamSyncResponse: {
+            /** @description The merge-base of the head and the target branch. */
+            base: string;
+            /** @description How many upstream commits the commit_messages item left out. */
+            commits: number;
+            /** @description The sync merges on the head's first-parent chain, oldest first; a sync has at least one. */
+            merges: components["schemas"]["LadoUpstreamMergeResponse"][];
+            /** @description Every merge commit of ours between the base and the head, the sync merges included and upstream history left out, oldest first. */
+            ownMerges: string[];
+            /** @description The git remote LADO read the release tags of. */
+            remote: string;
+            /** @description That remote's fetch URL, without credentials. */
+            url: string;
+        };
+        LadoUsageTotalsResponse: {
+            /** Format: int64 */
+            cachedInputTokens: number;
+            /**
+             * Format: int64
+             * @description Estimated cost at API prices, in nanodollars. A session without priced usage adds nothing.
+             */
+            costNanos: number;
+            /** Format: int64 */
+            inputTokens: number;
+            /** Format: int64 */
+            outputTokens: number;
+            /**
+             * Format: int64
+             * @description The part of costNanos the sessions' subagents used.
+             */
+            subagentCostNanos: number;
+            /** Format: int64 */
+            subagentInputTokens: number;
+            /** Format: int64 */
+            subagentOutputTokens: number;
+        };
+        LadoVerificationResponse: {
+            /** Format: date-time */
+            computedAt: string;
+            /** @description Each acceptance criterion's evidence, from the evidence item. */
+            evidence: components["schemas"]["LadoEvidenceCriterionResponse"][];
+            headSha: string;
+            items: components["schemas"]["LadoVerifyItemResponse"][];
+            /**
+             * @description fail if any item fails, else wait if any waits, else confirm if any needs confirming, else pass.
+             * @enum {string}
+             */
+            outcome: "pass" | "wait" | "fail" | "confirm";
+            prUrl: string;
+            /**
+             * @description The code of the first item that fails, else of the first that waits; omitted otherwise.
+             * @enum {string}
+             */
+            reason?: "verifying" | "checks_pending" | "checks_failed" | "ci_not_started" | "commands_running" | "worktree_not_at_head" | "worktree_dirty" | "worktree_changed" | "head_unavailable" | "commands_failed" | "command_timed_out" | "worktree_missing" | "commit_messages_failed" | "protected_path" | "base_overlap" | "pr_repo_not_in_workspace" | "review_pending" | "changes_requested" | "db_change_secrets_missing";
+            /** @description The record's hash, which an integration approval signs as verificationSha256. */
+            sha256: string;
+            /** @description How many review threads of the PR are unresolved now and keep it from being ready to merge. Only the execution view fills it; it is outside the record and its hash, and omitted when there are none. */
+            unresolvedReviewThreads?: number;
+        };
+        LadoVerifyCIRunResponse: {
+            /** @description The workflow's name on GitHub; the pipeline's name, else pipeline <id>, on GitLab. */
+            name: string;
+            /**
+             * @description running: not ended yet; failed: ended failing (GitHub's startup_failure, failure or timed_out, GitLab's failed); ended: ended any other way.
+             * @enum {string}
+             */
+            state: "running" | "failed" | "ended";
+            /** @description The host's word for it: GitHub's conclusion, or its status while it runs; GitLab's status. */
+            status: string;
+        };
+        LadoVerifyCheckResponse: {
+            name: string;
+            /** @description The base branch's rules require the check. When they name none, every check counts as required. */
+            required: boolean;
+            /** @description AO's status of the check: passed, failed, cancelled, skipped, queued, in_progress or unknown. */
+            status: string;
+        };
+        LadoVerifyCommandRunResponse: {
+            /** @description The run, for its log; omitted while the command has not run on the head. */
+            checkRunId?: string;
+            /**
+             * Format: int64
+             * @description How long the finished run took; 0 while it runs.
+             */
+            durationMs: number;
+            /** @description null until the command exited. */
+            exitCode: null | number;
+            name: string;
+            /**
+             * @description Omitted while the command has not run on the head. A cancelled run runs again.
+             * @enum {string}
+             */
+            status?: "running" | "passed" | "failed" | "timed_out" | "cancelled" | "error";
+        };
+        LadoVerifyCommitResponse: {
+            /**
+             * @description body_unclear: the subject is Korean and the body reads as English.
+             * @enum {string}
+             */
+            result: "ok" | "not_korean" | "unclear" | "body_unclear";
+            sha: string;
+            subject: string;
+        };
+        LadoVerifyItemDetailsResponse: {
+            /** @description base_branch: the remote base branch moved past the head's merge base. */
+            advanced?: boolean;
+            /** @description base_branch: the remote base branch's commit LADO compared the head with. */
+            advancedTip?: string;
+            /** @description base_branch: the remote base held the head before any approval. */
+            alreadyOnBase?: boolean;
+            /** @description base_branch and protection: the base branch. */
+            branch?: string;
+            /** @description required_checks: every check recorded for the head, lado/integration left out. */
+            checks?: components["schemas"]["LadoVerifyCheckResponse"][];
+            /** @description required_checks: for a head without checks while the rules name none, the CI configuration files at the head the host reads (GitHub's .github/workflows/*.yml and *.yaml, GitLab's .gitlab-ci.yml), the first 10 in path order. */
+            ciConfig?: string[];
+            /** @description required_checks: for a head without checks while the rules name none, the CI runs the host reports for the head (GitHub Actions workflow runs, GitLab pipelines that are not external), the first 10 by name. */
+            ciRuns?: components["schemas"]["LadoVerifyCIRunResponse"][];
+            /** @description commit_messages: the commits after the merge-base. */
+            commits?: components["schemas"]["LadoVerifyCommitResponse"][];
+            /** @description evidence: each acceptance criterion's evidence. */
+            criteria?: components["schemas"]["LadoEvidenceCriterionResponse"][];
+            /** @description base_branch: for base_not_default, the default branch of the PR's repository. */
+            defaultBranch?: string;
+            /** @description base_branch: the local base branch existed at dispatch and is gone. */
+            deleted?: boolean;
+            /** @description commands: for worktree_dirty, the first 5 changed or untracked paths of the worktree, relative to its root (the new name of a rename). */
+            dirty?: string[];
+            /** @description commands: for worktree_dirty, how many paths keep the worktree from being clean. */
+            dirtyCount?: number;
+            /** @description base_branch: for base_not_default, the base branch the dispatcher chose in the issue's repository. */
+            dispatchBranch?: string;
+            /** @description base_branch: the local base branch's commit when the run was dispatched; omitted when it had none or LADO did not record it. */
+            dispatchCommit?: string;
+            /** @description protection: why the rules could not be read, without secrets; outside the record's hash. */
+            error?: string;
+            /** @description protection: the class of a failed read of the rules, which the record's hash covers: http_<status>, rate_limited, transport or other. */
+            errorClass?: string;
+            /** @description evidence: the head the file says it describes. */
+            fileHead?: string;
+            fileSha256?: string;
+            /** @description evidence: the pinned version of lado/evidence.md; omitted without one. */
+            fileVersion?: number;
+            /** @description db_changes: the SQL files the head adds or changes that the settings' paths match, in byte order of their paths, each with its blob and phase. The approval signs these blobs; whether a file is applied by now is in the execution's database changes, outside the record. */
+            files?: components["schemas"]["LadoDBChangeFileRefBody"][];
+            /** @description review: the reviewer harness. */
+            harness?: string;
+            /** @description protection: what the base branch's rules lack. GitHub: pull_request, required_status_checks:lado/integration (or required_status_checks:lado/integration:any_source when the rules take the check from one app only, which LADO's status cannot satisfy), non_fast_forward, deletion. GitLab: protected_branch, push_access (someone may push), force_push, pipeline_must_succeed (Pipelines must succeed is off), skipped_pipeline (skipped pipelines count as successful), integration_status (LADO cannot post its status: the token is below Developer, lacks the api scope, or LADO's last post failed). */
+            missing?: string[];
+            /** @description db_changes: for db_change_applied_modified, the applied files the head changes or deletes; LADO never runs them again. */
+            modified?: components["schemas"]["LadoDBChangeModifiedResponse"][];
+            /** @description base_branch: local moves of the base branch since the run started that the remote does not hold. */
+            moved?: components["schemas"]["LadoReflogEntryResponse"][];
+            /** @description review: what LADO noted, such as AO choosing the reviewer. */
+            note?: string;
+            /** @description paths: how many changed paths are outside the plan. */
+            outsideCount?: number;
+            /** @description paths: the first 50 changed paths no affected_paths entry matches. */
+            outsidePlan?: string[];
+            /** @description base_branch: the first files changed on the remote base branch since the head's merge base that the head changed or the plan names. */
+            overlap?: string[];
+            /** @description base_branch: how many files changed on the remote base branch overlap the head or the plan. */
+            overlapCount?: number;
+            /** @description db_changes: the plan's change_kinds names db_schema. */
+            planned?: boolean;
+            /** @description base_branch: for pr_repo_not_in_workspace, the PR's repository, as provider:[host/]owner/name. */
+            prRepo?: string;
+            /** @description commit_messages: the PR title. */
+            prTitle?: components["schemas"]["LadoVerifyTextResponse"];
+            /** @description paths: changed paths a protected glob matches that the plan does not name. */
+            protected?: string[];
+            /**
+             * @description protection: the repository's host.
+             * @enum {string}
+             */
+            provider?: "github" | "gitlab";
+            /** @description base_branch: the base branch's remote. */
+            remote?: string;
+            /** @description protection: the repository, as owner/name. db_changes: the child repository's folder in a workspace project; omitted in a single-repository project. */
+            repo?: string;
+            /** @description required_checks: the check names the base branch's rules require. */
+            required?: string[];
+            /** @description protection: the checks the rules require. */
+            requiredChecks?: string[];
+            /** @description review: the review rounds LADO started for the execution, at most 3. */
+            rounds?: number;
+            /** @description required_checks: LADO read the rules, now or before. */
+            rulesetRead?: boolean;
+            /** @description review: the review run that decides. */
+            runId?: string;
+            /** @description commands: each check command's newest run on the head. */
+            runs?: components["schemas"]["LadoVerifyCommandRunResponse"][];
+            /** @description commit_messages: present when the head takes in upstream releases; commits then holds only the commits of ours. Kept while the item is not_required. */
+            upstream?: components["schemas"]["LadoUpstreamSyncResponse"];
+            /** @description review: that run's verdict, approved or changes_requested. */
+            verdict?: string;
+        };
+        LadoVerifyItemResponse: {
+            /**
+             * @description Omitted for a plain pass. not_required: the item does not apply to the execution; verifying: LADO could not compute the item yet; none_reported: the rules name no check, the head has none and its repository runs no CI LADO can see; ci_not_reported: the rules name no check and the head has none, but its repository runs CI (CI configuration files at the head or the host's CI runs of it, details.ciConfig and details.ciRuns), so the developer confirms the head goes in without CI results; ci_not_started: the head has no check and a CI run of it ended failing, as GitHub's startup_failure; worktree_dirty: the worktree is at the head but has uncommitted changes or untracked files before the head's first check command, so the commands wait (details.dirty lists them); worktree_changed: the worktree changed since LADO's last check command on the head; head_unavailable: the head is not in the local repository and LADO could not fetch it; base_deleted: the local base branch that existed at dispatch is gone; base_advanced: the remote base branch moved past the head's merge base without touching its files; base_overlap: it moved with a change to files the head changed or the plan names, so the head must take in the base; pr_repo_not_in_workspace: the PR is open in a repository that is none of the workspace's child repositories, so LADO cannot verify it; base_not_default: the PR's repository is not the issue's and the PR's target or the dispatch's base branch is not that repository's default branch; no_db_changes: the head adds or changes no SQL file the database change settings name; db_change_secrets_missing: a secret the settings name has no stored value, so no SQL could run; db_change_applied_modified: the head changes or deletes a SQL file LADO applied, which LADO never runs again (details.modified lists them); db_change_unplanned: the head has SQL files and the plan's change_kinds lacks db_schema.
+             * @enum {string}
+             */
+            code?: "not_required" | "verifying" | "checks_pending" | "checks_failed" | "ci_not_started" | "none_reported" | "ci_not_reported" | "commands_running" | "worktree_not_at_head" | "worktree_dirty" | "worktree_changed" | "commands_failed" | "command_timed_out" | "worktree_missing" | "no_tests" | "none_configured" | "head_unavailable" | "commit_messages_failed" | "commit_messages_unclear" | "protected_path" | "outside_plan" | "base_moved" | "base_deleted" | "reflog_off" | "already_on_base" | "no_local_branch" | "base_advanced" | "base_overlap" | "pr_repo_not_in_workspace" | "base_not_default" | "unprotected" | "protection_unknown" | "unprotected_gitlab" | "review_pending" | "changes_requested" | "review_inconclusive" | "no_db_changes" | "db_change_secrets_missing" | "db_change_applied_modified" | "db_change_unplanned";
+            details: components["schemas"]["LadoVerifyItemDetailsResponse"];
+            /**
+             * @description db_changes is optional: only a head in a repository whose production database change settings are on has it, after evidence.
+             * @enum {string}
+             */
+            kind: "required_checks" | "commands" | "commit_messages" | "paths" | "base_branch" | "protection" | "review" | "evidence" | "db_changes";
+            /**
+             * @description info never decides; evidence is always info.
+             * @enum {string}
+             */
+            outcome: "pass" | "wait" | "fail" | "confirm" | "info";
+        };
+        LadoVerifyTextResponse: {
+            /** @enum {string} */
+            result: "ok" | "not_korean" | "unclear";
+            text: string;
+        };
+        LadoWatchSettingsResolved: {
+            awaitMinutes: number;
+            compactWindow: number;
+            sessionCompactions: number;
+            /** Format: int64 */
+            sessionCostCents: number;
+            stallMinutes: number;
+            /** Format: int64 */
+            taskCostCents: number;
+            wakeEnabled: boolean;
+        };
+        LadoWatchSettingsResponse: {
+            /** @description The built-in defaults. */
+            defaults: components["schemas"]["LadoWatchSettingsResolved"];
+            /** @description The settings the scope runs with. */
+            effective: components["schemas"]["LadoWatchSettingsResolved"];
+            /** @description What a null value follows: the global row over the defaults for a project, the defaults for the global row. */
+            inherited: components["schemas"]["LadoWatchSettingsResolved"];
+            /** @description The project; empty for the global row. */
+            projectId: string;
+            /**
+             * Format: date-time
+             * @description When the row was last saved; omitted without a row.
+             */
+            updatedAt?: null | string;
+            /** @description The row as stored; null follows inherited. */
+            values: components["schemas"]["LadoWatchSettingsValues"];
+        };
+        LadoWatchSettingsValues: {
+            /** @description How long a running worker may rest after its turn, without a report, before LADO tells the owner it waits on them with a needs_input notification. 0 tells only of a needs-input report. */
+            awaitMinutes: null | number;
+            /** @description The token count Claude Code sessions of a project in LADO mode compact at (CLAUDE_CODE_AUTO_COMPACT_WINDOW), and Codex sessions' compact limit. */
+            compactWindow: null | number;
+            /** @description How many times one session may compact before LADO alerts. */
+            sessionCompactions: null | number;
+            /** @description The estimated cost, in cents, of one session past which LADO alerts, and once more past twice it. */
+            sessionCostCents: null | number;
+            /** @description How long a running worker may rest without a report before LADO takes it as stalled. */
+            stallMinutes: null | number;
+            /** @description The estimated cost, in cents, of a task's sessions together past which LADO alerts, and once more past twice it. */
+            taskCostCents: null | number;
+            /** @description Let LADO send its two fixed wake messages to the workers: the limit resume and the stall nudge. */
+            wakeEnabled: null | boolean;
         };
         LinkPreviewResponse: {
             description?: string;
@@ -7787,6 +12583,10 @@ export interface components {
         };
         LoadPRDetailsRequest: {
             prUrl: string;
+        };
+        LookupLadoPhonePairingRequest: {
+            /** @description The eight digits the phone shows; spaces and dashes do not matter. */
+            code: string;
         };
         MarkAllNotificationsReadRequest: {
             /** @description Acknowledge exactly these notifications. Omit to acknowledge every unread notification; paginating clients should send the ids they actually rendered so later pages stay unread. */
@@ -8123,6 +12923,33 @@ export interface components {
             /** @enum {string} */
             status: "ok" | "degraded";
         };
+        ProjectMemoPayload: {
+            body: string;
+            chars: number;
+            revision: string;
+            /** @enum {string} */
+            source: "clear" | "user";
+            stale: boolean;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ProjectMemoResponse: {
+            maxChars: number;
+            memo: null | components["schemas"]["ProjectMemoPayload"];
+            revisions: components["schemas"]["ProjectMemoRevisionSummary"][];
+            staleAfterDays: number;
+        };
+        ProjectMemoRevisionResponse: {
+            memo: components["schemas"]["ProjectMemoPayload"];
+        };
+        ProjectMemoRevisionSummary: {
+            chars: number;
+            revision: string;
+            /** @enum {string} */
+            source: "clear" | "user";
+            /** Format: date-time */
+            updatedAt: string;
+        };
         ProjectOrDegraded: components["schemas"]["Project"] | components["schemas"]["DegradedProject"];
         ProjectResponse: {
             project: components["schemas"]["Project"];
@@ -8252,6 +13079,17 @@ export interface components {
             /** @description Expo push token, e.g. ExponentPushToken[...]. Optional: omitted when the phone has no push token yet. */
             token?: string;
         };
+        ReleaseLadoAccountLimitRequest: {
+            /** @description Why the limit no longer holds, such as the developer logging in to another account; 1 to 500 characters, kept in the audit log. */
+            reason: string;
+        };
+        ReleaseLadoAccountLimitResponse: {
+            limit: components["schemas"]["LadoAccountLimitResponse"];
+            /** @description LADO released the limit. */
+            released: boolean;
+            /** @description How many account_limited waits LADO checks again now. */
+            waiting: number;
+        };
         ReloadConversationMCPServersResponse: {
             servers: components["schemas"]["ConversationMCPServerPayload"][];
         };
@@ -8317,6 +13155,7 @@ export interface components {
         };
         RepoGitStatus: {
             blockingErrors: string[];
+            gitLfsMissing?: boolean;
             hasCommit: boolean;
             hasOrigin: boolean;
             isEmptyFolder: boolean;
@@ -8373,6 +13212,17 @@ export interface components {
             side?: string;
             /** @enum {string} */
             state: "unchanged" | "changed" | "unavailable" | "moved";
+        };
+        ResolveLadoSetupDriftRequest: {
+            /**
+             * @description keep needs a human-presence proof for an item that can run code or widen access.
+             * @enum {string}
+             */
+            action: "keep" | "revert";
+            /** @description Show the change without making it; needs no presence proof. */
+            dryRun?: boolean;
+            /** @description For keep: the drift's sha256 as reviewed; another one refuses the keep. */
+            sha256?: string;
         };
         RestoreArtifactVersionRequest: {
             /** @description Artifact-directory-relative file path, as listed in the session's artifactFiles. */
@@ -8484,6 +13334,11 @@ export interface components {
             killed?: boolean;
             ok: boolean;
             sessionId: string;
+        };
+        SaveProjectMemoRequest: {
+            baseRevision: string;
+            /** @description New memo text, at most maxChars characters. Known secret patterns are masked before saving. */
+            body: string;
         };
         SaveProviderKeyRequest: {
             device: boolean;
@@ -9039,6 +13894,37 @@ export interface components {
         SetConversationTitleResponse: {
             title: string;
         };
+        SetLadoBindingRequest: {
+            /** @description Show the change and what it reaches without making it. */
+            dryRun?: boolean;
+            ruleId: string;
+            /** @enum {string} */
+            scope: "global" | "project" | "task";
+            /** @description The project or task id; empty at global. */
+            scopeId?: string;
+            /**
+             * @description on or off at global; inherit, force_on or force_off for a project or a task. inherit removes the binding.
+             * @enum {string}
+             */
+            state: "on" | "off" | "inherit" | "force_on" | "force_off";
+        };
+        SetLadoLogFingerprintIgnoredRequest: {
+            ignored: boolean;
+        };
+        SetLadoSetupBindingRequest: {
+            /** @description Show the change without making it; needs no presence proof. */
+            dryRun?: boolean;
+            itemId: string;
+            /** @enum {string} */
+            scope: "global" | "project" | "task";
+            /** @description The project or task id; empty at global. */
+            scopeId?: string;
+            /**
+             * @description on, off or inherit at global; inherit, force_on or force_off for a project or a task. inherit removes the binding, which at Global turns the item on.
+             * @enum {string}
+             */
+            state: "on" | "off" | "inherit" | "force_on" | "force_off";
+        };
         SetProjectConfigInput: {
             config: components["schemas"]["ProjectConfig"];
         };
@@ -9475,8 +14361,33 @@ export interface components {
             state?: "queued" | "running" | "completed" | "recovered" | "interrupted" | "failed";
             turnId?: string;
         };
+        StoreLadoCredentialRequest: {
+            /** @description Access token for the host. LADO checks it with the host before storing it. */
+            token: string;
+        };
         SubmitAgentUILoginCodeRequest: {
             code: string;
+        };
+        SubmitLadoCritiqueRequest: {
+            findings: components["schemas"]["LadoPlanFindingInput"][];
+            /** @description The submitting session; it must be the request's running critic. */
+            sessionId: string;
+        };
+        SubmitLadoPlanRequest: {
+            /** @description The whole plan file. */
+            content: string;
+            /** @description The draft LADO reviews; without it the plan is final and LADO pins it. */
+            draft?: boolean;
+            /** @description The submitting session; it must be the request's designer. */
+            sessionId: string;
+        };
+        SubmitReviewComment: {
+            /** @description The required change. */
+            body: string;
+            /** @description Line number in the new version of the file. */
+            line: number;
+            /** @description Repository-relative file path of the reviewed commit. */
+            path: string;
         };
         SubmitReviewInput: {
             /** @description Review body recorded by AO. Required for changes_requested. */
@@ -9493,6 +14404,8 @@ export interface components {
         SubmitReviewItem: {
             /** @description Review body recorded by AO. Required for changes_requested. */
             body?: string;
+            /** @description Required changes for a GitLab merge request. AO posts each as a discussion on the MR; ignored for GitHub PRs. */
+            comments?: components["schemas"]["SubmitReviewComment"][];
             /** @description Id of the GitHub PR review the reviewer posted, if any. */
             githubReviewId?: string;
             /** @description Review run id being completed. */
@@ -9663,6 +14576,145 @@ export interface components {
         };
         UpdateHarnessDefaultRequest: {
             disabledModels: null | string[];
+        };
+        UpdateLadoClaudeChromeRequest: {
+            chatSessions: boolean;
+            ladoWorkers: boolean;
+        };
+        UpdateLadoDBChangeSettingsRequest: {
+            /** @description The repository's sha256 from the settings the change started from; empty for a repository that never saved any. Other settings refuse the change with LADO_DB_CHANGE_SETTINGS_CHANGED. */
+            base?: string;
+            /** @description One line of at most 2000 characters with {file}. */
+            command: string;
+            enabled: boolean;
+            /** @description 1 to 10 globs relative to the repository, none absolute or with a '..' segment. */
+            paths: string[];
+            /** @description The child repository's folder in a workspace project; empty in a single-repository project. */
+            repo: string;
+            /** @description At most 10 environment variable names of ^[A-Z_][A-Z0-9_]{0,63}$; names LADO withholds or sets for every command, such as PATH or GIT_SSH_COMMAND, are refused. */
+            secretNames: string[];
+            secrets?: components["schemas"]["LadoDBChangeSecretsRequest"];
+            /** @description 1 to 120; 0 or omitted is the default of 10. */
+            timeoutMinutes?: number;
+        };
+        UpdateLadoDispatchSettingsRequest: {
+            holdOnDiskLow?: null | boolean;
+            holdOnMemoryTight: boolean;
+            maxConcurrent: number;
+            maxPlanWorkers?: null | number;
+            /** @enum {integer} */
+            maxRunMinutes: 0 | 60 | 120 | 240 | 480 | 720 | 1440;
+            maxWorkers?: null | number;
+            minFreeDiskGb?: null | number;
+            planReview?: components["schemas"]["LadoPlanReviewSettings"];
+            restoreOnStart?: null | boolean;
+        };
+        UpdateLadoLogSourceRequest: {
+            displayName: string;
+            /** @description tcp://host:port only: no other scheme, user information, path, query or fragment. */
+            endpoint: string;
+            /** @description The source's id; omitted for a new source. */
+            id?: string;
+            /**
+             * @description docker_tcp when omitted.
+             * @enum {string}
+             */
+            kind?: "docker_tcp";
+            paused?: boolean;
+            targets: components["schemas"]["UpdateLadoLogTargetRequest"][];
+            tls?: boolean;
+        };
+        UpdateLadoLogTargetRequest: {
+            composeProject?: string;
+            /** @description The target's id; omitted for a new target. */
+            id?: string;
+            /** @enum {string} */
+            kind: "compose_project" | "compose_service" | "name" | "label";
+            paused?: boolean;
+            /** @description Repository the target's issues go to; empty uses the project's default repository. */
+            repository?: string;
+            service?: string;
+            value: string;
+        };
+        UpdateLadoLogWatchRequest: {
+            autoPlan: boolean;
+            autoPlanDailyCap: number;
+            autoPlanMinCount: number;
+            disconnectAlertMinutes: number;
+            enabled: boolean;
+            exclude: string[];
+            hourlyIssueCap: number;
+            include: string[];
+            repository?: string;
+            sources: components["schemas"]["UpdateLadoLogSourceRequest"][];
+        };
+        UpdateLadoProjectSettingsRequest: {
+            /** @description Replace the check commands, 0 to 10. A change needs a human-presence proof, because the daemon runs them outside any agent sandbox, and checkCommandsBase; an invalid list refuses with LADO_CHECK_COMMANDS_INVALID and its index, field and reason (a command with a control character, such as a line break, or a bidirectional control also with its position and the character as U+XXXX); a list that moved on since checkCommandsBase refuses with 409 LADO_CHECK_COMMANDS_CHANGED and the current checkCommandsSha256. */
+            checkCommands?: null | components["schemas"]["LadoCheckCommandBody"][];
+            /** @description The checkCommandsSha256 of the list the change starts from; a change of checkCommands needs it. */
+            checkCommandsBase?: string;
+            /** @description Each check command's time limit in minutes. It changes without a presence proof. */
+            checkTimeoutMinutes?: null | number;
+            /** @description Put the project's workers under LADO's worker gate. Turning it on refuses while tracker intake is on; turning it off needs a human-presence proof, and queued work then waits while running workers go on. */
+            ladoMode?: null | boolean;
+            /** @description How many executions run at once in the project. It changes without a presence proof. */
+            maxConcurrent?: null | number;
+            /** @description Mark a merge into the project's base branch as a deploy, so LADO recommends approving only. It changes without a presence proof; the developer still chooses in the approval window. */
+            mergeDeploys?: null | boolean;
+            /** @description Replace the globs whose overlap does not hold work back; an invalid glob refuses with LADO_OVERLAP_IGNORE_INVALID. It changes without a presence proof. */
+            overlapIgnore?: null | string[];
+            /** @description Go back to LADO's default list of globs whose overlap does not count. */
+            overlapIgnoreDefaults?: boolean;
+            /** @description Hold a task while a live run of another task of the project may touch the same files. It changes without a presence proof. */
+            overlapWait?: null | boolean;
+            /** @description Start New Task with Run without plan review on. It changes without a presence proof; each run is still approved in the desktop app. */
+            runDirectly?: null | boolean;
+        };
+        UpdateLadoRuleRequest: {
+            /** @description Archive or unarchive the rule. */
+            archived?: null | boolean;
+            /** @description The version the change started from; a newer one refuses the change. */
+            baseVersion: number;
+            category?: null | string;
+            /** @description The permission ceiling's new mode; only that rule takes one. */
+            ceiling?: components["schemas"]["LadoRuleCeiling"];
+            conflictsWith?: null | string[];
+            /** @description Show the change and what it reaches without making it; needs no presence proof. */
+            dryRun?: boolean;
+            instruction?: null | string;
+            name?: null | string;
+            /** @description The protected paths' new globs; only paths.protected takes them. Invalid globs refuse with LADO_PROTECTED_PATHS_INVALID and the first one's index and reason. */
+            paths?: components["schemas"]["LadoRulePaths"];
+            /** @description Goes into the audit log. */
+            reason?: string;
+        };
+        UpdateLadoSetupItemRequest: {
+            /** @description The version the edit started from; a newer one refuses the edit. */
+            baseVersion: number;
+            /** @description The new content, shaped as for creation. */
+            content: unknown;
+            /** @description Show the change without making it; needs no presence proof. */
+            dryRun?: boolean;
+        };
+        UpdateLadoTaskRequest: {
+            agent?: null | string;
+            model?: null | string;
+        };
+        UpdateLadoWatchSettingsRequest: {
+            /** @description How long a running worker may rest after its turn, without a report, before LADO tells the owner it waits on them with a needs_input notification. 0 tells only of a needs-input report. */
+            awaitMinutes: null | number;
+            /** @description The token count Claude Code sessions of a project in LADO mode compact at (CLAUDE_CODE_AUTO_COMPACT_WINDOW), and Codex sessions' compact limit. */
+            compactWindow: null | number;
+            /** @description How many times one session may compact before LADO alerts. */
+            sessionCompactions: null | number;
+            /** @description The estimated cost, in cents, of one session past which LADO alerts, and once more past twice it. */
+            sessionCostCents: null | number;
+            /** @description How long a running worker may rest without a report before LADO takes it as stalled. */
+            stallMinutes: null | number;
+            /** @description The estimated cost, in cents, of a task's sessions together past which LADO alerts, and once more past twice it. */
+            taskCostCents: null | number;
+            /** @description Let LADO send its two fixed wake messages to the workers: the limit resume and the stall nudge. */
+            wakeEnabled: null | boolean;
         };
         UpdateProjectSettingsInput: {
             config: components["schemas"]["ProjectConfig"];
@@ -10125,6 +15177,11 @@ export interface components {
             rangeMode: "since_base" | "recent";
             /** @description Fence a later view read with it as expectedTipSha. */
             tipSha?: string;
+        };
+        WriteLadoKnowledgeNoteRequest: {
+            baseRevision?: number;
+            content: string;
+            sessionId: string;
         };
     };
     responses: never;
@@ -15879,6 +20936,6448 @@ export interface operations {
             };
         };
     };
+    listLadoAccountLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoAccountLimitListResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    releaseLadoAccountLimit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The account key, <provider>:<account id> such as claude:device-claude (the ':' may be sent as %3A). */
+                accountKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReleaseLadoAccountLimitRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseLadoAccountLimitResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    markLadoAlertSeen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description LADO alert id. */
+                alertId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoAlertResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listLadoSessionBackground: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoBackgroundListResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    setLadoBinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetLadoBindingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoRuleChangeResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getLadoClaudeChrome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoClaudeChromeSettingsResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    updateLadoClaudeChrome: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Human-presence proof v1.<nonce>.<expires>.<mac>, signed by the AO desktop app over the method, path and body. */
+                "X-LADO-Presence"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLadoClaudeChromeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoClaudeChromeSettingsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    createLadoConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateLadoConnectionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoConnectionResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    checkLadoConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckLadoConnectionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoConnectionCheckResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listLadoCredentials: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoCredentialListResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    storeLadoCredential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Repository host, such as github.com, gitlab.com or a self-managed GitLab host. */
+                host: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreLadoCredentialRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoCredentialResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    deleteLadoCredential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Repository host, such as github.com, gitlab.com or a self-managed GitLab host. */
+                host: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getLadoDispatchSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoDispatchSettingsResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    updateLadoDispatchSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLadoDispatchSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoDispatchSettingsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getLadoEffective: {
+        parameters: {
+            query?: {
+                /** @description Project to resolve. Name exactly one of projectId and taskId. */
+                projectId?: string;
+                /** @description Task to resolve at its latest plan revision. Name exactly one of projectId and taskId. */
+                taskId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoEffectiveResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getLadoExecution: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description AO session id of the worker. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoExecutionResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getLadoCheckLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description AO session id of the worker. */
+                sessionId: string;
+                /** @description The check run, as the commands item's details name it. */
+                checkRunId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    runLadoChecks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description AO session id of the worker. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoRunChecksResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getLadoExecutionDBChanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description AO session id of the worker. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoDBChangeExecutionResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    applyLadoDBChanges: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Human-presence proof v1.<nonce>.<expires>.<mac>, signed by the AO desktop app over the method, path and body. */
+                "X-LADO-Presence"?: string;
+            };
+            path: {
+                /** @description AO session id of the worker. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyLadoDBChangesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoDBChangeRunResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getLadoDBChangeFile: {
+        parameters: {
+            query: {
+                /** @description The execution's PR the file belongs to. */
+                prUrl: string;
+                /** @description The file's blob, as the execution's database changes list it; LADO serves no other blob. */
+                blobSha: string;
+            };
+            header?: never;
+            path: {
+                /** @description AO session id of the worker. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoDBChangeFileContentResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    approveLadoIntegration: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Human-presence proof v1.<nonce>.<expires>.<mac>, signed by the AO desktop app over the method, path and body. */
+                "X-LADO-Presence"?: string;
+            };
+            path: {
+                /** @description AO session id of the worker. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveLadoIntegrationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoIntegrationApproveResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    mergeLadoIntegration: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Human-presence proof v1.<nonce>.<expires>.<mac>, signed by the AO desktop app over the method, path and body. */
+                "X-LADO-Presence"?: string;
+            };
+            path: {
+                /** @description AO session id of the worker. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ControllersMergeLadoIntegrationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControllersLadoIntegrationMergeResponse"];
+                };
+            };
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControllersLadoIntegrationMergeResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    repostLadoIntegrationStatus: {
+        parameters: {
+            query?: {
+                /** @description The open PR LADO tracks for the execution whose approved head's status is posted again; the first in merge order when omitted. */
+                prUrl?: string;
+            };
+            header?: never;
+            path: {
+                /** @description AO session id of the worker. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoIntegrationApprovalResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    writeLadoKnowledgeNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The note's slug: 1 to 64 of a-z, 0-9 and '-', starting with a letter or digit. It is the file name notes/<slug>.md. */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WriteLadoKnowledgeNoteRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoKnowledgeNoteResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getLadoNotice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description LADO orchestrator notice id. */
+                noticeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoNoticeResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    disableLadoPhone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoPhoneStatusResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    enableLadoPhone: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Human-presence proof v1.<nonce>.<expires>.<mac>, signed by the AO desktop app over the method, path and body. */
+                "X-LADO-Presence"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnableLadoPhoneRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoPhoneStatusResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    openLadoPhoneEnrollWindow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoPhoneStatusResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    lookupLadoPhonePairing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LookupLadoPhonePairingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoPhonePairingResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listLadoPhonePasskeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoPhonePasskeyListResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    enrollLadoPhonePasskey: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Human-presence proof v1.<nonce>.<expires>.<mac>, signed by the AO desktop app over the method, path and body. */
+                "X-LADO-Presence"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnrollLadoPhonePasskeyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoPhonePasskeyResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    revokeLadoPhonePasskey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description LADO phone passkey id. */
+                passkeyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoPhoneRevokeResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getLadoPhoneStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoPhoneStatusResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    submitLadoPlanCritique: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description LADO plan request id. */
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitLadoCritiqueRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoPlanCritiqueResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    submitLadoPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description LADO plan request id. */
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitLadoPlanRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoPlanRequestResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getLadoPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description LADO plan revision id. */
+                revisionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoPlanResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    approveLadoPlan: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Human-presence proof v1.<nonce>.<expires>.<mac>, signed by the AO desktop app over the method, path and body. */
+                "X-LADO-Presence"?: string;
+            };
+            path: {
+                /** @description LADO plan revision id. */
+                revisionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveLadoPlanRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoPlanApprovalResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listLadoProjectAlerts: {
+        parameters: {
+            query?: {
+                /** @description Only this task's alerts. */
+                taskId?: string;
+                /** @description When true, only the alerts nobody marked seen. */
+                unseen?: boolean;
+                /** @description At most this many, newest first; 100 when omitted. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Project whose LADO settings are read or changed. */
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoAlertListResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    countLadoUnseenAlerts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project whose LADO settings are read or changed. */
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoUnseenAlertCountsResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getLadoProjectAttention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project whose LADO settings are read or changed. */
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoAttentionResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listLadoProjectDBChanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project whose LADO settings are read or changed. */
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoDBChangeSummaryListResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getLadoDBChangeSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project whose LADO settings are read or changed. */
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoDBChangeSettingsResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    updateLadoDBChangeSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Human-presence proof v1.<nonce>.<expires>.<mac>, signed by the AO desktop app over the method, path and body. */
+                "X-LADO-Presence"?: string;
+            };
+            path: {
+                /** @description Project whose LADO settings are read or changed. */
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLadoDBChangeSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoDBChangeSettingsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listLadoProjectIssues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project whose LADO settings are read or changed. */
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoProjectIssuesResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getLadoProjectKnowledge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project whose LADO settings are read or changed. */
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoKnowledgeResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    claimLadoProjectKnowledge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project whose LADO settings are read or changed. */
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoKnowledgeResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    importLadoProjectKnowledge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project whose LADO settings are read or changed. */
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportLadoKnowledgeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoKnowledgeImportResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getLadoLogWatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project whose LADO settings are read or changed. */
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoLogWatchResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    updateLadoLogWatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project whose LADO settings are read or changed. */
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLadoLogWatchRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoLogWatchResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    checkLadoLogWatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project whose LADO settings are read or changed. */
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckLadoLogSourceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoLogWatchCheckResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    setLadoLogFingerprintIgnored: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project the fingerprint belongs to. */
+                projectId: string;
+                /** @description Fingerprint id. */
+                fingerprintId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetLadoLogFingerprintIgnoredRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoLogFingerprintResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    importLadoLogWatchCI: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project whose LADO settings are read or changed. */
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoLogCIImportResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listLadoLogWatchIncidents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project whose LADO settings are read or changed. */
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoLogIncidentListResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    importLadoLogWatchTLS: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project the log source belongs to. */
+                projectId: string;
+                /** @description Log source id. */
+                sourceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportLadoLogTLSRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoLogWatchResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    deleteLadoLogWatchTLS: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project the log source belongs to. */
+                projectId: string;
+                /** @description Log source id. */
+                sourceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoLogWatchResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getLadoProjectProtection: {
+        parameters: {
+            query?: {
+                /** @description Read the rules from the host past LADO's ten-minute cache. */
+                refresh?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description Project whose LADO settings are read or changed. */
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoProjectProtectionResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listLadoProjectRepositories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project whose LADO settings are read or changed. */
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoProjectRepositoriesResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getLadoProjectSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project whose LADO settings are read or changed. */
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoProjectSettingsResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    updateLadoProjectSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Human-presence proof v1.<nonce>.<expires>.<mac>, signed by the AO desktop app over the method, path and body. */
+                "X-LADO-Presence"?: string;
+            };
+            path: {
+                /** @description Project whose LADO settings are read or changed. */
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLadoProjectSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoProjectSettingsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getLadoProjectUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project whose LADO settings are read or changed. */
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoProjectUsageResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getLadoProjectWatchSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project whose LADO settings are read or changed. */
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoWatchSettingsResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    updateLadoProjectWatchSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project whose LADO settings are read or changed. */
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLadoWatchSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoWatchSettingsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listLadoQueue: {
+        parameters: {
+            query?: {
+                /** @description Project whose entries are listed; every project's when omitted. */
+                projectId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoQueueResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    createLadoRelay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateLadoRelayRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoRelayResponse"];
+                };
+            };
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoRelayResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getLadoRelay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description LADO relay id (lado-relay-…). */
+                relayId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoRelayDetailResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    confirmLadoRelay: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Human-presence proof v1.<nonce>.<expires>.<mac>, signed by the AO desktop app over the method, path and body. */
+                "X-LADO-Presence"?: string;
+            };
+            path: {
+                /** @description LADO relay id (lado-relay-…). */
+                relayId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmLadoRelayRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoRelayResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    rejectLadoRelay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description LADO relay id (lado-relay-…). */
+                relayId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoRelayResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listLadoRules: {
+        parameters: {
+            query?: {
+                /** @description When true, archived rules are listed too. */
+                includeArchived?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoRuleListResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    createLadoRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateLadoRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoRuleChangeResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getLadoRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description LADO rule id, such as agent.permission.ceiling. */
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoRuleDetailResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    deleteLadoRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description LADO rule id, such as agent.permission.ceiling. */
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    updateLadoRule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Human-presence proof v1.<nonce>.<expires>.<mac>, signed by the AO desktop app over the method, path and body. */
+                "X-LADO-Presence"?: string;
+            };
+            path: {
+                /** @description LADO rule id, such as agent.permission.ceiling. */
+                ruleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLadoRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoRuleChangeResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getLadoSessionClaudeChrome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Session identifier, e.g. project-1. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoSessionClaudeChromeResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    adoptLadoSetup: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Human-presence proof v1.<nonce>.<expires>.<mac>, signed by the AO desktop app over the method, path and body. */
+                "X-LADO-Presence"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdoptLadoSetupRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoSetupAdoptResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getLadoSetupAdoption: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description LADO setup adoption id. */
+                adoptionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoSetupAdoptionDetailResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    restoreLadoSetupAdoption: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Human-presence proof v1.<nonce>.<expires>.<mac>, signed by the AO desktop app over the method, path and body. */
+                "X-LADO-Presence"?: string;
+            };
+            path: {
+                /** @description LADO setup adoption id. */
+                adoptionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoSetupRestoreResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    setLadoSetupBinding: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Human-presence proof v1.<nonce>.<expires>.<mac>, signed by the AO desktop app over the method, path and body. */
+                "X-LADO-Presence"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetLadoSetupBindingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoSetupChangeResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listLadoSetupConflicts: {
+        parameters: {
+            query?: {
+                /** @description Project to resolve; without projectId and taskId the view is Global. */
+                projectId?: string;
+                /** @description Task to resolve, whose project then applies. With projectId too, the task must be in that project. */
+                taskId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoSetupConflictListResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    acceptLadoSetupConflict: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptLadoSetupConflictRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoSetupChangeResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    revokeLadoSetupConflictAcceptance: {
+        parameters: {
+            query?: {
+                /** @description Show the change and what it reaches without making it. */
+                dryRun?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description LADO setup conflict acceptance id. */
+                acceptanceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoSetupChangeResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getLadoSetupInventory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoSetupInventoryResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listLadoSetupItems: {
+        parameters: {
+            query?: {
+                /** @description Project to resolve; without projectId and taskId the view is Global. */
+                projectId?: string;
+                /** @description Task to resolve, whose project then applies. With projectId too, the task must be in that project. */
+                taskId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoSetupItemListResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    createLadoSetupItem: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Human-presence proof v1.<nonce>.<expires>.<mac>, signed by the AO desktop app over the method, path and body. */
+                "X-LADO-Presence"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateLadoSetupItemRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoSetupChangeResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getLadoSetupItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description LADO setup item id. */
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoSetupItemDetailResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    deleteLadoSetupItem: {
+        parameters: {
+            query?: {
+                /** @description Show the change and what it reaches without making it. */
+                dryRun?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description LADO setup item id. */
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoSetupChangeResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    updateLadoSetupItem: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Human-presence proof v1.<nonce>.<expires>.<mac>, signed by the AO desktop app over the method, path and body. */
+                "X-LADO-Presence"?: string;
+            };
+            path: {
+                /** @description LADO setup item id. */
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLadoSetupItemRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoSetupChangeResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    resolveLadoSetupDrift: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Human-presence proof v1.<nonce>.<expires>.<mac>, signed by the AO desktop app over the method, path and body. */
+                "X-LADO-Presence"?: string;
+            };
+            path: {
+                /** @description LADO setup item id. */
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveLadoSetupDriftRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoSetupChangeResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    scanLadoSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoSetupInventoryResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listLadoTasks: {
+        parameters: {
+            query: {
+                /** @description Project whose tasks are listed. */
+                projectId: string;
+                /** @description When true, cancelled tasks are listed too. */
+                includeCancelled?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoTaskListResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    createLadoTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateLadoTaskRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoTaskResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getLadoTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description LADO task id. */
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoTaskViewResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    updateLadoTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description LADO task id. */
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLadoTaskRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoTaskResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    cancelLadoTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description LADO task id. */
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoTaskResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    planLadoTaskFromIssue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description LADO task id. */
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateLadoIssuePlanRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoPlanRevisionResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getLadoTaskParts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description LADO task id. */
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoTaskPartsResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    requestLadoPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description LADO task id. */
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateLadoPlanRequestRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoPlanRequestResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listLadoPlans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description LADO task id. */
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoPlanHistoryResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listLadoTaskRelays: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description LADO task id. */
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoRelayListResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getLadoTaskTimings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description LADO task id. */
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoTaskTimingsResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getLadoTaskUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description LADO task id. */
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoTaskUsageResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    importLadoTasks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportLadoTasksRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportLadoTasksResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getLadoTimings: {
+        parameters: {
+            query: {
+                /** @description Project whose tasks are summed up. */
+                projectId: string;
+                /** @description How many of the newest tasks with an issue to sum up. Defaults to 20. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoTimingsSummaryResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getLadoWatchSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoWatchSettingsResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    updateLadoWatchSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLadoWatchSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoWatchSettingsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
     getLinkPreview: {
         parameters: {
             query?: {
@@ -17375,6 +28874,189 @@ export interface operations {
             };
         };
     };
+    getProjectOrchestratorMemo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project identifier (registry key). */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectMemoResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    saveProjectOrchestratorMemo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project identifier (registry key). */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveProjectMemoRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectMemoResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getProjectOrchestratorMemoRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project identifier (registry key). */
+                id: string;
+                /** @description Memo revision id, as listed in the memo's revisions. */
+                revisionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectMemoRevisionResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
     forgetProjectPermissions: {
         parameters: {
             query?: never;
@@ -18265,6 +29947,15 @@ export interface operations {
                     "application/json": components["schemas"]["APIError"];
                 };
             };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
             /** @description Not Implemented */
             501: {
                 headers: {
@@ -18808,9 +30499,11 @@ export interface operations {
     };
     listReports: {
         parameters: {
-            query: {
-                /** @description Stable project identifier. */
-                projectId: string;
+            query?: {
+                /** @description Stable project identifier. Give this or sessionId, not both. */
+                projectId?: string;
+                /** @description Session identifier, also for a session without a project. Give this or projectId, not both. */
+                sessionId?: string;
             };
             header?: never;
             path?: never;
@@ -21386,6 +33079,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivateConversationBranchResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    clearSessionConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Session identifier, e.g. project-1. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClearConversationResponse"];
                 };
             };
             /** @description Not Found */
