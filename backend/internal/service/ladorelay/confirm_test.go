@@ -430,6 +430,9 @@ func TestConfirmationExpires(t *testing.T) {
 	if notices := f.noticeTexts(); !slices.Equal(notices, []string{"LADO 알림: #49 워커 지시가 확인되지 않아 만료됨 — 전달하지 않음"}) {
 		t.Fatalf("notices = %v", notices)
 	}
+	if actions := f.auditActions(); !slices.Equal(actions, []string{domain.LadoRelayAuditAwaiting, domain.LadoRelayAuditExpired}) {
+		t.Fatalf("audit actions = %v", actions)
+	}
 	// A second pass tells nobody again.
 	if err := f.svc.ExpireDue(context.Background()); err != nil || len(f.noticeTexts()) != 1 {
 		t.Fatalf("second pass: %v, notices %v", err, f.noticeTexts())
