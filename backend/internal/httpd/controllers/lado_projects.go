@@ -68,6 +68,10 @@ type LadoController struct {
 	// Notices reads one orchestrator notice for its desktop notification.
 	// Nil answers 501.
 	Notices LadoNoticeService
+	// Attention is a project's attention lists: what LADO work needs from
+	// the developer now and what runs (agent-orchestrator-fork#46). Nil
+	// answers 501.
+	Attention LadoAttentionService
 }
 
 const (
@@ -132,6 +136,7 @@ func (c *LadoController) Register(r chi.Router) {
 	c.registerMerges(r)
 	c.registerPhone(r)
 	c.registerNotices(r)
+	c.registerAttention(r)
 }
 
 func (c *LadoController) getProjectSettings(w http.ResponseWriter, r *http.Request) {

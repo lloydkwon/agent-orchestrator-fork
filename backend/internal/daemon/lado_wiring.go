@@ -9,6 +9,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/config"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
+	"github.com/aoagents/agent-orchestrator/backend/internal/service/ladoattention"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/ladochrome"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/ladoconnect"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/ladogate"
@@ -72,6 +73,9 @@ type ladoWork struct {
 	// relay relays a developer's instruction from an orchestrator to a
 	// running worker (issue #49).
 	relay *ladorelay.Service
+	// attention is a project's attention lists: what LADO work needs from
+	// the developer now and what runs (agent-orchestrator-fork#46).
+	attention *ladoattention.Service
 	// blobs is LADO's blob store, which the database change service keeps
 	// its commands' redacted outputs in (issue #97).
 	blobs *ladoblob.Store
@@ -130,9 +134,11 @@ func wireLadoWork(ctx context.Context, cfg config.Config, store *sqlite.Store, p
 	if work.preflight != nil {
 		deps.Preflight = work.preflight
 	}
+	var notices *ladonotify.Service
 	if work.sender != nil {
 		deps.Orchestrators = ladoOrchestrators{sender: work.sender, store: store, dataDir: cfg.DataDir}
-		deps.Notices = ladonotify.New(ladonotify.Deps{Store: store, Orchestrators: ladoNoticeOrchestrators{store: store, sender: work.sender}, Log: log})
+		notices = ladonotify.New(ladonotify.Deps{Store: store, Orchestrators: ladoNoticeOrchestrators{store: store, sender: work.sender}, Log: log})
+		deps.Notices = notices
 	}
 	if work.sessions != nil && work.sender != nil {
 		deps.PlanSessions = ladoPlanSessions{sessions: work.sessions, sender: work.sender, store: store}
@@ -141,6 +147,12 @@ func wireLadoWork(ctx context.Context, cfg config.Config, store *sqlite.Store, p
 		deps.Artifacts = ladoArtifacts{capturer: work.artifacts, store: store}
 	}
 	tasks := ladotask.New(deps)
+	// A project's attention lists read the tasks as the board does, and
+	// every delivery of the notices ends with their status line (#46).
+	attention := ladoattention.New(ladoattention.Deps{Projects: store, Tasks: tasks, Store: store, Log: log})
+	if notices != nil {
+		notices.SetStatus(attention)
+	}
 	queueDeps := ladoqueue.Deps{
 		Store:    store,
 		Tasks:    tasks,
@@ -168,7 +180,7 @@ func wireLadoWork(ctx context.Context, cfg config.Config, store *sqlite.Store, p
 	verify := wireLadoVerify(store, blobs, clients, work, log)
 	chrome := wireLadoClaudeChrome(cfg, store, work.setup.sessions, log)
 	relay := wireLadoRelay(store, blobs, work.sender, log)
-	return ladoWork{connections: connections, clients: clients, tasks: tasks, rules: rules, queue: queue, setup: setup, verify: verify, chrome: chrome, watch: watch, relay: relay, blobs: blobs}
+	return ladoWork{connections: connections, clients: clients, tasks: tasks, rules: rules, queue: queue, setup: setup, verify: verify, chrome: chrome, watch: watch, relay: relay, attention: attention, blobs: blobs}
 }
 
 // ladoQueueSender is how the dispatcher tells a running resolve worker about

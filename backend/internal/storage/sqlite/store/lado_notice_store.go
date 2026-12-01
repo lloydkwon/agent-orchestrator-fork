@@ -108,6 +108,7 @@ func (s *Store) ListLadoPlanRequestNoticeFacts(ctx context.Context, since time.T
 		out = append(out, domain.LadoPlanRequestNoticeFact{
 			ID: domain.LadoPlanRequestID(row.ID), ProjectID: domain.ProjectID(row.ProjectID), IssueRef: domain.IssueID(row.IssueRef.String),
 			Kind: domain.LadoPlanRequestKind(row.Kind), RequestedAt: row.RequestedAt.UTC(), FailedAt: ladoTimeFromNull(row.FailedAt), FailureCode: row.FailureCode,
+			WorkerStartedAt: ladoTimeFromNull(row.WorkerStartedAt), WaitingReason: row.WaitingReason,
 		})
 	}
 	return out, nil

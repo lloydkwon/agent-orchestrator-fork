@@ -1098,6 +1098,7 @@ func Run() error {
 		LadoMerges:         ladoMerges,
 		LadoPhone:          ladoPhone,
 		LadoNotices:        store,
+		LadoAttention:      lado.attention,
 		LadoPresence:       newLadoPresence(browserRuntimeToken, os.Getenv(browserruntime.RuntimeTokenStdinEnv) == "1", log),
 		AgentAuth:          agentAuthSvc,
 		GitHub:             newGitHubStatusService(githubpat.New(cfg.DataDir), prReader),
