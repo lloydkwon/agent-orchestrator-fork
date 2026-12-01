@@ -736,16 +736,7 @@ type WorkspaceProjectRepoConfig struct {
 type WorkspaceProjectInfo struct {
 	Root      WorkspaceInfo
 	Worktrees []WorkspaceRepoInfo
-
-	// SkippedAssetLinks (LADO #22) are asset links left out of the session
-	// workspace, as paths relative to the workspace root (at most
-	// MaxSkippedAssetLinks). SkippedAssetLinkCount is the full count.
-	SkippedAssetLinks     []string
-	SkippedAssetLinkCount int
 }
-
-// MaxSkippedAssetLinks caps WorkspaceProjectInfo.SkippedAssetLinks (LADO #22).
-const MaxSkippedAssetLinks = 20
 
 // WorkspaceRepoInfo describes one materialized repo worktree in a workspace
 // project session.
