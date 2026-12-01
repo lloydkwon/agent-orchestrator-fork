@@ -2136,8 +2136,16 @@ describe("SessionInspector PR section", () => {
   });
 
   // LADO fork (#31): LADO merges the PR of a LADO run itself, or with its own
-  // Merge button for a head approved only; AO's merge is not offered for it.
-  describe("for a LADO run's pull request", () => {
+  // Merge button for a head approved only; AO's merge is not offered for it,
+  // on the classic card nor in upstream's PR view (v0.15.8, #63). Whether AO's
+  // merge is allowed is useLadoPRMerge's aoMergeAllowed (LadoPRMerge.test.tsx).
+  describe.each([
+    ["in the PR view", true],
+    ["on the classic card", false],
+  ] as const)("for a LADO run's pull request %s", (_view, prView) => {
+    beforeEach(() => {
+      useUiStore.setState({ developerMode: prView, prView });
+    });
     const readyPR = prSummary(7, "open", {
       url: "https://example.com/pr/7",
       headSha: "a".repeat(40),

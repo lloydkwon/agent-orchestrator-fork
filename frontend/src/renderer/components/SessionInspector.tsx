@@ -64,9 +64,7 @@ import { SessionArtifactsView, type ArtifactOpenRequest } from "./SessionArtifac
 import { OrchestratorChildrenSection } from "./OrchestratorChildrenSection";
 import { LadoExecutionPanel } from "./lado/LadoExecutionPanel";
 import { ladoSessionProjectId } from "./lado/LadoSessionLine";
-import { ladoMergeable, ladoTrackedPRs } from "./lado/lado-task-status";
-import { useLadoExecution, useMergeLadoIntegration } from "../hooks/useLado";
-import { ladoErrorText } from "../lib/lado-errors";
+import { LadoPRMergeButton, useLadoPRMerge } from "./lado/LadoPRMerge";
 import { SessionForksSection } from "./SessionForksSection";
 import { ProductExternalLink } from "./ProductExternalLink";
 import { openPRTab, usePRTabs, type PRTabSection } from "../lib/pr-tabs";
@@ -1120,7 +1118,7 @@ function BranchWorkElsewhere({ branchPR }: { branchPR: SessionPRSummary }) {
 // default. The PR view is a Developer mode preview without it; the daemon's
 // merge gate still holds a LADO run's PR there.
 export function PRSummaryCard({ ladoProjectId, ...props }: ComponentProps<typeof PRViewSummaryCard> & { ladoProjectId?: string }) {
-	return usePRViewEnabled() ? <PRViewSummaryCard {...props} /> : <ClassicPRSummaryCard {...props} ladoProjectId={ladoProjectId} />;
+	return usePRViewEnabled() ? <PRViewSummaryCard {...props} ladoProjectId={ladoProjectId} /> : <ClassicPRSummaryCard {...props} ladoProjectId={ladoProjectId} />;
 }
 
 function PRViewSummaryCard({
@@ -1129,6 +1127,7 @@ function PRViewSummaryCard({
 	hostId,
 	cloudOrgId,
 	guest = false,
+	ladoProjectId,
 	onOpenReviews,
 	pr,
 	projectId,
@@ -1145,6 +1144,8 @@ function PRViewSummaryCard({
 	cloudOrgId?: string;
 	/** Reached through a share: this person asks the project's owner to merge. */
 	guest?: boolean;
+	/** LADO fork (#31): the LADO project whose run may track this pull request. */
+	ladoProjectId?: string;
 	onOpenReviews: () => void;
 	pr: SessionPRSummary;
 	/** The cloud project, for a guest's merge requests. */
@@ -1167,7 +1168,9 @@ function PRViewSummaryCard({
 	const noChecks = prHasNoChecks(pr);
 	const detailsFailed = usePRDetailsLoad(pr, sessionId, hostId, !cloudOrgId);
 	const presentation = prCardPresentation(pr, { noChecks });
-	const canMerge = prCanMerge(pr, { noChecks }) && Boolean(pr.url && pr.headSha);
+	// LADO fork (#31): a LADO run's pull request merges through LADO, not AO.
+	const lado = useLadoPRMerge(ladoProjectId, sessionId, pr.url, Boolean(cloudOrgId));
+	const canMerge = lado.aoMergeAllowed && prCanMerge(pr, { noChecks }) && Boolean(pr.url && pr.headSha);
 	const mergePr = useMutation({
 		// Cloud sessions merge from here; a local session merges from its action button.
 		mutationFn: async () => {
@@ -1185,7 +1188,7 @@ function PRViewSummaryCard({
 	const pendingRequest = pendingMergeRequestFor(mergeRequests.data, pr.url);
 	const requestMerge = mergeRequestActions.request;
 	const mergeFailure = asksToMerge ? requestMerge.error : mergePr.error;
-	const mergeError = mergeFailure instanceof Error ? mergeFailure.message : null;
+	const mergeError = lado.mergeable ? lado.error : mergeFailure instanceof Error ? mergeFailure.message : null;
 	const viewModel: InspectorPullRequest = {
 		...pr,
 		card: presentation,
@@ -1211,7 +1214,9 @@ function PRViewSummaryCard({
 			externalIcon={<ArrowUpRight aria-hidden="true" className="size-icon-2xs shrink-0" strokeWidth={2} />}
 			externalLink={ProductExternalLink}
 			mergeAction={
-				canMerge && asksToMerge ? (
+				lado.mergeable ? (
+					<LadoPRMergeButton lado={lado} number={pr.number} />
+				) : canMerge && asksToMerge ? (
 					<Button
 						aria-label={t("pr.merge.requestFor", { number: pr.number })}
 						className="gap-1 px-2"
@@ -1390,14 +1395,10 @@ function ClassicPRSummaryCard({
 	// the integration approval or with its own Merge button, which only a head
 	// approved only or one whose merge LADO stopped offers. AO's button stays
 	// for every other pull request.
-	const ladoRun = useLadoExecution(sessionId, ladoProjectId !== undefined && !cloudOrgId);
-	const ladoMerge = useMergeLadoIntegration(ladoProjectId ?? "", sessionId);
-	const ladoPR = ladoRun.data?.snapshot ? ladoTrackedPRs(ladoRun.data).find((one) => one.url === pr.url) : undefined;
-	const ladoMergeablePR = ladoRun.data && ladoPR && ladoMergeable(ladoRun.data, ladoPR) && ladoPR.headSha ? ladoPR : undefined;
 	// AO's button waits until LADO said whether it tracks the run: a lookup that
 	// failed, or one still loading, must not offer AO's merge of a LADO PR.
-	const ladoKnown = ladoProjectId === undefined || Boolean(cloudOrgId) || ladoRun.isSuccess;
-	const canMerge = ladoKnown && !ladoPR && prCanMerge(pr) && Boolean(pr.url && pr.headSha);
+	const lado = useLadoPRMerge(ladoProjectId, sessionId, pr.url, Boolean(cloudOrgId));
+	const canMerge = lado.aoMergeAllowed && prCanMerge(pr) && Boolean(pr.url && pr.headSha);
 	const mergePr = useMutation({
 		mutationFn: async () => {
 			if (usePreviewData) return;
@@ -1441,15 +1442,11 @@ function ClassicPRSummaryCard({
 	const pendingRequest = pendingMergeRequestFor(mergeRequests.data, pr.url);
 	const requestMerge = mergeRequestActions.request;
 	const mergeFailure = asksToMerge ? requestMerge.error : mergePr.error;
-	const mergeError = ladoMergeablePR
-		? ladoMerge.error
-			? ladoErrorText(t, ladoMerge.error)
-			: null
+	const mergeError = lado.mergeable
+		? lado.error
 		: mergeFailure instanceof Error
 			? mergeFailure.message
 			: null;
-	// A merge LADO queued leaves the button off until the run shows LADO merging it.
-	const ladoQueued = ladoMerge.isSuccess && ladoMerge.data !== null;
 	const viewModel: InspectorPullRequest = {
 		...pr,
 		card: presentation,
@@ -1468,23 +1465,8 @@ function ClassicPRSummaryCard({
 			externalIcon={<ArrowUpRight aria-hidden="true" className="size-icon-2xs shrink-0" strokeWidth={2} />}
 			externalLink={ProductExternalLink}
 			mergeAction={
-				ladoMergeablePR ? (
-					<Button
-						aria-label={t("pr.merge.actionFor", { number: pr.number })}
-						className="gap-1 bg-success px-2 text-xs text-background hover:bg-success/80"
-						disabled={ladoMerge.isPending || ladoQueued}
-						onClick={() => ladoMerge.mutate({ url: ladoMergeablePR.url, headSha: ladoMergeablePR.headSha ?? "" })}
-						size="sm"
-						type="button"
-						data-testid="lado-pr-merge"
-					>
-						{ladoMerge.isPending ? (
-							<Loader2 className="size-icon-sm animate-spin" aria-hidden="true" />
-						) : (
-							<GitMerge className="size-icon-sm" aria-hidden="true" />
-						)}
-						{ladoMerge.isPending ? t("pr.merge.merging") : ladoQueued ? t("lado.verify.mergeQueued") : t("lado.verify.mergeLado")}
-					</Button>
+				lado.mergeable ? (
+					<LadoPRMergeButton lado={lado} number={pr.number} />
 				) : canMerge && asksToMerge ? (
 					<Button
 						aria-label={t("pr.merge.requestFor", { number: pr.number })}

@@ -16,6 +16,8 @@ import type { WorkspaceSession } from "../types/workspace";
 import { GitHubIcon } from "./GitHubIcon";
 import { blockReasonLabel, PRActionButton, PRStateMenu, stackBlockReasonLabel } from "./PRActions";
 import { AppLink } from "./AppLink";
+import { LadoPRMergeButton, useLadoPRMerge } from "./lado/LadoPRMerge";
+import { ladoSessionProjectId } from "./lado/LadoSessionLine";
 import { checkTone, sortedChecks } from "./PRCardDetails";
 import { PRAvatar, PRComments, prCommentCount } from "./PRComments";
 import { PRDescriptionBody } from "./PRDescriptionBody";
@@ -259,6 +261,8 @@ export function PRTabPane({ active = true, hostId, onViewInDiff, request, sessio
 	useTelemetrySurface("pr_tab", active);
 	const pr = useSessionPR(session, url, hostId);
 	const detailsFailed = usePRDetailsLoad(pr, session.id, hostId, !session.cloud);
+	// LADO fork (#31): a LADO run's pull request merges through LADO, not AO.
+	const lado = useLadoPRMerge(ladoSessionProjectId(session, hostId), session.id, url, Boolean(session.cloud));
 	usePRNoChecksClock([pr]);
 	const [section, setSection] = useState<PRTabSection>(request?.section ?? "summary");
 	const scrollerRef = useRef<HTMLDivElement>(null);
@@ -329,8 +333,10 @@ export function PRTabPane({ active = true, hostId, onViewInDiff, request, sessio
 						<div className="flex min-w-0 flex-col items-start gap-2.5 @xl:flex-row @xl:gap-4">
 							<h2 className="m-0 min-w-0 flex-1 text-heading font-medium leading-tight text-foreground [overflow-wrap:anywhere]">{pr.title}</h2>
 							{(pr.state === "open" || pr.state === "draft") && !session.cloud ? (
-								<div className="max-w-full shrink-0">
-									<PRActionButton canMerge={prCanMerge(pr, { noChecks: prHasNoChecks(pr) }) && Boolean(pr.url && pr.headSha)} hostId={hostId} pr={pr} sessionId={session.id} />
+								<div className="flex max-w-full shrink-0 flex-col items-stretch gap-1">
+									<LadoPRMergeButton lado={lado} number={pr.number} />
+									<PRActionButton canMerge={lado.aoMergeAllowed && prCanMerge(pr, { noChecks: prHasNoChecks(pr) }) && Boolean(pr.url && pr.headSha)} hostId={hostId} pr={pr} sessionId={session.id} />
+									{lado.error ? <p className="m-0 text-xs text-error" role="alert">{lado.error}</p> : null}
 								</div>
 							) : null}
 						</div>
