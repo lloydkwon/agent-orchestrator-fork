@@ -13,8 +13,13 @@ package ladoverify
 // The tags are read from the remote's host, never from the local
 // refs/remotes/inc/tags, which any worktree can write; and only for a head
 // with a candidate, a first-parent merge that takes in commits the target
-// lacks, so an ordinary PR reads no network. The read is kept by the remote's
-// URL for upstreamTagsTTL.
+// lacks, in a repository with the remote. A PR without such a merge reads no
+// network; a LADO integration PR whose parts were merged with merge commits
+// has candidates and reads the tags (and, when no list of that URL was ever
+// read, its commit_messages item waits until one is). The URL is the one git
+// reads the remote at, url.<base>.insteadOf applied, so the record, the app
+// and the reviewer's note show where the tags came from; the read is kept by
+// it for upstreamTagsTTL.
 
 import (
 	"context"
@@ -227,7 +232,7 @@ func (s *Service) upstreamReleaseTags(ctx context.Context, ug upstreamGit, dir, 
 				url, kept.failedAt.Format(time.RFC3339), upstreamTagsRetry)
 		}
 	}
-	tags, err := ug.RemoteReleaseTags(ctx, dir, domain.LadoUpstreamRemote)
+	tags, err := ug.RemoteReleaseTags(ctx, dir, domain.LadoUpstreamRemote, url)
 	if err != nil && ctx.Err() != nil {
 		return nil, err
 	}

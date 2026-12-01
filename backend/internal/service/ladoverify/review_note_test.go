@@ -197,3 +197,45 @@ func TestReviewNoteFailsWhenLADOCannotTell(t *testing.T) {
 		t.Fatalf("ReviewTaskNote = %q, %v; want an error", note, err)
 	}
 }
+
+// #62 review: the note asks AO's reviewer to leave the upstream changes out
+// only when the remote is the official upstream repository; for any other
+// URL it warns first and asks for the whole diff. The URL stands as code.
+func TestReviewNoteWarnsWhenTheRemoteIsNotUpstream(t *testing.T) {
+	for _, url := range []string{
+		"https://github.com/OrchestratorInc/agent-orchestrator.git",
+		"https://github.com/orchestratorinc/agent-orchestrator",
+		"git@github.com:OrchestratorInc/agent-orchestrator.git",
+		"ssh://git@github.com/OrchestratorInc/agent-orchestrator.git",
+	} {
+		if !reviewNoteOfficialURL(url) {
+			t.Errorf("reviewNoteOfficialURL(%q) = false, want true", url)
+		}
+	}
+	for _, url := range []string{
+		"https://github.com/OrchestratorInc/agent-orchestrator-fork.git",
+		"https://github.com/lloydkwon/agent-orchestrator.git",
+		"https://github.com.evil.example/OrchestratorInc/agent-orchestrator.git",
+		"/tmp/inc.git",
+	} {
+		if reviewNoteOfficialURL(url) {
+			t.Errorf("reviewNoteOfficialURL(%q) = true, want false", url)
+		}
+	}
+
+	head, merge, tag := strings.Repeat("a", 40), strings.Repeat("b", 40), strings.Repeat("c", 40)
+	sync := domain.LadoUpstreamSync{Remote: domain.LadoUpstreamRemote, Base: strings.Repeat("d", 40),
+		Merges: []domain.LadoUpstreamMerge{{Commit: merge, Tag: "v0.15.8", TagCommit: tag}}, OwnMerges: []string{merge}}
+	sync.URL = "https://github.com/OrchestratorInc/agent-orchestrator.git"
+	official := reviewNoteText("https://github.com/acme/demo/pull/1", head, sync)
+	if strings.Contains(official, "Warning") || !strings.Contains(official, "Do not review the upstream changes") ||
+		!strings.Contains(official, "(`"+sync.URL+"`)") {
+		t.Errorf("the note of the official remote:\n%s", official)
+	}
+	sync.URL = "/tmp/inc.git"
+	other := reviewNoteText("https://github.com/acme/demo/pull/1", head, sync)
+	if !strings.HasPrefix(strings.SplitN(other, "\n\n", 2)[1], "**Warning:**") || strings.Contains(other, "Do not review") ||
+		!strings.Contains(other, "review the pull request's whole diff") || !strings.Contains(other, "git show --remerge-diff "+merge) {
+		t.Errorf("the note of another remote:\n%s", other)
+	}
+}

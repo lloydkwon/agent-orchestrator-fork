@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"unicode"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 )
@@ -19,12 +20,17 @@ type upstreamGit interface {
 	// FirstParentMerges returns the merges on to's first-parent chain that
 	// from does not have, oldest first, each with its parents.
 	FirstParentMerges(ctx context.Context, dir, from, to string) ([]upstreamMergeCommit, error)
-	// RemoteURL returns the URL of remote without credentials, false when
-	// the repository has no such remote.
+	// RemoteURL returns the URL git reads remote at, url.<base>.insteadOf
+	// applied, without credentials; false when the repository has no such
+	// remote. A URL with white space, a backtick or a character that does
+	// not print is an error (errUpstreamURLUnsafe): it ends up in the
+	// reviewer's task.
 	RemoteURL(ctx context.Context, dir, remote string) (string, bool, error)
 	// RemoteReleaseTags reads the release tags (domain.LadoUpstreamReleaseTag)
-	// of remote on its host and the commit each points to.
-	RemoteReleaseTags(ctx context.Context, dir, remote string) (map[string]string, error)
+	// of remote on its host and the commit each points to. url is what
+	// RemoteURL answered before: when the remote's URL is another after the
+	// read, LADO cannot tell where it read the tags, and it is an error.
+	RemoteReleaseTags(ctx context.Context, dir, remote, url string) (map[string]string, error)
 	// CommitsExcluding returns the commits head has and none of exclude has,
 	// merges left out, oldest first, each with its full message.
 	CommitsExcluding(ctx context.Context, dir, head string, exclude []string) ([]Commit, error)
@@ -71,13 +77,21 @@ func (ExecGit) FirstParentMerges(ctx context.Context, dir, from, to string) ([]u
 	return merges, nil
 }
 
-// RemoteURL runs git config --get remote.<remote>.url. A remote without a
-// URL counts as none.
+// errUpstreamURLUnsafe is why LADO cannot tell with a remote URL that has
+// white space, a backtick or a character that does not print: the URL goes
+// into the reviewer's task, as code, and the app, and git reads such a path
+// as it is (#62 review).
+var errUpstreamURLUnsafe = errors.New("the URL has white space, a backtick or a character that does not print")
+
+// RemoteURL runs git config --get remote.<remote>.url, so a remote without
+// a URL counts as none, then git ls-remote --get-url, the URL git ls-remote
+// reads the remote at, every url.<base>.insteadOf of the repository's, the
+// user's and the system's configuration applied (#62 review).
 func (ExecGit) RemoteURL(ctx context.Context, dir, remote string) (string, bool, error) {
 	if !refName(remote) {
 		return "", false, fmt.Errorf("read the URL of remote %q: not a remote name", remote)
 	}
-	out, err := runGit(ctx, dir, gitTimeout, "config", "--get", "remote."+remote+".url")
+	_, err := runGit(ctx, dir, gitTimeout, "config", "--get", "remote."+remote+".url")
 	var gitErr *gitError
 	switch {
 	case errors.As(err, &gitErr) && gitErr.code == 1:
@@ -86,14 +100,34 @@ func (ExecGit) RemoteURL(ctx context.Context, dir, remote string) (string, bool,
 	case err != nil:
 		return "", false, fmt.Errorf("read the URL of remote %s in %s: %w", remote, dir, err)
 	}
-	url := redact(strings.TrimSpace(string(out)))
-	return url, url != "", nil
+	out, err := runGit(ctx, dir, gitTimeout, "ls-remote", "--get-url", "--end-of-options", remote)
+	if err != nil {
+		return "", false, fmt.Errorf("read the URL of remote %s in %s: %w", remote, dir, err)
+	}
+	url := strings.TrimSuffix(string(out), "\n")
+	if url == "" {
+		return "", false, nil
+	}
+	if strings.IndexFunc(url, upstreamUnsafeURLRune) >= 0 {
+		return "", false, fmt.Errorf("read the URL of remote %s in %s: %w", remote, dir, errUpstreamURLUnsafe)
+	}
+	return redact(url), true, nil
+}
+
+// upstreamUnsafeURLRune reports whether r may not stand in a remote URL LADO
+// shows: white space, a backtick, a control or format character, or any
+// other that does not print.
+func upstreamUnsafeURLRune(r rune) bool {
+	return r == ' ' || r == '`' || !unicode.IsPrint(r)
 }
 
 // RemoteReleaseTags runs git ls-remote --tags on remote, prompts off, within
-// fetchTimeout. An annotated tag counts by the commit its peeled line
-// (^{}) names; a name that is no release tag is left out.
-func (ExecGit) RemoteReleaseTags(ctx context.Context, dir, remote string) (map[string]string, error) {
+// fetchTimeout, then RemoteURL again: the read and the URL LADO records name
+// one remote only while the remote's URL stayed url. The remote's name, not
+// its URL, goes to git, so no credential in the URL shows in a process list.
+// An annotated tag counts by the commit its peeled line (^{}) names; a name
+// that is no release tag is left out.
+func (g ExecGit) RemoteReleaseTags(ctx context.Context, dir, remote, url string) (map[string]string, error) {
 	if !refName(remote) {
 		return nil, fmt.Errorf("read the tags of remote %q: not a remote name", remote)
 	}
@@ -104,6 +138,13 @@ func (ExecGit) RemoteReleaseTags(ctx context.Context, dir, remote string) (map[s
 	tags, err := parseReleaseTags(string(out))
 	if err != nil {
 		return nil, fmt.Errorf("read the tags of remote %s in %s: %w", remote, dir, err)
+	}
+	after, ok, err := g.RemoteURL(ctx, dir, remote)
+	switch {
+	case err != nil:
+		return nil, err
+	case !ok || after != url:
+		return nil, fmt.Errorf("read the tags of remote %s in %s: its URL changed from %s to %s while LADO read them", remote, dir, url, after)
 	}
 	return tags, nil
 }

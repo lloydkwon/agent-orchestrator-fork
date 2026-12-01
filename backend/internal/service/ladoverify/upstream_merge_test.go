@@ -86,7 +86,7 @@ func TestUpstreamMergeOfAnApprovedSyncHead(t *testing.T) {
 		fmt.Sprintf("git log -p --no-merges %s --not %s %s", head, want.Base, want.Merges[0].TagCommit),
 		"git show --remerge-diff " + merge,
 		fmt.Sprintf("git diff %s %s", merge, head),
-		fmt.Sprintf("%s from the remote %s (%s)", want.Merges[0].Tag, want.Remote, want.URL),
+		fmt.Sprintf("%s from the remote %s (`%s`)", want.Merges[0].Tag, want.Remote, want.URL),
 	} {
 		if !strings.Contains(note, line) {
 			t.Errorf("the note lacks %q:\n%s", line, note)

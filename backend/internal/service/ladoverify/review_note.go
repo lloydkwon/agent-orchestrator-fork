@@ -122,21 +122,52 @@ func (s *Service) reviewNotePR(ctx context.Context, exec domain.LadoExecution, p
 	return exec, nil
 }
 
+// reviewNoteUpstreamRepo is the official upstream repository on its host.
+// A remote URL that names another is no proof the release is upstream's code
+// (LADO does not pin the URL, plan question 4), so the note then does not ask
+// the reviewer to leave the upstream changes out.
+const reviewNoteUpstreamRepo = "github.com/OrchestratorInc/agent-orchestrator"
+
+// reviewNoteOfficialURL reports whether url, without credentials, reads the
+// official upstream repository over HTTPS or SSH, with or without ".git".
+func reviewNoteOfficialURL(url string) bool {
+	path := strings.TrimSuffix(strings.TrimSuffix(url, "/"), ".git")
+	for _, official := range []string{"https://" + reviewNoteUpstreamRepo, "ssh://git@" + reviewNoteUpstreamRepo,
+		"git@" + strings.Replace(reviewNoteUpstreamRepo, "/", ":", 1)} {
+		if strings.EqualFold(path, official) {
+			return true
+		}
+	}
+	return false
+}
+
 // reviewNoteText is the note for the reviewer of an upstream sync head:
 // the release it takes in, and the commands that show the changes of ours,
-// the same ones the app shows (LadoVerificationSection.tsx).
+// the same ones the app shows (LadoVerificationSection.tsx). The remote's
+// URL, which any worktree can set, stands as code (RemoteURL refuses one
+// with white space or a backtick). When it is not the official upstream
+// repository the note warns first and asks for the whole diff.
 func reviewNoteText(prURL, head string, sync domain.LadoUpstreamSync) string {
 	var b strings.Builder
 	last := sync.Last()
+	official := reviewNoteOfficialURL(sync.URL)
 	fmt.Fprintf(&b, "## LADO: upstream sync (%s)\n\n", prURL)
-	fmt.Fprintf(&b, "This pull request, at head commit %s, takes in the upstream release %s from the remote %s (%s). ", head, last.Tag, sync.Remote, sync.URL)
+	if !official {
+		fmt.Fprintf(&b, "**Warning:** LADO read the release tags of the remote %s at `%s`, which is not the official upstream repository (https://%s). ", sync.Remote, sync.URL, reviewNoteUpstreamRepo)
+		b.WriteString("LADO cannot vouch that the merged release is upstream's code: review the pull request's whole diff with its base branch as changes of ours. The commands below only help you find your way.\n\n")
+	}
+	fmt.Fprintf(&b, "This pull request, at head commit %s, takes in the upstream release %s from the remote %s (`%s`). ", head, last.Tag, sync.Remote, sync.URL)
 	b.WriteString("LADO merges it with a merge commit after the developer's integration approval, so the upstream commits stay as they are.\n\n")
 	b.WriteString("Sync merges, oldest first:\n")
 	for _, merge := range sync.Merges {
 		fmt.Fprintf(&b, "* %s takes in %s (%s)\n", merge.Commit, merge.Tag, merge.TagCommit)
 	}
-	b.WriteString("\nDo not review the upstream changes in the pull request's whole diff with its base branch: they are the upstream repository's released code. ")
-	b.WriteString("Review the changes of ours instead, with these read-only commands:\n\n")
+	if official {
+		b.WriteString("\nDo not review the upstream changes in the pull request's whole diff with its base branch: they are the upstream repository's released code. ")
+		b.WriteString("Review the changes of ours instead, with these read-only commands:\n\n")
+	} else {
+		b.WriteString("\nThe changes of ours, with these read-only commands:\n\n")
+	}
 	b.WriteString("1. Every commit of ours, before and after the sync merges:\n\n")
 	fmt.Fprintf(&b, "    %s\n\n", reviewNoteLogCommand(head, sync))
 	b.WriteString("2. How each merge of ours, the sync merges included, resolved its conflicts:\n\n")
