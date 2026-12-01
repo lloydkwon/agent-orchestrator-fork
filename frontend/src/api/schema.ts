@@ -10223,6 +10223,28 @@ export interface components {
             /** @description Each task with an unseen alert, by task id; a task without one is left out. */
             tasks: components["schemas"]["LadoUnseenAlertCountResponse"][];
         };
+        LadoUpstreamMergeResponse: {
+            /** @description The merge commit of ours. */
+            commit: string;
+            /** @description The release tag whose commit the merge takes in; the release name even when the merge named another tag of the same commit, as an rc. */
+            tag: string;
+            /** @description The commit that tag points to. */
+            tagCommit: string;
+        };
+        LadoUpstreamSyncResponse: {
+            /** @description The merge-base of the head and the target branch. */
+            base: string;
+            /** @description How many upstream commits the commit_messages item left out. */
+            commits: number;
+            /** @description The sync merges on the head's first-parent chain, oldest first; a sync has at least one. */
+            merges: components["schemas"]["LadoUpstreamMergeResponse"][];
+            /** @description Every merge commit of ours between the base and the head, the sync merges included and upstream history left out, oldest first. */
+            ownMerges: string[];
+            /** @description The git remote LADO read the release tags of. */
+            remote: string;
+            /** @description That remote's fetch URL, without credentials. */
+            url: string;
+        };
         LadoUsageTotalsResponse: {
             /** Format: int64 */
             cachedInputTokens: number;
@@ -10401,6 +10423,8 @@ export interface components {
             runId?: string;
             /** @description commands: each check command's newest run on the head. */
             runs?: components["schemas"]["LadoVerifyCommandRunResponse"][];
+            /** @description commit_messages: present when the head takes in upstream releases; commits then holds only the commits of ours. Kept while the item is not_required. */
+            upstream?: components["schemas"]["LadoUpstreamSyncResponse"];
             /** @description review: that run's verdict, approved or changes_requested. */
             verdict?: string;
         };

@@ -5081,5 +5081,9 @@
 	"lado.error.phoneTailscaleUnavailable": "Tailscale is not running or did not answer.",
 	"lado.error.phonePortTaken": "Tailscale serve already uses port {{port}} for something else. Free it first.",
 	"lado.error.phoneFunnelOn": "Tailscale Funnel is on for port {{port}}. Turn it off first.",
-	"lado.error.phoneServeFailed": "Tailscale serve could not point the port at LADO. Check that Tailscale runs and that you may change its serve settings."
+	"lado.error.phoneServeFailed": "Tailscale serve could not point the port at LADO. Check that Tailscale runs and that you may change its serve settings.",
+	"lado.verify.upstream.summary_one": "Upstream release {{tag}} sync · {{count}} upstream commit left out of the check · Merges with a merge commit after approval",
+	"lado.verify.upstream.summary_other": "Upstream release {{tag}} sync · {{count}} upstream commits left out of the check · Merges with a merge commit after approval",
+	"lado.verify.upstream.remote": "Release tags read from remote {{remote}}:",
+	"lado.verify.upstream.review": "Review instead of the whole diff: our commits, how each merge of ours resolved conflicts, and the diff after the last sync merge"
 }

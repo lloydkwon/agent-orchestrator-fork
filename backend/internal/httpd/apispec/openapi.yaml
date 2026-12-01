@@ -29033,6 +29033,57 @@ components:
       required:
       - tasks
       type: object
+    LadoUpstreamMergeResponse:
+      properties:
+        commit:
+          description: The merge commit of ours.
+          type: string
+        tag:
+          description: The release tag whose commit the merge takes in; the release
+            name even when the merge named another tag of the same commit, as an rc.
+          type: string
+        tagCommit:
+          description: The commit that tag points to.
+          type: string
+      required:
+      - commit
+      - tag
+      - tagCommit
+      type: object
+    LadoUpstreamSyncResponse:
+      properties:
+        base:
+          description: The merge-base of the head and the target branch.
+          type: string
+        commits:
+          description: How many upstream commits the commit_messages item left out.
+          type: integer
+        merges:
+          description: The sync merges on the head's first-parent chain, oldest first;
+            a sync has at least one.
+          items:
+            $ref: '#/components/schemas/LadoUpstreamMergeResponse'
+          type: array
+        ownMerges:
+          description: Every merge commit of ours between the base and the head, the
+            sync merges included and upstream history left out, oldest first.
+          items:
+            type: string
+          type: array
+        remote:
+          description: The git remote LADO read the release tags of.
+          type: string
+        url:
+          description: That remote's fetch URL, without credentials.
+          type: string
+      required:
+      - remote
+      - url
+      - base
+      - merges
+      - ownMerges
+      - commits
+      type: object
     LadoUsageTotalsResponse:
       properties:
         cachedInputTokens:
@@ -29432,6 +29483,10 @@ components:
           items:
             $ref: '#/components/schemas/LadoVerifyCommandRunResponse'
           type: array
+        upstream:
+          $ref: '#/components/schemas/LadoUpstreamSyncResponse'
+          description: 'commit_messages: present when the head takes in upstream releases;
+            commits then holds only the commits of ours. Kept while the item is not_required.'
         verdict:
           description: 'review: that run''s verdict, approved or changes_requested.'
           type: string
