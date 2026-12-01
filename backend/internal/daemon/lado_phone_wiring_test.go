@@ -28,6 +28,9 @@ type phoneWiringTailscale struct {
 	mu     sync.Mutex
 	target string
 	calls  []string
+	// starting answers status as a tailscale still starting, as after a
+	// reboot.
+	starting bool
 }
 
 func (f *phoneWiringTailscale) run(_ context.Context, args ...string) ([]byte, error) {
@@ -37,6 +40,9 @@ func (f *phoneWiringTailscale) run(_ context.Context, args ...string) ([]byte, e
 	f.calls = append(f.calls, call)
 	switch call {
 	case "status --json":
+		if f.starting {
+			return []byte(`{"BackendState":"Starting"}`), nil
+		}
 		return []byte(`{"BackendState":"Running","Self":{"DNSName":"` + phoneWiringDNS + `.","TailscaleIPs":["100.101.102.103"],"UserID":42},
 			"User":{"42":{"LoginName":"dev@example.com"}}}`), nil
 	case "serve status --json":
@@ -80,7 +86,7 @@ func TestWireLadoPhoneStartsOnlyWhenEnabled(t *testing.T) {
 	// the socket.
 	phone := wireLadoPhone(cfg, store, deps, log)
 	done := startLadoPhone(ctx, phone, log)
-	<-done
+	<-done.done
 	if calls := ts.allCalls(); len(calls) != 0 {
 		t.Fatalf("starting with phone approval off asked tailscale %q", calls)
 	}
@@ -106,7 +112,7 @@ func TestWireLadoPhoneStartsOnlyWhenEnabled(t *testing.T) {
 	ts.mu.Unlock()
 	phone = wireLadoPhone(cfg, store, deps, log)
 	done = startLadoPhone(ctx, phone, log)
-	<-done
+	<-done.done
 	if st, err := phone.Status(ctx); err != nil || !st.Enabled || !st.Listening || !socketExists() {
 		t.Fatalf("status after a restart with phone approval on = %+v, %v; socket exists %v", st, err, socketExists())
 	}
@@ -123,5 +129,63 @@ func TestWireLadoPhoneStartsOnlyWhenEnabled(t *testing.T) {
 	}
 	if got, err := store.LadoPhoneSettings(ctx); err != nil || !got.Enabled {
 		t.Fatalf("settings after shutdown = %+v, %v; want still on", got, err)
+	}
+}
+
+func TestStopLadoPhoneStopsWaitingForTailscale(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("phone approval's socket needs Linux")
+	}
+	ctx := context.Background()
+	dataDir, err := os.MkdirTemp("/tmp", "lado-phone-wiring-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dataDir) })
+	store := sqlitetest.MustOpenAt(t, t.TempDir())
+	socket := ladophone.SocketPath(dataDir)
+	at := time.Date(2026, 11, 30, 13, 59, 0, 0, time.UTC)
+	settings := domain.LadoPhoneSettings{
+		RPID: phoneWiringDNS, Origin: "https://" + phoneWiringDNS + ":8444", OwnerLogin: "dev@example.com",
+		UserHandle: []byte{1, 2, 3}, ServePort: 8444, SocketPath: socket,
+	}
+	proof := domain.LadoPresenceProof{Nonce: "phone-on-wiring-stop", Action: domain.LadoPresencePhoneApprovalOn, SubjectID: domain.LadoPhoneApprovalSubject, ExpiresAt: at.Add(time.Minute), UsedAt: at}
+	event := domain.LadoAuditEvent{At: at, Action: ladophone.AuditEnabled, SubjectKind: "daemon", SubjectID: "phone_approval", Payload: json.RawMessage(`{}`)}
+	if _, err := store.EnableLadoPhone(ctx, settings, proof, event); err != nil {
+		t.Fatal(err)
+	}
+	// Right after a reboot: tailscale serve still points at the socket, but
+	// tailscale has not joined the tailnet yet.
+	ts := &phoneWiringTailscale{target: ladophone.ServeTargetFor(socket), starting: true}
+	deps := ladoPhoneDeps{tailscale: ts.run, tailscaledUID: func() (int, error) { return os.Getuid() + 1, nil }}
+	log := slog.New(slog.DiscardHandler)
+	phone := wireLadoPhone(config.Config{DataDir: dataDir}, store, deps, log)
+
+	// The daemon's context never ends here: stopping must not need it to.
+	started := startLadoPhone(ctx, phone, log)
+	deadline := time.Now().Add(5 * time.Second)
+	for len(ts.allCalls()) == 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("phone approval did not ask tailscale")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	select {
+	case <-started.done:
+		t.Fatal("Resume gave up at once on a tailscale that has not answered yet")
+	default:
+	}
+	stopped := make(chan struct{})
+	go func() {
+		stopLadoPhone(phone, started)
+		close(stopped)
+	}()
+	select {
+	case <-stopped:
+	case <-time.After(10 * time.Second):
+		t.Fatal("stopping the daemon waited for Resume to finish waiting for tailscale")
+	}
+	if st, err := phone.Status(ctx); err != nil || !st.Enabled || st.Listening {
+		t.Fatalf("status after stopping = %+v, %v; want on and closed", st, err)
 	}
 }

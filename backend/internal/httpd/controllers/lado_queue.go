@@ -324,6 +324,9 @@ func ladoTrackedPRResponses(exec domain.LadoExecution) []LadoExecutionTrackedPRR
 			Integration: LadoTrackedPRIntegrationResponse{
 				HeadApproved: pr.Integration.HeadApproved,
 				StatusState:  string(pr.Integration.StatusState),
+				MergeMode:    string(pr.Integration.MergeMode),
+				MergeState:   string(pr.Integration.MergeState),
+				MergeError:   pr.Integration.MergeError,
 			},
 		}
 		if v := pr.Verification; v.HeadSHA != "" {

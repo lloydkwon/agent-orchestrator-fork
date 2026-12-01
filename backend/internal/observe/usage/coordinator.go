@@ -2,6 +2,7 @@ package usage
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"path/filepath"
 	"strings"
@@ -16,6 +17,10 @@ const (
 	defaultWorkQueueSize          = 256
 	defaultCoordinatorRetry       = 30 * time.Second
 	refreshRetryID          int64 = 0
+	// transcriptChangedQuietRetries is how many ingestions of one source in
+	// a row may fail because its transcript changed while it was read before
+	// the coordinator warns of it; see Coordinator.logIngestion.
+	transcriptChangedQuietRetries = 10
 )
 
 type coordinatorStore interface {
@@ -174,6 +179,7 @@ func (c *Coordinator) run(ctx context.Context) {
 	states := make(map[int64]*sourceWorkState)
 	retries := make(map[int64]time.Time)
 	paths := make(map[string][]int64)
+	changed := make(changeStreaks)
 	var ready []int64
 	var retryTimer *time.Timer
 	initializePending := c.initialize != nil
@@ -319,8 +325,8 @@ func (c *Coordinator) run(ctx context.Context) {
 				states[completed.sourceID] = state
 			}
 			state.running = false
-			if completed.err != nil && ctx.Err() == nil {
-				c.logger.Warn("usage source ingestion failed", "source", completed.sourceID, "err", completed.err)
+			if ctx.Err() == nil {
+				c.logIngestion(changed, completed.sourceID, completed.err)
 			}
 			if completed.result.RetryAt != nil {
 				scheduleRetry(completed.sourceID, *completed.result.RetryAt)
@@ -408,6 +414,34 @@ func (c *Coordinator) run(ctx context.Context) {
 			}
 		}
 	}
+}
+
+// changeStreaks counts, by source, the ingestions in a row that failed
+// because the transcript changed while a chunk was read.
+type changeStreaks map[int64]int
+
+// logIngestion logs a failed ingestion of sourceID as a warning, and counts
+// in streaks the failures in a row that only retry because the transcript
+// changed while it was read (errTranscriptChanged). Those are expected while
+// an agent writes, so they log at debug, except one warning when a source
+// fails that way more than transcriptChangedQuietRetries times in a row: its
+// ingestion may never settle (agent-orchestrator-fork#28). Any other outcome
+// ends the source's streak.
+func (c *Coordinator) logIngestion(streaks changeStreaks, sourceID int64, err error) {
+	if !errors.Is(err, errTranscriptChanged) {
+		delete(streaks, sourceID)
+		if err != nil {
+			c.logger.Warn("usage source ingestion failed", "source", sourceID, "err", err)
+		}
+		return
+	}
+	streaks[sourceID]++
+	inARow := streaks[sourceID]
+	if inARow == transcriptChangedQuietRetries+1 {
+		c.logger.Warn("usage source ingestion failed", "source", sourceID, "failures_in_a_row", inARow, "err", err)
+		return
+	}
+	c.logger.Debug("usage source ingestion failed", "source", sourceID, "failures_in_a_row", inARow, "err", err)
 }
 
 func canonicalTranscriptPath(path string) string {

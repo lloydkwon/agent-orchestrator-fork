@@ -22,6 +22,7 @@ import { probeRemoteSse } from "./remote-sse-probe";
 import { ladoPlanQueryRoot, ladoProjectIssuesQueryKey, ladoQueryRoot, ladoTasksQueryKey, ladoTaskViewQueryKey } from "./lado";
 import { listenLadoAlertClicks, showLadoAlertNotifications } from "./lado-alert-notifications";
 import { listenLadoNoticeClicks, showLadoNoticeNotifications } from "./lado-notice-notifications";
+import { listenLadoRelayClicks, showLadoRelayNotifications } from "./lado-relay-notifications";
 import { createLadoEventBatch } from "./lado-events";
 
 export type EventTransport = {
@@ -75,10 +76,12 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 			const pendingLadoTaskProjects = new Set<string>();
 			const pendingLadoTasks = new Set<string>();
 			// A new LADO alert shows once as a desktop notification (issue #42),
-			// and so does a new orchestrator notice.
+			// and so do a new orchestrator notice and a relay awaiting the
+			// developer (issue #41).
 			const ladoEvents = createLadoEventBatch(queryClient, {
 				onNewAlerts: (alerts) => void showLadoAlertNotifications(alerts),
 				onNewNotices: (notices) => void showLadoNoticeNotifications(notices),
+				onAwaitingRelays: (relays) => void showLadoRelayNotifications(relays),
 			});
 			let workspaceInvalidationPending = false;
 			let allConversationsInvalidationPending = false;
@@ -572,9 +575,11 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 			const removeConnectedHostsListener = subscribeConnectedHosts(syncRemoteSources);
 			syncRemoteSources();
 			// LADO fork: a click on a LADO alert's notification opens its task,
-			// and one on a notice's opens its project's board.
+			// one on a notice's opens its project's board, and one on a relay
+			// awaiting the developer opens its confirm dialog.
 			const removeLadoAlertClicks = listenLadoAlertClicks();
 			const removeLadoNoticeClicks = listenLadoNoticeClicks();
+			const removeLadoRelayClicks = listenLadoRelayClicks();
 
 			return () => {
 				healthAttempt += 1;
@@ -591,6 +596,7 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 				removeConnectedHostsListener();
 				removeLadoAlertClicks();
 				removeLadoNoticeClicks();
+				removeLadoRelayClicks();
 				source?.close();
 				accountSource?.close();
 				for (const connection of remoteSources.values()) {

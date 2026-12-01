@@ -25,6 +25,8 @@ type fakeLado struct {
 
 	projects []domain.ProjectID
 	tasks    map[domain.ProjectID][]domain.LadoTask
+	// listErrs are what reading a project's tasks fails with, by project.
+	listErrs map[domain.ProjectID]error
 	plans    map[domain.LadoPlanRevisionID]ladotask.PlanView
 	rules    map[domain.LadoTaskID]ladopolicy.EffectiveView
 	execs    map[domain.SessionID]ladoqueue.ExecutionView
@@ -39,6 +41,47 @@ type fakeLado struct {
 	approveCalls []ladoverify.ApproveInput
 	allowAsked   int
 	integrated   []integrationApproved
+	// recommendation is what a dry run of an integration recommends (#31).
+	recommendation domain.LadoMergeRecommendation
+	// mergeErr refuses a merge request; merges are the requests that
+	// queued, mergeDryRuns the checks.
+	mergeErr     error
+	mergeDryRuns []domain.LadoMergeRequest
+	merges       []mergeRequested
+}
+
+type mergeRequested struct {
+	req   domain.LadoMergeRequest
+	proof domain.LadoPresenceProof
+}
+
+func (f *fakeLado) RequestMerge(_ context.Context, req domain.LadoMergeRequest, presence func(action, subject string) (domain.LadoPresenceProof, error)) (domain.LadoIntegrationMerge, error) {
+	f.mu.Lock()
+	err := f.mergeErr
+	if req.DryRun {
+		f.mergeDryRuns = append(f.mergeDryRuns, req)
+	}
+	f.mu.Unlock()
+	m := domain.LadoIntegrationMerge{ExecutionSessionID: req.SessionID, PRURL: req.PRURL, HeadSHA: strings.ToLower(req.HeadSHA),
+		Mode: domain.LadoMergeApproveOnly, State: domain.LadoMergeWaiting}
+	if err != nil {
+		return domain.LadoIntegrationMerge{}, err
+	}
+	if req.DryRun {
+		return m, nil
+	}
+	if presence == nil {
+		return domain.LadoIntegrationMerge{}, apierr.Forbidden("LADO_PRESENCE_REQUIRED", "no presence")
+	}
+	proof, err := presence(domain.LadoPresenceIntegrationMerge, domain.LadoIntegrationMergeSubject(req.SessionID, req.HeadSHA))
+	if err != nil {
+		return domain.LadoIntegrationMerge{}, err
+	}
+	f.mu.Lock()
+	f.merges = append(f.merges, mergeRequested{req: req, proof: proof})
+	f.mu.Unlock()
+	m.State = domain.LadoMergeQueued
+	return m, nil
 }
 
 type planCall struct {
@@ -56,6 +99,7 @@ type integrationApproved struct {
 func newFakeLado() *fakeLado {
 	return &fakeLado{
 		tasks:      map[domain.ProjectID][]domain.LadoTask{},
+		listErrs:   map[domain.ProjectID]error{},
 		plans:      map[domain.LadoPlanRevisionID]ladotask.PlanView{},
 		rules:      map[domain.LadoTaskID]ladopolicy.EffectiveView{},
 		execs:      map[domain.SessionID]ladoqueue.ExecutionView{},
@@ -85,6 +129,9 @@ func (f *fakeLado) ListLadoModeProjectIDs(context.Context) ([]domain.ProjectID, 
 func (f *fakeLado) List(_ context.Context, projectID domain.ProjectID, _ bool) ([]domain.LadoTask, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if err := f.listErrs[projectID]; err != nil {
+		return nil, err
+	}
 	return slices.Clone(f.tasks[projectID]), nil
 }
 
@@ -176,8 +223,11 @@ func (f *fakeLado) ApproveIntegration(ctx context.Context, in ladoverify.Approve
 		if in.Presence == nil {
 			return ladoverify.ApproveResult{}, apierr.Forbidden("LADO_PRESENCE_REQUIRED", "no presence")
 		}
+		if !in.MergeMode.Valid() {
+			return ladoverify.ApproveResult{}, apierr.Invalid("LADO_INTEGRATION_MERGE_MODE_REQUIRED", "no mode", nil)
+		}
 		var err error
-		if proof, err = in.Presence(domain.LadoPresenceIntegrationApprove, string(in.SessionID)+"@"+strings.Join(heads, ",")); err != nil {
+		if proof, err = in.Presence(domain.LadoPresenceIntegrationApprove, domain.LadoIntegrationApproveSubject(in.SessionID, heads, in.MergeMode)); err != nil {
 			return ladoverify.ApproveResult{}, err
 		}
 		f.mu.Lock()
@@ -198,7 +248,10 @@ func (f *fakeLado) ApproveIntegration(ctx context.Context, in ladoverify.Approve
 	if len(results) == 0 {
 		return ladoverify.ApproveResult{}, apierr.Conflict("LADO_EXECUTION_NO_PR", "no PR", nil)
 	}
-	result := ladoverify.ApproveResult{Verification: results[0].Verification, SHA256: results[0].SHA256, Confirm: results[0].Confirm, PRs: results}
+	f.mu.Lock()
+	rec := f.recommendation
+	f.mu.Unlock()
+	result := ladoverify.ApproveResult{Verification: results[0].Verification, SHA256: results[0].SHA256, Confirm: results[0].Confirm, PRs: results, Recommendation: rec}
 	if in.DryRun {
 		return result, nil
 	}

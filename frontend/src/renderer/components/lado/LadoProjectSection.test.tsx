@@ -65,8 +65,8 @@ vi.mock("../../hooks/useCloudGate", () => ({ useCloudGate: () => ({ cloudEnabled
 vi.mock("../../hooks/useCloudOffering", () => ({ useCloudOffering: () => ({ customCoder: false, selfServeBilling: false }) }));
 vi.mock("../../lib/cloud-session", () => ({ useCloudSession: () => ({ status: "unauthenticated", session: null }) }));
 
-const off: lado.LadoProjectSettings = { projectId: "demo", ladoMode: false, maxConcurrent: 1, checkCommands: [], checkCommandsSha256: "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945", checkTimeoutMinutes: 30, overlapWait: true, overlapIgnore: [], overlapIgnoreIsDefault: true, runDirectly: true };
-const on: lado.LadoProjectSettings = { projectId: "demo", ladoMode: true, maxConcurrent: 1, checkCommands: [], checkCommandsSha256: "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945", checkTimeoutMinutes: 30, overlapWait: true, overlapIgnore: [], overlapIgnoreIsDefault: true, runDirectly: true };
+const off: lado.LadoProjectSettings = { projectId: "demo", ladoMode: false, maxConcurrent: 1, checkCommands: [], checkCommandsSha256: "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945", checkTimeoutMinutes: 30, overlapWait: true, overlapIgnore: [], overlapIgnoreIsDefault: true, runDirectly: true, mergeDeploys: false };
+const on: lado.LadoProjectSettings = { projectId: "demo", ladoMode: true, maxConcurrent: 1, checkCommands: [], checkCommandsSha256: "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945", checkTimeoutMinutes: 30, overlapWait: true, overlapIgnore: [], overlapIgnoreIsDefault: true, runDirectly: true, mergeDeploys: false };
 
 const put = () => vi.mocked(apiClient.PUT);
 // The desktop app's confirmation of turning LADO mode off (lib/lado.ts setLadoMode).
@@ -289,6 +289,30 @@ describe("LadoProjectSection", () => {
 		expect(runDirectly).not.toBeChecked();
 	});
 
+	// #31: a project whose merge into the base branch deploys makes LADO
+	// recommend approving only; new projects start with it off.
+	it("marks a merge into the base branch as a deploy with a plain call, and shows a refusal under its row", async () => {
+		const user = userEvent.setup();
+		renderSection();
+		const deploys = await screen.findByRole("switch", { name: "A merge into the base branch deploys" });
+		expect(deploys).not.toBeChecked();
+		expect(rowOf(deploys)).toHaveTextContent("LADO then recommends “Approve only” at the integration approval");
+
+		await user.click(deploys);
+		await waitFor(() => expect(deploys).toBeChecked());
+		expect(put()).toHaveBeenCalledWith("/api/v1/lado/projects/{projectId}/settings", {
+			params: { path: { projectId: "demo" } },
+			body: { mergeDeploys: true },
+		});
+		expect(confirmModeOff()).not.toHaveBeenCalled();
+
+		put().mockResolvedValue({ data: undefined, error: { code: "LADO_SETTINGS_UPDATE_FAILED", message: "Failed to update LADO project settings" } } as never);
+		await user.click(deploys);
+		const alert = await screen.findByRole("alert");
+		expect(rowOf(deploys)).toContainElement(alert);
+		expect(deploys).toBeChecked();
+	});
+
 	it("shows a refused cap under its row and keeps the saved one", async () => {
 		put().mockResolvedValue({
 			data: undefined,
@@ -309,7 +333,7 @@ describe("LadoProjectSection", () => {
 	it("adds a LADO page to every local project, before Rules, and to no remote or cloud one", async () => {
 		const user = userEvent.setup();
 		localWorkspacesState.ids = ["demo", "plain"];
-		vi.mocked(lado.fetchLadoProjectSettings).mockImplementation(async (projectId) => ({ projectId, ladoMode: projectId === "demo", maxConcurrent: 1, checkCommands: [], checkCommandsSha256: "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945", checkTimeoutMinutes: 30, overlapWait: true, overlapIgnore: [], overlapIgnoreIsDefault: true, runDirectly: true }));
+		vi.mocked(lado.fetchLadoProjectSettings).mockImplementation(async (projectId) => ({ projectId, ladoMode: projectId === "demo", maxConcurrent: 1, checkCommands: [], checkCommandsSha256: "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945", checkTimeoutMinutes: 30, overlapWait: true, overlapIgnore: [], overlapIgnoreIsDefault: true, runDirectly: true, mergeDeploys: false }));
 		const navNames = () => within(screen.getByRole("navigation", { name: "Settings sections" })).getAllByRole("button").map((button) => button.textContent);
 
 		// A local project outside LADO mode turns it on here; Rules follows.
@@ -317,7 +341,7 @@ describe("LadoProjectSection", () => {
 		renderSettings();
 		await user.click(await screen.findByRole("button", { name: "LADO" }));
 		expect(navNames()).not.toContain("Rules");
-		put().mockResolvedValue({ data: { projectId: "plain", ladoMode: true, maxConcurrent: 1, checkCommands: [], checkCommandsSha256: "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945", checkTimeoutMinutes: 30, overlapWait: true, overlapIgnore: [], overlapIgnoreIsDefault: true, runDirectly: true }, error: undefined } as never);
+		put().mockResolvedValue({ data: { projectId: "plain", ladoMode: true, maxConcurrent: 1, checkCommands: [], checkCommandsSha256: "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945", checkTimeoutMinutes: 30, overlapWait: true, overlapIgnore: [], overlapIgnoreIsDefault: true, runDirectly: true, mergeDeploys: false }, error: undefined } as never);
 		await user.click(await screen.findByRole("switch", { name: "LADO mode" }));
 		await waitFor(() => expect(navNames().slice(-2)).toEqual(["LADO", "Rules"]));
 		cleanup();

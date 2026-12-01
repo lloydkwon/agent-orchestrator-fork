@@ -22,7 +22,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # LADO fork: 리눅스 전용이라 macOS·Windows 작업을 뺀다(#38).
+        os: [ubuntu-latest]
     runs-on: ${{ matrix.os }}
     defaults:
       run:

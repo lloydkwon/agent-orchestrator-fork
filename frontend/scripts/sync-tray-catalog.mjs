@@ -110,13 +110,33 @@ const KEYS = [
 	"lado.presence.integration.otherCode",
 	"lado.presence.integration.nextStatus",
 	"lado.presence.integration.nextUnprotected",
-	"lado.presence.integration.approve",
 	// LADO fork: approving a workspace task's pull requests together (#64).
 	"lado.presence.integration.titleMany",
 	"lado.presence.integration.prLine",
 	"lado.presence.integration.approvedAlready",
 	"lado.presence.integration.nextStatusMany",
 	"lado.presence.integration.nextUnprotectedMany",
+	// LADO fork: the integration approval's two choices, LADO's
+	// recommendation, and the Merge button of a head approved only (#31).
+	"lado.presence.integration.approveOnly",
+	"lado.presence.integration.approveAndMerge",
+	"lado.presence.integration.recommend",
+	"lado.presence.integration.recommendFixed",
+	"lado.presence.integration.reasonNone",
+	"lado.presence.integration.reasonEarlierOverlap",
+	"lado.presence.integration.reasonApprovedWaiting",
+	"lado.presence.integration.reasonMergeDeploys",
+	"lado.presence.integration.reasonUnknown",
+	"lado.presence.integration.reasonDbChange",
+	"lado.presence.integration.otherTask",
+	"lado.presence.integration.nextMerge",
+	"lado.presence.integration.nextMergeMany",
+	"lado.presence.merge.title",
+	"lado.presence.merge.waiting",
+	"lado.presence.merge.blocked",
+	"lado.presence.merge.failed",
+	"lado.presence.merge.next",
+	"lado.presence.merge.merge",
 	"lado.presence.checks.title",
 	"lado.presence.checks.detail",
 	"lado.presence.checks.added",
@@ -181,6 +201,17 @@ const KEYS = [
 	"lado.presence.phone.enrollDetail",
 	"lado.presence.phone.deviceUnknown",
 	"lado.presence.phone.enroll",
+	// LADO fork: confirming a terminal orchestrator's relay to its worker
+	// (docs/LJY-PRD/adr/0011-worker-relay.md).
+	"lado.presence.relay.title",
+	"lado.presence.relay.task",
+	"lado.presence.relay.worker",
+	"lado.presence.relay.instruction",
+	"lado.presence.relay.evidence",
+	"lado.presence.relay.outsidePlan",
+	"lado.presence.relay.confirmBy",
+	"lado.presence.relay.next",
+	"lado.presence.relay.send",
 ];
 
 const catalogs = {};

@@ -76,12 +76,21 @@ type Options struct {
 	Rules        Rules
 	Executions   Executions
 	Integrations Integrations
+	// Merges is the Merge button of an approved head (#31); without it the
+	// phone lists no merges.
+	Merges Merges
+	// Relays are the terminal orchestrators' relays waiting for the
+	// developer's confirmation (#41); without it the phone lists none.
+	Relays Relays
 	// Notifier raises alerts on the desktop; nil only logs them.
 	Notifier Notifier
 
 	// goos and selfUID stand in for runtime.GOOS and os.Getuid in tests.
 	goos    string
 	selfUID func() int
+	// resumeWait stands in for defaultResumeWait in tests when its window
+	// is set.
+	resumeWait resumeWait
 }
 
 // Service is phone approval.
@@ -95,6 +104,7 @@ type Service struct {
 	port          int
 	goos          string
 	selfUID       func() int
+	resumeWait    resumeWait
 
 	// mu serializes turning on and off and guards the server and its gate.
 	mu       sync.Mutex
@@ -113,6 +123,8 @@ type Service struct {
 	rules        Rules
 	executions   Executions
 	integrations Integrations
+	merges       Merges
+	relays       Relays
 	notifier     Notifier
 }
 
@@ -154,6 +166,7 @@ func New(opts Options) *Service {
 		port:          opts.Port,
 		goos:          opts.goos,
 		selfUID:       opts.selfUID,
+		resumeWait:    opts.resumeWait,
 		ceremonies:    newCeremonyTable(),
 		sessions:      newSessionTable(),
 		guard:         &loginGuard{},
@@ -163,6 +176,8 @@ func New(opts Options) *Service {
 		rules:         opts.Rules,
 		executions:    opts.Executions,
 		integrations:  opts.Integrations,
+		merges:        opts.Merges,
+		relays:        opts.Relays,
 		notifier:      opts.Notifier,
 	}
 	if s.tailscaledUID == nil {
@@ -185,6 +200,9 @@ func New(opts Options) *Service {
 	}
 	if s.selfUID == nil {
 		s.selfUID = os.Getuid
+	}
+	if s.resumeWait.window == 0 {
+		s.resumeWait = defaultResumeWait
 	}
 	s.enroll = &enrollment{ceremonies: s.ceremonies}
 	return s

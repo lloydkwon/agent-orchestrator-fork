@@ -33,6 +33,9 @@ import {
 	fetchLadoTasks,
 	fetchLadoTaskParts,
 	fetchLadoTaskRelays,
+	fetchLadoRelay,
+	confirmLadoRelay,
+	rejectLadoRelay,
 	fetchLadoTaskUsage,
 	fetchLadoTaskView,
 	fetchLadoWatchSettings,
@@ -63,6 +66,7 @@ import {
 	ladoTasksQueryKey,
 	ladoTaskPartsQueryKey,
 	ladoTaskRelaysQueryKey,
+	ladoRelayQueryKey,
 	ladoTaskUsageQueryKey,
 	ladoTaskViewQueryKey,
 	ladoTasksQueryRoot,
@@ -72,7 +76,7 @@ import {
 	markLadoAlertSeen,
 	planLadoTaskFromIssue,
 	releaseLadoAccountLimit,
-	mergeLadoPR,
+	mergeLadoIntegration,
 	repostLadoIntegrationStatus,
 	requestLadoPlan,
 	runLadoChecks,
@@ -168,11 +172,11 @@ export function useSetLadoMode(projectId: string) {
 	});
 }
 
-/** Changes how many executions run at once in the project. */
+/** Changes how many executions run at once in the project, Run without plan review, or merge deploys. */
 export function useUpdateLadoProjectSettings(projectId: string) {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: (input: { maxConcurrent?: number; runDirectly?: boolean }) => updateLadoProjectSettings(projectId, input),
+		mutationFn: (input: { maxConcurrent?: number; runDirectly?: boolean; mergeDeploys?: boolean }) => updateLadoProjectSettings(projectId, input),
 		onSuccess: (settings) => queryClient.setQueryData(ladoProjectSettingsQueryKey(projectId), settings),
 		retry: false,
 	});
@@ -582,13 +586,20 @@ export function useRunLadoChecks(projectId: string, sessionId: string) {
 	});
 }
 
-/** Merges the run's pull request at its approved head through AO's merge route. */
-export function useMergeLadoPR(projectId: string, sessionId: string) {
+/**
+ * The Merge button of the run's pull request whose approved head waits for
+ * it (#31): LADO checks the head again and merges it through AO's merge
+ * route. Resolves to null when the developer cancelled the desktop
+ * confirmation.
+ */
+export function useMergeLadoIntegration(projectId: string, sessionId: string) {
 	const invalidate = useInvalidateLadoRun(projectId, sessionId);
 	return useMutation({
-		mutationFn: (pr: { number: number; url: string; headSha: string }) => mergeLadoPR(pr),
-		onSuccess: () => invalidate(true),
-		// AO or LADO's gate refused: what the panel shows is out of date.
+		mutationFn: (pr: { url: string; headSha: string }) => mergeLadoIntegration(sessionId, pr),
+		onSuccess: (merge) => {
+			if (merge) invalidate(true);
+		},
+		// LADO's check refused: what the panel shows is out of date.
 		onError: () => invalidate(),
 		retry: false,
 	});
@@ -659,6 +670,36 @@ export function useLadoTaskRelays(taskId: string, enabled = true) {
 		queryFn: () => fetchLadoTaskRelays(taskId),
 		enabled: enabled && Boolean(taskId),
 		refetchOnMount: "always",
+		retry: false,
+	});
+}
+
+/** One relay with its task's issue, read fresh each time the confirm dialog opens (issue #41). */
+export function useLadoRelay(relayId: string, enabled = true) {
+	return useQuery({
+		queryKey: ladoRelayQueryKey(relayId),
+		queryFn: () => fetchLadoRelay(relayId),
+		enabled: enabled && Boolean(relayId),
+		refetchOnMount: "always",
+		retry: false,
+	});
+}
+
+/**
+ * Sends or rejects a terminal orchestrator's relay that awaits the developer
+ * (issue #41). Sending resolves to null when the developer cancelled the
+ * desktop confirmation; nothing was sent then. Either way the task's relays
+ * and the relay are read again, since a refusal may mean it closed meanwhile.
+ */
+export function useDecideLadoRelay(taskId: string, relayId: string) {
+	const queryClient = useQueryClient();
+	const refresh = () => {
+		void queryClient.invalidateQueries({ queryKey: ladoTaskRelaysQueryKey(taskId) });
+		void queryClient.invalidateQueries({ queryKey: ladoRelayQueryKey(relayId) });
+	};
+	return useMutation({
+		mutationFn: (decision: "send" | "reject") => (decision === "send" ? confirmLadoRelay(relayId) : rejectLadoRelay(relayId)),
+		onSettled: refresh,
 		retry: false,
 	});
 }

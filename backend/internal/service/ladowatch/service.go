@@ -62,6 +62,9 @@ type Store interface {
 	GetAgentAccountDefault(ctx context.Context, p domain.AgentAccountProvider) (string, bool, error)
 
 	AddLadoAlert(ctx context.Context, a domain.LadoAlert) (domain.LadoAlertID, bool, error)
+	// ListLadoAlertsByTask reads a task's alerts, newest first; the
+	// delivery alert reads which runs it told (delivery.go).
+	ListLadoAlertsByTask(ctx context.Context, task domain.LadoTaskID) ([]domain.LadoAlert, error)
 	AppendLadoAuditEvent(ctx context.Context, ev domain.LadoAuditEvent) (domain.LadoAuditEvent, error)
 
 	// ListLadoModeProjectIDs and AddLadoOrchestratorNotice tell every LADO

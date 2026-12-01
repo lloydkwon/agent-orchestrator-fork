@@ -31,6 +31,11 @@ type fakeTailscale struct {
 	funnel   bool
 	// onServeStatus, when set, runs at each serve status read.
 	onServeStatus func()
+	// starting makes that many status reads answer as a tailscale still
+	// starting, as after a reboot; a negative one never stops.
+	starting int
+	// onStatus, when set, runs at each status read with how many there were.
+	onStatus func(reads int)
 }
 
 func (f *fakeTailscale) run(_ context.Context, args ...string) ([]byte, error) {
@@ -58,6 +63,13 @@ func (f *fakeTailscale) run(_ context.Context, args ...string) ([]byte, error) {
 	}
 	switch call {
 	case "status --json":
+		if f.onStatus != nil {
+			f.onStatus(statusReads(f.calls))
+		}
+		if f.starting != 0 {
+			f.starting--
+			return []byte(selfJSON("Starting")), nil
+		}
 		return []byte(f.self), nil
 	case "serve status --json":
 		if len(f.statuses) == 0 {
@@ -89,6 +101,17 @@ func (f *fakeTailscale) allCalls() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]string(nil), f.calls...)
+}
+
+// statusReads counts the status reads among calls.
+func statusReads(calls []string) int {
+	n := 0
+	for _, c := range calls {
+		if c == "status --json" {
+			n++
+		}
+	}
+	return n
 }
 
 func (f *fakeTailscale) currentTarget() string {

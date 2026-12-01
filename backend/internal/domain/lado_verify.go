@@ -894,6 +894,10 @@ type LadoIntegrationApproval struct {
 	// new head can; after a sibling's revocation they can (Renewable).
 	RevokedAt     time.Time
 	RevokedReason string
+	// Merge is what LADO does with the approved head (#31): the mode the
+	// developer chose, the recommendation and where the merge stands; nil
+	// for an approval recorded before #31 or read without it.
+	Merge *LadoIntegrationMerge
 }
 
 // LadoIntegrationSiblingRevoked is the RevokedReason of an approval LADO

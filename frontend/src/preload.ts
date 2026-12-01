@@ -12,6 +12,8 @@ import {
 	LADO_PRESENCE_CHANGE_SETUP_CHANNEL,
 	LADO_PRESENCE_ENABLE_PHONE_APPROVAL_CHANNEL,
 	LADO_PRESENCE_ENROLL_PHONE_PASSKEY_CHANNEL,
+	LADO_PRESENCE_MERGE_INTEGRATION_CHANNEL,
+	LADO_PRESENCE_CONFIRM_RELAY_CHANNEL,
 	LADO_PRESENCE_RESTORE_SETUP_CHANNEL,
 	LADO_PRESENCE_SET_LADO_MODE_CHANNEL,
 	type LadoCeilingMode,
@@ -27,6 +29,10 @@ import {
 	type LadoPresenceDbChangesRequest,
 	type LadoPresenceDbChangesResult,
 	type LadoPresenceIntegrationResult,
+	type LadoPresenceMergeRequest,
+	type LadoPresenceMergeResult,
+	type LadoPresenceRelayRequest,
+	type LadoPresenceRelayResult,
 	type LadoPresenceModeRequest,
 	type LadoPresenceModeResult,
 	type LadoPresencePhoneApprovalResult,
@@ -874,6 +880,16 @@ const api = {
 			// A run whose integration to approve, or a project's check commands.
 			approveIntegration: (sessionId: string) =>
 				ipcRenderer.invoke(LADO_PRESENCE_APPROVE_INTEGRATION_CHANNEL, { sessionId }) as Promise<LadoPresenceIntegrationResult | null>,
+			// The Merge button of an approved head (#31); main reads the head.
+			mergeIntegration: (request: LadoPresenceMergeRequest) =>
+				ipcRenderer.invoke(LADO_PRESENCE_MERGE_INTEGRATION_CHANNEL, {
+					sessionId: request.sessionId,
+					prUrl: request.prUrl,
+				} satisfies LadoPresenceMergeRequest) as Promise<LadoPresenceMergeResult | null>,
+			// A terminal orchestrator's relay to send to a worker (#41); main
+			// reads the relay and the instruction itself.
+			confirmRelay: (relayId: string) =>
+				ipcRenderer.invoke(LADO_PRESENCE_CONFIRM_RELAY_CHANNEL, { relayId } satisfies LadoPresenceRelayRequest) as Promise<LadoPresenceRelayResult | null>,
 			changeProjectChecks: (projectId: string, commands: LadoPresenceCheckCommand[]) =>
 				ipcRenderer.invoke(LADO_PRESENCE_CHANGE_PROJECT_CHECKS_CHANNEL, { projectId, commands }) as Promise<LadoPresenceChecksResult | null>,
 			// Turning Claude in Chrome on (issue #40); only the two switches cross.

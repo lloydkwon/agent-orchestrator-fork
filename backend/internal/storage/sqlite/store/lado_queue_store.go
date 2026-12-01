@@ -263,8 +263,8 @@ func (s *Store) readLadoExecutionPRs(ctx context.Context, executions []domain.La
 // fillLadoVerification sets what LADO verified and approved about each
 // execution's PRs at their current heads, PR and each of PRs: the head's
 // record, by its outcome and reason, and its integration approval of that PR
-// into the branch it merges into now, by its status state, which once the PR
-// merged is the merged head's. The PRs must be read first. A record or an
+// into the branch it merges into now, by its status state and its merge
+// (#31), which once the PR merged are the merged head's. The PRs must be read first. A record or an
 // approval of another head says nothing about the current one, an approval
 // of another PR or into another branch neither, and a PR whose head AO has
 // not observed has neither.
@@ -331,6 +331,11 @@ func (s *Store) fillLadoVerification(ctx context.Context, executions []domain.La
 			PRURL: row.PRURL, TargetBranch: row.TargetBranch, StatusState: domain.LadoIntegrationStatusState(row.StatusState),
 			RevokedReason: row.RevokedReason,
 		}
+		if row.MergeState != "" {
+			approval.Merge = &domain.LadoIntegrationMerge{
+				Mode: domain.LadoMergeMode(row.MergeMode), State: domain.LadoMergeState(row.MergeState), Error: row.MergeError,
+			}
+		}
 		if row.RevokedAt.Valid {
 			approval.RevokedAt = row.RevokedAt.Time
 		}
@@ -371,6 +376,9 @@ func (s *Store) fillLadoVerification(ctx context.Context, executions []domain.La
 				HeadApproved:       true,
 				StatusState:        approval.StatusState,
 				MergedHeadApproved: pr.Merged,
+			}
+			if m := approval.Merge; m != nil {
+				integration.MergeMode, integration.MergeState, integration.MergeError = m.Mode, m.State, m.Error
 			}
 		}
 		return verification, integration

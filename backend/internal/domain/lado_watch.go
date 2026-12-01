@@ -531,13 +531,18 @@ const (
 	// LadoAlertRestartResumed: the daemon started a worker again at its start
 	// and LADO sent it the restart message, once a session.
 	LadoAlertRestartResumed LadoAlertKind = "restart_resumed"
+	// LadoAlertDeliveryFailed (LADO fork, issue #27): AO could not tell a
+	// worker of its PR's CI and review changes for a while
+	// (observe/scm). Level is the failure run's number in the session, Value
+	// the failures in a row when LADO raised it.
+	LadoAlertDeliveryFailed LadoAlertKind = "delivery_failed"
 )
 
 // LadoAlertKinds lists the alert kinds.
 var LadoAlertKinds = []LadoAlertKind{
 	LadoAlertTaskCost, LadoAlertSessionCost, LadoAlertSessionCompactions, LadoAlertLimited,
 	LadoAlertLimitResumed, LadoAlertStallNudged, LadoAlertStalled, LadoAlertAgentUnavailable,
-	LadoAlertConflictUnresolved, LadoAlertBackgroundOverdue, LadoAlertRestartResumed,
+	LadoAlertConflictUnresolved, LadoAlertBackgroundOverdue, LadoAlertRestartResumed, LadoAlertDeliveryFailed,
 }
 
 // Valid reports whether k is a known kind.
@@ -595,6 +600,7 @@ const (
 	ladoAlertConflictUnresolved = "#%d 실행 %s 의 PR 충돌을 LADO가 풀지 못함 — 직접 해결하세요"
 	ladoAlertBackgroundOverdue  = "#%d 세션 %s 의 백그라운드 명령이 %d분째 끝나지 않음"
 	ladoAlertRestartResumed     = "#%d 세션 %s 를 재시작 뒤 다시 띄우고 이어서 진행하라는 문구를 보냄"
+	ladoAlertDeliveryFailed     = "#%d 세션 %s 에게 CI·리뷰 결과를 %d번 연달아 전하지 못함 — 데몬 로그에서 이유를 확인하세요"
 	ladoAlertUnknown            = "#%d 세션 %s 알림 %s"
 )
 
@@ -632,6 +638,8 @@ func (a LadoAlert) Line(issue int) string {
 		return ladoNoticeLine(ladoAlertBackgroundOverdue, issue, session, a.Value)
 	case LadoAlertRestartResumed:
 		return ladoNoticeLine(ladoAlertRestartResumed, issue, session)
+	case LadoAlertDeliveryFailed:
+		return ladoNoticeLine(ladoAlertDeliveryFailed, issue, session, a.Value)
 	}
 	return ladoNoticeLine(ladoAlertUnknown, issue, session, a.Kind)
 }

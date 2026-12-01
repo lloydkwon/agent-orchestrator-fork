@@ -51,8 +51,9 @@ func (p LadoPresenceProof) Actor() string {
 // (LadoPresenceSetupAdopt), an adoption id (LadoPresenceSetupRestore), and
 // the sha256 of a setup change that can run code or widen access
 // (LadoPresenceSetupChange, LadoSetupNeedsPresence).
-// LadoPresenceIntegrationApprove approves the integration of one PR head,
-// its subject "<session>@<head>", and LadoPresenceCheckCommands changes a
+// LadoPresenceIntegrationApprove approves the integration of PR heads,
+// its subject "<session>@<heads>#<merge mode>" (LadoIntegrationApproveSubject),
+// and LadoPresenceCheckCommands changes a
 // project's check commands, which the daemon runs outside any agent
 // sandbox. LadoPresenceClaudeChromeOn turns Claude in Chrome on for a group
 // of sessions; its subject names the settings turned on.
@@ -61,10 +62,17 @@ func (p LadoPresenceProof) Actor() string {
 // (LadoDBChangeSettingsSubject), and LadoPresenceDBChangeApply applies a PR
 // head's SQL files of one phase, or retries them, its subject
 // "<session>@<head>:<phase>" (LadoDBChangeApplySubject, #97).
+// LadoPresenceIntegrationMerge is the developer's Merge button on an
+// approved head chosen as approve only, or whose merge by LADO stopped, its
+// subject "<session>@<head>" (LadoIntegrationMergeSubject, #31).
 // LadoPresencePhoneApprovalOn turns on approving plans and integrations
 // with a passkey on the developer's phone, and LadoPresencePhonePasskeyEnroll
 // enrolls one such passkey. Both take the desktop app's proof only, never a
 // development proof or one made from a passkey (the store refuses those).
+// LadoPresenceRelayConfirm sends a terminal orchestrator's relay that waits
+// for the developer to read it in the app (#41), its subject the relay id;
+// the signed request names the worker and the instruction's sha256
+// (LadoRelayInstructionSHA256), so a proof never sends another instruction.
 const (
 	LadoPresencePlanApprove        = "plan.approve"
 	LadoPresenceModeOff            = "project.lado_mode_off"
@@ -73,12 +81,14 @@ const (
 	LadoPresenceSetupRestore       = "setup.restore"
 	LadoPresenceSetupChange        = "setup.change"
 	LadoPresenceIntegrationApprove = "integration.approve"
+	LadoPresenceIntegrationMerge   = "integration.merge"
 	LadoPresenceCheckCommands      = "project.check_commands"
 	LadoPresenceClaudeChromeOn     = "claude_chrome.on"
 	LadoPresenceDBChanges          = "project.db_changes"
 	LadoPresenceDBChangeApply      = "db_change.apply"
 	LadoPresencePhoneApprovalOn    = "phone_approval.on"
 	LadoPresencePhonePasskeyEnroll = "phone_passkey.enroll"
+	LadoPresenceRelayConfirm       = "relay.confirm"
 )
 
 // ErrLadoPresenceReplayed means the proof's nonce was already used.

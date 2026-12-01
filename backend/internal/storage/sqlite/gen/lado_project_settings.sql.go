@@ -31,7 +31,7 @@ func (q *Queries) GetLadoProjectChecks(ctx context.Context, projectID string) (G
 
 const getLadoProjectSettings = `-- name: GetLadoProjectSettings :one
 SELECT project_id, lado_mode, updated_at, max_concurrent, check_commands, check_timeout_minutes,
-    overlap_wait, overlap_ignore_json, run_directly
+    overlap_wait, overlap_ignore_json, run_directly, merge_deploys
 FROM lado_project_settings
 WHERE project_id = ?
 `
@@ -49,6 +49,7 @@ func (q *Queries) GetLadoProjectSettings(ctx context.Context, projectID string) 
 		&i.OverlapWait,
 		&i.OverlapIgnoreJson,
 		&i.RunDirectly,
+		&i.MergeDeploys,
 	)
 	return i, err
 }
@@ -173,7 +174,7 @@ ON CONFLICT (project_id) DO UPDATE SET
     lado_mode = excluded.lado_mode,
     updated_at = excluded.updated_at
 RETURNING project_id, lado_mode, updated_at, max_concurrent, check_commands, check_timeout_minutes,
-    overlap_wait, overlap_ignore_json, run_directly
+    overlap_wait, overlap_ignore_json, run_directly, merge_deploys
 `
 
 type UpsertLadoProjectSettingsParams struct {
@@ -197,6 +198,7 @@ func (q *Queries) UpsertLadoProjectSettings(ctx context.Context, arg UpsertLadoP
 		&i.OverlapWait,
 		&i.OverlapIgnoreJson,
 		&i.RunDirectly,
+		&i.MergeDeploys,
 	)
 	return i, err
 }

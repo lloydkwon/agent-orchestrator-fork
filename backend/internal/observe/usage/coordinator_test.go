@@ -3,7 +3,10 @@ package usage
 import (
 	"context"
 	"errors"
+	"fmt"
+	"log/slog"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -248,6 +251,102 @@ func TestCoordinatorStopsWorkersWhenWatcherCloses(t *testing.T) {
 	defer cancel()
 	done := NewCoordinator(store, ingestor, watcher, CoordinatorConfig{Workers: 1}).Start(ctx)
 	waitForCoordinatorSignal(t, done, "coordinator did not stop after watcher closure")
+}
+
+// A source whose transcript changes while it is read retries quietly; only
+// a streak longer than transcriptChangedQuietRetries warns, once. A success
+// ends the streak, and any other failure still warns (agent-orchestrator-fork#28).
+func TestCoordinatorLogsTranscriptChangedRetriesQuietly(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "session.jsonl")
+	store := &coordinatorTestStore{
+		sources: []domain.UsageSourceRecord{watchableTestSource(7, path)},
+	}
+	watcher := newCoordinatorTestWatcher()
+	changed := fmt.Errorf("usage source 7: %w", errTranscriptChanged)
+	readFailed := errors.New("usage source 7: read failed")
+	// Each outcome but the last asks for another chunk at once, so the
+	// coordinator logs it before it starts the next call.
+	var outcomes []error
+	for range transcriptChangedQuietRetries + 5 {
+		outcomes = append(outcomes, changed)
+	}
+	outcomes = append(outcomes, nil, changed, changed, changed, readFailed, nil)
+	var calls atomic.Int64
+	last := make(chan struct{})
+	ingestor := coordinatorTestIngestor(func(context.Context, int64) (IngestResult, error) {
+		call := int(calls.Add(1))
+		if call >= len(outcomes) {
+			if call == len(outcomes) {
+				close(last)
+			}
+			return IngestResult{}, nil
+		}
+		retryAt := time.Now().UTC().Add(time.Hour)
+		return IngestResult{More: true, RetryAt: &retryAt}, outcomes[call-1]
+	})
+	logs := &coordinatorTestLogs{}
+
+	cancel, done := startCoordinatorTest(t, store, ingestor, watcher, CoordinatorConfig{Workers: 1, Logger: slog.New(logs)})
+	waitForCoordinatorSignal(t, last, "scripted ingestions did not finish")
+	stopCoordinatorTest(t, cancel, done)
+
+	warns := logs.at(slog.LevelWarn)
+	if len(warns) != 2 {
+		t.Fatalf("warnings = %q, want one for the long streak and one for the read failure", warns)
+	}
+	wantStreak := fmt.Sprintf("failures_in_a_row=%d err=%q", transcriptChangedQuietRetries+1, changed.Error())
+	if warns[0] != "usage source ingestion failed source=7 "+wantStreak {
+		t.Fatalf("streak warning = %q", warns[0])
+	}
+	if warns[1] != fmt.Sprintf("usage source ingestion failed source=7 err=%q", readFailed.Error()) {
+		t.Fatalf("read failure warning = %q", warns[1])
+	}
+	// The streak's other failures and the three after the success are debug.
+	if debugs := logs.at(slog.LevelDebug); len(debugs) != transcriptChangedQuietRetries+4+3 {
+		t.Fatalf("debug lines = %d, want %d:\n%s", len(debugs), transcriptChangedQuietRetries+4+3, strings.Join(debugs, "\n"))
+	}
+}
+
+// coordinatorTestLogs keeps every record the coordinator logs.
+type coordinatorTestLogs struct {
+	mu      sync.Mutex
+	records []slog.Record
+}
+
+func (l *coordinatorTestLogs) Enabled(context.Context, slog.Level) bool { return true }
+
+func (l *coordinatorTestLogs) Handle(_ context.Context, r slog.Record) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.records = append(l.records, r.Clone())
+	return nil
+}
+
+func (l *coordinatorTestLogs) WithAttrs([]slog.Attr) slog.Handler { return l }
+func (l *coordinatorTestLogs) WithGroup(string) slog.Handler      { return l }
+
+// at returns the records logged at exactly level, each as its message and
+// attributes.
+func (l *coordinatorTestLogs) at(level slog.Level) []string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	var lines []string
+	for _, r := range l.records {
+		if r.Level != level {
+			continue
+		}
+		line := r.Message
+		r.Attrs(func(a slog.Attr) bool {
+			value := a.Value.String()
+			if a.Value.Kind() == slog.KindAny {
+				value = fmt.Sprintf("%q", value)
+			}
+			line += " " + a.Key + "=" + value
+			return true
+		})
+		lines = append(lines, line)
+	}
+	return lines
 }
 
 type coordinatorTestStore struct {

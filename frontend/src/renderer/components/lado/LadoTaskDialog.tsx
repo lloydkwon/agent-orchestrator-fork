@@ -36,6 +36,7 @@ import {
 	LadoApiError,
 	ladoEffectiveQueryKey,
 	ladoIssueLabel,
+	ladoMergeRequestable,
 	type LadoIssueComment,
 	type LadoPlan,
 	type LadoRepository,
@@ -98,6 +99,7 @@ export function LadoTaskDialog({
 	taskId,
 	repositories,
 	initialTab = "plan",
+	openRelayId,
 	onOpenChange,
 }: {
 	projectId: string;
@@ -105,6 +107,8 @@ export function LadoTaskDialog({
 	repositories: readonly LadoRepository[];
 	/** The tab the view opens on: a LADO alert's notification opens Usage. */
 	initialTab?: LadoTaskTab;
+	/** A relay whose confirm dialog opens over the Relays tab: its awaiting notification's (issue #41). */
+	openRelayId?: string;
 	onOpenChange: (open: boolean) => void;
 }) {
 	const { t } = useTranslation();
@@ -143,11 +147,12 @@ export function LadoTaskDialog({
 					<p className="p-5 text-caption leading-4 text-error" role="alert">{ladoErrorText(t, view.error)}</p>
 				) : (
 					<TaskViewBody
-						key={`${taskId}:${initialTab}`}
+						key={`${taskId}:${initialTab}:${openRelayId ?? ""}`}
 						projectId={projectId}
 						taskId={taskId}
 						view={data}
 						initialTab={initialTab}
+						openRelayId={openRelayId}
 						onClose={() => onOpenChange(false)}
 					/>
 				)}
@@ -161,12 +166,14 @@ function TaskViewBody({
 	taskId,
 	view,
 	initialTab,
+	openRelayId,
 	onClose,
 }: {
 	projectId: string;
 	taskId: string;
 	view: LadoTaskView;
 	initialTab: LadoTaskTab;
+	openRelayId?: string;
 	onClose: () => void;
 }) {
 	const { t } = useTranslation();
@@ -384,7 +391,7 @@ function TaskViewBody({
 							<LadoTaskRules projectId={projectId} task={task} />
 						</TabsContent>
 						<TabsContent value="relays" className="flex-none">
-							<LadoTaskRelays taskId={taskId} />
+							<LadoTaskRelays taskId={taskId} openRelayId={openRelayId} />
 						</TabsContent>
 						<TabsContent value="timings" className="flex-none">
 							<LadoTaskTimings taskId={taskId} />
@@ -549,7 +556,9 @@ function RunStatus({ task, onClose }: { task: LadoTask; onClose: () => void }) {
 		: execution?.pr && !execution.pr.merged && !execution.pr.closed
 			? execution.pr
 			: undefined;
-	const action = !pr ? null : task.state === "integration_pending" ? "approve" : task.state === "integrating" ? "merge" : null;
+	// The Merge button only for a head that waits for it (#31); LADO merges the others.
+	const waitsForMerge = many ? next !== undefined : ladoMergeRequestable(tracked.find((one) => one.url === pr?.url)?.integration.mergeState);
+	const action = !pr ? null : task.state === "integration_pending" ? "approve" : task.state === "integrating" && waitsForMerge ? "merge" : null;
 	// The open PR whose approved head's status LADO could not post.
 	const notPostedPR = tracked.find((one) => !one.merged && !one.closed && one.integration.statusState === "failed");
 	// Spaces for the text read aloud; the flex gap lays the row out.

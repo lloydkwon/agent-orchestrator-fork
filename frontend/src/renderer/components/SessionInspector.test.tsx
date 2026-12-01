@@ -14,6 +14,7 @@ import { SessionInspector } from "./SessionInspector";
 import { TooltipProvider } from "./ui/tooltip";
 import type { SessionPRSummary } from "../hooks/useSessionScmSummary";
 import { sessionScmSummaryQueryKey } from "../hooks/useSessionScmSummary";
+import { ladoExecutionQueryKey } from "../lib/lado";
 import { settingsQueryKey } from "../hooks/useSettings";
 import { sessionWorkspaceFilesQueryKey } from "../hooks/useSessionWorkspaceFiles";
 import { sessionInterfaceTransitionQueryKey } from "../hooks/useSessionInterfaceTransition";
@@ -193,8 +194,16 @@ const prSummary = (
   };
 };
 
-function seedPRSummaries(client: QueryClient, prs: SessionPRSummary[]) {
+function seedPRSummaries(client: QueryClient, prs: SessionPRSummary[], ladoRun: unknown = null) {
   client.setQueryData(sessionScmSummaryQueryKey("sess-1"), { prs, linkedPrs: [] });
+  // What LADO says about the session's run (#31): none, unless a test names one.
+  client.setQueryData(ladoExecutionQueryKey("sess-1"), ladoRun);
+}
+
+// The PR card offers no merge until LADO said whether it tracks the
+// session's run (#31): a LADO PR merges only through LADO.
+async function ladoLookupSettled(client: QueryClient) {
+  await waitFor(() => expect(client.getQueryState(ladoExecutionQueryKey("sess-1"))?.status).not.toBe("pending"));
 }
 
 function renderWithQuery(
@@ -251,6 +260,8 @@ function commonGetsResponder(
     if (path === "/api/v1/sessions/{sessionId}/reviews") {
       return { data: { reviewerHandleId, reviewerActivityState, reviews } };
     }
+    // LADO tracks no run for the session (#31).
+    if (path === "/api/v1/lado/executions/{sessionId}") return { data: null, error: undefined };
     if (path === "/api/v1/projects/{id}") {
       return {
         data: {
@@ -657,7 +668,7 @@ describe("SessionInspector PR section", () => {
     expect(cards).toEqual(["PR #41", "PR #42", "PR #40"]);
   });
 
-  it("uses the singular heading and shows enriched facts for a single PR", () => {
+  it("uses the singular heading and shows enriched facts for a single PR", async () => {
     renderWithQuery(
       <SessionInspector session={session([pr(7, "open")])} />,
       undefined,
@@ -767,8 +778,8 @@ describe("SessionInspector PR section", () => {
     }
   });
 
-  it("does not offer Merge when the pull request is not ready", () => {
-    renderWithQuery(
+  it("does not offer Merge when the pull request is not ready", async () => {
+    const { queryClient } = renderWithQuery(
       <SessionInspector
         session={session([
           pr(7, "open", {
@@ -779,6 +790,7 @@ describe("SessionInspector PR section", () => {
       />,
     );
 
+    await ladoLookupSettled(queryClient);
     expect(
       screen.queryByRole("button", { name: "Merge PR #7" }),
     ).not.toBeInTheDocument();
@@ -786,8 +798,8 @@ describe("SessionInspector PR section", () => {
 
   it.each(["unknown", "blocked", "unstable"] as const)(
     "does not offer Merge when provider mergeability is %s",
-    (mergeability) => {
-      renderWithQuery(
+    async (mergeability) => {
+      const { queryClient } = renderWithQuery(
         <SessionInspector session={session([pr(7, "open")])} />,
         undefined,
         (client) => {
@@ -800,12 +812,13 @@ describe("SessionInspector PR section", () => {
           ]);
         },
       );
+      await ladoLookupSettled(queryClient);
       expect(screen.queryByRole("button", { name: "Merge PR #7" })).not.toBeInTheDocument();
     },
   );
 
-  it("does not offer Merge without a current head SHA", () => {
-    renderWithQuery(
+  it("does not offer Merge without a current head SHA", async () => {
+    const { queryClient } = renderWithQuery(
       <SessionInspector session={session([pr(7, "open")])} />,
       undefined,
       (client) => {
@@ -819,10 +832,11 @@ describe("SessionInspector PR section", () => {
         ]);
       },
     );
+    await ladoLookupSettled(queryClient);
     expect(screen.queryByRole("button", { name: "Merge PR #7" })).not.toBeInTheDocument();
   });
 
-  it("offers Merge when the provider requires no review", () => {
+  it("offers Merge when the provider requires no review", async () => {
     renderWithQuery(
       <SessionInspector session={session([pr(7, "open", { review: "none" })])} />,
       undefined,
@@ -838,8 +852,8 @@ describe("SessionInspector PR section", () => {
 
   it.each(["review_required", "changes_requested"] as const)(
     "does not offer Merge when the review decision is %s",
-    (decision) => {
-      renderWithQuery(
+    async (decision) => {
+      const { queryClient } = renderWithQuery(
         <SessionInspector session={session([pr(7, "open")])} />,
         undefined,
         (client) => {
@@ -850,12 +864,13 @@ describe("SessionInspector PR section", () => {
           ]);
         },
       );
+      await ladoLookupSettled(queryClient);
       expect(screen.queryByRole("button", { name: "Merge PR #7" })).not.toBeInTheDocument();
     },
   );
 
-  it("does not offer Merge while human review comments are unresolved", () => {
-    renderWithQuery(
+  it("does not offer Merge while human review comments are unresolved", async () => {
+    const { queryClient } = renderWithQuery(
       <SessionInspector session={session([pr(7, "open")])} />,
       undefined,
       (client) => {
@@ -866,7 +881,86 @@ describe("SessionInspector PR section", () => {
         ]);
       },
     );
+    await ladoLookupSettled(queryClient);
     expect(screen.queryByRole("button", { name: "Merge PR #7" })).not.toBeInTheDocument();
+  });
+
+  // LADO fork (#31): LADO merges the PR of a LADO run itself, or with its own
+  // Merge button for a head approved only; AO's merge is not offered for it.
+  describe("for a LADO run's pull request", () => {
+    const readyPR = prSummary(7, "open", {
+      url: "https://example.com/pr/7",
+      headSha: "a".repeat(40),
+      review: { decision: "approved", hasUnresolvedHumanComments: false, unresolvedBy: [] },
+    });
+    const ladoRun = (integration: Record<string, unknown>, state = "integrating") => ({
+      sessionId: "sess-1",
+      attempt: 1,
+      state,
+      snapshot: { sha256: "1".repeat(64), agent: "claude-code", permissionMode: "auto", permissionCeiling: "auto", rules: [], prompt: "", setup: [] },
+      task: { id: "lado-task-1", title: "Fix it" },
+      plan: { revisionId: "lado-plan-1", number: 1, sha256: "2".repeat(64), approvedAt: "2026-11-30T00:00:00Z" },
+      base: { dispatchSha: "f".repeat(40) },
+      startedAt: "2026-11-30T00:00:00Z",
+      sessionEnded: true,
+      trackedPrs: [
+        {
+          url: "https://example.com/pr/7",
+          number: 7,
+          repo: "",
+          position: 0,
+          headSha: "a".repeat(40),
+          closed: false,
+          merged: false,
+          settled: false,
+          state,
+          targetBranch: "main",
+          integration,
+        },
+      ],
+    });
+    const renderRun = (run: ReturnType<typeof ladoRun>) => {
+      const respond = commonGetsResponder();
+      getMock.mockImplementation(async (path: string) =>
+        path === "/api/v1/lado/executions/{sessionId}" ? { data: run, error: undefined } : respond(path),
+      );
+      return renderWithQuery(<SessionInspector session={session([pr(7, "open")])} />, undefined, (client) => {
+        seedPRSummaries(client, [readyPR], run);
+      });
+    };
+
+    it("offers LADO's Merge for a head approved only, and asks LADO to merge it", async () => {
+      postMock.mockResolvedValue({
+        data: { attempts: 0, headSha: "a".repeat(40), mode: "approve_only", prUrl: "https://example.com/pr/7", reasons: [], state: "queued", updatedAt: "2026-11-30T00:00:00Z" },
+        error: undefined,
+      });
+      renderRun(ladoRun({ headApproved: true, statusState: "posted", mergeMode: "approve_only", mergeState: "waiting" }));
+      const merge = await screen.findByTestId("lado-pr-merge");
+      expect(merge).toHaveTextContent("Merge…");
+      // LADO's button alone; AO's merge is not offered for a LADO PR.
+      expect(screen.getAllByRole("button", { name: "Merge PR #7" })).toEqual([merge]);
+      fireEvent.click(merge);
+      // Without the desktop app, the browser sends LADO's check, then the merge.
+      await waitFor(() => expect(postCallsFor("/api/v1/lado/executions/{sessionId}/integration-merge")).toHaveLength(2));
+      expect(postCallsFor("/api/v1/lado/executions/{sessionId}/integration-merge").map(([, init]) => init.body)).toEqual([
+        { prUrl: "https://example.com/pr/7", headSha: "a".repeat(40), dryRun: true },
+        { prUrl: "https://example.com/pr/7", headSha: "a".repeat(40) },
+      ]);
+      expect(postCallsFor("/api/v1/prs/{id}/merge")).toHaveLength(0);
+      expect(await screen.findByTestId("lado-pr-merge")).toBeDisabled();
+    });
+
+    it.each([
+      ["approved to merge now", { headApproved: true, statusState: "posted", mergeMode: "merge_now", mergeState: "queued" }, "integrating"],
+      ["LADO merging it", { headApproved: true, statusState: "posted", mergeMode: "merge_now", mergeState: "merging" }, "integrating"],
+      ["not approved yet", { headApproved: false }, "integration_pending"],
+    ] as const)("offers no merge for a head %s", async (_name, integration, state) => {
+      const { queryClient } = renderRun(ladoRun(integration, state));
+      await ladoLookupSettled(queryClient);
+      expect(queryClient.getQueryData(ladoExecutionQueryKey("sess-1"))).toBeTruthy();
+      expect(screen.queryByTestId("lado-pr-merge")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Merge PR #7" })).not.toBeInTheDocument();
+    });
   });
 
   it("uses the state chip as the single merged-state indicator", () => {

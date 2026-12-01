@@ -644,6 +644,24 @@ type LadoIntegrationApproval struct {
 	RevokedReason      string
 }
 
+type LadoIntegrationMerge struct {
+	ApprovalID         string
+	ExecutionSessionID string
+	PRURL              string
+	HeadSha            string
+	Mode               string
+	RecommendedMode    string
+	RecommendationJson string
+	State              string
+	Error              string
+	Attempts           int64
+	StartedAt          sql.NullTime
+	RequestedBy        string
+	ProofNonce         sql.NullString
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+}
+
 type LadoLogCursor struct {
 	TargetID  string
 	Instance  string
@@ -949,6 +967,7 @@ type LadoProjectSetting struct {
 	OverlapWait         int64
 	OverlapIgnoreJson   sql.NullString
 	RunDirectly         int64
+	MergeDeploys        int64
 }
 
 type LadoQueueEntry struct {
@@ -988,7 +1007,7 @@ type LadoRelay struct {
 	Instruction            string
 	Evidence               string
 	EvidenceMessageID      string
-	EvidenceAt             time.Time
+	EvidenceAt             sql.NullTime
 	BeyondEvidence         int64
 	OutsidePlan            int64
 	OutsidePlanReasonsJson string
@@ -996,6 +1015,12 @@ type LadoRelay struct {
 	Failure                string
 	CreatedAt              time.Time
 	DeliveredAt            sql.NullTime
+	ConfirmBy              sql.NullTime
+	ConfirmedAt            sql.NullTime
+	ConfirmedBy            string
+	ConfirmProofNonce      sql.NullString
+	ClosedAt               sql.NullTime
+	ClosedBy               string
 }
 
 type LadoReportedPRRefusal struct {

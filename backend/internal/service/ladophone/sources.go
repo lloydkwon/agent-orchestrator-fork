@@ -46,6 +46,12 @@ type Integrations interface {
 	ApproveIntegration(ctx context.Context, in ladoverify.ApproveInput) (ladoverify.ApproveResult, error)
 }
 
+// Merges merges an approved head from the Merge button, or checks it first
+// with DryRun (#31, *ladomerge.Service).
+type Merges interface {
+	RequestMerge(ctx context.Context, req domain.LadoMergeRequest, presence func(action, subject string) (domain.LadoPresenceProof, error)) (domain.LadoIntegrationMerge, error)
+}
+
 // Kinds of the alerts phone approval raises on the desktop.
 const (
 	// AlertSignatureFailed: an enrolled passkey's assertion did not verify.

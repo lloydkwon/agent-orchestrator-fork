@@ -73,6 +73,7 @@ func (c *LadoController) approveIntegration(w http.ResponseWriter, r *http.Reque
 		VerificationSHA256: req.VerificationSHA256,
 		Acknowledge:        req.Acknowledge,
 		DryRun:             req.DryRun,
+		MergeMode:          domain.LadoMergeMode(req.MergeMode),
 	}
 	for _, pr := range req.PRs {
 		in.PRs = append(in.PRs, ladoverify.ApprovePR{
@@ -94,6 +95,7 @@ func (c *LadoController) approveIntegration(w http.ResponseWriter, r *http.Reque
 		Confirm:            ladoOrEmptyStrings(result.Confirm),
 		Approval:           ladoIntegrationApprovalResponse(result.Approval),
 		PRs:                make([]LadoIntegrationApprovePRResponse, 0, len(result.PRs)),
+		Recommendation:     ladoMergeRecommendationResponse(result.Recommendation),
 	}
 	for _, pr := range result.PRs {
 		resp.PRs = append(resp.PRs, LadoIntegrationApprovePRResponse{
@@ -310,5 +312,45 @@ func ladoIntegrationApprovalResponse(approval *domain.LadoIntegrationApproval) *
 		StatusAttempts:     approval.StatusAttempts,
 		StatusPostedAt:     ladoOptionalTime(approval.StatusPostedAt),
 		StatusError:        approval.StatusError,
+		Merge:              ladoIntegrationMergeResponse(approval.Merge),
 	}
+}
+
+// ladoIntegrationMergeResponse is an approval's merge, nil without one.
+func ladoIntegrationMergeResponse(m *domain.LadoIntegrationMerge) *LadoIntegrationMergeResponse {
+	if m == nil {
+		return nil
+	}
+	return &LadoIntegrationMergeResponse{
+		PRURL:           m.PRURL,
+		HeadSHA:         m.HeadSHA,
+		Mode:            string(m.Mode),
+		RecommendedMode: string(m.Recommended),
+		Reasons:         ladoMergeReasonResponses(m.Reasons),
+		State:           string(m.State),
+		Error:           m.Error,
+		Attempts:        m.Attempts,
+		StartedAt:       ladoOptionalTime(m.StartedAt),
+		UpdatedAt:       m.UpdatedAt,
+		RequestedBy:     m.RequestedBy,
+	}
+}
+
+// ladoMergeRecommendationResponse is LADO's merge recommendation.
+func ladoMergeRecommendationResponse(rec domain.LadoMergeRecommendation) LadoMergeRecommendationResponse {
+	mode := rec.Mode
+	if !mode.Valid() {
+		mode = domain.LadoMergeNow
+	}
+	return LadoMergeRecommendationResponse{Mode: string(mode), Reasons: ladoMergeReasonResponses(rec.Reasons), Fixed: rec.Fixed}
+}
+
+func ladoMergeReasonResponses(reasons []domain.LadoMergeReason) []LadoMergeReasonResponse {
+	out := make([]LadoMergeReasonResponse, 0, len(reasons))
+	for _, r := range reasons {
+		out = append(out, LadoMergeReasonResponse{
+			Code: r.Code, TaskID: string(r.TaskID), Issue: r.Issue, PRURL: r.PRURL, PRNumber: r.PRNumber, Paths: r.Paths,
+		})
+	}
+	return out
 }

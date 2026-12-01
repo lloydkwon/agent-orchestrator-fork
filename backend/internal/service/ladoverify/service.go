@@ -29,6 +29,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -184,6 +185,10 @@ type Deps struct {
 	// Branches resolves a repository's base branch for ProjectProtection.
 	// Without it the branch the project configures is read, if any.
 	Branches Branches
+	// ProjectTasks lists a project's tasks for the merge recommendation
+	// (#31). Without it LADO cannot tell what other tasks wait, and
+	// recommends approving without merging.
+	ProjectTasks ProjectTasks
 	// Run runs one check command and waits for it; nil uses RunCommand.
 	Run func(ctx context.Context, spec CommandSpec) CommandResult
 	// Env is the environment check commands start from, before CommandEnv
@@ -270,6 +275,9 @@ type Service struct {
 	// dbChanges is the database change service SetDBChanges installed, if
 	// any (dbchanges.go, #97).
 	dbChanges dbChangesSlot
+	// merges is the merge loop SetMerges installed, if any (approve.go,
+	// #31).
+	merges atomic.Pointer[Merges]
 	// ci keeps the reads of the CI runs of heads without checks (ci.go,
 	// agent-orchestrator-fork#22).
 	ci ciRuns

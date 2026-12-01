@@ -270,6 +270,19 @@ func (f *fakeStore) AddLadoAlert(_ context.Context, a domain.LadoAlert) (domain.
 	return a.ID, true, nil
 }
 
+// ListLadoAlertsByTask reads a task's alerts, newest first.
+func (f *fakeStore) ListLadoAlertsByTask(_ context.Context, task domain.LadoTaskID) ([]domain.LadoAlert, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []domain.LadoAlert
+	for i := len(f.alerts) - 1; i >= 0; i-- {
+		if f.alerts[i].TaskID == task {
+			out = append(out, f.alerts[i])
+		}
+	}
+	return out, nil
+}
+
 func (f *fakeStore) AppendLadoAuditEvent(_ context.Context, ev domain.LadoAuditEvent) (domain.LadoAuditEvent, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

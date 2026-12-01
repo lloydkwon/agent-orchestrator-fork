@@ -1538,8 +1538,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve the integration of the heads of an execution's open PRs together with one human-presence proof, or preview it with dryRun; LADO then posts each lado/integration status and never merges, except a task whose approved heads have pre-merge production database SQL: LADO applies the SQL first, then posts the status and merges through AO's merge path (ADR 0013) */
+        /** Approve the integration of the heads of an execution's open PRs together with one human-presence proof, or preview it with dryRun and LADO's merge recommendation; LADO then posts each lado/integration status and, when the developer chose merge_now, merges the heads in merge order through AO's merge path once the check before the merge passes; approve_only leaves the merge to the Merge button. A task whose approved heads have pre-merge production database SQL merges now only: LADO applies the SQL first, then posts the status and merges (ADR 0013, ADR 0015) */
         post: operations["approveLadoIntegration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/executions/{sessionId}/integration-merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Merge an approved head with one human-presence proof: the Merge button of a head approved only, or of one whose merge LADO stopped. LADO runs the check before the merge first (the host's head is the approved head, AO's merge gate holds, no merge blocker LADO's status does not explain) and refuses without queuing when it fails; a dryRun runs the check only. 202 queues the merge, which LADO's merge loop then takes (ADR 0015) */
+        post: operations["mergeLadoIntegration"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2139,8 +2156,59 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Relay a developer's instruction from a LADO project's Chat orchestrator to a running execution worker of a task; LADO checks the caller, the task, the worker and that the evidence is a sentence the developer typed in the orchestrator's conversation, marks an instruction beyond that evidence or outside the approved plan, sends it as LADO and records the relay */
+        /** Relay a developer's instruction from a LADO project's orchestrator to a running execution worker of a task; LADO checks the caller, the task and the worker and marks an instruction outside the approved plan. A Chat orchestrator's evidence must be a sentence the developer typed in its conversation; LADO marks an instruction beyond it, sends it as LADO and answers 201. A terminal orchestrator's relay is recorded as awaiting_confirmation and answers 202: nothing reaches the worker until the developer sends it in the AO app or on the phone (issue #41) */
         post: operations["createLadoRelay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/relays/{relayId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one relay with its task's issue, what the confirmation window shows */
+        get: operations["getLadoRelay"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/relays/{relayId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a terminal orchestrator's relay that awaits the developer's confirmation, with one human-presence proof (relay.confirm on the relay id) over a body naming the worker and the instruction's sha256 as the developer saw them. LADO checks the worker again and delivers; it refuses without a proof, with a used one, past the deadline or for another worker or instruction */
+        post: operations["confirmLadoRelay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/relays/{relayId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject a relay that awaits the developer's confirmation: LADO closes it without sending anything and tells the orchestrator; needs no presence proof */
+        post: operations["rejectLadoRelay"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5916,6 +5984,11 @@ export interface components {
             dryRun?: boolean;
             /** @description The head the developer approves, without prs; another live head refuses the approval. */
             headSha?: string;
+            /**
+             * @description What the developer chose (#31): merge_now, and LADO merges the heads once their status is posted, or approve_only, and the developer merges them later with the Merge button. A real approval needs it, else LADO_INTEGRATION_MERGE_MODE_REQUIRED; a head with pre-merge database SQL takes merge_now only, else LADO_INTEGRATION_MERGE_MODE_FIXED, and a head LADO cannot tell has such SQL is refused with LADO_INTEGRATION_DB_CHANGE_UNREADABLE (503). A dry run ignores it.
+             * @enum {string}
+             */
+            mergeMode?: "merge_now" | "approve_only";
             /** @description The PR approved, without prs. */
             prUrl?: string;
             /** @description The PRs approved together: every open PR LADO tracks for the execution (#64), else LADO_INTEGRATION_PRS_CHANGED; a dry run may name any of them. Leave prUrl, headSha, verificationSha256 and acknowledge out when sending it. */
@@ -6464,6 +6537,12 @@ export interface components {
              */
             totalTokens: number;
         };
+        ConfirmLadoRelayRequest: {
+            /** @description The sha256 (lowercase hex) of the instruction's UTF-8 bytes as the window showed it. */
+            instructionSha256: string;
+            /** @description The worker the confirmation window showed. */
+            workerSessionId: string;
+        };
         ConsumeAgentAccountResetCreditRequest: {
             idempotencyKey: string;
         };
@@ -6489,6 +6568,76 @@ export interface components {
         };
         ControllersKillSessionRequest: {
             deleteArtifacts?: boolean;
+        };
+        ControllersLadoIntegrationMergeResponse: {
+            /** @description Merges the host refused so far. */
+            attempts: number;
+            /** @description Why LADO stopped or tries again, without secrets: a merge blocker, a LADO_ error code or the host's refusal. */
+            error?: string;
+            headSha: string;
+            /**
+             * @description What the developer chose: LADO merges the head once its status is posted, or the developer merges it with the Merge button.
+             * @enum {string}
+             */
+            mode: "merge_now" | "approve_only";
+            prUrl: string;
+            /** @description Why LADO recommended it. */
+            reasons: components["schemas"]["ControllersLadoMergeReasonResponse"][];
+            /**
+             * @description What LADO recommended; omitted for approvals given before LADO recommended.
+             * @enum {string}
+             */
+            recommendedMode?: "merge_now" | "approve_only";
+            /** @description Who pressed the Merge button last: human, human:dev-presence or human:phone. */
+            requestedBy?: string;
+            /**
+             * Format: date-time
+             * @description When LADO began to merge.
+             */
+            startedAt?: null | string;
+            /**
+             * @description waiting: approved only, for the Merge button; queued: LADO merges it once the PRs before it merged and its status is posted; merging: LADO asked AO to merge and tries a refusal again for 15 minutes; merged; blocked: the check before the merge failed, so LADO did not merge; failed: the host kept refusing the merge; db_change: the database change service applies the head's SQL and merges it. The Merge button queues waiting, blocked and failed.
+             * @enum {string}
+             */
+            state: "waiting" | "queued" | "merging" | "merged" | "blocked" | "failed" | "db_change";
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ControllersLadoMergeReasonResponse: {
+            /**
+             * @description db_change: a head has pre-merge production database SQL LADO applies and then merges, so only merging now is possible; earlier_overlap: a task of the project imported before this one has not merged and its open PR changes the same paths; approved_waiting: another approved PR of the project waits to be merged; merge_deploys: the project marks a merge into its base branch as a deploy; unknown: LADO could not read what it needs.
+             * @enum {string}
+             */
+            code: "db_change" | "earlier_overlap" | "approved_waiting" | "merge_deploys" | "unknown";
+            /** @description The other task's issue number; omitted without one. */
+            issue?: number;
+            /** @description For earlier_overlap, up to 5 of the paths both change, sorted. */
+            paths?: string[];
+            /** @description The other task's PR number. */
+            prNumber?: number;
+            /** @description The other task's PR. */
+            prUrl?: string;
+            /** @description The other task, for earlier_overlap and approved_waiting. */
+            taskId?: string;
+        };
+        ControllersLadoMergeRecommendationResponse: {
+            /** @description Only mode is possible: a head with pre-merge database SQL merges right after LADO applies it. */
+            fixed: boolean;
+            /**
+             * @description The choice LADO recommends, which the approval window selects first.
+             * @enum {string}
+             */
+            mode: "merge_now" | "approve_only";
+            /** @description Why, the reason that decides first; empty when nothing speaks against merging now. */
+            reasons: components["schemas"]["ControllersLadoMergeReasonResponse"][];
+        };
+        ControllersMergeLadoIntegrationRequest: {
+            /** @description Run the check before the merge only, without a presence proof and without queuing the merge. */
+            dryRun?: boolean;
+            /** @description The approved head; another head refuses the request. */
+            headSha: string;
+            /** @description The open PR LADO tracks for the execution. */
+            prUrl: string;
         };
         ControllersRemoteHostAccountTokenResponse: {
             hostId: string;
@@ -6933,13 +7082,13 @@ export interface components {
             sourceCommentId?: string;
         };
         CreateLadoRelayRequest: {
-            /** @description The developer's sentence the instruction rests on, quoted as the developer typed it in the orchestrator's conversation. */
+            /** @description The developer's sentence the instruction rests on, quoted as the developer typed it in the orchestrator's conversation. LADO matches it against a Chat orchestrator's conversation; a terminal orchestrator's quote is shown to the developer as it is. */
             evidence: string;
             /** @description The instruction the worker receives; best the developer's own words. */
             message: string;
             /** @description The orchestrator marks the instruction as leaving the approved plan (a new step or another path). */
             outsidePlan?: boolean;
-            /** @description The orchestrator asking (AO_SESSION_ID); it must be a live Chat orchestrator of a project in LADO mode. */
+            /** @description The orchestrator asking (AO_SESSION_ID); it must be a live orchestrator of a project in LADO mode. A Chat orchestrator's relay is delivered at once; a terminal orchestrator's waits until the developer sends it in the AO app or on the phone. */
             sessionId: string;
             /** @description The task: its id (lado-task-…), an issue number (#49 or 49) or a canonical issue id of the orchestrator's project. */
             task: string;
@@ -7416,8 +7565,8 @@ export interface components {
             id: number;
             issueRef: string;
             /** @enum {string} */
-            kind: "task_cost" | "session_cost" | "session_compactions" | "limited" | "limit_resumed" | "stall_nudged" | "stalled" | "agent_unavailable" | "conflict_unresolved" | "background_overdue" | "restart_resumed";
-            /** @description 1 past a cost threshold, 2 past twice it; the resume's number for limit_resumed, the stop's for limited and the stall's for stalled; otherwise 1. */
+            kind: "task_cost" | "session_cost" | "session_compactions" | "limited" | "limit_resumed" | "stall_nudged" | "stalled" | "agent_unavailable" | "conflict_unresolved" | "background_overdue" | "restart_resumed" | "delivery_failed";
+            /** @description 1 past a cost threshold, 2 past twice it; the resume's number for limit_resumed, the stop's for limited, the stall's for stalled and the failure run's for delivery_failed; otherwise 1. */
             level: number;
             /** @description The alert's one line, as the orchestrator gets it. */
             line: string;
@@ -7439,7 +7588,7 @@ export interface components {
             threshold: number;
             /**
              * Format: int64
-             * @description Cents for a cost, a count for compactions, minutes for a stall, the reset's Unix seconds for limited, the failed resolve workers in a row for conflict_unresolved.
+             * @description Cents for a cost, a count for compactions, minutes for a stall, the reset's Unix seconds for limited, the failed resolve workers in a row for conflict_unresolved, the failed deliveries of PR changes in a row for delivery_failed.
              */
             value: number;
         };
@@ -7928,7 +8077,7 @@ export interface components {
              * @description Why the run is in its state, as the task's stateReason says it; reported_pr_untracked while the worker reported a pull request its session does not track.
              * @enum {string}
              */
-            stateReason?: "timed_out" | "ended_without_pr" | "reported_pr_untracked" | "verifying" | "checks_pending" | "checks_failed" | "ci_not_started" | "commands_running" | "worktree_not_at_head" | "worktree_dirty" | "worktree_changed" | "head_unavailable" | "commands_failed" | "command_timed_out" | "worktree_missing" | "commit_messages_failed" | "protected_path" | "pr_repo_not_in_workspace" | "review_pending" | "changes_requested" | "db_change_secrets_missing" | "status_not_posted" | "merged_without_approval" | "base_overlap" | "merge_conflict" | "resolving" | "conflict_unresolved" | "pr_missing";
+            stateReason?: "timed_out" | "ended_without_pr" | "reported_pr_untracked" | "verifying" | "checks_pending" | "checks_failed" | "ci_not_started" | "commands_running" | "worktree_not_at_head" | "worktree_dirty" | "worktree_changed" | "head_unavailable" | "commands_failed" | "command_timed_out" | "worktree_missing" | "commit_messages_failed" | "protected_path" | "pr_repo_not_in_workspace" | "review_pending" | "changes_requested" | "db_change_secrets_missing" | "status_not_posted" | "merge_waiting" | "merging" | "merge_blocked" | "merge_failed" | "merged_without_approval" | "base_overlap" | "merge_conflict" | "resolving" | "conflict_unresolved" | "pr_missing";
             task: components["schemas"]["LadoExecutionTaskResponse"];
             /**
              * Format: date-time
@@ -8018,7 +8167,7 @@ export interface components {
              * @description Why the PR is in its state, as the task's stateReason says it.
              * @enum {string}
              */
-            stateReason?: "verifying" | "checks_pending" | "checks_failed" | "ci_not_started" | "commands_running" | "worktree_not_at_head" | "worktree_dirty" | "worktree_changed" | "head_unavailable" | "commands_failed" | "command_timed_out" | "worktree_missing" | "commit_messages_failed" | "protected_path" | "pr_repo_not_in_workspace" | "review_pending" | "changes_requested" | "db_change_secrets_missing" | "status_not_posted" | "merged_without_approval" | "base_overlap" | "merge_conflict" | "resolving" | "conflict_unresolved";
+            stateReason?: "verifying" | "checks_pending" | "checks_failed" | "ci_not_started" | "commands_running" | "worktree_not_at_head" | "worktree_dirty" | "worktree_changed" | "head_unavailable" | "commands_failed" | "command_timed_out" | "worktree_missing" | "commit_messages_failed" | "protected_path" | "pr_repo_not_in_workspace" | "review_pending" | "changes_requested" | "db_change_secrets_missing" | "status_not_posted" | "merge_waiting" | "merging" | "merge_blocked" | "merge_failed" | "merged_without_approval" | "base_overlap" | "merge_conflict" | "resolving" | "conflict_unresolved";
             /** @description The branch the PR merges into. */
             targetBranch?: string;
             title?: string;
@@ -8046,6 +8195,8 @@ export interface components {
             approvedAt: string;
             headSha: string;
             id: string;
+            /** @description What the developer chose for the approved head, LADO's recommendation and where LADO's merge of it stands; omitted for an approval LADO keeps no merge for. */
+            merge?: components["schemas"]["ControllersLadoIntegrationMergeResponse"];
             /** @description Attempts to post the status so far; LADO stops after 12. */
             statusAttempts: number;
             /** @description Why the last post failed, without secrets. */
@@ -8078,6 +8229,8 @@ export interface components {
             confirm: string[];
             /** @description Each PR the request named, in merge order; one for a request that named one. */
             prs?: components["schemas"]["LadoIntegrationApprovePRResponse"][];
+            /** @description What LADO recommends for these heads (#31): the approval window selects it first and shows its first reason. */
+            recommendation: components["schemas"]["ControllersLadoMergeRecommendationResponse"];
             verification: components["schemas"]["LadoVerificationResponse"];
             verificationSha256: string;
         };
@@ -8768,6 +8921,8 @@ export interface components {
             ladoMode: boolean;
             /** @description How many tasks run at once in the project, 1 to 8; a task split into parts counts once. */
             maxConcurrent: number;
+            /** @description A merge into the project's base branch is a deploy (#31): LADO recommends approving only in the integration approval window. Off for a new project. */
+            mergeDeploys: boolean;
             /** @description The globs whose overlap does not hold work back, between tasks and between a task's parts. */
             overlapIgnore: string[];
             /** @description overlapIgnore is LADO's default list. */
@@ -8826,12 +8981,38 @@ export interface components {
             /** @description The reflog entry's message. */
             subject: string;
         };
+        LadoRelayDetailResponse: {
+            /** @description The task's canonical issue id. */
+            issueRef: string;
+            /** @description The issue's title as LADO last read it. */
+            issueTitle: string;
+            relay: components["schemas"]["LadoRelayResponse"];
+        };
         LadoRelayListResponse: {
             relays: components["schemas"]["LadoRelayResponse"][];
         };
         LadoRelayResponse: {
             /** @description The instruction is not part of the developer's message; the worker was told to judge by the developer's words. */
             beyondEvidence: boolean;
+            /**
+             * Format: date-time
+             * @description When a relay was rejected or expired.
+             */
+            closedAt?: null | string;
+            /** @description Who rejected it (api for the desktop app, human:passkey:<fingerprint> for the phone), or lado when it expired. */
+            closedBy?: string;
+            /**
+             * Format: date-time
+             * @description Until when the developer can send a relay that needs a confirmation; omitted for a Chat orchestrator's relay.
+             */
+            confirmBy?: null | string;
+            /**
+             * Format: date-time
+             * @description When the developer sent it in the app.
+             */
+            confirmedAt?: null | string;
+            /** @description Who confirmed it: the presence proof's actor (human, human:passkey:<fingerprint>). */
+            confirmedBy?: string;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -8840,15 +9021,15 @@ export interface components {
             evidence: string;
             /**
              * Format: date-time
-             * @description When the developer wrote that message.
+             * @description When the developer wrote that message; omitted for a terminal orchestrator's relay.
              */
-            evidenceAt: string;
-            /** @description The developer's message of the orchestrator's conversation that contains the evidence. */
+            evidenceAt?: null | string;
+            /** @description The developer's message of the orchestrator's conversation that contains the evidence; empty for a terminal orchestrator's relay, which the developer confirms instead. */
             evidenceMessageId: string;
             /** @description Why a failed relay was not delivered. */
             failure?: string;
             id: string;
-            /** @description What the worker was told. */
+            /** @description What the worker is told. */
             instruction: string;
             /** @description The orchestrator that asked for the relay. */
             orchestratorSessionId: string;
@@ -8858,15 +9039,18 @@ export interface components {
             /** @description The part of a part or merge worker. */
             partId?: string;
             projectId: string;
-            /** @enum {string} */
-            state: "sending" | "delivered" | "failed";
+            /**
+             * @description awaiting_confirmation: a terminal orchestrator's relay waits until the developer sends it in the AO app or on the phone; rejected: the developer rejected it; expired: nobody confirmed it before confirmBy.
+             * @enum {string}
+             */
+            state: "sending" | "delivered" | "failed" | "awaiting_confirmation" | "rejected" | "expired";
             taskId: string;
             /**
              * @description What the worker does in a task split into parts; omitted for a task's one worker.
              * @enum {string}
              */
             workerRole?: "part" | "merge" | "integration";
-            /** @description The execution worker that received it. */
+            /** @description The execution worker it is for. */
             workerSessionId: string;
         };
         LadoRepositoryFailureResponse: {
@@ -9775,7 +9959,7 @@ export interface components {
              * @description Why the task needs review, is blocked or failed, or what its queued plan waits for; reported_pr_untracked for running while the worker reported a pull request its session does not track, and for validating while LADO still tries to track one before an approval; for validating, pr_missing while a repository the task is expected to open a pull request in has none yet (a workspace task across repositories), conflict_unresolved when LADO's resolve workers could not resolve the open PR, resolving while one takes the base into it, merge_conflict while the PR conflicts with its base and base_overlap when the base moved under the head with a change to the same paths, all four before an approval; else verifying while LADO has not verified the head yet, else the code of the verification item that fails or waits; status_not_posted for integrating while LADO could not post the lado/integration status; merged_without_approval for completed when the merged head had no integration approval. For the app to translate.
              * @enum {string}
              */
-            stateReason?: "rules_changed" | "issue_edited" | "plan_superseded" | "approved_before_queue" | "blocking_snapshot" | "base_ref_mismatch" | "agent_unsupported" | "attempts_exhausted" | "timed_out" | "ended_without_pr" | "reported_pr_untracked" | "slot_global" | "slot_project" | "slot_workers" | "memory_tight" | "disk_low" | "paths_overlap" | "issue_unreadable" | "retry" | "lado_mode_off" | "run_live" | "account_limited" | "agent_unavailable" | "verifying" | "checks_pending" | "checks_failed" | "ci_not_started" | "commands_running" | "worktree_not_at_head" | "worktree_dirty" | "worktree_changed" | "head_unavailable" | "commands_failed" | "command_timed_out" | "worktree_missing" | "commit_messages_failed" | "protected_path" | "pr_repo_not_in_workspace" | "review_pending" | "changes_requested" | "db_change_secrets_missing" | "status_not_posted" | "merged_without_approval" | "base_overlap" | "merge_conflict" | "resolving" | "conflict_unresolved" | "pr_missing";
+            stateReason?: "rules_changed" | "issue_edited" | "plan_superseded" | "approved_before_queue" | "blocking_snapshot" | "base_ref_mismatch" | "agent_unsupported" | "attempts_exhausted" | "timed_out" | "ended_without_pr" | "reported_pr_untracked" | "slot_global" | "slot_project" | "slot_workers" | "memory_tight" | "disk_low" | "paths_overlap" | "issue_unreadable" | "retry" | "lado_mode_off" | "run_live" | "account_limited" | "agent_unavailable" | "verifying" | "checks_pending" | "checks_failed" | "ci_not_started" | "commands_running" | "worktree_not_at_head" | "worktree_dirty" | "worktree_changed" | "head_unavailable" | "commands_failed" | "command_timed_out" | "worktree_missing" | "commit_messages_failed" | "protected_path" | "pr_repo_not_in_workspace" | "review_pending" | "changes_requested" | "db_change_secrets_missing" | "status_not_posted" | "merge_waiting" | "merging" | "merge_blocked" | "merge_failed" | "merged_without_approval" | "base_overlap" | "merge_conflict" | "resolving" | "conflict_unresolved" | "pr_missing";
         };
         LadoTaskTimelineResponse: {
             approvals: number;
@@ -9894,6 +10078,18 @@ export interface components {
         LadoTrackedPRIntegrationResponse: {
             /** @description The PR's current head has an integration approval into its target that holds. */
             headApproved: boolean;
+            /** @description Why LADO stopped or tries again the merge, without secrets. */
+            mergeError?: string;
+            /**
+             * @description What the developer chose for the approved head (#31); omitted without an approval or for one LADO keeps no merge for.
+             * @enum {string}
+             */
+            mergeMode?: "merge_now" | "approve_only";
+            /**
+             * @description Where LADO's merge of the approved head stands (#31); the Merge button shows for waiting, blocked and failed. Omitted without an approval or for one LADO keeps no merge for.
+             * @enum {string}
+             */
+            mergeState?: "waiting" | "queued" | "merging" | "merged" | "blocked" | "failed" | "db_change";
             /**
              * @description Why LADO withdrew the head's approval, while it has none that holds: base_overlap when the base moved under this head with a change to the same paths (only a new head can be approved), sibling_revoked when that happened to another unmerged PR of the same task, which approves the PRs again together, this head included. Only GET /api/v1/lado/executions/{sessionId} reads it.
              * @enum {string}
@@ -11843,6 +12039,8 @@ export interface components {
             ladoMode?: null | boolean;
             /** @description How many executions run at once in the project. It changes without a presence proof. */
             maxConcurrent?: null | number;
+            /** @description Mark a merge into the project's base branch as a deploy, so LADO recommends approving only. It changes without a presence proof; the developer still chooses in the approval window. */
+            mergeDeploys?: null | boolean;
             /** @description Replace the globs whose overlap does not hold work back; an invalid glob refuses with LADO_OVERLAP_IGNORE_INVALID. It changes without a presence proof. */
             overlapIgnore?: null | string[];
             /** @description Go back to LADO's default list of globs whose overlap does not count. */
@@ -17364,6 +17562,108 @@ export interface operations {
             };
         };
     };
+    mergeLadoIntegration: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Human-presence proof v1.<nonce>.<expires>.<mac>, signed by the AO desktop app over the method, path and body. */
+                "X-LADO-Presence"?: string;
+            };
+            path: {
+                /** @description AO session id of the worker. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ControllersMergeLadoIntegrationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControllersLadoIntegrationMergeResponse"];
+                };
+            };
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControllersLadoIntegrationMergeResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
     repostLadoIntegrationStatus: {
         parameters: {
             query?: {
@@ -19765,6 +20065,15 @@ export interface operations {
                     "application/json": components["schemas"]["LadoRelayResponse"];
                 };
             };
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoRelayResponse"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -19781,6 +20090,199 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getLadoRelay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description LADO relay id (lado-relay-…). */
+                relayId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoRelayDetailResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    confirmLadoRelay: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Human-presence proof v1.<nonce>.<expires>.<mac>, signed by the AO desktop app over the method, path and body. */
+                "X-LADO-Presence"?: string;
+            };
+            path: {
+                /** @description LADO relay id (lado-relay-…). */
+                relayId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmLadoRelayRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoRelayResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    rejectLadoRelay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description LADO relay id (lado-relay-…). */
+                relayId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoRelayResponse"];
                 };
             };
             /** @description Not Found */

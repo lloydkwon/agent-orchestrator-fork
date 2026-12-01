@@ -1,7 +1,7 @@
 # LADO 13. The integration approval applies a PR's production database SQL, and LADO then merges it
 
 Date: 2026-11-11
-Status: Accepted. Decided in issue #97, plan revision 1, approved 2026-11-11. Design in TDD §7.6. Amends [adr/0002](0002-human-presence-approval-channel.md) and [adr/0003](0003-enforcement-points.md): LADO merges the PRs of a database change task.
+Status: Accepted. Decided in issue #97, plan revision 1, approved 2026-11-11. Design in TDD §7.6. Amends [adr/0002](0002-human-presence-approval-channel.md) and [adr/0003](0003-enforcement-points.md): LADO merges the PRs of a database change task. Amended 2026-11-30 by [adr/0015](0015-merge-on-integration-approval.md) (end of this record).
 
 ## Context
 
@@ -40,3 +40,7 @@ Facts checked before deciding:
 - Between the preflight and the merge the PR can change (a new review comment); the run then ends `merge_failed` with the SQL applied, and the database is ahead of the code until the merge goes through.
 - Not built, left to follow-up issues: reviewing or rewriting SQL, database backup and rollback, an automatic time for after-deploy SQL, and marking a file applied by hand.
 - Not checked: the `{file}` quoting and `psql` on a real Windows install.
+
+## Amended 2026-11-30 (#31)
+
+[adr/0015](0015-merge-on-integration-approval.md) lets every integration approval choose "approve and merge now" or "approve only", and LADO merges other approved heads too, so this record's merge is no longer the one exception. What this record decides stays: a head with pre-merge SQL can only be approved to merge now (409 `LADO_INTEGRATION_MERGE_MODE_FIXED` for approve only), its merge row is `db_change`, and LADO's merge loop for other heads never touches it, so the SQL is applied, the status posted and the PR merged once, by this service. The 15-minute retry window is now `domain.LadoMergeRetryFor`, shared with that loop. The phone still leaves such an approval to the desktop.

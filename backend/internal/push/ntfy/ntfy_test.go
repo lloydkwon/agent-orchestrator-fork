@@ -186,6 +186,21 @@ func TestOwnerAlertsGoOutOnceAndInformingOnesStay(t *testing.T) {
 	if got := srv.messages(); len(got) != 4 || !strings.Contains(got[3].Title, "#15") {
 		t.Fatalf("the late alert did not go out: %+v", got)
 	}
+
+	// A worker AO kept failing to tell of its PR's changes (issue #27).
+	alerts.mu.Lock()
+	alerts.alerts = append(alerts.alerts, domain.LadoAlert{
+		ID: 8, Kind: domain.LadoAlertDeliveryFailed, SessionID: "water_ai-55", ProjectID: "water_ai", IssueRef: "gitlab:lado/water_ai#16", Value: 11, CreatedAt: start.Add(6 * time.Minute),
+	})
+	alerts.mu.Unlock()
+	d.pollAlerts(ctx, start.Add(6*time.Minute))
+	got = srv.messages()
+	if len(got) != 5 {
+		t.Fatalf("published %d messages, want the delivery alert as the fifth: %+v", len(got), got)
+	}
+	if m := got[4]; !strings.Contains(m.Title, "#16") || !strings.Contains(m.Message, "water_ai-55") || !strings.Contains(m.Message, "11") || m.Priority != 4 {
+		t.Fatalf("delivery_failed message = %+v", m)
+	}
 }
 
 func TestAFailedSendIsLoggedNotRetried(t *testing.T) {

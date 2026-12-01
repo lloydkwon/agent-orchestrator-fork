@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apierr"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/ladopolicy"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/ladoqueue"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/ladotask"
@@ -39,6 +40,47 @@ func TestApprovalsListShowsWhatWaits(t *testing.T) {
 	}
 	if integration.Kind != kindIntegration || integration.ID != "sess-int" || integration.Issue != "acme/app#13" || integration.Line != "통합 PR #7 → main" {
 		t.Fatalf("integration item = %+v", integration)
+	}
+}
+
+// An archived or removed project stays in the LADO mode list; reading its
+// tasks answers PROJECT_NOT_FOUND. The list skips it without a warning and
+// keeps the other projects' items, while any other failure still warns
+// (agent-orchestrator-fork#28).
+func TestApprovalsListSkipsArchivedProjectsQuietly(t *testing.T) {
+	h := newApprovalHarness(t)
+	h.lado.set(func(f *fakeLado) {
+		f.projects = []domain.ProjectID{"archived", testProject, "broken"}
+		f.listErrs["archived"] = apierr.NotFound("PROJECT_NOT_FOUND", "Unknown project")
+		f.listErrs["broken"] = apierr.Internal("LADO_TASKS_LOAD_FAILED", "Failed to load tasks")
+	})
+	cookie := h.login()
+	w := h.send(http.MethodGet, "/api/approvals", nil, cookie)
+	if w.Code != http.StatusOK {
+		t.Fatalf("list: %d %s", w.Code, w.Body)
+	}
+	list := decodeInto[listView](t, w)
+	ids := []string{}
+	for _, item := range list.Items {
+		ids = append(ids, item.ID)
+	}
+	if !slices.Equal(ids, []string{"rev-2", "sess-int"}) {
+		t.Fatalf("items = %+v, want the plan and the integration of %s", list.Items, testProject)
+	}
+	var archived, broken []string
+	for _, line := range strings.Split(h.logs.String(), "\n") {
+		switch {
+		case strings.Contains(line, "project=archived"):
+			archived = append(archived, line)
+		case strings.Contains(line, "project=broken"):
+			broken = append(broken, line)
+		}
+	}
+	if len(archived) != 1 || !strings.Contains(archived[0], "level=DEBUG") {
+		t.Fatalf("archived project's log = %q, want one debug line", archived)
+	}
+	if len(broken) != 1 || !strings.Contains(broken[0], "level=WARN") || !strings.Contains(broken[0], "list a project's tasks") {
+		t.Fatalf("broken project's log = %q, want the warning", broken)
 	}
 }
 

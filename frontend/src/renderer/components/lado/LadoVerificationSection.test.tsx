@@ -12,7 +12,7 @@ vi.mock("../../lib/lado", async (original) => ({
 	fetchLadoCheckLog: vi.fn(),
 	runLadoChecks: vi.fn(),
 	approveLadoIntegration: vi.fn(),
-	mergeLadoPR: vi.fn(),
+	mergeLadoIntegration: vi.fn(),
 	repostLadoIntegrationStatus: vi.fn(),
 }));
 
@@ -141,6 +141,12 @@ const approval: lado.LadoIntegrationApproval = {
 	statusAttempts: 1,
 	statusPostedAt: "2026-10-27T09:30:01Z",
 };
+// Where LADO's merge of an approved head stands (#31).
+function merge(fields: Partial<lado.LadoIntegrationMerge> = {}): lado.LadoIntegrationMerge {
+	return { attempts: 0, headSha: HEAD, mode: "approve_only", prUrl: PR_URL, reasons: [], state: "waiting", updatedAt: "2026-10-27T09:30:01Z", ...fields };
+}
+// Approved only: the head waits for the Merge button.
+const approvedOnly: lado.LadoIntegrationApproval = { ...approval, merge: merge() };
 
 function renderSection(target: lado.LadoExecution = execution()) {
 	const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -253,7 +259,7 @@ test("lists the eight items with a dot each, and the ones that do not apply quie
 	expect(commands.map((command) => command.textContent)).toEqual(["unit·Passed·38sOutput", "lint·Exited with 1·4sOutput"]);
 	// No decision while the head fails.
 	expect(screen.queryByRole("button", { name: "Approve integration…" })).not.toBeInTheDocument();
-	expect(screen.queryByRole("button", { name: "Merge" })).not.toBeInTheDocument();
+	expect(screen.queryByRole("button", { name: /^Merge/ })).not.toBeInTheDocument();
 });
 
 test("words passes, waits and confirms from the item's details", () => {
@@ -410,7 +416,7 @@ test("offers the integration approval only while it is pending; a cancel says no
 
 	expect(screen.getByTestId("lado-verify-state")).toHaveTextContent("Integration pending");
 	expect(dot(screen.getByTestId("lado-verify-state"))).toHaveClass("bg-[var(--color-status-needs-you)]");
-	expect(screen.queryByRole("button", { name: "Merge" })).not.toBeInTheDocument();
+	expect(screen.queryByRole("button", { name: /^Merge/ })).not.toBeInTheDocument();
 	fireEvent.click(screen.getByRole("button", { name: "Approve integration…" }));
 	await waitFor(() => expect(lado.approveLadoIntegration).toHaveBeenCalledWith("demo-7"));
 	// Busy while the desktop app asks.
@@ -435,36 +441,36 @@ test("offers the integration approval only while it is pending; a cancel says no
 	]) {
 		renderSection(target);
 		expect(screen.queryByRole("button", { name: "Approve integration…" })).not.toBeInTheDocument();
-		expect(screen.queryByRole("button", { name: "Merge" })).not.toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: /^Merge/ })).not.toBeInTheDocument();
 		cleanup();
 	}
 });
 
-test("merges the approved head and shows the daemon's refusal under the section", async () => {
-	vi.mocked(lado.mergeLadoPR).mockRejectedValueOnce(
-		new lado.LadoApiError("Approve the integration first", "LADO_INTEGRATION_APPROVAL_REQUIRED", { prUrl: PR_URL, headSha: HEAD, sessionId: "demo-7" }),
+test("asks LADO to merge a head approved only and shows the daemon's refusal under the section", async () => {
+	vi.mocked(lado.mergeLadoIntegration).mockRejectedValueOnce(
+		new lado.LadoApiError("LADO did not merge", "LADO_MERGE_PREFLIGHT_BLOCKED", { prUrl: PR_URL, reasons: ["head_changed"] }),
 	);
-	renderSection(execution({ integration: approval }));
+	renderSection(execution({ integration: approvedOnly }));
 
 	const state = screen.getByTestId("lado-verify-state");
 	expect(state).toHaveTextContent(/^Integrating$/);
 	expect(dot(state)).toHaveClass("bg-[var(--color-status-ready)]");
 	expect(screen.queryByRole("button", { name: "Approve integration…" })).not.toBeInTheDocument();
-	fireEvent.click(screen.getByRole("button", { name: "Merge" }));
+	fireEvent.click(screen.getByRole("button", { name: "Merge…" }));
 
-	await waitFor(() => expect(lado.mergeLadoPR).toHaveBeenCalledWith({ number: 45, url: PR_URL, headSha: HEAD }));
+	await waitFor(() => expect(lado.mergeLadoIntegration).toHaveBeenCalledWith("demo-7", { url: PR_URL, headSha: HEAD }));
 	const error = await screen.findByRole("alert");
-	expect(error).toHaveTextContent("Approve the integration of this head in LADO before you merge.");
+	expect(error).toHaveTextContent("LADO did not merge: The pull request has another head now. Approve the new head first.");
 	// Below the rows, at the section's end.
 	expect(screen.getByTestId("lado-verify-items").compareDocumentPosition(error) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
 test("an approved head whose status LADO could not post says so with the host's error", () => {
-	renderSection(execution({ integration: { ...approval, statusState: "failed", statusError: "403 Resource not accessible by integration" } }));
+	renderSection(execution({ integration: { ...approvedOnly, statusState: "failed", statusError: "403 Resource not accessible by integration" } }));
 
 	expect(screen.getByTestId("lado-verify-state")).toHaveTextContent("Integrating · LADO could not post the integration status yet");
 	expect(screen.getByText("403 Resource not accessible by integration")).toHaveClass("truncate");
-	expect(screen.getByRole("button", { name: "Merge" })).toBeEnabled();
+	expect(screen.getByRole("button", { name: "Merge…" })).toBeEnabled();
 });
 
 test("says it checks the head while it has no record of it", () => {
@@ -556,14 +562,42 @@ test("posts a status that could not be posted again", async () => {
 	expect(screen.queryByRole("button", { name: "Post status again" })).not.toBeInTheDocument();
 });
 
-test("keeps Merge off once the merge went through, until the PR shows it", async () => {
-	vi.mocked(lado.mergeLadoPR).mockResolvedValue(undefined);
-	renderSection(execution({ integration: approval }));
+test("keeps Merge off once LADO queued the merge, until the run shows it, and on after a cancel", async () => {
+	vi.mocked(lado.mergeLadoIntegration).mockResolvedValueOnce(null);
+	renderSection(execution({ integration: approvedOnly }));
+	fireEvent.click(screen.getByRole("button", { name: "Merge…" }));
+	await waitFor(() => expect(lado.mergeLadoIntegration).toHaveBeenCalledTimes(1));
+	expect(screen.getByRole("button", { name: "Merge…" })).toBeEnabled();
 
-	fireEvent.click(screen.getByRole("button", { name: "Merge" }));
-	const sent = await screen.findByRole("button", { name: "Merged; waiting for the PR to update" });
+	vi.mocked(lado.mergeLadoIntegration).mockResolvedValueOnce(merge({ state: "queued", requestedBy: "human:dev-presence" }));
+	fireEvent.click(screen.getByRole("button", { name: "Merge…" }));
+	const sent = await screen.findByRole("button", { name: "LADO is merging it" });
 	expect(sent).toBeDisabled();
-	expect(lado.mergeLadoPR).toHaveBeenCalledTimes(1);
+	expect(lado.mergeLadoIntegration).toHaveBeenCalledTimes(2);
+});
+
+// #31: LADO merges a head approved to merge now itself, so it offers no
+// Merge button; one whose merge LADO stopped offers it again with the reason.
+test("offers Merge only for a head approved only or one whose merge LADO stopped", () => {
+	for (const state of ["queued", "merging", "db_change"] as const) {
+		renderSection(execution({ integration: { ...approval, merge: merge({ mode: "merge_now", state }) } }));
+		expect(screen.queryByRole("button", { name: "Merge…" }), state).not.toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: /^Merge/ }), state).not.toBeInTheDocument();
+		cleanup();
+	}
+	// An approval with no merge record offers none either.
+	renderSection(execution({ integration: approval }));
+	expect(screen.queryByRole("button", { name: "Merge…" })).not.toBeInTheDocument();
+	cleanup();
+
+	renderSection(execution({ integration: { ...approval, merge: merge({ mode: "merge_now", state: "failed", attempts: 6, error: "Base branch was modified" }) } }));
+	expect(screen.getByTestId("lado-merge-stopped")).toHaveTextContent("Base branch was modified");
+	expect(screen.getByRole("button", { name: "Merge…" })).toBeEnabled();
+	cleanup();
+
+	renderSection(execution({ integration: { ...approval, merge: merge({ mode: "merge_now", state: "blocked", error: "head_changed" }) } }));
+	expect(screen.getByTestId("lado-merge-stopped")).toBeInTheDocument();
+	expect(screen.getByRole("button", { name: "Merge…" })).toBeEnabled();
 });
 
 test("names a deleted local base branch and a check taken from one app only", () => {
@@ -614,21 +648,21 @@ test("names what a GitLab base branch lacks in GitLab's words", () => {
 
 // #21: AO's merge route says why it refused.
 test("says a merge was refused because the head has no CI pipeline, or names the blockers", async () => {
-	vi.mocked(lado.mergeLadoPR).mockRejectedValueOnce(
+	vi.mocked(lado.mergeLadoIntegration).mockRejectedValueOnce(
 		new lado.LadoApiError("PR merge preconditions are not met", "PR_PRECONDITIONS_UNMET", { blockers: ["ci_no_pipeline"] }),
 	);
-	renderSection(execution({ integration: approval }));
-	fireEvent.click(screen.getByRole("button", { name: "Merge" }));
+	renderSection(execution({ integration: approvedOnly }));
+	fireEvent.click(screen.getByRole("button", { name: "Merge…" }));
 	expect(await screen.findByRole("alert")).toHaveTextContent(
 		"This commit has no CI pipeline and no integration approval in LADO, so it cannot be merged.",
 	);
 	cleanup();
 
-	vi.mocked(lado.mergeLadoPR).mockRejectedValueOnce(
+	vi.mocked(lado.mergeLadoIntegration).mockRejectedValueOnce(
 		new lado.LadoApiError("PR merge preconditions are not met", "PR_PRECONDITIONS_UNMET", { blockers: ["ci_no_pipeline", "not_mergeable"] }),
 	);
-	renderSection(execution({ integration: approval }));
-	fireEvent.click(screen.getByRole("button", { name: "Merge" }));
+	renderSection(execution({ integration: approvedOnly }));
+	fireEvent.click(screen.getByRole("button", { name: "Merge…" }));
 	expect(await screen.findByRole("alert")).toHaveTextContent(
 		"The pull request cannot be merged yet: this commit has no CI pipeline; the host is blocking the merge.",
 	);
@@ -857,20 +891,27 @@ test("shows each tracked PR with its repository, state and own verification, and
 });
 
 test("offers the merge of the next PR in the plan's order only, and names a withdrawn approval", () => {
-	const approvedBack = { state: "integrating" as const, integration: { headApproved: true, statusState: "posted" as const }, approval: { ...approval, headSha: BACK_HEAD } };
-	const approvedFront = { state: "integrating" as const, integration: { headApproved: true, statusState: "posted" as const }, approval: { ...approval, headSha: FRONT_HEAD } };
+	const waiting = { headApproved: true, statusState: "posted" as const, mergeMode: "approve_only" as const, mergeState: "waiting" as const };
+	const approvedBack = { state: "integrating" as const, integration: waiting, approval: { ...approval, headSha: BACK_HEAD } };
+	const approvedFront = { state: "integrating" as const, integration: waiting, approval: { ...approval, headSha: FRONT_HEAD } };
 	renderSection(twoPRs(approvedBack, approvedFront, { state: "integrating" }));
 	let prs = screen.getAllByTestId("lado-verify-pr");
-	expect(within(prs[0]!).getByRole("button", { name: "Merge" })).toBeInTheDocument();
-	expect(within(prs[1]!).queryByRole("button", { name: "Merge" })).not.toBeInTheDocument();
+	expect(within(prs[0]!).getByRole("button", { name: "Merge…" })).toBeInTheDocument();
+	expect(within(prs[1]!).queryByRole("button", { name: "Merge…" })).not.toBeInTheDocument();
 	expect(screen.queryByRole("button", { name: /Approve/ })).not.toBeInTheDocument();
 	cleanup();
 
 	// back merged: front merges next.
 	renderSection(twoPRs({ ...approvedBack, merged: true, state: "completed" }, approvedFront, { state: "integrating" }));
 	prs = screen.getAllByTestId("lado-verify-pr");
-	expect(within(prs[0]!).queryByRole("button", { name: "Merge" })).not.toBeInTheDocument();
-	expect(within(prs[1]!).getByRole("button", { name: "Merge" })).toBeInTheDocument();
+	expect(within(prs[0]!).queryByRole("button", { name: "Merge…" })).not.toBeInTheDocument();
+	expect(within(prs[1]!).getByRole("button", { name: "Merge…" })).toBeInTheDocument();
+	cleanup();
+
+	// Approved to merge now: LADO merges them in order itself.
+	const queued = { ...waiting, mergeMode: "merge_now" as const, mergeState: "queued" as const };
+	renderSection(twoPRs({ ...approvedBack, integration: queued }, { ...approvedFront, integration: queued }, { state: "integrating" }));
+	expect(screen.queryByRole("button", { name: "Merge…" })).not.toBeInTheDocument();
 	cleanup();
 
 	// back's base moved: LADO withdrew front's approval with it.

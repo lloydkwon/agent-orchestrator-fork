@@ -418,7 +418,8 @@ func TestRunCommandHelperProcess(t *testing.T) {
 // S1 of #15: quoted arguments, with spaces and pipes in them, reach a check
 // command's program as written: through cmd /d /s /c on Windows, where Go's
 // own quoting gave go test -run "A|B" its quotes and so no test to run, and
-// through sh -c elsewhere. The Windows job of CI runs this test.
+// through sh -c elsewhere. Since agent-orchestrator-fork#38 no CI job runs
+// it on Windows; run it there by hand.
 func TestRunCommandPassesQuotedArguments(t *testing.T) {
 	exe, err := os.Executable()
 	if err != nil {

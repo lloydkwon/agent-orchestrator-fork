@@ -369,6 +369,10 @@ func TestIngestorDoesNotApplyChunkWhenDescriptorMutatesAfterRead(t *testing.T) {
 	if err == nil || result.RetryAt == nil {
 		t.Fatalf("mutated ingest result = %+v, err=%v, want retry", result, err)
 	}
+	// The coordinator logs this expected retry at debug by its cause.
+	if !errors.Is(err, errTranscriptChanged) {
+		t.Fatalf("mutated ingest err = %v, want errTranscriptChanged", err)
+	}
 	got, ok, err := store.GetUsageSourceForIngestion(ctx, source.ID)
 	if err != nil || !ok {
 		t.Fatalf("get source: ok=%v err=%v", ok, err)

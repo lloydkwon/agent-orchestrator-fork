@@ -51,6 +51,18 @@ type approvalDetail struct {
 	DesktopOnly bool   `json:"desktopOnly,omitempty"`
 	Reason      string `json:"reason,omitempty"`
 	Binding     any    `json:"binding,omitempty"`
+	// Recommendation is LADO's merge recommendation of an integration
+	// (#31): the phone selects its mode first and shows its line beside it.
+	Recommendation *recommendationView `json:"recommendation,omitempty"`
+}
+
+// recommendationView is LADO's merge recommendation as the phone shows it.
+type recommendationView struct {
+	Mode string `json:"mode"`
+	// Line is the reason that decides, in one line.
+	Line string `json:"line"`
+	// Fixed says only Mode is possible.
+	Fixed bool `json:"fixed,omitempty"`
 }
 
 // apiError is a refusal of an /api route.
@@ -140,13 +152,16 @@ func (s *Service) handleApprovals(w http.ResponseWriter, r *http.Request) {
 	writePhoneJSON(w, approvalList{Items: items})
 }
 
-// pendingApprovals lists the plans and integrations waiting for approval in
-// the LADO-mode projects: a task in a state planWaits names whose latest
+// pendingApprovals lists the relays waiting for the developer's confirmation
+// and the plans and integrations waiting for approval in the LADO-mode
+// projects: a task in a state planWaits names whose latest
 // revision is valid, with a line saying why it waits again when it was
 // approved before, and a task whose run's PRs are verified and wait for the
 // integration approval.
 func (s *Service) pendingApprovals(ctx context.Context) ([]approvalItem, error) {
-	items := []approvalItem{}
+	// A relay waiting for the developer expires soonest, so it comes first
+	// (#41).
+	items := s.relayItems(ctx)
 	if s.projects == nil || s.tasks == nil {
 		return items, nil
 	}
@@ -157,6 +172,13 @@ func (s *Service) pendingApprovals(ctx context.Context) ([]approvalItem, error) 
 	now := s.now()
 	for _, project := range projects {
 		tasks, err := s.tasks.List(ctx, project, false)
+		if projectGone(err) {
+			// An archived or removed project keeps its LADO mode setting, so
+			// it stays in the list. Nothing of it waits for an approval, which
+			// is no problem to warn of (agent-orchestrator-fork#28).
+			s.log.Debug("lado phone: skip a project that is archived or removed", "project", project)
+			continue
+		}
 		if err != nil {
 			s.log.Warn("lado phone: list a project's tasks", "project", project, "error", err)
 			continue
@@ -187,12 +209,23 @@ func (s *Service) pendingApprovals(ctx context.Context) ([]approvalItem, error) 
 					item.Line += " · CI 결과 없음"
 				}
 			default:
+				if merge, ok := s.mergeItem(task, item); ok {
+					items = append(items, merge)
+				}
 				continue
 			}
 			items = append(items, item)
 		}
 	}
 	return items, nil
+}
+
+// projectGone reports whether reading a project's tasks failed because the
+// project is not in the project list any more: ladotask.Service.List answers
+// PROJECT_NOT_FOUND for a project that is archived or removed.
+func projectGone(err error) bool {
+	var e *apierr.Error
+	return errors.As(err, &e) && e.Kind == apierr.KindNotFound && e.Code == "PROJECT_NOT_FOUND"
 }
 
 // noCIResult reports whether one of the open PRs waits at its current head
@@ -357,6 +390,8 @@ type integrationFacts struct {
 	approvable  bool
 	desktopOnly bool
 	reason      string
+	// recommendation is the dry run's merge recommendation (#31).
+	recommendation domain.LadoMergeRecommendation
 }
 
 // integrationFacts reads the execution and, when its open PRs are verified
@@ -398,6 +433,11 @@ func (s *Service) integrationFacts(ctx context.Context, phone string, session do
 		return integrationFacts{}, apierr.Internal("LADO_PHONE_FAILED", "LADO's dry run of this approval could not be read.")
 	}
 	f.results = dry.PRs
+	f.recommendation = dry.Recommendation
+	if !f.recommendation.Mode.Valid() {
+		f.recommendation.Mode = domain.LadoMergeNow
+	}
+	f.binding.MergeMode = string(f.recommendation.Mode)
 	notReady := false
 	for _, result := range f.results {
 		confirm := slices.Clone(result.Confirm)
@@ -440,10 +480,16 @@ func hasDBSQL(v domain.LadoVerification) bool {
 
 func (f integrationFacts) detail() approvalDetail {
 	sum := integrationSummary(f.view, f.prs, f.results)
-	return approvalDetail{
+	d := approvalDetail{
 		Kind: kindIntegration, ID: f.binding.SessionID, Title: sum.Title, Lines: sum.Lines, Next: sum.Next,
 		Approvable: f.approvable, DesktopOnly: f.desktopOnly, Reason: f.reason, Binding: f.binding,
 	}
+	if f.binding.MergeMode != "" {
+		d.Recommendation = &recommendationView{
+			Mode: string(f.recommendation.Mode), Line: recommendationLine(f.recommendation), Fixed: f.recommendation.Fixed,
+		}
+	}
+	return d
 }
 
 func (s *Service) handleIntegrationDetail(w http.ResponseWriter, r *http.Request) {

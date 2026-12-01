@@ -15,6 +15,9 @@ var ladoRelayColumns = []string{
 	"id", "task_id", "project_id", "orchestrator_session_id", "worker_session_id", "worker_role", "part_id",
 	"instruction", "evidence", "evidence_message_id", "evidence_at", "beyond_evidence", "outside_plan",
 	"outside_plan_reasons_json", "state", "failure", "created_at", "delivered_at",
+	// 0029 (issue #41): a terminal orchestrator's relay waits for the
+	// developer's confirmation in the app.
+	"confirm_by", "confirmed_at", "confirmed_by", "confirm_proof_nonce", "closed_at", "closed_by",
 }
 
 // insertLadoRelayRow writes relay id of task "task" to worker "session" as

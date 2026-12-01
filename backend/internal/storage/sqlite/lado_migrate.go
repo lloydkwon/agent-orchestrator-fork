@@ -141,6 +141,12 @@ END`,
 	ladoExecutionChildCDCTrigger("lado_cdc_integration_approvals_insert", "AFTER INSERT ON lado_integration_approvals", ""),
 	ladoExecutionChildCDCTrigger("lado_cdc_integration_approvals_update", "AFTER UPDATE ON lado_integration_approvals",
 		"WHEN OLD.status_state IS NOT NEW.status_state OR OLD.revoked_at IS NOT NEW.revoked_at"),
+	// An approval's merge (#31) publishes its execution's change when it is
+	// made and when its mode, state or error changes: the run panel and the
+	// task's state read them.
+	ladoExecutionChildCDCTrigger("lado_cdc_integration_merges_insert", "AFTER INSERT ON lado_integration_merges", ""),
+	ladoExecutionChildCDCTrigger("lado_cdc_integration_merges_update", "AFTER UPDATE ON lado_integration_merges",
+		"WHEN OLD.mode IS NOT NEW.mode OR OLD.state IS NOT NEW.state OR OLD.error IS NOT NEW.error"),
 	ladoExecutionChildCDCTrigger("lado_cdc_check_runs_insert", "AFTER INSERT ON lado_check_runs", ""),
 	ladoExecutionChildCDCTrigger("lado_cdc_check_runs_update", "AFTER UPDATE ON lado_check_runs",
 		"WHEN OLD.status IS NOT NEW.status"),
@@ -171,6 +177,22 @@ END`,
 	// tab follows (issue #49).
 	ladoPlanCDCTrigger("lado_cdc_relays_insert", "AFTER INSERT ON lado_relays", ""),
 	ladoPlanCDCTrigger("lado_cdc_relays_update", "AFTER UPDATE ON lado_relays", "WHEN OLD.state IS NOT NEW.state"),
+	// A relay that waits for the developer's confirmation in the app (issue
+	// #41) also publishes a lado_relay change when it is recorded, so the
+	// desktop shows a notification that opens it. The change names the relay
+	// and its task only: the event stream also reaches the LAN, and the
+	// instruction stays on LADO's loopback routes.
+	`CREATE TRIGGER lado_cdc_relays_awaiting_insert
+AFTER INSERT ON lado_relays
+WHEN NEW.state = 'awaiting_confirmation'
+BEGIN
+    INSERT INTO change_log (project_id, session_id, event_type, payload, created_at)
+    SELECT projects.id, NULL, 'session_updated',
+        json_object('kind', 'lado_relay', 'relayId', NEW.id, 'taskId', NEW.task_id, 'op', 'awaiting', 'projectId', projects.id),
+        datetime('now')
+    FROM projects
+    WHERE projects.id = NEW.project_id;
+END`,
 	// Rules apply in every LADO project, so a rule, a new version or a Global
 	// binding publishes a lado_rules change in each project with LADO mode on.
 	// Versions never change, and their deletes follow the rule's.

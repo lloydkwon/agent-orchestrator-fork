@@ -31,7 +31,7 @@ func TestApproveIntegrationAllowRefusesBeforeRecording(t *testing.T) {
 		return nil
 	}
 
-	preview, err := f.svc.ApproveIntegration(f.ctx, ApproveInput{SessionID: exec.SessionID, PRURL: exec.PR.URL, HeadSHA: exec.PR.HeadSHA, DryRun: true, Allow: allow})
+	preview, err := f.svc.ApproveIntegration(f.ctx, ApproveInput{MergeMode: domain.LadoMergeApproveOnly, SessionID: exec.SessionID, PRURL: exec.PR.URL, HeadSHA: exec.PR.HeadSHA, DryRun: true, Allow: allow})
 	if err != nil {
 		t.Fatalf("dry run with Allow = %v", err)
 	}
@@ -39,7 +39,7 @@ func TestApproveIntegrationAllowRefusesBeforeRecording(t *testing.T) {
 		t.Fatalf("a dry run asked Allow %d times, want none", len(asked))
 	}
 
-	_, err = f.svc.ApproveIntegration(f.ctx, ApproveInput{
+	_, err = f.svc.ApproveIntegration(f.ctx, ApproveInput{MergeMode: domain.LadoMergeApproveOnly,
 		SessionID: exec.SessionID, PRURL: exec.PR.URL, HeadSHA: exec.PR.HeadSHA,
 		VerificationSHA256: preview.SHA256, Acknowledge: preview.Confirm,
 		Presence: presenceProof("nonce-allow", false), Allow: allow,
@@ -74,7 +74,7 @@ func TestApproveIntegrationAllowRefusesBeforeRecording(t *testing.T) {
 	db.set(func(d *fakeDBChanges) { d.off = true })
 	plain := f.add("2", verifyHead3)
 	p := f.preview(plain)
-	result, err := f.svc.ApproveIntegration(f.ctx, ApproveInput{
+	result, err := f.svc.ApproveIntegration(f.ctx, ApproveInput{MergeMode: domain.LadoMergeApproveOnly,
 		SessionID: plain.SessionID, PRURL: plain.PR.URL, HeadSHA: plain.PR.HeadSHA,
 		VerificationSHA256: p.SHA256, Acknowledge: p.Confirm,
 		Presence: presenceProof("nonce-allowed", false), Allow: allow,

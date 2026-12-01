@@ -250,6 +250,8 @@ func TestLadoAlertLines(t *testing.T) {
 			"LADO 알림: #42 세션 mer-7 가 240분 넘게 멈춤"},
 		{LadoAlert{Kind: LadoAlertAgentUnavailable, Level: 1},
 			"LADO 알림: #42 에이전트 실행 파일을 쓸 수 없어 워커를 기다리게 함"},
+		{LadoAlert{Kind: LadoAlertDeliveryFailed, SessionID: "mer-7", Level: 2, Value: 12},
+			"LADO 알림: #42 세션 mer-7 에게 CI·리뷰 결과를 12번 연달아 전하지 못함 — 데몬 로그에서 이유를 확인하세요"},
 	} {
 		if got := tc.alert.Line(42); got != tc.want {
 			t.Fatalf("%s level %d line = %q, want %q", tc.alert.Kind, tc.alert.Level, got, tc.want)

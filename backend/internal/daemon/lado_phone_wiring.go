@@ -16,6 +16,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/ladophone"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/ladopolicy"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/ladoqueue"
+	"github.com/aoagents/agent-orchestrator/backend/internal/service/ladorelay"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/ladotask"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/ladoverify"
 	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite"
@@ -28,6 +29,7 @@ var (
 	_ ladophone.Rules              = (*ladopolicy.Service)(nil)
 	_ ladophone.Executions         = (*ladoqueue.Service)(nil)
 	_ ladophone.Integrations       = (*ladoverify.Service)(nil)
+	_ ladophone.Relays             = (*ladorelay.Service)(nil)
 	_ controllers.LadoPhoneService = (*ladophone.Service)(nil)
 )
 
@@ -38,6 +40,11 @@ type ladoPhoneDeps struct {
 	rules        ladophone.Rules
 	executions   ladophone.Executions
 	integrations ladophone.Integrations
+	// merges is the Merge button of an approved head (#31).
+	merges ladophone.Merges
+	// relays are the terminal orchestrators' relays waiting for the
+	// developer's confirmation (#41).
+	relays ladophone.Relays
 	// tailscale and tailscaledUID stand in for the tailscale CLI and the
 	// owner of tailscaled's socket in tests; nil means the real ones.
 	tailscale     mobilebridge.TailscaleRunner
@@ -63,28 +70,40 @@ func wireLadoPhone(cfg config.Config, store *sqlite.Store, deps ladoPhoneDeps, l
 		Rules:         deps.rules,
 		Executions:    deps.executions,
 		Integrations:  deps.integrations,
+		Merges:        deps.merges,
+		Relays:        deps.relays,
 	})
 }
 
+// ladoPhoneResume is startLadoPhone's Resume running in the background.
+type ladoPhoneResume struct {
+	cancel context.CancelFunc
+	done   <-chan struct{}
+}
+
 // startLadoPhone reopens phone approval when it was left on, in the
-// background, since it asks tailscale and must not hold up the daemon's
-// start. A refusal is logged; the daemon keeps starting either way.
-func startLadoPhone(ctx context.Context, phone *ladophone.Service, log *slog.Logger) <-chan struct{} {
+// background, since it asks tailscale, waits for a tailscale that has not
+// answered yet after a reboot, and must not hold up the daemon's start. A
+// refusal is logged; the daemon keeps starting either way.
+func startLadoPhone(ctx context.Context, phone *ladophone.Service, log *slog.Logger) ladoPhoneResume {
+	ctx, cancel := context.WithCancel(ctx)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
 		err := phone.Resume(ctx)
-		if err != nil && !errors.Is(err, ladophone.ErrResumeRefused) {
+		if err != nil && !errors.Is(err, ladophone.ErrResumeRefused) && ctx.Err() == nil {
 			log.Warn("LADO could not reopen phone approval", "err", err)
 		}
 	}()
-	return done
+	return ladoPhoneResume{cancel: cancel, done: done}
 }
 
-// stopLadoPhone waits for startLadoPhone, then closes phone approval's socket
-// for the daemon's shutdown. The setting and tailscale serve stay, so the
-// next daemon reopens it.
-func stopLadoPhone(phone *ladophone.Service, started <-chan struct{}) {
-	<-started
+// stopLadoPhone stops startLadoPhone's Resume waiting for tailscale and waits
+// for it to return, then closes phone approval's socket for the daemon's
+// shutdown. The setting and tailscale serve stay, so the next daemon reopens
+// it.
+func stopLadoPhone(phone *ladophone.Service, resume ladoPhoneResume) {
+	resume.cancel()
+	<-resume.done
 	phone.Close()
 }

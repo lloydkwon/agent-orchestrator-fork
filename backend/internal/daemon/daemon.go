@@ -866,7 +866,9 @@ func Run() error {
 		}()
 		lcStack.LCM.SetUsageFinalizer(usageCollector)
 	}
-	lcStack.scmDone = startSCMObserver(ctx, store, lcStack.LCM, sessionSvc, cfg.GitLab, log)
+	// LADO fork (issue #27): a LADO worker the observer keeps failing to
+	// tell of its PR's CI and review changes raises the watch's alert.
+	lcStack.scmDone = startSCMObserver(ctx, store, lcStack.LCM, sessionSvc, lado.watch.watch, cfg.GitLab, log)
 	var prActions prsvc.ActionManager
 	prReader := newMultiSCMProvider(cfg.GitLab, log)
 	prMerger := newMultiSCMMerger(cfg.GitLab, log)
@@ -890,6 +892,9 @@ func Run() error {
 		ladoDBChangeReader = prReader
 	}
 	ladoDBChanges := wireLadoDBChanges(cfg, store, lado.blobs, ladoVerify, prActions, ladoDBChangeReader, log)
+	// LADO fork: a head approved to merge now merges through AO's merge path
+	// (issue #31).
+	ladoMerges := wireLadoMerges(store, ladoVerify, prActions, ladoDBChangeReader, log)
 
 	// Codex switch recovery is best effort and never blocks unrelated daemon
 	// startup. Its own credential gate still protects any local mutation.
@@ -919,6 +924,8 @@ func Run() error {
 	ladoQueueDone := ladoQueue.Start(ctx)
 	ladoVerify.Start(ctx)    // LADO fork: verifies the workers' PRs, which may message them
 	ladoDBChanges.Start(ctx) // LADO fork: applies approved SQL and merges (issue #97)
+	ladoMerges.Start(ctx)    // LADO fork: merges heads approved to merge now (issue #31)
+	lado.relay.Start(ctx)    // LADO fork: closes relays nobody confirmed in time (issue #41)
 	// LADO fork: the worker watch may message workers too (issue #42).
 	ladoWatchDone := startLadoWatch(ctx, lado.watch, ladoWatchInterval, log)
 	// LADO fork: the production log watch (issue #87) may request plans,
@@ -1043,7 +1050,7 @@ func Run() error {
 		nativeSessions, _ = codewhaleAgent.(ports.AgentNativeSessionResolver)
 	}
 
-	ladoPhone := wireLadoPhone(cfg, store, ladoPhoneDeps{tasks: ladoTasks, rules: ladoRules, executions: ladoQueue, integrations: ladoVerify}, log) // LADO fork
+	ladoPhone := wireLadoPhone(cfg, store, ladoPhoneDeps{tasks: ladoTasks, rules: ladoRules, executions: ladoQueue, integrations: ladoVerify, merges: ladoMerges, relays: lado.relay}, log) // LADO fork
 	srv, err := httpd.NewWithDeps(cfg, log, termMgr, httpd.APIDeps{
 		Awake:              awakeSvc,
 		Projects:           projectSvc,
@@ -1088,6 +1095,7 @@ func Run() error {
 		LadoAccountLimits:  lado.watch.watch,
 		LadoBackground:     store,
 		LadoDBChanges:      ladoDBChanges,
+		LadoMerges:         ladoMerges,
 		LadoPhone:          ladoPhone,
 		LadoNotices:        store,
 		LadoPresence:       newLadoPresence(browserRuntimeToken, os.Getenv(browserruntime.RuntimeTokenStdinEnv) == "1", log),
@@ -1302,6 +1310,10 @@ func Run() error {
 	ladoVerify.Wait()
 	// LADO fork: the database change loop and the SQL command it ran.
 	ladoDBChanges.Wait()
+	// LADO fork: the merge loop of approved heads.
+	ladoMerges.Wait()
+	// LADO fork: the loop that closes relays nobody confirmed in time.
+	lado.relay.Wait()
 	// Detach chat controllers before stopping the lifecycle stack. Persistent
 	// provider hosts deliberately survive this daemon and preserve in-flight
 	// turns; the replacement daemon reconnects to the same initialized stream and

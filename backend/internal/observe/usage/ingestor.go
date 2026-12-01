@@ -23,6 +23,11 @@ const (
 	defaultFinalizationWait = 2 * time.Second
 )
 
+// errTranscriptChanged is the cause of a retry when the provider wrote to the
+// transcript while a chunk was being read. It is expected while an agent
+// writes, and the retry reads the chunk again.
+var errTranscriptChanged = errors.New("transcript changed during ingestion")
+
 type ingestorStore interface {
 	GetUsageSourceForIngestion(context.Context, int64) (domain.UsageSourceContext, bool, error)
 	ApplyUsageChunk(context.Context, int64, int64, time.Time, domain.SourceCursorState, []domain.ModelUsageEvent) error
@@ -300,7 +305,7 @@ func (i *Ingestor) Ingest(ctx context.Context, sourceID int64) (IngestResult, er
 			source.Source,
 			domain.UsageErrorSourceReadFailed,
 			now,
-			errors.New("transcript changed during ingestion"),
+			errTranscriptChanged,
 		)
 	}
 	apply := func() error {

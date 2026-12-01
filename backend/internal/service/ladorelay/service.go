@@ -4,13 +4,20 @@
 //
 // The worker gate still refuses a message an orchestrator sends a worker
 // itself (LADO_SEND_REFUSED). Instead the orchestrator asks LADO, and this
-// service checks, in order: the request, that the caller is a live Chat
-// orchestrator of a LADO project, the task, the worker, and that the
-// evidence is a sentence the developer typed in the orchestrator's
-// conversation. It then marks an instruction that is not part of that
-// message (beyond evidence) or that may leave the approved plan (outside
-// plan), records the relay as sending, delivers it as the daemon, and records
-// the outcome. Refusals and relays are audited.
+// service checks, in order: the request, that the caller is a live
+// orchestrator of a LADO project, the task, the worker, and, for a Chat
+// orchestrator, that the evidence is a sentence the developer typed in the
+// orchestrator's conversation. It then marks an instruction that is not part
+// of that message (beyond evidence) or that may leave the approved plan
+// (outside plan), records the relay as sending, delivers it as the daemon,
+// and records the outcome. Refusals and relays are audited.
+//
+// A terminal orchestrator's prompts mix what the developer typed with what
+// AO and workers paste, so LADO cannot verify its evidence (issue #41). Its
+// relay passes every other check, is recorded as awaiting the developer's
+// confirmation with the orchestrator's quote as it is, and reaches the
+// worker only once the developer reads it in the app and confirms it with
+// human presence (confirm.go).
 package ladorelay
 
 import (
@@ -20,6 +27,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -42,6 +50,14 @@ type Store interface {
 	MarkLadoRelayFailed(ctx context.Context, id domain.LadoRelayID, failure string) (bool, error)
 	LadoRelay(ctx context.Context, id domain.LadoRelayID) (domain.LadoRelay, bool, error)
 	LadoRelaysByTask(ctx context.Context, taskID domain.LadoTaskID) ([]domain.LadoRelay, error)
+
+	// The developer's confirmation of a terminal orchestrator's relay
+	// (issue #41).
+	ConfirmLadoRelay(ctx context.Context, id domain.LadoRelayID, proof domain.LadoPresenceProof, audit domain.LadoAuditEvent) (bool, error)
+	CloseLadoRelay(ctx context.Context, id domain.LadoRelayID, state domain.LadoRelayState, audit domain.LadoAuditEvent) (bool, error)
+	LadoRelaysAwaiting(ctx context.Context) ([]domain.LadoRelay, error)
+	LadoPresenceProofUsed(ctx context.Context, nonce string) (bool, error)
+	AddLadoOrchestratorNotice(ctx context.Context, n domain.LadoOrchestratorNotice) (bool, error)
 
 	AppendLadoAuditEvent(ctx context.Context, ev domain.LadoAuditEvent) (domain.LadoAuditEvent, error)
 }
@@ -78,12 +94,19 @@ type Deps struct {
 	Clock func() time.Time
 	// NewID names a relay; nil uses a random UUID.
 	NewID func() string
-	Log   *slog.Logger
+	// Interval is how often the loop Start begins closes the relays whose
+	// confirmation expired; 0 uses a minute.
+	Interval time.Duration
+	Log      *slog.Logger
 }
 
 // Service relays developer instructions to workers.
 type Service struct {
 	deps Deps
+	// mu serializes recording a relay that awaits a confirmation, so two
+	// requests of the same instruction keep one row.
+	mu sync.Mutex
+	wg sync.WaitGroup
 }
 
 // New returns a Service.
@@ -122,7 +145,8 @@ type Request struct {
 // Relay checks req, records the relay and delivers it. It returns the relay
 // as delivered, or an *apierr.Error with a domain.LadoRelay* code; a relay
 // that LADO recorded but could not deliver is LadoRelayDeliveryFailed with
-// its id in the details.
+// its id in the details. A terminal orchestrator's relay is returned as
+// awaiting the developer's confirmation, delivered to nobody yet.
 func (s *Service) Relay(ctx context.Context, req Request) (domain.LadoRelay, error) {
 	now := s.deps.Clock().UTC()
 	relay, err := s.check(ctx, req, now)
@@ -134,6 +158,9 @@ func (s *Service) Relay(ctx context.Context, req Request) (domain.LadoRelay, err
 			})
 		}
 		return domain.LadoRelay{}, err
+	}
+	if relay.NeedsConfirmation() {
+		return s.await(ctx, relay)
 	}
 	return s.deliver(ctx, relay)
 }
@@ -158,7 +185,7 @@ func (s *Service) check(ctx context.Context, req Request, now time.Time) (domain
 	if err != nil {
 		return domain.LadoRelay{}, err
 	}
-	project, err := s.orchestratorProject(ctx, req.SessionID)
+	project, chat, err := s.orchestratorProject(ctx, req.SessionID)
 	if err != nil {
 		return domain.LadoRelay{}, err
 	}
@@ -169,6 +196,27 @@ func (s *Service) check(ctx context.Context, req Request, now time.Time) (domain
 	worker, err := s.pickWorker(ctx, task, req.WorkerSessionID)
 	if err != nil {
 		return domain.LadoRelay{}, err
+	}
+	if !chat {
+		// The developer reads this instruction in the app before it goes,
+		// which stands in for matching the evidence.
+		reasons := s.outsidePlan(ctx, worker, instruction, req.OutsidePlan)
+		return domain.LadoRelay{
+			ID:                    domain.LadoRelayID("lado-relay-" + s.deps.NewID()),
+			TaskID:                task.ID,
+			ProjectID:             project,
+			OrchestratorSessionID: req.SessionID,
+			WorkerSessionID:       worker.SessionID,
+			WorkerRole:            worker.Role,
+			PartID:                worker.PartID,
+			Instruction:           instruction,
+			Evidence:              evidence,
+			OutsidePlan:           len(reasons) > 0,
+			OutsidePlanReasons:    reasons,
+			State:                 domain.LadoRelayAwaitingConfirmation,
+			CreatedAt:             now,
+			ConfirmBy:             now.Add(domain.LadoRelayConfirmTTL),
+		}, nil
 	}
 	message, err := s.verifyEvidence(ctx, project, evidence, now)
 	if err != nil {
@@ -224,35 +272,32 @@ func invalid(field, message string) error {
 	return apierr.Invalid(domain.LadoRelayInvalid, message, map[string]any{"field": field})
 }
 
-// orchestratorProject checks that the caller is a live Chat orchestrator of
-// a project in LADO mode and returns that project.
-func (s *Service) orchestratorProject(ctx context.Context, id domain.SessionID) (domain.ProjectID, error) {
+// orchestratorProject checks that the caller is a live orchestrator of a
+// project in LADO mode and returns that project, and whether the
+// orchestrator is a Chat one, whose conversation LADO can check the evidence
+// against. A terminal orchestrator's relay waits for the developer's
+// confirmation instead (issue #41).
+func (s *Service) orchestratorProject(ctx context.Context, id domain.SessionID) (domain.ProjectID, bool, error) {
 	rec, ok, err := s.deps.Store.GetSession(ctx, id)
 	if err != nil {
-		return "", fmt.Errorf("read session %s: %w", id, err)
+		return "", false, fmt.Errorf("read session %s: %w", id, err)
 	}
 	if !ok || rec.Kind != domain.KindOrchestrator || rec.ProjectID == "" ||
 		rec.IsTerminated || rec.Activity.State == domain.ActivityExited {
-		return "", apierr.New(apierr.KindForbidden, domain.LadoRelayNotOrchestrator,
+		return "", false, apierr.New(apierr.KindForbidden, domain.LadoRelayNotOrchestrator,
 			"Only a live orchestrator of a LADO project can ask LADO to relay an instruction.",
 			map[string]any{"sessionId": string(id)})
 	}
-	if domain.NormalizeSessionMode(rec.Mode) != domain.SessionModeChat {
-		return "", evidenceUnverified(domain.LadoRelayEvidenceTerminalOrchestrator,
-			"LADO can verify the developer's instruction only in a Chat orchestrator's conversation; "+
-				"a terminal orchestrator's prompts include what AO and workers paste. "+
-				"Ask the developer to paste the instruction into the worker's session.")
-	}
 	settings, err := s.deps.Store.LadoProjectSettings(ctx, rec.ProjectID)
 	if err != nil {
-		return "", fmt.Errorf("read LADO settings of project %s: %w", rec.ProjectID, err)
+		return "", false, fmt.Errorf("read LADO settings of project %s: %w", rec.ProjectID, err)
 	}
 	if !settings.LadoMode {
-		return "", apierr.Conflict(domain.LadoRelayNotLadoProject,
+		return "", false, apierr.Conflict(domain.LadoRelayNotLadoProject,
 			"This project is not in LADO mode: message the worker directly.",
 			map[string]any{"projectId": string(rec.ProjectID)})
 	}
-	return rec.ProjectID, nil
+	return rec.ProjectID, domain.NormalizeSessionMode(rec.Mode) == domain.SessionModeChat, nil
 }
 
 // deliver records r as sending, delivers it and records the outcome.
@@ -260,6 +305,11 @@ func (s *Service) deliver(ctx context.Context, r domain.LadoRelay) (domain.LadoR
 	if err := s.deps.Store.InsertLadoRelay(ctx, r); err != nil {
 		return domain.LadoRelay{}, fmt.Errorf("record the relay: %w", err)
 	}
+	return s.send(ctx, r)
+}
+
+// send delivers r, recorded as sending, and records the outcome.
+func (s *Service) send(ctx context.Context, r domain.LadoRelay) (domain.LadoRelay, error) {
 	// The outcome is recorded even when the caller gives up meanwhile.
 	record := context.WithoutCancel(ctx)
 	if s.deps.Messenger == nil {
@@ -298,6 +348,8 @@ func auditRelay(r domain.LadoRelay) map[string]any {
 		"workerRole": r.WorkerRole, "partId": r.PartID, "evidenceMessageId": r.EvidenceMessageID,
 		"beyondEvidence": r.BeyondEvidence, "outsidePlan": r.OutsidePlan, "outsidePlanReasons": r.OutsidePlanReasons,
 		"state": string(r.State), "failure": r.Failure,
+		"needsConfirmation": r.NeedsConfirmation(), "confirmedBy": r.ConfirmedBy,
+		"instructionSha256": domain.LadoRelayInstructionSHA256(r.Instruction),
 	}
 }
 
@@ -310,7 +362,7 @@ func (s *Service) audit(ctx context.Context, at time.Time, action, kind, subject
 		return
 	}
 	if _, err := s.deps.Store.AppendLadoAuditEvent(ctx, domain.LadoAuditEvent{
-		At: at, Actor: "lado", Action: action, SubjectKind: kind, SubjectID: subject, Payload: data,
+		At: at, Actor: ladoActor, Action: action, SubjectKind: kind, SubjectID: subject, Payload: data,
 	}); err != nil {
 		s.deps.Log.Warn("LADO could not audit a relay", "action", action, "subject", subject, "err", err)
 	}

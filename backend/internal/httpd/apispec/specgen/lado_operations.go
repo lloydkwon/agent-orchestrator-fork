@@ -131,6 +131,9 @@ var ladoSchemaNames = map[string]string{ //nolint:gosec // G101: schema names, n
 	"ControllersCreateLadoRelayRequest":            "CreateLadoRelayRequest",
 	"ControllersLadoRelayResponse":                 "LadoRelayResponse",
 	"ControllersLadoRelayListResponse":             "LadoRelayListResponse",
+	"ControllersLadoRelayDetailResponse":           "LadoRelayDetailResponse",
+	"ControllersLadoRelayIDParam":                  "LadoRelayIDParam",
+	"ControllersConfirmLadoRelayRequest":           "ConfirmLadoRelayRequest",
 	"ControllersLadoTimingPointResponse":           "LadoTimingPointResponse",
 	"ControllersLadoTaskTimelineResponse":          "LadoTaskTimelineResponse",
 	"ControllersLadoSessionMetricsResponse":        "LadoSessionMetricsResponse",
@@ -545,9 +548,30 @@ func ladoOperations() []operation {
 		},
 		{
 			method: http.MethodPost, path: "/api/v1/lado/relays", id: "createLadoRelay", tag: "lado",
-			summary: "Relay a developer's instruction from a LADO project's Chat orchestrator to a running execution worker of a task; LADO checks the caller, the task, the worker and that the evidence is a sentence the developer typed in the orchestrator's conversation, marks an instruction beyond that evidence or outside the approved plan, sends it as LADO and records the relay",
+			summary: "Relay a developer's instruction from a LADO project's orchestrator to a running execution worker of a task; LADO checks the caller, the task and the worker and marks an instruction outside the approved plan. A Chat orchestrator's evidence must be a sentence the developer typed in its conversation; LADO marks an instruction beyond it, sends it as LADO and answers 201. A terminal orchestrator's relay is recorded as awaiting_confirmation and answers 202: nothing reaches the worker until the developer sends it in the AO app or on the phone (issue #41)",
 			reqBody: controllers.CreateLadoRelayRequest{},
-			resps:   ladoResps(http.StatusCreated, controllers.LadoRelayResponse{}, http.StatusBadRequest, http.StatusForbidden, http.StatusNotFound, http.StatusConflict),
+			// 201 answers a delivered relay, 202 one awaiting the developer.
+			resps: append([]respUnit{{http.StatusAccepted, controllers.LadoRelayResponse{}}},
+				ladoResps(http.StatusCreated, controllers.LadoRelayResponse{}, http.StatusBadRequest, http.StatusForbidden, http.StatusNotFound, http.StatusConflict)...),
+		},
+		{
+			method: http.MethodGet, path: "/api/v1/lado/relays/{relayId}", id: "getLadoRelay", tag: "lado",
+			summary:    "Get one relay with its task's issue, what the confirmation window shows",
+			pathParams: []any{controllers.LadoRelayIDParam{}},
+			resps:      ladoResps(http.StatusOK, controllers.LadoRelayDetailResponse{}, http.StatusNotFound),
+		},
+		{
+			method: http.MethodPost, path: "/api/v1/lado/relays/{relayId}/confirm", id: "confirmLadoRelay", tag: "lado",
+			summary:    "Send a terminal orchestrator's relay that awaits the developer's confirmation, with one human-presence proof (relay.confirm on the relay id) over a body naming the worker and the instruction's sha256 as the developer saw them. LADO checks the worker again and delivers; it refuses without a proof, with a used one, past the deadline or for another worker or instruction",
+			pathParams: []any{controllers.LadoRelayIDParam{}, controllers.LadoPresenceHeaderParam{}},
+			reqBody:    controllers.ConfirmLadoRelayRequest{},
+			resps:      ladoResps(http.StatusOK, controllers.LadoRelayResponse{}, http.StatusBadRequest, http.StatusForbidden, http.StatusNotFound, http.StatusConflict),
+		},
+		{
+			method: http.MethodPost, path: "/api/v1/lado/relays/{relayId}/reject", id: "rejectLadoRelay", tag: "lado",
+			summary:    "Reject a relay that awaits the developer's confirmation: LADO closes it without sending anything and tells the orchestrator; needs no presence proof",
+			pathParams: []any{controllers.LadoRelayIDParam{}},
+			resps:      ladoResps(http.StatusOK, controllers.LadoRelayResponse{}, http.StatusNotFound, http.StatusConflict),
 		},
 		{
 			method: http.MethodGet, path: "/api/v1/lado/tasks/{taskId}/relays", id: "listLadoTaskRelays", tag: "lado",
@@ -629,10 +653,19 @@ func ladoOperations() []operation {
 		},
 		{
 			method: http.MethodPost, path: "/api/v1/lado/executions/{sessionId}/integration-approve", id: "approveLadoIntegration", tag: "lado",
-			summary:    "Approve the integration of the heads of an execution's open PRs together with one human-presence proof, or preview it with dryRun; LADO then posts each lado/integration status and never merges, except a task whose approved heads have pre-merge production database SQL: LADO applies the SQL first, then posts the status and merges through AO's merge path (ADR 0013)",
+			summary:    "Approve the integration of the heads of an execution's open PRs together with one human-presence proof, or preview it with dryRun and LADO's merge recommendation; LADO then posts each lado/integration status and, when the developer chose merge_now, merges the heads in merge order through AO's merge path once the check before the merge passes; approve_only leaves the merge to the Merge button. A task whose approved heads have pre-merge production database SQL merges now only: LADO applies the SQL first, then posts the status and merges (ADR 0013, ADR 0015)",
 			pathParams: []any{controllers.LadoSessionIDParam{}, controllers.LadoPresenceHeaderParam{}},
 			reqBody:    controllers.ApproveLadoIntegrationRequest{},
 			resps:      ladoResps(http.StatusOK, controllers.LadoIntegrationApproveResponse{}, http.StatusBadRequest, http.StatusForbidden, http.StatusNotFound, http.StatusConflict, http.StatusServiceUnavailable),
+		},
+		{
+			method: http.MethodPost, path: "/api/v1/lado/executions/{sessionId}/integration-merge", id: "mergeLadoIntegration", tag: "lado",
+			summary:    "Merge an approved head with one human-presence proof: the Merge button of a head approved only, or of one whose merge LADO stopped. LADO runs the check before the merge first (the host's head is the approved head, AO's merge gate holds, no merge blocker LADO's status does not explain) and refuses without queuing when it fails; a dryRun runs the check only. 202 queues the merge, which LADO's merge loop then takes (ADR 0015)",
+			pathParams: []any{controllers.LadoSessionIDParam{}, controllers.LadoPresenceHeaderParam{}},
+			reqBody:    controllers.MergeLadoIntegrationRequest{},
+			// 200 answers a dryRun's check, 202 a queued merge.
+			resps: append([]respUnit{{http.StatusOK, controllers.LadoIntegrationMergeResponse{}}},
+				ladoResps(http.StatusAccepted, controllers.LadoIntegrationMergeResponse{}, http.StatusBadRequest, http.StatusForbidden, http.StatusNotFound, http.StatusConflict, http.StatusServiceUnavailable)...),
 		},
 		{
 			method: http.MethodPost, path: "/api/v1/lado/executions/{sessionId}/integration-status", id: "repostLadoIntegrationStatus", tag: "lado",
