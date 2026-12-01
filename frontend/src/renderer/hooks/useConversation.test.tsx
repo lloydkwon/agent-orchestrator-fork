@@ -2096,8 +2096,9 @@ describe("local conversation safety-net refresh", () => {
 		expect(getMock).toHaveBeenCalledTimes(1);
 		await advance(100);
 		expect(getMock).toHaveBeenCalledTimes(2);
+		// Upstream v0.15.8's live page is its small initial page (#63).
 		expect(getMock).toHaveBeenLastCalledWith("/api/v1/sessions/{sessionId}/conversation", {
-			params: { path: { sessionId: "ao-1" }, query: { beforeSequence: undefined, limit: 200 } },
+			params: { path: { sessionId: "ao-1" }, query: { beforeSequence: undefined, limit: 30 } },
 			signal: expect.any(AbortSignal),
 		});
 		expect(hasPendingApproval(result.current.snapshot)).toBe(true);
@@ -2424,7 +2425,12 @@ it("loads a small initial page and keeps older history through refreshes and rev
 	getMock.mockClear();
 	const revisit = renderHook(() => useConversation("ao-1"), { wrapper: local });
 	expect(revisit.result.current.snapshot?.items).toHaveLength(4);
-	expect(getMock).not.toHaveBeenCalled();
+	// LADO fork (#39): a revisit reads the live page once (the safety net for a missed
+	// event), and merging it keeps the older history.
+	await waitFor(() => expect(getMock).toHaveBeenCalledTimes(1));
+	expect(getMock.mock.calls[0][1].params.query).toEqual({ limit: 30, beforeSequence: undefined });
+	await act(async () => {});
+	expect(revisit.result.current.snapshot?.items.map((item) => item.id)).toEqual(["m1", "m2", "m31", "m32"]);
 	revisit.unmount();
 	queryClient.clear();
 });
@@ -2679,7 +2685,9 @@ describe("opening a local chat it has cached", () => {
 		expect(getMock).toHaveBeenCalledTimes(2);
 	});
 
-	it("makes no request when the chat did not change while closed", async () => {
+	// LADO fork (#39): upstream makes no request here; the fork reads the live page
+	// once as a safety net for a missed event, and a failed read keeps the cached chat.
+	it("reads only the live page once when the chat did not change while closed", async () => {
 		const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 		getMock.mockReset().mockResolvedValueOnce(page(20, 1, false)).mockRejectedValue(new Error("read again"));
 		const first = mount(queryClient);
@@ -2689,7 +2697,11 @@ describe("opening a local chat it has cached", () => {
 		const second = mount(queryClient);
 		expect(second.result.current.snapshot?.latestSequence).toBe(20);
 		await act(async () => {});
-		expect(getMock).toHaveBeenCalledTimes(1);
+		await act(async () => {});
+		expect(getMock).toHaveBeenCalledTimes(2);
+		expect(getMock.mock.calls[1][1].params.query).toEqual({ beforeSequence: undefined, limit: 30 });
+		expect(second.result.current.snapshot?.latestSequence).toBe(20);
+		expect(second.result.current.error).toBeUndefined();
 	});
 });
 

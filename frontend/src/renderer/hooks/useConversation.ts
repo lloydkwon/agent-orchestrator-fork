@@ -454,9 +454,11 @@ export interface ConversationQueryResult {
 
 type ConversationPageQuery = { beforeSequence?: number; afterSequence?: number; limit: number; outputLimit?: number };
 
-async function fetchConversationWire(sessionId: string, hostId: string | undefined, query: ConversationPageQuery): Promise<WireSnapshot> {
+async function fetchConversationWire(sessionId: string, hostId: string | undefined, query: ConversationPageQuery, signal?: AbortSignal): Promise<WireSnapshot> {
 	const { data, error } = await clientForSessionHost(hostId).GET("/api/v1/sessions/{sessionId}/conversation", {
 		params: { path: { sessionId }, query },
+		// LADO fork (#39): the safety-net refresh aborts a read that hangs.
+		...(signal ? { signal } : {}),
 	});
 	if (error) throw error;
 	return data as WireSnapshot;
@@ -467,8 +469,8 @@ function conversationPageQuery(hostId: string | undefined, beforeSequence?: numb
 	return { beforeSequence, limit: beforeSequence ? REMOTE_OLDER_PAGE_SIZE : REMOTE_LIVE_PAGE_SIZE, outputLimit: REMOTE_OUTPUT_LIMIT };
 }
 
-async function fetchConversationPage(sessionId: string, hostId?: string, beforeSequence?: number): Promise<ConversationSnapshot> {
-	return toSnapshot(await fetchConversationWire(sessionId, hostId, conversationPageQuery(hostId, beforeSequence)));
+async function fetchConversationPage(sessionId: string, hostId?: string, beforeSequence?: number, signal?: AbortSignal): Promise<ConversationSnapshot> {
+	return toSnapshot(await fetchConversationWire(sessionId, hostId, conversationPageQuery(hostId, beforeSequence), signal));
 }
 
 /** The whole output of one activity, for a page that carries only its head and tail. */
@@ -829,20 +831,42 @@ const LOCAL_CONVERSATION_BUSY_POLL_MS = 3_000;
 /** Poll interval otherwise, only while the document is visible. */
 const LOCAL_CONVERSATION_IDLE_POLL_MS = 15_000;
 const BUSY_SESSION_ACTIVITIES = new Set(["active", "blocked", "waiting_input"]);
+/** A hung read is aborted so it cannot hold the safety net off for its session. */
+const LOCAL_CONVERSATION_REFRESH_TIMEOUT_MS = 20_000;
+/** Each local chat's safety-net read in flight. */
+const localSafetyNetReads = new WeakMap<QueryClient, Set<string>>();
 
 /**
  * LADO fork (#39): safety-net refresh of a local conversation's live page. Live
  * changes normally arrive through the event channel; this covers a stalled or
- * missed event. #63 moved it onto upstream's open read
- * (refreshLocalConversationOnce), which reads one live page at a time and never
- * writes it over a newer one.
+ * missed event. It skips while the query itself, upstream's open read
+ * (refreshLocalConversationOnce) or an earlier safety-net read is fetching. A
+ * read that hangs is aborted, and a page is dropped when anything wrote the chat
+ * during the read (an event's refetch or tail, an approval resolved in place at
+ * the same sequence): that write is newer than the page.
  */
 function refreshLocalConversationSafetyNet(queryClient: QueryClient, sessionId: string) {
 	const queryKey = conversationQueryKey(sessionId);
 	// Without cached pages the query fetches on its own.
 	if (!queryClient.getQueryData(queryKey)) return;
-	if (queryClient.isFetching({ queryKey }) > 0) return;
-	refreshLocalConversationOnce(queryClient, sessionId);
+	const reads = localSafetyNetReads.get(queryClient) ?? new Set<string>();
+	localSafetyNetReads.set(queryClient, reads);
+	if (reads.has(sessionId) || localConversationRefreshes.get(queryClient)?.has(sessionId) || queryClient.isFetching({ queryKey }) > 0) return;
+	reads.add(sessionId);
+	const writesBefore = queryClient.getQueryState(queryKey)?.dataUpdateCount;
+	const abort = new AbortController();
+	const timeout = window.setTimeout(() => abort.abort(), LOCAL_CONVERSATION_REFRESH_TIMEOUT_MS);
+	void fetchConversationPage(sessionId, undefined, undefined, abort.signal)
+		.then((latest) => {
+			if (queryClient.getQueryState(queryKey)?.dataUpdateCount !== writesBefore) return;
+			applyLiveConversationPage(queryClient, queryKey, latest);
+		})
+		// The next poll reads again; the query's own read reports what keeps failing.
+		.catch(() => {})
+		.finally(() => {
+			window.clearTimeout(timeout);
+			reads.delete(sessionId);
+		});
 }
 
 export function conversationQueryOptions(sessionId: string, hostId?: string) {
