@@ -47,6 +47,51 @@ func TestMergePullRequest_UsesSquashAndExpectedHead(t *testing.T) {
 	}
 }
 
+// LADO fork (#62): an upstream sync PR merges with a merge commit, guarded by
+// the same expected head.
+func TestMergePullRequest_UsesMergeCommitAndExpectedHead(t *testing.T) {
+	f := newFakeGH(t)
+	calls := 0
+	f.on(http.MethodPut, "/repos/octocat/hello/pulls/42/merge", func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Fatal(err)
+		}
+		want := map[string]any{"sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "merge_method": "merge"}
+		if len(body) != len(want) || body["sha"] != want["sha"] || body["merge_method"] != want["merge_method"] {
+			t.Fatalf("body = %#v, want %#v", body, want)
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"sha": "merge-commit-sha", "merged": true, "message": "merged"})
+	})
+
+	request := validMergeRequest()
+	request.Method = ports.SCMMergeMerge
+	got, err := newProviderForTest(t, f).MergePullRequest(ctx(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.MergeCommitSHA != "merge-commit-sha" || calls != 1 {
+		t.Fatalf("result = %#v after %d calls", got, calls)
+	}
+}
+
+// LADO fork (#62): squash and merge are the only methods; any other is
+// refused before a request reaches GitHub.
+func TestMergePullRequest_RejectsOtherMethods(t *testing.T) {
+	for _, method := range []ports.SCMMergeMethod{"rebase", "", "Merge", "fast-forward"} {
+		t.Run(string(method), func(t *testing.T) {
+			request := validMergeRequest()
+			request.Method = method
+			// The fake fails the test on any request: none is registered.
+			_, err := newProviderForTest(t, newFakeGH(t)).MergePullRequest(ctx(), request)
+			if err == nil || !strings.Contains(err.Error(), "unsupported merge method") {
+				t.Fatalf("error = %v, want an unsupported merge method", err)
+			}
+		})
+	}
+}
+
 func TestMergePullRequest_MapsGitHubFailures(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
