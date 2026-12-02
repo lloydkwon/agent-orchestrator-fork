@@ -28399,6 +28399,13 @@ components:
         actionText:
           description: The action in Korean.
           type: string
+        confirmBy:
+          description: When the relay that waits for the developer's confirmation
+            expires; omitted for other items.
+          format: date-time
+          type:
+          - "null"
+          - string
         issue:
           $ref: '#/components/schemas/LadoAttentionIssueResponse'
         kind:

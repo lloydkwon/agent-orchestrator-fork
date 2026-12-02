@@ -6685,6 +6685,8 @@
 	"lado.notice.notificationTitle": "LADO · {{project}}",
 	"lado.card.alerts": "Ungesehene Hinweise: {{alerts}}",
 	"lado.card.costHint": "Geschätzte Kosten der Sitzungen der Aufgabe zu API-Preisen",
+	"lado.card.relays": "Anweisung wartet auf dich",
+	"lado.card.relaysLabel": "Anweisungen, die auf dich warten: {{count}}. Klicke, um zu senden oder abzulehnen.",
 	"lado.watch.title": "Worker-Überwachung",
 	"lado.watch.note": "Gilt ab dem nächsten Lauf: laufende Sitzungen behalten ihre Werte.",
 	"lado.watch.scope": "Einstellungen für",

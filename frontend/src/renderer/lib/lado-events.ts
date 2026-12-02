@@ -5,6 +5,7 @@
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import {
 	ladoAlertsProjectQueryKey,
+	ladoAttentionQueryKey,
 	ladoCheckLogSessionQueryKey,
 	ladoEffectiveProjectQueryKey,
 	ladoEffectiveQueryKey,
@@ -18,9 +19,11 @@ import {
 	ladoTaskUsageQueryKey,
 	ladoTaskViewQueryKey,
 	ladoTaskViewQueryRoot,
+	type LadoAttention,
 	type LadoExecution,
 	type LadoTask,
 } from "./lado";
+import { ladoTaskHasAwaitingRelay } from "./lado-awaiting-relays";
 import type { LadoAlertEvent } from "./lado-alert-notifications";
 import type { LadoNoticeEvent } from "./lado-notice-notifications";
 import type { LadoRelayEvent } from "./lado-relay-notifications";
@@ -91,7 +94,7 @@ export type LadoEventBatchOptions = {
  * flush() invalidates what the noted events reach. The query client tells
  * which sessions run LADO's work as the open views show them.
  */
-export function createLadoEventBatch(queryClient: Pick<QueryClient, "getQueryData">, options: LadoEventBatchOptions = {}) {
+export function createLadoEventBatch(queryClient: Pick<QueryClient, "getQueryData" | "getQueryState">, options: LadoEventBatchOptions = {}) {
 	// Whether rules changed, and the LADO projects the change reaches.
 	let rulesChanged = false;
 	const ruleProjects = new Set<string>();
@@ -127,6 +130,9 @@ export function createLadoEventBatch(queryClient: Pick<QueryClient, "getQueryDat
 	// for their desktop notifications; the task's lado_task event refreshes
 	// its Relays tab.
 	const awaitingRelays = new Map<string, LadoRelayEvent>();
+	// Projects whose relays started or stopped waiting for the developer: the
+	// board's session cards (issue #66).
+	const relayProjects = new Set<string>();
 	return {
 		note(payload: LadoEventPayload, event?: LadoEventEnvelope): boolean {
 			if (payload?.kind === "lado_background") {
@@ -159,6 +165,7 @@ export function createLadoEventBatch(queryClient: Pick<QueryClient, "getQueryDat
 			if (payload?.kind === "lado_relay" && typeof payload.projectId === "string" && payload.projectId) {
 				if (payload.op === "awaiting" && typeof payload.relayId === "string" && payload.relayId && typeof payload.taskId === "string" && payload.taskId) {
 					awaitingRelays.set(payload.relayId, { relayId: payload.relayId, projectId: payload.projectId, taskId: payload.taskId });
+					relayProjects.add(payload.projectId);
 				}
 				return true;
 			}
@@ -179,6 +186,16 @@ export function createLadoEventBatch(queryClient: Pick<QueryClient, "getQueryDat
 			if (payload?.kind === "lado_task" && typeof payload.projectId === "string" && payload.projectId) {
 				if (typeof payload.taskId === "string" && payload.taskId) {
 					tasks.set(`${payload.projectId}\0${payload.taskId}`, { projectId: payload.projectId, taskId: payload.taskId });
+					// A relay that was sent, rejected, expired or failed publishes
+					// only its task's change; the other task changes leave the
+					// cards' relays alone, so the project's lists are not read again.
+					// While they are being read, the answer may name a relay that
+					// this change closed, so they are read again then too.
+					const attentionKey = ladoAttentionQueryKey(payload.projectId);
+					const reading = queryClient.getQueryState(attentionKey)?.fetchStatus === "fetching";
+					if (reading || ladoTaskHasAwaitingRelay(queryClient.getQueryData<LadoAttention>(attentionKey), payload.taskId)) {
+						relayProjects.add(payload.projectId);
+					}
 				}
 				return true;
 			}
@@ -284,6 +301,8 @@ export function createLadoEventBatch(queryClient: Pick<QueryClient, "getQueryDat
 			dbChangeProjects.clear();
 			for (const sessionId of dbChangeSessions) invalidate(ladoDBChangeExecutionQueryKey(sessionId));
 			dbChangeSessions.clear();
+			for (const projectId of relayProjects) invalidate(ladoAttentionQueryKey(projectId));
+			relayProjects.clear();
 			if (newAlerts.size > 0) {
 				const raised = [...newAlerts.values()];
 				newAlerts.clear();

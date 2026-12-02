@@ -6665,6 +6665,8 @@
 	"lado.notice.notificationTitle": "LADO · {{project}}",
 	"lado.card.alerts": "Unseen alerts: {{alerts}}",
 	"lado.card.costHint": "Estimated cost of the task's sessions at API prices",
+	"lado.card.relays": "Instruction awaits you",
+	"lado.card.relaysLabel": "Instructions awaiting you: {{count}}. Click to send or reject.",
 	"lado.watch.title": "Worker watch",
 	"lado.watch.note": "Applies from the next run: sessions already running keep their values.",
 	"lado.watch.scope": "Settings for",

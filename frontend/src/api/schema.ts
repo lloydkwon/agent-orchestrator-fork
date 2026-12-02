@@ -9612,6 +9612,11 @@ export interface components {
             action?: "approve_plan" | "approve_again" | "request_plan" | "review_task" | "approve_integration" | "merge" | "answer_worker" | "confirm_relay" | "resolve_conflict";
             /** @description The action in Korean. */
             actionText?: string;
+            /**
+             * Format: date-time
+             * @description When the relay that waits for the developer's confirmation expires; omitted for other items.
+             */
+            confirmBy?: null | string;
             issue: components["schemas"]["LadoAttentionIssueResponse"];
             /**
              * @description What the item is about. The developer's: plan_approval (a plan revision waits for its approval), approve_again (the approval no longer holds, see reason; issue_edited needs a new plan), plan_invalid, plan_failed, integration_approval (an open PR's head waits for its integration approval), merge (approved only, or LADO's merge stopped: the Merge button), worker_input (a worker waits for the developer's decision or input), relay_confirmation (an orchestrator's instruction to a worker waits for the developer's Send), conflict, blocked, failed. In progress: plan_writing, plan_waiting (the plan worker has not started: it waits for a slot, see reason, or, without a reason, LADO has not taken the request yet), queued, dispatching, running, validating, integrating. Recent: completed.

@@ -1,8 +1,10 @@
 import { QueryClient, type QueryKey } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import {
+	type LadoAttention,
 	type LadoTask,
 	ladoAlertsQueryKey,
+	ladoAttentionQueryKey,
 	ladoEffectiveProjectQueryKey,
 	ladoEffectiveQueryKey,
 	ladoProjectUsageQueryKey,
@@ -170,6 +172,80 @@ describe("createLadoEventBatch and relays", () => {
 		expect(
 			invalidatedBy([{ payload: { kind: "lado_execution", projectId: "demo", sessionId: "demo-7", taskId: "lado-task-1" }, lado: true }]),
 		).not.toContain("taskRelays");
+	});
+});
+
+// LADO fork: the board's session cards say which relays wait for the
+// developer (issue #66). They read the project's attention lists, which a
+// relay that starts waiting refreshes, and a task change refreshes only when
+// the lists show a relay of that task waiting: sending, rejecting, expiring
+// and failing a relay publish its task's change, and nothing else of it.
+describe("createLadoEventBatch and the relays on the session cards", () => {
+	const attention = (taskId: string): LadoAttention => ({
+		projectId: "demo",
+		computedAt: "2026-12-02T03:00:00Z",
+		archived: false,
+		ladoMode: true,
+		human: [
+			{
+				kind: "relay_confirmation",
+				label: "워커 지시 확인 대기",
+				taskId,
+				issue: { ref: "github:acme/demo#7", number: 7, title: "Relay" },
+				prs: [],
+				state: "running",
+				sessionId: "demo-7",
+				relayId: "lado-relay-1",
+				confirmBy: "2026-12-02T03:30:00Z",
+			},
+		],
+		inProgress: [],
+		recent: [],
+		lanes: { plan: 0, planReview: 0, queued: 0, board: 1 },
+		statusLine: "",
+	});
+
+	function refreshed(payloads: Payload[]): string[] {
+		const queryClient = new QueryClient();
+		queryClient.setQueryData(ladoAttentionQueryKey("demo"), attention("lado-task-1"));
+		queryClient.setQueryData(ladoAttentionQueryKey("other"), attention("lado-task-9"));
+		const batch = createLadoEventBatch(queryClient);
+		for (const payload of payloads) expect(batch.note(payload)).toBe(true);
+		batch.flush((queryKey) => void queryClient.invalidateQueries({ queryKey }));
+		return ["demo", "other"].filter((projectId) => queryClient.getQueryState(ladoAttentionQueryKey(projectId))?.isInvalidated);
+	}
+
+	it("refreshes the project's lists when a relay starts waiting", () => {
+		expect(refreshed([{ kind: "lado_relay", op: "awaiting", relayId: "lado-relay-2", taskId: "lado-task-3", projectId: "demo" }])).toEqual(["demo"]);
+	});
+
+	it("refreshes them when a task whose relay waits changes", () => {
+		expect(refreshed([{ kind: "lado_task", projectId: "demo", taskId: "lado-task-1" }])).toEqual(["demo"]);
+	});
+
+	// A read of the lists may answer after a relay closed: a task change that
+	// comes while they are read asks for them again, with or without an
+	// earlier answer. The event transport's invalidation waits for the running
+	// read and then reads once more ("catches up after a fetch started outside
+	// the transport", event-transport.test.ts), so that answer is not the last.
+	it("asks for the project's lists again on any task's change while they are being read", () => {
+		for (const earlier of [undefined, attention("lado-task-9")]) {
+			const queryClient = new QueryClient();
+			if (earlier) queryClient.setQueryData(ladoAttentionQueryKey("demo"), earlier);
+			void queryClient.fetchQuery({ queryKey: ladoAttentionQueryKey("demo"), queryFn: () => new Promise<LadoAttention>(() => undefined), staleTime: 0 });
+			expect(queryClient.getQueryState(ladoAttentionQueryKey("demo"))?.fetchStatus).toBe("fetching");
+			const batch = createLadoEventBatch(queryClient);
+			expect(batch.note({ kind: "lado_task", projectId: "demo", taskId: "lado-task-1" })).toBe(true);
+			const asked: QueryKey[] = [];
+			batch.flush((queryKey) => asked.push(queryKey));
+			expect(asked, earlier ? "a read again" : "the first read").toContainEqual(ladoAttentionQueryKey("demo"));
+		}
+	});
+
+	it("leaves them alone for another task's change and for a relay event that is not a wait", () => {
+		expect(refreshed([{ kind: "lado_task", projectId: "demo", taskId: "lado-task-2" }])).toEqual([]);
+		expect(refreshed([{ kind: "lado_task", projectId: "demo" }])).toEqual([]);
+		expect(refreshed([{ kind: "lado_relay", op: "delivered", relayId: "lado-relay-1", taskId: "lado-task-1", projectId: "demo" }])).toEqual([]);
 	});
 });
 

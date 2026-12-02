@@ -46,6 +46,7 @@ type LadoAttentionItemResponse struct {
 	Lane       string                     `json:"lane,omitempty" enum:"plan,plan_review,queued,board" description:"The lane of the desktop app's board that shows the task; board when its session card stands for it."`
 	SessionID  string                     `json:"sessionId,omitempty" description:"The worker session the item is about: the one waiting for the developer, the one a relay waits to reach, the plan worker, or the run's."`
 	RelayID    string                     `json:"relayId,omitempty" description:"The relay that waits for the developer's confirmation."`
+	ConfirmBy  *time.Time                 `json:"confirmBy,omitempty" description:"When the relay that waits for the developer's confirmation expires; omitted for other items."`
 	// RevisionNumber is the plan revision a plan item is about.
 	RevisionNumber int                           `json:"revisionNumber,omitempty" description:"The plan revision a plan item is about."`
 	Parts          *LadoTaskPartsSummaryResponse `json:"parts,omitempty" description:"How many parts the running task has and how many merged."`

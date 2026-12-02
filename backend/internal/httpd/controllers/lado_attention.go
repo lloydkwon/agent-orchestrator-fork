@@ -98,6 +98,10 @@ func ladoAttentionItem(item domain.LadoAttentionItem) LadoAttentionItemResponse 
 		since := item.Since.UTC()
 		resp.Since = &since
 	}
+	if !item.ConfirmBy.IsZero() {
+		confirmBy := item.ConfirmBy.UTC()
+		resp.ConfirmBy = &confirmBy
+	}
 	if item.Parts.Total > 0 {
 		resp.Parts = &LadoTaskPartsSummaryResponse{Total: item.Parts.Total, Merged: item.Parts.Merged}
 	}
