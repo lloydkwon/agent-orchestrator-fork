@@ -45,20 +45,29 @@ func (c *LadoController) putWorkerTools(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
-	var req LadoWorkerToolsSettingsRequest
-	if !decodeLadoBytes(w, r, body, &req) {
+	next, ok := readLadoWorkerToolsSettings(w, r, body)
+	if !ok {
 		return
 	}
-	if req.Trim == nil || req.MCPServers == nil {
-		envelope.WriteAPIError(w, r, http.StatusBadRequest, "validation",
-			"LADO_WORKER_TOOLS_INVALID", "Send trim and mcpServers.", nil)
-		return
-	}
-	next := domain.LadoWorkerToolsSettings{Trim: *req.Trim, MCPServers: *req.MCPServers}
 	settings, err := c.WorkerTools.SetSettings(r.Context(), next, c.presenceCheck(r, body))
 	if err != nil {
 		envelope.WriteError(w, r, err)
 		return
 	}
 	envelope.WriteJSON(w, http.StatusOK, ladoWorkerToolsSettingsResponse(settings))
+}
+
+// readLadoWorkerToolsSettings 는 PUT 본문을 설정 값으로 바꾼다. trim 과
+// mcpServers 가 둘 다 있어야 하고, 아니면 400 을 쓰고 false 를 돌려준다.
+func readLadoWorkerToolsSettings(w http.ResponseWriter, r *http.Request, body []byte) (domain.LadoWorkerToolsSettings, bool) {
+	var req LadoWorkerToolsSettingsRequest
+	if !decodeLadoBytes(w, r, body, &req) {
+		return domain.LadoWorkerToolsSettings{}, false
+	}
+	if req.Trim == nil || req.MCPServers == nil {
+		envelope.WriteAPIError(w, r, http.StatusBadRequest, "validation",
+			"LADO_WORKER_TOOLS_INVALID", "Send trim and mcpServers.", nil)
+		return domain.LadoWorkerToolsSettings{}, false
+	}
+	return domain.LadoWorkerToolsSettings{Trim: *req.Trim, MCPServers: *req.MCPServers}, true
 }
