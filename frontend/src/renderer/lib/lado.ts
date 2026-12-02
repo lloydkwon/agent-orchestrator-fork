@@ -132,6 +132,20 @@ export type LadoKnowledgeImportSkip = components["schemas"]["LadoKnowledgeImport
 export type LadoKnowledgeImportSkipReason = LadoKnowledgeImportSkip["reason"];
 /** Where an import reads notes from: Claude Code's memory of a path, or another knowledge folder. */
 export type LadoKnowledgeImportInput = components["schemas"]["ImportLadoKnowledgeRequest"];
+/** The most notes a project's knowledge holds (domain.LadoKnowledgeMaxNotes); archived notes do not count. */
+export const LADO_KNOWLEDGE_MAX_NOTES = 500;
+/** A note moved out of the knowledge folder's notes, which the app can restore (issue #113). */
+export type LadoKnowledgeArchived = components["schemas"]["LadoKnowledgeArchivedResponse"];
+/** The knowledge gardener of a project: its settings, its active run, its last runs and report. */
+export type LadoKnowledgeGarden = components["schemas"]["LadoKnowledgeGardenResponse"];
+export type LadoKnowledgeGardenSettings = components["schemas"]["LadoKnowledgeGardenSettingsResponse"];
+export type LadoKnowledgeGardenRun = components["schemas"]["LadoKnowledgeGardenRunResponse"];
+export type LadoKnowledgeGardenRunState = LadoKnowledgeGardenRun["state"];
+export type LadoKnowledgeGardenTrigger = LadoKnowledgeGardenRun["trigger"];
+export type LadoKnowledgeGardenCounts = LadoKnowledgeGardenRun["counts"];
+export type LadoKnowledgeGardenReport = components["schemas"]["LadoKnowledgeGardenReportResponse"];
+export type LadoKnowledgeGardenReportNote = LadoKnowledgeGardenReport["notes"][number];
+export type LadoKnowledgeGardenAction = LadoKnowledgeGardenReportNote["action"];
 
 /** The protected rule whose globs keep workers away from protected paths. */
 export const LADO_PROTECTED_PATHS_RULE_ID = "paths.protected";
@@ -838,6 +852,50 @@ export async function claimLadoKnowledge(projectId: string): Promise<LadoKnowled
 		params: { path: { projectId } },
 	});
 	if (error) throw ladoError(error, "Could not take over the knowledge folder");
+	return data;
+}
+
+/**
+ * Puts an archived note back among the project's notes at its archived
+ * revision + 1, as the developer (issue #113). A note of the same name in the
+ * notes is LADO_KNOWLEDGE_EXISTS; an archived revision the archive no longer
+ * holds is LADO_KNOWLEDGE_CHANGED with its latest archived revision.
+ */
+export async function restoreLadoKnowledgeArchive(projectId: string, slug: string, revision: number): Promise<LadoKnowledgeNote> {
+	const { data, error } = await apiClient.POST("/api/v1/lado/projects/{projectId}/knowledge/archive/{slug}/restore", {
+		params: { path: { projectId, slug } },
+		body: { revision },
+	});
+	if (error) throw ladoError(error, "Could not restore the note");
+	return data;
+}
+
+/** Saves the knowledge gardener's settings, all six at once; answers them as the daemon keeps them. */
+export async function updateLadoKnowledgeGarden(projectId: string, settings: LadoKnowledgeGardenSettings): Promise<LadoKnowledgeGardenSettings> {
+	const { data, error } = await apiClient.PUT("/api/v1/lado/projects/{projectId}/knowledge/garden", {
+		params: { path: { projectId } },
+		body: {
+			enabled: settings.enabled,
+			noteRatio: settings.noteRatio,
+			staleCount: settings.staleCount,
+			indexOverflow: settings.indexOverflow,
+			maxChanges: settings.maxChanges,
+			minIntervalHours: settings.minIntervalHours,
+		},
+	});
+	if (error) throw ladoError(error, "Could not save the tidying settings");
+	return data;
+}
+
+/**
+ * Asks the knowledge gardener to tidy the project now. An active run is
+ * answered as it is; with nothing to do the run ends at once as nothing_to_do.
+ */
+export async function requestLadoKnowledgeGardenRun(projectId: string): Promise<LadoKnowledgeGardenRun> {
+	const { data, error } = await apiClient.POST("/api/v1/lado/projects/{projectId}/knowledge/garden/runs", {
+		params: { path: { projectId } },
+	});
+	if (error) throw ladoError(error, "Could not start tidying the knowledge");
 	return data;
 }
 

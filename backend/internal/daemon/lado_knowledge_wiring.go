@@ -11,6 +11,7 @@ import (
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/config"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/service/ladogate"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/ladoknowledge"
 	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite"
 )
@@ -21,6 +22,14 @@ import (
 type ladoKnowledgeIndex interface {
 	Index(ctx context.Context, projectID domain.ProjectID) (ladoknowledge.Index, error)
 }
+
+// The knowledge store is also the gate's reads of knowledge gardener runs,
+// which wireLado finds by assertion, and the gardener's state and run notes
+// LADO's tasks and dispatcher use (issue #113).
+var (
+	_ ladogate.Gardens  = (*ladoknowledge.Service)(nil)
+	_ ladoKnowledgeWork = (*ladoknowledge.Service)(nil)
+)
 
 // newLadoKnowledge builds the knowledge store under cfg.StateDir over AO's
 // projects and sessions and LADO's settings and audit log. claudeDir is the

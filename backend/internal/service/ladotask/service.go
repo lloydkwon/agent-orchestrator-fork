@@ -192,6 +192,12 @@ type Deps struct {
 	Notices interface {
 		Tick(ctx context.Context) error
 	}
+	// Gardens is the knowledge gardener's state (*ladoknowledge.Service,
+	// #113): the plan loop starts and watches the gardener sessions through
+	// it (garden.go). It also needs PlanSessions, and Projects that lists the
+	// projects (GardenProjects) to request runs itself. nil runs no
+	// gardener.
+	Gardens Gardens
 }
 
 // Service creates, imports and tracks tasks.
@@ -205,6 +211,9 @@ type Service struct {
 	criticReminders map[domain.LadoPlanCritiqueID]time.Time
 	// partFilesCache keeps the file counts of plan views' parts (#69).
 	partFilesCache partFilesCache
+	// garden is what the knowledge gardener's loop keeps between passes.
+	gardenMu sync.Mutex
+	garden   gardenLoop
 }
 
 // New returns a Service.

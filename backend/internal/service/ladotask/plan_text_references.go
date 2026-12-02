@@ -248,8 +248,9 @@ func renderReferencesSection(role referenceRole, harness domain.AgentHarness, re
 
 // ReferencesSection returns the project skills and agents section of a
 // session on harness: "" without a reference source, outside LADO mode, for
-// a session that is not an orchestrator or a worker, for a tool other than
-// Claude Code or Codex, and when the project lists nothing. harness "" is
+// a session that is not an orchestrator or a worker, for a knowledge
+// gardener, for a tool other than Claude Code or Codex, and when the project
+// lists nothing. harness "" is
 // the one the session's row names. The list is helper context, so a failure
 // to read it is logged and leaves the section out instead of failing the
 // session's start.
@@ -282,6 +283,10 @@ func (p PromptSource) ReferencesSection(ctx context.Context, kind domain.Session
 			harness = rec.Harness
 		}
 		if kind == domain.KindWorker {
+			if found && domain.IsLadoGardenerClientRequestID(rec.ClientRequestID) {
+				// The knowledge gardener reads notes, not the project's experts.
+				return ""
+			}
 			role = referenceImplementer
 			if _, planRole, _, ok := domain.ParseLadoPlanWorkerClientRequestID(rec.ClientRequestID); found && ok {
 				role = referenceDesigner

@@ -36,6 +36,9 @@ type fakeLadoKnowledge struct {
 	memoryPath *string
 	fromID     domain.ProjectID
 	gotProject domain.ProjectID
+
+	// Archiving, merging and the gardener (lado_knowledge_garden_test.go).
+	gardenFake
 }
 
 func (f *fakeLadoKnowledge) Index(_ context.Context, id domain.ProjectID) (ladoknowledge.Index, error) {

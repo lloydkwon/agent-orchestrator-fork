@@ -8,6 +8,7 @@ package ladoqueue
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -124,9 +125,11 @@ func mergePrompt(task domain.LadoTask, in ladotask.RunInput, part domain.LadoTas
 // check, push the integration branch and open the task's pull request, then
 // write the evidence. A run in several repositories (#64, repos) has the
 // integration branch in each: the worker opens one pull request in each
-// repository the parts changed, in the plan's order.
+// repository the parts changed, in the plan's order. notes are the project
+// knowledge notes the run's workers made (#113): the worker folds them into
+// the notes on their areas before it opens a pull request.
 func integrationPrompt(task domain.LadoTask, in ladotask.RunInput, checks []domain.LadoCheckCommand, run domain.LadoPartRun, parts []domain.LadoTaskPart,
-	repos []domain.LadoPartRunRepo) string {
+	repos []domain.LadoPartRunRepo, notes []domain.LadoKnowledgeEntry) string {
 	example := ""
 	if id, err := domain.ParseLadoIssueRef(task.IssueRef); err == nil {
 		if n := domain.LadoIssueNumber(id); n > 0 {
@@ -185,6 +188,7 @@ func integrationPrompt(task domain.LadoTask, in ladotask.RunInput, checks []doma
 		b.WriteString(changeRequestParagraph(task, changeRequest{target: run.BaseBranch, refspec: refspec}))
 		b.WriteString(reviewThreadsParagraph(task))
 	}
+	b.WriteString(runKnowledgeParagraph(notes))
 	b.WriteString("\n")
 	b.WriteString(planSection(in))
 	b.WriteString("\n## Verification and evidence\n\n")
@@ -237,4 +241,44 @@ func codeList(items []string) string {
 		names[i] = "`" + item + "`"
 	}
 	return joinAnd(names)
+}
+
+// runKnowledgeHeading heads the integration worker's knowledge paragraph.
+const runKnowledgeHeading = "## Project knowledge of this run"
+
+// runKnowledgeMax caps the notes the paragraph lists.
+const runKnowledgeMax = 60
+
+// runKnowledgeParagraph asks the integration worker to fold the notes the
+// run's workers made, often one map per part, into the notes on their areas,
+// so the project keeps one note per area instead of one per task (#113). It
+// is "" when the run made none.
+func runKnowledgeParagraph(notes []domain.LadoKnowledgeEntry) string {
+	if len(notes) == 0 {
+		return ""
+	}
+	notes = slices.Clone(notes)
+	slices.SortFunc(notes, func(a, b domain.LadoKnowledgeEntry) int { return strings.Compare(a.Slug, b.Slug) })
+	var b strings.Builder
+	b.WriteString("\n" + runKnowledgeHeading + "\n\n")
+	b.WriteString("The workers of this run wrote these new project knowledge notes:\n\n")
+	for i, note := range notes {
+		if i == runKnowledgeMax {
+			fmt.Fprintf(&b, "- and %d more, which the folder's index.md lists\n", len(notes)-runKnowledgeMax)
+			break
+		}
+		title := oneLine(note.Title)
+		if title == "" {
+			title = note.Slug
+		}
+		fmt.Fprintf(&b, "- [[%s]] — %s (rev %d)\n", note.Slug, title, note.Revision)
+	}
+	b.WriteString("\nBefore you open the pull request, fold each of them into the project's note on the same area, so the next sessions find one note per area " +
+		"instead of one per part. Look for that note in the folder's index.md. ")
+	b.WriteString("When it exists, merge the new note into it with `ao lado knowledge merge --into <area note> --base <its rev> --from <new note>@<rev>`, " +
+		"keeping every fact that still holds; or update the area note with `ao lado knowledge write --base` and then archive the new note with " +
+		"`ao lado knowledge archive --superseded-by <area note>`. When no note covers the area yet, keep the new note as the area's note, or merge several new notes " +
+		"on one area into one. Your knowledge section shows each command's exact form; if LADO answers LADO_KNOWLEDGE_CHANGED, read the note again and use the revision it returns. ")
+	b.WriteString("Only the notes listed here are yours to merge or archive: notes the run's workers only updated, and every other note, stay as they are.\n")
+	return b.String()
 }

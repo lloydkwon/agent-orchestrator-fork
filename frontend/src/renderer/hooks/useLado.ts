@@ -41,6 +41,9 @@ import {
 	fetchLadoTaskView,
 	fetchLadoWatchSettings,
 	importLadoKnowledge,
+	requestLadoKnowledgeGardenRun,
+	restoreLadoKnowledgeArchive,
+	updateLadoKnowledgeGarden,
 	importLadoTasks,
 	invalidateLadoRuleQueries,
 	LadoApiError,
@@ -93,6 +96,7 @@ import {
 	type LadoAlertFilter,
 	type LadoCheckCommand,
 	type LadoDispatchSettingsInput,
+	type LadoKnowledgeGardenSettings,
 	type LadoKnowledgeImportInput,
 	type LadoProjectOverlapInput,
 	type LadoWatchSettingsValues,
@@ -270,6 +274,8 @@ export function useLadoKnowledge(projectId: string | undefined, enabled = true) 
 		queryFn: () => fetchLadoKnowledge(projectId ?? ""),
 		enabled: enabled && Boolean(projectId),
 		staleTime: 15_000,
+		// A gardener run changes notes while it goes; follow it until it ends.
+		refetchInterval: (query) => (query.state.data?.garden?.active ? LADO_KNOWLEDGE_GARDEN_REFRESH_MS : false),
 		retry: false,
 	});
 }
@@ -279,6 +285,39 @@ export function useImportLadoKnowledge(projectId: string) {
 	const queryClient = useQueryClient();
 	return useMutation({
 		mutationFn: (input: LadoKnowledgeImportInput) => importLadoKnowledge(projectId, input),
+		onSettled: () => queryClient.invalidateQueries({ queryKey: ladoKnowledgeQueryKey(projectId) }),
+		retry: false,
+	});
+}
+
+/** How often the knowledge card reads the folder again while a gardener run is active. */
+export const LADO_KNOWLEDGE_GARDEN_REFRESH_MS = 15_000;
+
+/** Restores an archived note as the developer, then reads the folder again. */
+export function useRestoreLadoKnowledgeArchive(projectId: string) {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: ({ slug, revision }: { slug: string; revision: number }) => restoreLadoKnowledgeArchive(projectId, slug, revision),
+		onSettled: () => queryClient.invalidateQueries({ queryKey: ladoKnowledgeQueryKey(projectId) }),
+		retry: false,
+	});
+}
+
+/** Saves the knowledge gardener's settings, then reads the folder again. */
+export function useUpdateLadoKnowledgeGarden(projectId: string) {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: (settings: LadoKnowledgeGardenSettings) => updateLadoKnowledgeGarden(projectId, settings),
+		onSettled: () => queryClient.invalidateQueries({ queryKey: ladoKnowledgeQueryKey(projectId) }),
+		retry: false,
+	});
+}
+
+/** Asks the knowledge gardener to tidy now, then reads the folder again for the run. */
+export function useRequestLadoKnowledgeGardenRun(projectId: string) {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: () => requestLadoKnowledgeGardenRun(projectId),
 		onSettled: () => queryClient.invalidateQueries({ queryKey: ladoKnowledgeQueryKey(projectId) }),
 		retry: false,
 	});

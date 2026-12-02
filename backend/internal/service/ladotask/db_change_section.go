@@ -112,8 +112,8 @@ func dbChangeCode(text string) string {
 
 // DBChangeSection returns the production database changes section of a
 // session: "" without a settings source, outside LADO mode, for a session
-// that is not an orchestrator or a worker, and when no repository of the
-// project has its settings turned on. The section is guidance next to LADO's
+// that is not an orchestrator or a worker, for a knowledge gardener, and when
+// no repository of the project has its settings turned on. The section is guidance next to LADO's
 // gates, which hold without it, so a failure to read the settings is logged
 // and leaves the section out instead of failing the session's start.
 func (p PromptSource) DBChangeSection(ctx context.Context, kind domain.SessionKind, projectID domain.ProjectID, sessionID domain.SessionID) string {
@@ -154,6 +154,10 @@ func (p PromptSource) DBChangeSection(ctx context.Context, kind domain.SessionKi
 		rec, found, err := p.Sessions.GetSession(ctx, sessionID)
 		if err != nil {
 			return warn(err)
+		}
+		if found && domain.IsLadoGardenerClientRequestID(rec.ClientRequestID) {
+			// The knowledge gardener changes no code and plans no SQL.
+			return ""
 		}
 		if _, planRole, _, ok := domain.ParseLadoPlanWorkerClientRequestID(rec.ClientRequestID); found && ok {
 			role = dbChangeDesigner
