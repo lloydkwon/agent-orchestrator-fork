@@ -156,6 +156,14 @@ test("chat keeps an older turn still while either sidebar animates @P0", async (
 	await page.waitForTimeout(1500);
 	await page.getByRole("log").evaluate((log) => { log.scrollTop = log.scrollHeight / 2; });
 	await page.waitForTimeout(500);
+	// LADO fork (#69): turns sit 18px apart, so halfway can land between two of
+	// them, depending on the Chat font. Put one turn across the top edge.
+	await page.getByRole("log").evaluate((log) => {
+		const top = log.getBoundingClientRect().top;
+		const row = [...log.querySelectorAll<HTMLElement>('[data-chat-turn]')].find((turn) => turn.getBoundingClientRect().bottom > top)!;
+		log.scrollTop += row.getBoundingClientRect().top - top + 40;
+	});
+	await page.waitForTimeout(500);
 	for (const name of ["Open inspector panel", "Collapse sidebar", "Expand sidebar", "Close inspector panel"]) {
 		const samples = await page.getByRole("button", { name, exact: true }).last().evaluate(async (button) => {
 			const log = document.querySelector<HTMLElement>('[role="log"]')!;
