@@ -223,6 +223,18 @@ describe("createLadoEventBatch and the relays on the session cards", () => {
 		expect(refreshed([{ kind: "lado_task", projectId: "demo", taskId: "lado-task-1" }])).toEqual(["demo"]);
 	});
 
+	// The first read after a relay started waiting may answer after the relay
+	// closed: a task change while the lists are read reads them again, so the
+	// answer that still names the closed relay is not the one the card keeps.
+	it("refreshes them for any task's change while the project's lists are being read", () => {
+		const queryClient = new QueryClient();
+		void queryClient.fetchQuery({ queryKey: ladoAttentionQueryKey("demo"), queryFn: () => new Promise<LadoAttention>(() => undefined) });
+		const batch = createLadoEventBatch(queryClient);
+		expect(batch.note({ kind: "lado_task", projectId: "demo", taskId: "lado-task-1" })).toBe(true);
+		batch.flush((queryKey) => void queryClient.invalidateQueries({ queryKey }));
+		expect(queryClient.getQueryState(ladoAttentionQueryKey("demo"))?.isInvalidated).toBe(true);
+	});
+
 	it("leaves them alone for another task's change and for a relay event that is not a wait", () => {
 		expect(refreshed([{ kind: "lado_task", projectId: "demo", taskId: "lado-task-2" }])).toEqual([]);
 		expect(refreshed([{ kind: "lado_task", projectId: "demo" }])).toEqual([]);
