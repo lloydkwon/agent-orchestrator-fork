@@ -570,6 +570,7 @@ func claudeSessionMeta(cfg acpdriver.LaunchConfig) map[string]any {
 	} else {
 		addLadoPlanWorkerTools(cfg, options) // LADO fork
 	}
+	addLadoWorkerToolTrim(cfg, options) // LADO fork (#67)
 	if len(options) > 0 {
 		claudeCode["options"] = options
 	}
