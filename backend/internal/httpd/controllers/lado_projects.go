@@ -31,6 +31,9 @@ type LadoController struct {
 	Setup       LadoSetupService
 	Verify      LadoVerifyService
 	Chrome      LadoClaudeChromeService
+	// WorkerTools is the MCP servers and tools LADO's Claude Code workers get
+	// (issue #67).
+	WorkerTools LadoWorkerToolsService
 	// Usage adds up what tasks' sessions spent (issue #42).
 	Usage LadoUsageService
 	// Watch serves the worker watch settings and alerts (issue #42).
@@ -124,6 +127,8 @@ func (c *LadoController) Register(r chi.Router) {
 	r.Get("/lado/claude-chrome", c.getClaudeChrome)
 	r.Put("/lado/claude-chrome", c.putClaudeChrome)
 	r.Get("/lado/sessions/{sessionId}/claude-chrome", c.getSessionClaudeChrome)
+	r.Get("/lado/worker-tools", c.getWorkerTools)
+	r.Put("/lado/worker-tools", c.putWorkerTools)
 	c.registerSetup(r)
 	c.registerVerify(r)
 	c.registerWatch(r)
