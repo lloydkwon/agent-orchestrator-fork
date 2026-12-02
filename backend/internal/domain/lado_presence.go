@@ -73,6 +73,9 @@ func (p LadoPresenceProof) Actor() string {
 // for the developer to read it in the app (#41), its subject the relay id;
 // the signed request names the worker and the instruction's sha256
 // (LadoRelayInstructionSHA256), so a proof never sends another instruction.
+// LadoPresenceWorkerToolsWiden widens what LADO's Claude Code workers get
+// (#67): it adds MCP servers to the allow list or turns trimming off, its
+// subject the added names and "trim_off", comma-separated.
 const (
 	LadoPresencePlanApprove        = "plan.approve"
 	LadoPresenceModeOff            = "project.lado_mode_off"
@@ -89,6 +92,7 @@ const (
 	LadoPresencePhoneApprovalOn    = "phone_approval.on"
 	LadoPresencePhonePasskeyEnroll = "phone_passkey.enroll"
 	LadoPresenceRelayConfirm       = "relay.confirm"
+	LadoPresenceWorkerToolsWiden   = "worker_tools.widen"
 )
 
 // ErrLadoPresenceReplayed means the proof's nonce was already used.
