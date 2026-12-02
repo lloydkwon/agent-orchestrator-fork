@@ -54,10 +54,10 @@ vi.mock("../../hooks/useSessionScmSummary", async (original) => ({
 
 const minute = 60_000;
 
-function session(id: string): WorkspaceSession {
+function session(id: string, workspaceId = "demo"): WorkspaceSession {
 	return {
 		id,
-		workspaceId: "demo",
+		workspaceId,
 		workspaceName: "Demo",
 		title: `Session ${id}`,
 		provider: "claude-code",
@@ -156,8 +156,8 @@ function renderBoard(children: React.ReactNode) {
 	};
 }
 
-function card(id: string, onOpen: () => void = () => undefined) {
-	return <BoardSessionCardAdapter key={id} onOpen={onOpen} onOpenArtifact={() => undefined} session={session(id)} />;
+function card(id: string, onOpen: () => void = () => undefined, workspaceId = "demo") {
+	return <BoardSessionCardAdapter key={id} onOpen={onOpen} onOpenArtifact={() => undefined} session={session(id, workspaceId)} />;
 }
 
 function cardOf(sessionId: string): HTMLElement {
@@ -341,4 +341,134 @@ test("the mark goes at the relay's deadline, before LADO expires it", async () =
 	await waitFor(() => expect(screen.queryByTestId("lado-card-relays")).not.toBeInTheDocument(), { timeout: 3000 });
 	// Nothing was read again: the card counted the deadline itself.
 	expect(lado.fetchLadoAttention).toHaveBeenCalledTimes(1);
+});
+
+// A task split into parts runs a worker for each part, and no task's
+// execution names that worker's session; the orchestrator's relay can go to
+// it all the same (issue #75).
+function partRelay(id: string): lado.LadoRelay {
+	return { ...relay(id), workerSessionId: "demo-11", workerRole: "part", partId: "lado-part-api" };
+}
+
+test("a part worker's card, which no task names, says the instructions to it that wait, counted when more than one waits", async () => {
+	vi.mocked(lado.fetchLadoAttention).mockResolvedValue(
+		attention(
+			waiting("lado-relay-part-late", "demo-11", 20 * minute),
+			waiting("lado-relay-run", "demo-7", 15 * minute),
+			waiting("lado-relay-part-early", "demo-11", 10 * minute),
+		),
+	);
+	renderBoard(<div role="list">{[card("demo-7"), card("demo-11"), card("demo-12"), card("demo-8")]}</div>);
+
+	const part = cardOf("demo-11");
+	const mark = await within(part).findByTestId("lado-card-relays");
+	const line = within(part).getByTestId("lado-session-line");
+	expect(line).toContainElement(mark);
+	// The mark the run's card has.
+	expect(mark).toHaveTextContent("Instruction awaits you");
+	expect(within(mark).getByTestId("lado-card-relays-count")).toHaveTextContent("2");
+	expect(mark).toHaveAccessibleName("Instructions awaiting you: 2. Click to send or reject.");
+	expect(mark.querySelector("[aria-hidden='true']")).toHaveClass("bg-[var(--color-status-needs-you)]");
+	expect(mark).toHaveAttribute("data-relay-id", "lado-relay-part-early");
+	// Only the mark: the run's plan, rules and PR stage stay on its own card.
+	expect(line).toHaveTextContent(/^LADO/);
+	expect(line).not.toHaveTextContent("plan r3");
+	expect(line).not.toHaveTextContent("rules");
+	expect(line).toHaveClass("text-muted-foreground");
+
+	// The run's card keeps its whole line and its own instruction.
+	const run = within(cardOf("demo-7")).getByTestId("lado-session-line");
+	expect(run).toHaveTextContent("LADO · plan r3 · rules 1a2b3c4");
+	expect(within(run).getByTestId("lado-card-relays")).toHaveAttribute("data-relay-id", "lado-relay-run");
+	// Cards nothing waits for and no task names have no LADO line.
+	expect(within(cardOf("demo-12")).queryByTestId("lado-session-line")).not.toBeInTheDocument();
+	expect(within(cardOf("demo-8")).queryByTestId("lado-session-line")).not.toBeInTheDocument();
+	// One read of the project's lists for all its cards.
+	expect(lado.fetchLadoAttention).toHaveBeenCalledTimes(1);
+	expect(lado.fetchLadoAttention).toHaveBeenCalledWith("demo");
+});
+
+test("a click on a part worker's mark opens the earliest instruction's task on the Relays tab with its confirm dialog", async () => {
+	const user = userEvent.setup();
+	vi.mocked(lado.fetchLadoAttention).mockResolvedValue(
+		attention(waiting("lado-relay-part-late", "demo-11", 20 * minute), waiting("lado-relay-part-early", "demo-11", 10 * minute)),
+	);
+	const task = runningTask("lado-task-1", "demo-7");
+	vi.mocked(lado.fetchLadoTaskView).mockResolvedValue({
+		task,
+		issue: { title: "Add login", body: "Body", state: "open", url: task.issue.url },
+		comments: [],
+		issueChangedSincePlan: false,
+		history: { requests: [], revisions: [], approvals: [], critiques: [] },
+	});
+	vi.mocked(lado.fetchLadoTaskRelays).mockResolvedValue([partRelay("lado-relay-part-late"), partRelay("lado-relay-part-early")]);
+	vi.mocked(lado.fetchLadoRelay).mockImplementation(async (relayId) => ({ relay: partRelay(relayId), issueRef: "github:acme/demo#12", issueTitle: "Add login" }));
+	const opened = vi.fn();
+	renderBoard(
+		<>
+			<LadoLanes projectId="demo" />
+			<div role="list">{[card("demo-7"), card("demo-11", opened)]}</div>
+		</>,
+	);
+
+	await user.click(await within(cardOf("demo-11")).findByRole("button", { name: "Instructions awaiting you: 2. Click to send or reject." }));
+	// The card does not open the session too, and the board is the relay's project's.
+	expect(opened).not.toHaveBeenCalled();
+	expect(window.location.hash).toBe("#/projects/demo");
+	const confirm = await screen.findByTestId("lado-relay-confirm");
+	expect(await within(confirm).findByTestId("lado-relay-confirm-instruction")).toHaveTextContent("Instruction of lado-relay-part-early");
+	expect(lado.fetchLadoRelay).toHaveBeenCalledWith("lado-relay-part-early");
+	// The relay's task, on its Relays tab.
+	expect(lado.fetchLadoTaskView).toHaveBeenCalledWith("lado-task-1");
+	expect(within(screen.getByTestId("lado-task-dialog")).getByRole("tab", { name: "Relays", hidden: true })).toHaveAttribute("aria-selected", "true");
+});
+
+test("a card no task names has no LADO line unless an instruction waits for its session", async () => {
+	for (const human of [
+		[],
+		// Its deadline passed: LADO expires it.
+		[waiting("lado-relay-expired", "demo-11", -minute)],
+		// It goes to another worker of the project.
+		[waiting("lado-relay-run", "demo-7", 5 * minute)],
+	]) {
+		vi.mocked(lado.fetchLadoAttention).mockResolvedValue(attention(...human));
+		renderBoard(<div role="list">{[card("demo-7"), card("demo-11")]}</div>);
+		await within(cardOf("demo-7")).findByTestId("lado-session-line");
+		await waitFor(() => expect(lado.fetchLadoAttention).toHaveBeenCalled());
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		expect(within(cardOf("demo-11")).queryByTestId("lado-session-line")).not.toBeInTheDocument();
+		cleanup();
+		vi.mocked(lado.fetchLadoAttention).mockClear();
+	}
+});
+
+test("a part worker's LADO line goes at its last instruction's deadline", async () => {
+	vi.mocked(lado.fetchLadoAttention).mockResolvedValue(attention(waiting("lado-relay-part", "demo-11", 400)));
+	renderBoard(<div role="list">{card("demo-11")}</div>);
+
+	expect(await screen.findByTestId("lado-card-relays")).toBeInTheDocument();
+	await waitFor(() => expect(screen.queryByTestId("lado-session-line")).not.toBeInTheDocument(), { timeout: 3000 });
+	// Nothing was read again: the card counted the deadline itself.
+	expect(lado.fetchLadoAttention).toHaveBeenCalledTimes(1);
+});
+
+test("however many cards the board has, each LADO project's lists are read once", async () => {
+	vi.mocked(lado.fetchLadoAttention).mockImplementation(async (projectId) =>
+		projectId === "demo"
+			? attention(waiting("lado-relay-demo", "demo-11", 10 * minute))
+			: { ...attention(waiting("lado-relay-other", "other-3", 10 * minute, "lado-task-9")), projectId },
+	);
+	renderBoard(
+		<div role="list">
+			{["demo-7", "demo-8", "demo-11", "demo-12"].map((id) => card(id))}
+			{["other-3", "other-4"].map((id) => card(id, undefined, "other"))}
+		</div>,
+	);
+
+	expect(await within(cardOf("demo-11")).findByTestId("lado-card-relays")).toHaveAttribute("data-relay-id", "lado-relay-demo");
+	expect(await within(cardOf("other-3")).findByTestId("lado-card-relays")).toHaveAttribute("data-relay-id", "lado-relay-other");
+	expect(within(cardOf("other-4")).queryByTestId("lado-session-line")).not.toBeInTheDocument();
+	expect(lado.fetchLadoAttention).toHaveBeenCalledTimes(2);
+	expect(lado.fetchLadoAttention).toHaveBeenCalledWith("demo");
+	expect(lado.fetchLadoAttention).toHaveBeenCalledWith("other");
 });
