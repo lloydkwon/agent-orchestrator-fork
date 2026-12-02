@@ -79,6 +79,10 @@ export const aoBridge: AoBridge =
 			setEngaged: () => undefined,
 			onShortcut: () => () => undefined,
 		},
+		chatFontSize: {
+			setEngaged: () => undefined,
+			onShortcut: () => () => undefined,
+		},
 		window: {
 			getZoomFactor: async () => 1,
 			onZoomFactor: () => () => undefined,

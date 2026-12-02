@@ -163,6 +163,8 @@
 		Consolas, "Liberation Mono", "Courier New", monospace;
 	/* xterm only; the rest of the UI keeps --font-family-mono. */
 	--font-terminal: var(--font-family-mono);
+	/* LADO fork (#69): the Chat transcript and composer read in the terminal's face. */
+	--font-chat: var(--font-terminal);
 
 	/* Scale — dense UI chrome uses half-steps between base sizes */
 	--font-size-2xs: 10.5px; /* uppercase meta, board footers */

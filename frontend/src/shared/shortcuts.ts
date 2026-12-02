@@ -29,6 +29,15 @@ export function terminalFontSizeDelta(chord: ShortcutChord, isMac: boolean): -1 
 	return 0;
 }
 
+/**
+ * LADO fork (#69): the renderer reports whether the user is in a Chat surface
+ * (clicked it, or the composer holds the caret). Kept apart from the terminal
+ * focus state, which also decides which chords yield to a terminal.
+ */
+export const SET_CHAT_FONT_SIZE_ENGAGED_CHANNEL = "chat:set-font-size-engaged";
+/** LADO fork (#69): main sends the font-size chord it claimed for an engaged Chat surface. */
+export const CHAT_FONT_SIZE_SHORTCUT_CHANNEL = "chat:font-size-shortcut";
+
 /** The renderer reports whether an artifact viewer that can zoom is under the pointer or holds focus. */
 export const SET_ARTIFACT_ZOOM_ENGAGED_CHANNEL = "artifactZoom:setEngaged";
 /** Main sends the zoom chord it claimed for an engaged artifact viewer. */

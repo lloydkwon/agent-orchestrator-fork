@@ -4,6 +4,7 @@ import { excerptSizeError } from "../../../shared/chat-excerpt";
 import { captureExcerptSnapshot, captureExcerptTurn } from "../../lib/chat-excerpt-snapshot";
 import { FileAnnotationContext } from "./FileAnnotationPreview";
 import { useChatFind } from "../../hooks/useChatFind";
+import { useChatFontSizeShortcuts } from "../../hooks/useChatFontSizeShortcuts";
 import { occurrenceKey, type FindOccurrence } from "../../lib/chat-find";
 import "./chat-find.css";
 import { ForkableTurnContext, ForkTextCopyNotice, LatestForkTurnContext } from "../SessionForkControls";
@@ -113,6 +114,7 @@ import type { components } from "../../../api/schema";
 import { aoBridge } from "../../lib/bridge";
 import { isDialogOrMenuOpen } from "../../lib/dom-selectors";
 import { clampTerminalFontSize, initialTerminalFontSize, terminalFontSizeStorageKey } from "../../lib/terminal-font-size";
+import { useChatFontSize } from "../../lib/chat-font-size";
 import { createTerminalMux, muxUrlFromApiBase } from "../../lib/terminal-mux";
 import { isLinuxPlatform, isMacPlatform } from "../../lib/platform";
 import { handleTerminalTabListKeyDown } from "../../lib/terminal-tabs";
@@ -304,8 +306,6 @@ function latestPendingInteraction(
 		return !latest || item.sequence > latest.sequence ? item : latest;
 	}, undefined);
 }
-
-const CHAT_FONT_SIZE_DEFAULT = 14;
 
 /**
  * What a surface's onSend resolves to when the message went somewhere other
@@ -825,6 +825,9 @@ export function ChatWorkspace(props: ChatWorkspaceProps) {
 	const [activation, setActivation] = useState<ChatWorkspaceActivation>();
 	const [activationAttempt, setActivationAttempt] = useState(0);
 	const retryDraftPersistence = useCallback(() => setActivationAttempt((attempt) => attempt + 1), []);
+	// LADO fork (#69): Ctrl/Cmd plus and minus resize the Chat text while the user is in it.
+	useChatFontSizeShortcuts();
+	const chatFontSize = useChatFontSize();
 
 	useLayoutEffect(() => {
 		// Snapshot-only previews have no daemon session incarnation to arbitrate.
@@ -849,7 +852,7 @@ export function ChatWorkspace(props: ChatWorkspaceProps) {
 				aria-label="Chat"
 				className="cursor-chat-surface flex h-full min-h-0 flex-col items-center justify-center px-6 [font-size:var(--chat-font-size)]"
 				data-session-mode={snapshot.mode}
-				style={{ "--chat-font-size": `${CHAT_FONT_SIZE_DEFAULT}px` } as CSSProperties}
+				style={{ "--chat-font-size": `${chatFontSize}px` } as CSSProperties}
 			>
 				{obsolete ? (
 					<div className="max-w-lg rounded-lg border border-border bg-card p-4">
@@ -1680,6 +1683,7 @@ function ChatWorkspaceContent({
 	const [confirming, setConfirming] = useState<string | undefined>(undefined);
 	const previewRollback = useStableCallback(onPreviewRollback);
 	const surfaceRef = useRef<HTMLElement | null>(null);
+	const chatFontSize = useChatFontSize();
 	const ownComposerRef = useRef<ChatComposerHandle>(null);
 	const composerFocusRef = composerRef ?? ownComposerRef;
 	// Coming back to the Chat tab (Ctrl+Tab or a tab click) puts the caret back in the
@@ -2222,7 +2226,7 @@ function ChatWorkspaceContent({
 			data-session-role={sessionRole}
 			style={
 				{
-					"--chat-font-size": `${CHAT_FONT_SIZE_DEFAULT}px`,
+					"--chat-font-size": `${chatFontSize}px`,
 				} as CSSProperties
 			}
 		>

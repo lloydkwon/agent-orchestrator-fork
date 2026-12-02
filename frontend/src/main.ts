@@ -127,6 +127,7 @@ import {
 	SET_CLOSE_SHELL_TERMINAL_SHORTCUT_ENABLED_CHANNEL,
 	SET_TERMINAL_FOCUSED_CHANNEL,
 	SET_ARTIFACT_ZOOM_ENGAGED_CHANNEL,
+	SET_CHAT_FONT_SIZE_ENGAGED_CHANNEL,
 	APP_MENU_ACTION_CHANNEL,
 	APP_MENU_COMMAND_IDS,
 	SET_APP_MENU_AVAILABILITY_CHANNEL,
@@ -563,6 +564,8 @@ let terminalFocused = false;
 let terminalFontSizeFocused = false;
 // An artifact viewer that can zoom is under the pointer or holds focus.
 let artifactZoomEngaged = false;
+// LADO fork (#69): the user is in a Chat surface, which then owns plus and minus.
+let chatFontSizeEngaged = false;
 let chatDraftRisks: ChatDraftBoundaryKind[] = [];
 let chatDraftDialog: ChatDraftDialogCopy | undefined;
 let chatDraftQuitConfirmed = false;
@@ -1346,6 +1349,7 @@ async function createWindowInternal(): Promise<void> {
 		() => terminalFocused,
 		() => terminalFontSizeFocused,
 		() => artifactZoomEngaged,
+		() => chatFontSizeEngaged,
 	);
 
 	browserViewHost = createBrowserViewHost({
@@ -1456,12 +1460,20 @@ async function createWindowInternal(): Promise<void> {
 		terminalFocused = false;
 		terminalFontSizeFocused = false;
 		artifactZoomEngaged = false;
+		chatFontSizeEngaged = false;
 	});
 	shellWebContents.on("did-start-loading", () => {
 		terminalFocused = false;
 		terminalFontSizeFocused = false;
 		artifactZoomEngaged = false;
 		trayLifecycle.clear();
+	});
+	// LADO fork (#69): did-start-loading also fires when an iframe in the shell
+	// loads, and the Chat reports its engagement only when it changes. Clear it
+	// on main-frame navigation only, where the reloaded renderer starts
+	// disengaged too.
+	shellWebContents.on("did-navigate", () => {
+		chatFontSizeEngaged = false;
 	});
 	shellWebContents.on("render-process-gone", () => trayLifecycle.clear());
 
@@ -3633,6 +3645,11 @@ ipcMain.on(SET_TERMINAL_FOCUSED_CHANNEL, (event, focused: unknown, handlesFontSi
 ipcMain.on(SET_ARTIFACT_ZOOM_ENGAGED_CHANNEL, (event, engaged: unknown) => {
 	if (event.sender !== getShellWebContents() || typeof engaged !== "boolean") return;
 	artifactZoomEngaged = engaged;
+});
+
+ipcMain.on(SET_CHAT_FONT_SIZE_ENGAGED_CHANNEL, (event, engaged: unknown) => {
+	if (event.sender !== getShellWebContents() || typeof engaged !== "boolean") return;
+	chatFontSizeEngaged = engaged;
 });
 
 ipcMain.on(SET_CHAT_DRAFT_RISK_CHANNEL, (event, risks: unknown, dialogCopy: unknown) => {

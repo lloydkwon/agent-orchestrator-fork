@@ -16,6 +16,7 @@ import {
 	TERMINAL_FONT_SIZE_SHORTCUT_CHANNEL,
 	ARTIFACT_ZOOM_SHORTCUT_CHANNEL,
 	artifactZoomAction,
+	CHAT_FONT_SIZE_SHORTCUT_CHANNEL,
 	type AppShortcutEvent,
 	type AppShortcutId,
 	type KeybindingOverrides,
@@ -136,6 +137,10 @@ export function attachAppShortcuts(
 	// claims the zoom chords ahead of the app's View zoom, even from a framed
 	// page whose keys never reach the viewer itself.
 	isArtifactZoomEngaged: () => boolean = () => false,
+	// LADO fork (#69): the user is in a Chat surface. Plus and minus then resize
+	// the Chat text instead of the whole window, after a focused terminal and an
+	// engaged artifact viewer. The reset chord stays the app's.
+	isChatFontSizeEngaged: () => boolean = () => false,
 ): void {
 	contents.on("before-input-event", (event, input) => {
 		if (input.type !== "keyDown") return;
@@ -168,6 +173,12 @@ export function attachAppShortcuts(
 		if (artifactZoom && isArtifactZoomEngaged()) {
 			event.preventDefault();
 			target.send(ARTIFACT_ZOOM_SHORTCUT_CHANNEL, artifactZoom);
+			return;
+		}
+		const chatFontSizeDelta = terminalFontSizeDelta(chord, isMac);
+		if (chatFontSizeDelta !== 0 && isChatFontSizeEngaged()) {
+			event.preventDefault();
+			target.send(CHAT_FONT_SIZE_SHORTCUT_CHANNEL, chatFontSizeDelta);
 			return;
 		}
 		// Let the renderer's capture listener receive application-owned chords

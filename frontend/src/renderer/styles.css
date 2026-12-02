@@ -3034,6 +3034,11 @@ html.sidebar-reordering * {
 .cursor-chat-timeline {
 	--chat-readable-font-size: var(--chat-font-size, var(--font-size-md));
 	--chat-readable-code-font-size: max(10px, calc(var(--chat-readable-font-size) - 2px));
+	/* LADO fork (#69): the transcript reads in the terminal's face, its code
+	   (`font-mono`, which Tailwind resolves to --font-family-mono) included. */
+	--font-family-mono: var(--font-chat);
+	--font-mono: var(--font-chat);
+	font-family: var(--font-chat);
 	background: transparent;
 }
 
@@ -3074,10 +3079,6 @@ html.sidebar-reordering * {
 	font-size: var(--chat-readable-code-font-size);
 }
 
-.cursor-chat-timeline .cursor-chat-human-message {
-	font-size: 14px;
-}
-
 /* The dock is layout only. The composer paints its own surface, so a filled
    strip behind it read as a second black box around the rounded prompt. */
 .cursor-chat-composer-dock {
@@ -3088,6 +3089,13 @@ html.sidebar-reordering * {
 
 .cursor-chat-composer textarea {
 	font-size: 16px !important;
+}
+
+/* LADO fork (#69): the composer's text and placeholder follow the Chat face and
+   size, so Ctrl/Cmd plus and minus step them with the transcript. */
+.chat-composer-text {
+	font-family: var(--font-chat);
+	font-size: var(--chat-font-size, var(--font-size-md));
 }
 
 /* FLIP docking uses transform only so the move stays on the compositor. */
