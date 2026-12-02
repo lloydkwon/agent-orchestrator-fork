@@ -9,3 +9,8 @@ export const TERMINAL_MINIMUM_CONTRAST = 1.6;
 
 export const TERMINAL_FONT_SIZE_MIN = 10;
 export const TERMINAL_FONT_SIZE_MAX = 20;
+
+/** LADO fork (#69): the Chat text size, read and stepped like the terminal's. */
+export const CHAT_FONT_SIZE_DEFAULT = 14;
+export const CHAT_FONT_SIZE_MIN = 10;
+export const CHAT_FONT_SIZE_MAX = 20;

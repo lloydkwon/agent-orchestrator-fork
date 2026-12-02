@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { CLOSE_SHELL_TERMINAL_SHORTCUT_CHANNEL, APP_SHORTCUT_CHANNEL, KEYBOARD_SHORTCUTS_HELP_CHANNEL, NEXT_SESSION_SHORTCUT_CHANNEL, NEXT_TAB_SHORTCUT_CHANNEL, NEW_SESSION_SHORTCUT_CHANNEL, NEW_SHELL_TERMINAL_SHORTCUT_CHANNEL, OPEN_SETTINGS_SHORTCUT_CHANNEL, PREVIOUS_SESSION_SHORTCUT_CHANNEL, PREVIOUS_TAB_SHORTCUT_CHANNEL, TERMINAL_FONT_SIZE_SHORTCUT_CHANNEL, ARTIFACT_ZOOM_SHORTCUT_CHANNEL } from "../shared/shortcuts";
+import { CLOSE_SHELL_TERMINAL_SHORTCUT_CHANNEL, APP_SHORTCUT_CHANNEL, KEYBOARD_SHORTCUTS_HELP_CHANNEL, NEXT_SESSION_SHORTCUT_CHANNEL, NEXT_TAB_SHORTCUT_CHANNEL, NEW_SESSION_SHORTCUT_CHANNEL, NEW_SHELL_TERMINAL_SHORTCUT_CHANNEL, OPEN_SETTINGS_SHORTCUT_CHANNEL, PREVIOUS_SESSION_SHORTCUT_CHANNEL, PREVIOUS_TAB_SHORTCUT_CHANNEL, TERMINAL_FONT_SIZE_SHORTCUT_CHANNEL, ARTIFACT_ZOOM_SHORTCUT_CHANNEL, CHAT_FONT_SIZE_SHORTCUT_CHANNEL } from "../shared/shortcuts";
 import { attachAppShortcuts, attachShellReloadGuard } from "./app-shortcuts";
 import { toggleAppDevTools } from "./app-devtools";
 
@@ -507,6 +507,71 @@ describe("attachAppShortcuts", () => {
 		const appZoomEvent = source.emit({ key: "=", code: "Equal", ...primary });
 		expect(appZoomEvent.preventDefault).not.toHaveBeenCalled();
 		expect(target.send).not.toHaveBeenCalled();
+	});
+
+	// LADO fork (#69): a focused terminal, then an engaged artifact viewer, then
+	// an engaged Chat, then the app's View zoom.
+	it.each([
+		["macOS", true, "meta"],
+		["Windows/Linux", false, "control"],
+	] as const)("orders the zoom chords terminal > artifact viewer > Chat > app zoom on %s", (_platform, isMac, modifier) => {
+		const source = fakeSource();
+		const target = fakeTarget();
+		const primary = modifier === "meta" ? { meta: true } : { control: true };
+		const state = { terminal: true, artifact: true, chat: true };
+		attachAppShortcuts(
+			source,
+			isMac,
+			target,
+			false,
+			() => ({}),
+			() => false,
+			() => true,
+			undefined,
+			() => state.terminal,
+			() => state.terminal,
+			() => state.artifact,
+			() => state.chat,
+		);
+		const zoomIn = { key: "=", code: "Equal", ...primary };
+
+		expect(source.emit(zoomIn).preventDefault).toHaveBeenCalledOnce();
+		expect(target.send).toHaveBeenLastCalledWith(TERMINAL_FONT_SIZE_SHORTCUT_CHANNEL, 1);
+
+		state.terminal = false;
+		expect(source.emit(zoomIn).preventDefault).toHaveBeenCalledOnce();
+		expect(target.send).toHaveBeenLastCalledWith(ARTIFACT_ZOOM_SHORTCUT_CHANNEL, "in");
+
+		state.artifact = false;
+		expect(source.emit(zoomIn).preventDefault).toHaveBeenCalledOnce();
+		expect(target.send).toHaveBeenLastCalledWith(CHAT_FONT_SIZE_SHORTCUT_CHANNEL, 1);
+		expect(source.emit({ key: "-", code: "Minus", ...primary }).preventDefault).toHaveBeenCalledOnce();
+		expect(target.send).toHaveBeenLastCalledWith(CHAT_FONT_SIZE_SHORTCUT_CHANNEL, -1);
+		expect(source.emit({ key: "+", code: "NumpadAdd", ...primary }).preventDefault).toHaveBeenCalledOnce();
+		expect(target.send).toHaveBeenLastCalledWith(CHAT_FONT_SIZE_SHORTCUT_CHANNEL, 1);
+
+		// The reset chord stays the app's, and plain or shifted keys are not zoom.
+		target.send.mockClear();
+		expect(source.emit({ key: "0", code: "Digit0", ...primary }).preventDefault).not.toHaveBeenCalled();
+		expect(source.emit({ key: "=", code: "Equal" }).preventDefault).not.toHaveBeenCalled();
+		expect(source.emit({ key: "=", code: "Equal", ...primary, alt: true }).preventDefault).not.toHaveBeenCalled();
+		expect(target.send).not.toHaveBeenCalled();
+
+		// Outside a Chat the chord is the app's View zoom again.
+		state.chat = false;
+		expect(source.emit(zoomIn).preventDefault).not.toHaveBeenCalled();
+		expect(target.send).not.toHaveBeenCalled();
+	});
+
+	it("does not make chords yield to a terminal while a Chat is engaged on Windows/Linux", () => {
+		const source = fakeSource();
+		const target = fakeTarget();
+		attachAppShortcuts(source, false, target, false, () => ({}), () => false, () => true, undefined, () => false, () => false, () => false, () => true);
+
+		const paletteEvent = source.emit({ key: "k", code: "KeyK", control: true });
+
+		expect(paletteEvent.preventDefault).toHaveBeenCalledOnce();
+		expect(target.send).toHaveBeenCalledExactlyOnceWith(APP_SHORTCUT_CHANNEL, { id: "command-palette" });
 	});
 
 	it("lets a focused terminal without font resizing keep Ctrl+W while app zoom stays free", () => {

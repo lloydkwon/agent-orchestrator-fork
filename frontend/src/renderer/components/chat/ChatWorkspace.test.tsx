@@ -1,5 +1,6 @@
 import { cloudAttachmentReference } from "../../lib/cloud-attachments";
 import { isMacPlatform } from "../../lib/platform";
+import { aoBridge } from "../../lib/bridge";
 import { clientForSessionHost } from "../../lib/host-clients";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { captureFileReference } from "../../../shared/chat-file-reference";
@@ -1452,6 +1453,34 @@ describe("ChatWorkspace timeline", () => {
 		const chat = screen.getByLabelText("Chat");
 
 		expect(chat.style.getPropertyValue("--chat-font-size")).toBe("14px");
+	});
+
+	// LADO fork (#69): main sends Ctrl/Cmd plus and minus here while the user is in the Chat.
+	it("steps the chat text with the Chat font-size chord and sizes the composer from it", () => {
+		let shortcut: ((delta: -1 | 1) => void) | undefined;
+		const chatFontSize = {
+			setEngaged: vi.fn(),
+			onShortcut: (listener: (delta: -1 | 1) => void) => {
+				shortcut = listener;
+				return () => {
+					shortcut = undefined;
+				};
+			},
+		};
+		Object.assign(aoBridge, { chatFontSize });
+		try {
+			render(<ChatWorkspace snapshot={idleSnapshot(chatFixtureSettled)} />);
+			const chat = screen.getByLabelText("Chat");
+			expect(screen.getByLabelText("Message the agent")).toHaveClass("chat-composer-text");
+
+			act(() => shortcut?.(1));
+			expect(chat.style.getPropertyValue("--chat-font-size")).toBe("15px");
+
+			act(() => shortcut?.(-1));
+			expect(chat.style.getPropertyValue("--chat-font-size")).toBe("14px");
+		} finally {
+			Reflect.deleteProperty(aoBridge, "chatFontSize");
+		}
 	});
 
 	it("keeps the composer aligned to the readable conversation width", () => {
