@@ -7633,5 +7633,22 @@
 	"lado.logWatch.minutes_few": "{{count}} minutes",
 	"lado.logWatch.minutes_many": "{{count}} minutes",
 	"lado.verify.upstream.summary_few": "Upstream release {{tag}} sync · {{count}} upstream commits left out of the check · Merges with a merge commit after approval",
-	"lado.verify.upstream.summary_many": "Upstream release {{tag}} sync · {{count}} upstream commits left out of the check · Merges with a merge commit after approval"
+	"lado.verify.upstream.summary_many": "Upstream release {{tag}} sync · {{count}} upstream commits left out of the check · Merges with a merge commit after approval",
+	"lado.settings.workerTools.title": "Инструменты воркеров LADO",
+	"lado.settings.workerTools.note": "MCP-серверы и инструменты, которые получают воркеры Claude Code, запущенные LADO. Изменение применяется к воркерам, которые запустятся после него.",
+	"lado.settings.workerTools.trim": "Убирать неиспользуемые MCP-серверы и инструменты",
+	"lado.settings.workerTools.trimHint": "Воркеры получают только сервер ao из AO и MCP-серверы, разрешённые ниже. Они не получают коннекторы claude.ai, MCP-серверы плагинов и шесть неиспользуемых встроенных инструментов, например Workflow. Оркестраторы и сессии, которые вы запускаете сами, не меняются.",
+	"lado.settings.workerTools.servers": "Разрешённые MCP-серверы",
+	"lado.settings.workerTools.serversHint": "Разрешить можно только MCP-серверы из ваших пользовательских настроек или серверы, которыми управляет LADO. Серверы плагинов, коннекторы claude.ai и серверы из .mcp.json проекта не подключаются, даже если они есть в списке. claude-in-chrome подключается, только если в настройках Claude in Chrome также включён параметр «LADO workers». Воркеры планирования не используют инструменты MCP, поэтому разрешённые серверы им не передаются.",
+	"lado.settings.workerTools.serversEmpty": "Нет разрешённых MCP-серверов. Воркеры получают только сервер ao.",
+	"lado.settings.workerTools.add": "Добавить",
+	"lado.settings.workerTools.addPlaceholder": "Имя MCP-сервера, например atuin",
+	"lado.settings.workerTools.remove": "Удалить {{name}}",
+	"lado.settings.workerTools.invalidName": "Имя начинается с буквы или цифры и содержит только буквы, цифры, _ и - (до 64 символов). Имя ao использовать нельзя.",
+	"lado.settings.workerTools.duplicate": "Это имя уже есть в списке.",
+	"lado.presence.workerToolsTitle": "Расширить инструменты воркеров LADO?",
+	"lado.presence.workerToolsServers": "Воркеры LADO получат эти MCP-серверы:",
+	"lado.presence.workerToolsTrimOff": "Отключается удаление неиспользуемых MCP-серверов и инструментов. Воркеры LADO снова получат все MCP-серверы из ваших настроек, коннекторы claude.ai, MCP-серверы плагинов и все встроенные инструменты.",
+	"lado.presence.workerToolsDetail": "Воркеры LADO используют полученные инструменты, не спрашивая вас. Изменение применяется к воркерам, которые запустятся после него.",
+	"lado.presence.workerToolsConfirm": "Расширить"
 }

@@ -7210,5 +7210,22 @@
 	"lado.verify.upstream.summary_one": "Upstream release {{tag}} sync · {{count}} upstream commit left out of the check · Merges with a merge commit after approval",
 	"lado.verify.upstream.summary_other": "Upstream release {{tag}} sync · {{count}} upstream commits left out of the check · Merges with a merge commit after approval",
 	"lado.verify.upstream.remote": "Release tags read from remote {{remote}}:",
-	"lado.verify.upstream.review": "Review instead of the whole diff: our commits, how each merge of ours resolved conflicts, and the diff after the last sync merge"
+	"lado.verify.upstream.review": "Review instead of the whole diff: our commits, how each merge of ours resolved conflicts, and the diff after the last sync merge",
+	"lado.settings.workerTools.title": "LADO 工作进程工具",
+	"lado.settings.workerTools.note": "LADO 启动的 Claude Code 工作进程接收的 MCP 服务器和工具。更改从之后启动的工作进程开始生效。",
+	"lado.settings.workerTools.trim": "去掉不使用的 MCP 和工具",
+	"lado.settings.workerTools.trimHint": "工作进程只接收 AO 的 ao 服务器和下方允许的 MCP 服务器，不接收 claude.ai 连接器、插件 MCP 以及 Workflow 等 6 个不使用的内置工具。编排器和你自己启动的会话保持不变。",
+	"lado.settings.workerTools.servers": "允许的 MCP 服务器",
+	"lado.settings.workerTools.serversHint": "只能允许用户设置中的 MCP 服务器或由 LADO 管理的 MCP 服务器的名称。插件、claude.ai 连接器和项目 .mcp.json 中的服务器即使在列表中也不会连接。只有同时开启 Claude in Chrome 设置中的 LADO 工作进程，claude-in-chrome 才会连接。计划工作者不使用 MCP 工具，因此也不会接收允许的服务器。",
+	"lado.settings.workerTools.serversEmpty": "没有允许的 MCP 服务器。工作进程只接收 ao 服务器。",
+	"lado.settings.workerTools.add": "添加",
+	"lado.settings.workerTools.addPlaceholder": "MCP 服务器名称（例如 atuin）",
+	"lado.settings.workerTools.remove": "移除 {{name}}",
+	"lado.settings.workerTools.invalidName": "名称须以字母或数字开头，只能使用字母、数字、_ 和 -（最多 64 个字符）。不能使用 ao。",
+	"lado.settings.workerTools.duplicate": "列表中已有此名称。",
+	"lado.presence.workerToolsTitle": "要扩大 LADO 工作进程的工具吗？",
+	"lado.presence.workerToolsServers": "LADO 工作进程将接收以下 MCP 服务器：",
+	"lado.presence.workerToolsTrimOff": "将关闭“去掉不使用的 MCP 和工具”。LADO 工作进程会重新接收用户设置中的所有 MCP 服务器、claude.ai 连接器、插件 MCP 和所有内置工具。",
+	"lado.presence.workerToolsDetail": "LADO 工作进程会在不询问你的情况下使用接收到的工具。从之后启动的工作进程开始生效。",
+	"lado.presence.workerToolsConfirm": "扩大"
 }

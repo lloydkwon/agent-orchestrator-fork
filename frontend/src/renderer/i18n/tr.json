@@ -7208,5 +7208,22 @@
 	"lado.verify.upstream.summary_one": "Upstream release {{tag}} sync · {{count}} upstream commit left out of the check · Merges with a merge commit after approval",
 	"lado.verify.upstream.summary_other": "Upstream release {{tag}} sync · {{count}} upstream commits left out of the check · Merges with a merge commit after approval",
 	"lado.verify.upstream.remote": "Release tags read from remote {{remote}}:",
-	"lado.verify.upstream.review": "Review instead of the whole diff: our commits, how each merge of ours resolved conflicts, and the diff after the last sync merge"
+	"lado.verify.upstream.review": "Review instead of the whole diff: our commits, how each merge of ours resolved conflicts, and the diff after the last sync merge",
+	"lado.settings.workerTools.title": "LADO worker araçları",
+	"lado.settings.workerTools.note": "LADO'nun başlattığı Claude Code worker'larının aldığı MCP sunucuları ve araçlar. Değişiklik, sonrasında başlayan worker'lara uygulanır.",
+	"lado.settings.workerTools.trim": "Kullanılmayan MCP sunucularını ve araçları çıkar",
+	"lado.settings.workerTools.trimHint": "Worker'lar yalnızca AO'nun ao sunucusunu ve aşağıda izin verilen MCP sunucularını alır. claude.ai bağlayıcılarını, eklenti MCP sunucularını ve Workflow gibi kullanılmayan altı yerleşik aracı almaz. Orchestrator'lar ve kendi başlattığınız oturumlar değişmez.",
+	"lado.settings.workerTools.servers": "İzin verilen MCP sunucuları",
+	"lado.settings.workerTools.serversHint": "Yalnızca kullanıcı ayarlarınızdaki veya LADO'nun yönettiği MCP sunucularına izin verebilirsiniz. Eklenti sunucuları, claude.ai bağlayıcıları ve bir projenin .mcp.json dosyasındaki sunucular listede olsa bile bağlanmaz. claude-in-chrome yalnızca Claude in Chrome ayarlarında «LADO workers» da açıksa bağlanır. Plan worker'ları MCP araçlarını kullanmadığı için izin verilen sunucuları da almaz.",
+	"lado.settings.workerTools.serversEmpty": "İzin verilen MCP sunucusu yok. Worker'lar yalnızca ao sunucusunu alır.",
+	"lado.settings.workerTools.add": "Ekle",
+	"lado.settings.workerTools.addPlaceholder": "MCP sunucusu adı, ör. atuin",
+	"lado.settings.workerTools.remove": "{{name}} öğesini kaldır",
+	"lado.settings.workerTools.invalidName": "Ad bir harf veya rakamla başlar ve yalnızca harf, rakam, _ ve - içerir (en fazla 64 karakter). ao kullanılamaz.",
+	"lado.settings.workerTools.duplicate": "Bu ad zaten listede.",
+	"lado.presence.workerToolsTitle": "LADO worker araçları genişletilsin mi?",
+	"lado.presence.workerToolsServers": "LADO worker'ları şu MCP sunucularını alacak:",
+	"lado.presence.workerToolsTrimOff": "Kullanılmayan MCP sunucularını ve araçları çıkarma kapatılır. LADO worker'ları ayarlarınızdaki tüm MCP sunucularını, claude.ai bağlayıcılarını, eklenti MCP sunucularını ve tüm yerleşik araçları yeniden alır.",
+	"lado.presence.workerToolsDetail": "LADO worker'ları aldıkları araçları size sormadan kullanır. Sonrasında başlayan worker'lara uygulanır.",
+	"lado.presence.workerToolsConfirm": "Genişlet"
 }
