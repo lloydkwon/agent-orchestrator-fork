@@ -542,6 +542,7 @@ export const aoBridge: AoBridge =
 				confirmRelay: async () => null,
 				changeProjectChecks: async () => null,
 				changeClaudeChrome: async () => null,
+				changeWorkerTools: async () => null,
 				changeDbChanges: async () => null,
 				applyDbChanges: async () => null,
 				enablePhoneApproval: async () => null,
