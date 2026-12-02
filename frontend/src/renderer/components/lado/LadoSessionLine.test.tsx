@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import * as lado from "../../lib/lado";
 import * as dbChanges from "../../lib/lado-db-changes";
 import { subscribeLadoTaskOpenRequests, takeLadoTaskOpenRequest } from "../../lib/lado-alert-notifications";
-import type { WorkspaceSession } from "../../types/workspace";
+import { STANDALONE_WORKSPACE_ID, type WorkspaceSession } from "../../types/workspace";
 import { BoardSessionCardAdapter } from "../SessionsBoardAdapters";
 import { TooltipProvider } from "../ui/tooltip";
 import { LadoSessionLine } from "./LadoSessionLine";
@@ -127,13 +127,17 @@ test("a project out of LADO mode shows no line and reads no tasks", async () => 
 	await waitFor(() => expect(lado.fetchLadoProjectSettings).toHaveBeenCalledWith("demo"));
 	await new Promise((resolve) => setTimeout(resolve, 20));
 	expect(lado.fetchLadoTasks).not.toHaveBeenCalled();
+	// Nor the relays that wait (issue #75): every card of a LADO project reads them.
+	expect(lado.fetchLadoAttention).not.toHaveBeenCalled();
 	expect(container).toBeEmptyDOMElement();
 });
 
-test("another computer's and orchestrator sessions ask nothing", async () => {
+test("another computer's, cloud, standalone and orchestrator sessions ask nothing", async () => {
 	const { container } = renderWith(
 		<>
 			<LadoSessionLine session={session("demo-7", { hostId: "host-2" })} />
+			<LadoSessionLine session={session("demo-9", { cloud: { orgId: "org-1" } })} />
+			<LadoSessionLine session={session("solo-1", { workspaceId: STANDALONE_WORKSPACE_ID })} />
 			<LadoSessionLine session={session("demo-orchestrator", { kind: "orchestrator" })} />
 		</>,
 	);
@@ -141,6 +145,7 @@ test("another computer's and orchestrator sessions ask nothing", async () => {
 	await new Promise((resolve) => setTimeout(resolve, 20));
 	expect(lado.fetchLadoProjectSettings).not.toHaveBeenCalled();
 	expect(lado.fetchLadoTasks).not.toHaveBeenCalled();
+	expect(lado.fetchLadoAttention).not.toHaveBeenCalled();
 	expect(container).toBeEmptyDOMElement();
 });
 
