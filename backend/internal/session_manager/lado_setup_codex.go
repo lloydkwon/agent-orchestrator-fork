@@ -27,7 +27,9 @@ func (m *Manager) SetLadoChatServers(servers LadoChatServers) {
 // own, then for Codex the ones LADO manages, except one named ao, which the
 // adoption's conflict check blocks too. An error fails the launch rather than
 // start the session without its managed servers. It marks a LADO plan
-// worker's base environment too.
+// worker's base environment too, and a LADO worker's whose MCP servers and
+// tools are trimmed (issue #67, markLadoWorkerToolsChatEnv): only the marks,
+// as a resume or reconnect must not touch a running worker's home or file.
 func (m *Manager) chatMCPServers(ctx context.Context, rec domain.SessionRecord, harness domain.AgentHarness, env map[string]string) ([]ports.ChatMCPServerConfig, error) {
 	// Chat spawn and resume both build their base environment before this
 	// call, and the Chat driver reads a plan worker's mark from it for its
@@ -35,6 +37,7 @@ func (m *Manager) chatMCPServers(ctx context.Context, rec domain.SessionRecord, 
 	if env != nil && domain.IsLadoPlanWorkerClientRequestID(rec.ClientRequestID) {
 		setProtectedEnv(env, domain.LadoPlanWorkerEnv, "1", envKeysCaseInsensitive)
 	}
+	m.markLadoWorkerToolsChatEnv(ctx, rec, harness, env)
 	servers := m.aoMCPServers(ctx, harness, env)
 	if m.ladoChatMCP == nil || harness != domain.HarnessCodex {
 		return servers, nil

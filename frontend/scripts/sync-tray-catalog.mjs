@@ -155,6 +155,12 @@ const KEYS = [
 	"lado.presence.claudeChromeLadoWorkers",
 	"lado.presence.claudeChromeDetail",
 	"lado.presence.claudeChromeTurnOn",
+	// LADO fork: widening the MCP servers and tools LADO workers get (#67).
+	"lado.presence.workerToolsTitle",
+	"lado.presence.workerToolsServers",
+	"lado.presence.workerToolsTrimOff",
+	"lado.presence.workerToolsDetail",
+	"lado.presence.workerToolsConfirm",
 	// LADO fork: changing a repository's production database change settings,
 	// applying a pull request's SQL by hand, and the SQL lines of the
 	// integration approval (#97).

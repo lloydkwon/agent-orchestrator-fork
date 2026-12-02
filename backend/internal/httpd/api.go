@@ -73,6 +73,9 @@ type APIDeps struct {
 	LadoVerify      controllers.LadoVerifyService
 	// LadoClaudeChrome is the Claude in Chrome setting (issue #40).
 	LadoClaudeChrome controllers.LadoClaudeChromeService
+	// LadoWorkerTools is the MCP servers and tools LADO's Claude Code workers
+	// get (issue #67).
+	LadoWorkerTools controllers.LadoWorkerToolsService
 	// LadoUsage adds up what LADO tasks' sessions spent (issue #42).
 	LadoUsage controllers.LadoUsageService
 	// LadoWatch serves the worker watch settings and alerts (issue #42).
@@ -300,7 +303,7 @@ func newAPIWithLogger(cfg config.Config, deps APIDeps, log *slog.Logger) *API {
 		fs:            &controllers.FSController{Svc: deps.Directories},
 		shellTerms:    &controllers.ShellTerminalsController{Svc: deps.ShellTerminals},
 		cues:          &controllers.CuesController{Svc: deps.Cues},
-		lado:          &controllers.LadoController{Projects: deps.LadoProjects, Connections: deps.LadoConnections, Tasks: deps.LadoTasks, Rules: deps.LadoRules, Queue: deps.LadoQueue, Setup: deps.LadoSetup, Verify: deps.LadoVerify, Chrome: deps.LadoClaudeChrome, Usage: deps.LadoUsage, Watch: deps.LadoWatch, Compact: deps.LadoCompact, Knowledge: deps.LadoKnowledge, Presence: deps.LadoPresence, Relay: deps.LadoRelay, LogWatch: deps.LadoLogWatch, AccountLimits: deps.LadoAccountLimits, Background: deps.LadoBackground, DBChanges: deps.LadoDBChanges, Merges: deps.LadoMerges, Phone: deps.LadoPhone, Notices: deps.LadoNotices, Attention: deps.LadoAttention},
+		lado:          &controllers.LadoController{Projects: deps.LadoProjects, Connections: deps.LadoConnections, Tasks: deps.LadoTasks, Rules: deps.LadoRules, Queue: deps.LadoQueue, Setup: deps.LadoSetup, Verify: deps.LadoVerify, Chrome: deps.LadoClaudeChrome, WorkerTools: deps.LadoWorkerTools, Usage: deps.LadoUsage, Watch: deps.LadoWatch, Compact: deps.LadoCompact, Knowledge: deps.LadoKnowledge, Presence: deps.LadoPresence, Relay: deps.LadoRelay, LogWatch: deps.LadoLogWatch, AccountLimits: deps.LadoAccountLimits, Background: deps.LadoBackground, DBChanges: deps.LadoDBChanges, Merges: deps.LadoMerges, Phone: deps.LadoPhone, Notices: deps.LadoNotices, Attention: deps.LadoAttention},
 		projectMemos:  &controllers.ProjectMemoController{Svc: projectMemoServiceFor(cfg, deps)},
 		conversations: &controllers.ConversationsController{Svc: deps.Conversations, Renders: attachmentstore.New(cfg.DataDir), Search: deps.ConversationSearch, UserMessages: userMessageRecorder(deps.Sessions), Models: deps.Agents},
 		settings:      &controllers.SettingsController{Svc: deps.Settings},

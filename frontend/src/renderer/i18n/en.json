@@ -7210,5 +7210,22 @@
 	"lado.verify.upstream.summary_one": "Upstream release {{tag}} sync · {{count}} upstream commit left out of the check · Merges with a merge commit after approval",
 	"lado.verify.upstream.summary_other": "Upstream release {{tag}} sync · {{count}} upstream commits left out of the check · Merges with a merge commit after approval",
 	"lado.verify.upstream.remote": "Release tags read from remote {{remote}}:",
-	"lado.verify.upstream.review": "Review instead of the whole diff: our commits, how each merge of ours resolved conflicts, and the diff after the last sync merge"
+	"lado.verify.upstream.review": "Review instead of the whole diff: our commits, how each merge of ours resolved conflicts, and the diff after the last sync merge",
+	"lado.settings.workerTools.title": "LADO worker tools",
+	"lado.settings.workerTools.note": "The MCP servers and tools that Claude Code workers LADO starts receive. A change applies to workers that start afterwards.",
+	"lado.settings.workerTools.trim": "Leave out unused MCP servers and tools",
+	"lado.settings.workerTools.trimHint": "Workers get only AO's ao server and the MCP servers allowed below. They do not get claude.ai connectors, plugin MCP servers or six unused built-in tools such as Workflow. Orchestrators and sessions you start yourself stay as they are.",
+	"lado.settings.workerTools.servers": "Allowed MCP servers",
+	"lado.settings.workerTools.serversHint": "You can allow only MCP servers named in your user settings or managed by LADO. Plugin servers, claude.ai connectors and servers in a project's .mcp.json do not attach even when they are in the list. claude-in-chrome attaches only when LADO workers is also on in the Claude in Chrome settings. Plan workers do not use MCP tools, so they get no allowed servers.",
+	"lado.settings.workerTools.serversEmpty": "No MCP servers allowed. Workers get only the ao server.",
+	"lado.settings.workerTools.add": "Add",
+	"lado.settings.workerTools.addPlaceholder": "MCP server name, e.g. atuin",
+	"lado.settings.workerTools.remove": "Remove {{name}}",
+	"lado.settings.workerTools.invalidName": "A name starts with a letter or digit and uses only letters, digits, _ and - (up to 64 characters). ao is not allowed.",
+	"lado.settings.workerTools.duplicate": "This name is already in the list.",
+	"lado.presence.workerToolsTitle": "Widen LADO worker tools?",
+	"lado.presence.workerToolsServers": "LADO workers will get these MCP servers:",
+	"lado.presence.workerToolsTrimOff": "This turns off leaving out unused MCP servers and tools. LADO workers get every MCP server in your settings, claude.ai connectors, plugin MCP servers and every built-in tool again.",
+	"lado.presence.workerToolsDetail": "LADO workers use the tools they get without asking you. It applies to workers that start afterwards.",
+	"lado.presence.workerToolsConfirm": "Widen"
 }

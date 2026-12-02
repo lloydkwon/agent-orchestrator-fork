@@ -22,7 +22,7 @@ func TestWireLadoClaudeChromeInstallsTheLaunchSource(t *testing.T) {
 	cfg := config.Config{DataDir: t.TempDir()}
 	store := sqlitetest.MustOpenAt(t, t.TempDir())
 	sessions := &chromeHookSessions{}
-	chrome := wireLadoClaudeChrome(cfg, store, sessions, slog.New(slog.DiscardHandler))
+	chrome := wireLadoClaudeChrome(cfg, store, sessions, nil, slog.New(slog.DiscardHandler))
 	if sessions.chrome == nil || sessions.chrome != chrome {
 		t.Fatalf("session manager hook = %v, want the Chrome service", sessions.chrome)
 	}
@@ -32,7 +32,7 @@ func TestWireLadoClaudeChromeInstallsTheLaunchSource(t *testing.T) {
 	}
 
 	// A session double without the hook still wires.
-	if wireLadoClaudeChrome(cfg, store, struct{}{}, slog.New(slog.DiscardHandler)) == nil {
+	if wireLadoClaudeChrome(cfg, store, struct{}{}, nil, slog.New(slog.DiscardHandler)) == nil {
 		t.Fatal("wireLadoClaudeChrome returned nil without the hook")
 	}
 }

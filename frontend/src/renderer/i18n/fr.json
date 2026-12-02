@@ -7438,5 +7438,22 @@
 	"lado.verify.upstream.summary_many": "Upstream release {{tag}} sync · {{count}} upstream commits left out of the check · Merges with a merge commit after approval",
 	"lado.verify.upstream.summary_other": "Upstream release {{tag}} sync · {{count}} upstream commits left out of the check · Merges with a merge commit after approval",
 	"lado.verify.upstream.remote": "Release tags read from remote {{remote}}:",
-	"lado.verify.upstream.review": "Review instead of the whole diff: our commits, how each merge of ours resolved conflicts, and the diff after the last sync merge"
+	"lado.verify.upstream.review": "Review instead of the whole diff: our commits, how each merge of ours resolved conflicts, and the diff after the last sync merge",
+	"lado.settings.workerTools.title": "Outils des workers LADO",
+	"lado.settings.workerTools.note": "Les serveurs MCP et les outils que reçoivent les workers Claude Code démarrés par LADO. Un changement s'applique aux workers qui démarrent ensuite.",
+	"lado.settings.workerTools.trim": "Retirer les serveurs MCP et outils inutilisés",
+	"lado.settings.workerTools.trimHint": "Les workers reçoivent seulement le serveur ao d'AO et les serveurs MCP autorisés ci-dessous. Ils ne reçoivent ni les connecteurs claude.ai, ni les serveurs MCP des plugins, ni six outils intégrés inutilisés comme Workflow. Les orchestrateurs et les sessions que vous démarrez vous-même restent inchangés.",
+	"lado.settings.workerTools.servers": "Serveurs MCP autorisés",
+	"lado.settings.workerTools.serversHint": "Vous ne pouvez autoriser que des serveurs MCP de vos paramètres utilisateur ou gérés par LADO. Les serveurs des plugins, les connecteurs claude.ai et les serveurs du .mcp.json d'un projet ne se connectent pas, même s'ils sont dans la liste. claude-in-chrome ne se connecte que si Workers LADO est aussi activé dans les paramètres Claude in Chrome. Les agents de planification n'utilisent pas d'outils MCP et ne reçoivent donc pas les serveurs autorisés.",
+	"lado.settings.workerTools.serversEmpty": "Aucun serveur MCP autorisé. Les workers reçoivent seulement le serveur ao.",
+	"lado.settings.workerTools.add": "Ajouter",
+	"lado.settings.workerTools.addPlaceholder": "Nom du serveur MCP, par ex. atuin",
+	"lado.settings.workerTools.remove": "Retirer {{name}}",
+	"lado.settings.workerTools.invalidName": "Un nom commence par une lettre ou un chiffre et n'utilise que des lettres, des chiffres, _ et - (64 caractères au plus). ao n'est pas autorisé.",
+	"lado.settings.workerTools.duplicate": "Ce nom est déjà dans la liste.",
+	"lado.presence.workerToolsTitle": "Élargir les outils des workers LADO ?",
+	"lado.presence.workerToolsServers": "Les workers LADO recevront ces serveurs MCP :",
+	"lado.presence.workerToolsTrimOff": "Le retrait des serveurs MCP et outils inutilisés est désactivé. Les workers LADO reçoivent de nouveau tous les serveurs MCP de vos paramètres, les connecteurs claude.ai, les serveurs MCP des plugins et tous les outils intégrés.",
+	"lado.presence.workerToolsDetail": "Les workers LADO utilisent les outils qu'ils reçoivent sans vous demander. Cela s'applique aux workers qui démarrent ensuite.",
+	"lado.presence.workerToolsConfirm": "Élargir"
 }
