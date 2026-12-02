@@ -58,6 +58,13 @@ var chromeNow = time.Date(2026, 11, 2, 9, 0, 0, 0, time.UTC)
 
 func newChromeService(t *testing.T) (*ladochrome.Service, *chromeStore, string) {
 	t.Helper()
+	return newChromeServiceWith(t, nil)
+}
+
+// newChromeServiceWith 는 LADO 워커 도구 설정의 한도(WorkerChromeAllowed)를 준
+// 서비스를 만든다. nil 이면 한도가 없다.
+func newChromeServiceWith(t *testing.T, workerChromeAllowed func() bool) (*ladochrome.Service, *chromeStore, string) {
+	t.Helper()
 	dataDir := t.TempDir()
 	st := &chromeStore{
 		Store:    sqlitetest.MustOpenAt(t, t.TempDir()),
@@ -65,6 +72,7 @@ func newChromeService(t *testing.T) (*ladochrome.Service, *chromeStore, string) 
 	}
 	svc := ladochrome.New(ladochrome.Options{
 		DataDir: dataDir, Store: st, Now: func() time.Time { return chromeNow },
+		WorkerChromeAllowed: workerChromeAllowed,
 	})
 	return svc, st, dataDir
 }
@@ -323,5 +331,110 @@ func TestSessionChromeReportsLaunchValueThenSetting(t *testing.T) {
 	var apiErr *apierr.Error
 	if !errors.As(err, &apiErr) || apiErr.Kind != apierr.KindNotFound {
 		t.Fatalf("missing session = %v, want not found", err)
+	}
+}
+
+// LADO 워커 도구 설정이 claude-in-chrome 을 허용하지 않으면(#67) LADO 워커는
+// Claude in Chrome 스위치와 상관없이 0 으로 시작하고, 세션 상태도 꺼짐으로 답한다.
+// 스위치 값(SettingOn)은 그대로 보이고, 사람의 Chat 세션은 영향을 받지 않는다.
+func TestWorkerChromeAllowedCapsLadoWorkers(t *testing.T) {
+	allowed := false
+	svc, st, _ := newChromeServiceWith(t, func() bool { return allowed })
+	ctx := context.Background()
+	if _, err := svc.SetSettings(ctx, domain.LadoClaudeChromeSettings{ChatSessions: true, LadoWorkers: true}, proofFor("chrome-nonce-0101")); err != nil {
+		t.Fatalf("turn workers on: %v", err)
+	}
+	human := chatSession("human-1", "", domain.HarnessClaudeCode)
+	worker := chatSession("worker-1", "lado:entry-1/1", domain.HarnessClaudeCode)
+	planner := chatSession("plan-1", "lado:plan/req-1/design/1", domain.HarnessClaudeCode)
+	for _, rec := range []domain.SessionRecord{human, worker, planner} {
+		st.put(rec)
+	}
+
+	// 시작 전(basis setting): 워커는 꺼짐, 스위치는 켜짐 그대로.
+	for _, rec := range []domain.SessionRecord{worker, planner} {
+		got, err := svc.SessionChrome(ctx, rec.ID)
+		if err != nil {
+			t.Fatalf("SessionChrome(%s): %v", rec.ID, err)
+		}
+		if got.Enabled || !got.SettingOn || got.Basis != domain.LadoChromeBasisSetting || got.Kind != domain.LadoChromeKindLadoWorker {
+			t.Fatalf("%s before launch with Chrome not allowed = %+v, want disabled, setting on", rec.ID, got)
+		}
+	}
+	if got, _ := svc.SessionChrome(ctx, human.ID); !got.Enabled || !got.SettingOn {
+		t.Fatalf("human chat = %+v, want enabled", got)
+	}
+
+	// 시작(basis launch): 워커는 0, 사람 Chat 은 1.
+	if value, ok := svc.LaunchEnv(worker, domain.HarnessClaudeCode); value != "0" || !ok {
+		t.Fatalf("worker LaunchEnv with Chrome not allowed = %q, %v; want 0", value, ok)
+	}
+	if value, ok := svc.LaunchEnv(planner, domain.HarnessClaudeCode); value != "0" || !ok {
+		t.Fatalf("plan worker LaunchEnv with Chrome not allowed = %q, %v; want 0", value, ok)
+	}
+	if value, ok := svc.LaunchEnv(human, domain.HarnessClaudeCode); value != "1" || !ok {
+		t.Fatalf("human chat LaunchEnv = %q, %v; want 1", value, ok)
+	}
+	got, _ := svc.SessionChrome(ctx, worker.ID)
+	if got.Enabled || !got.SettingOn || got.Basis != domain.LadoChromeBasisLaunch {
+		t.Fatalf("launched worker with Chrome not allowed = %+v, want disabled at launch", got)
+	}
+
+	// 허용 목록에 다시 들어오면 다음 시작부터 스위치 값을 따른다.
+	allowed = true
+	if got, _ := svc.SessionChrome(ctx, worker.ID); got.Enabled || got.Basis != domain.LadoChromeBasisLaunch {
+		t.Fatalf("running worker after allowing = %+v, want its launch value", got)
+	}
+	if value, _ := svc.LaunchEnv(worker, domain.HarnessClaudeCode); value != "1" {
+		t.Fatalf("worker LaunchEnv with Chrome allowed = %q, want 1", value)
+	}
+	if got, _ := svc.SessionChrome(ctx, worker.ID); !got.Enabled || got.Basis != domain.LadoChromeBasisLaunch {
+		t.Fatalf("relaunched worker = %+v, want enabled", got)
+	}
+	if got, _ := svc.SessionChrome(ctx, planner.ID); got.Enabled {
+		t.Fatalf("plan worker launched while not allowed = %+v, want its launch value off", got)
+	}
+
+	// 한도는 스위치를 넘어 켜지 않는다: 스위치가 꺼져 있으면 허용돼도 0.
+	if _, err := svc.SetSettings(ctx, domain.LadoClaudeChromeSettings{ChatSessions: true, LadoWorkers: false}, nil); err != nil {
+		t.Fatalf("turn workers off: %v", err)
+	}
+	if value, _ := svc.LaunchEnv(worker, domain.HarnessClaudeCode); value != "0" {
+		t.Fatalf("worker LaunchEnv with the switch off = %q, want 0", value)
+	}
+}
+
+// 한도가 없으면(nil) 지금과 같다: 스위치가 켜진 LADO 워커는 1 이다.
+func TestWorkerChromeAllowedNilKeepsTheSwitch(t *testing.T) {
+	svc, st, _ := newChromeServiceWith(t, nil)
+	ctx := context.Background()
+	if _, err := svc.SetSettings(ctx, domain.LadoClaudeChromeSettings{ChatSessions: true, LadoWorkers: true}, proofFor("chrome-nonce-0102")); err != nil {
+		t.Fatalf("turn workers on: %v", err)
+	}
+	worker := chatSession("worker-1", "lado:entry-1/1", domain.HarnessClaudeCode)
+	st.put(worker)
+	if got, _ := svc.SessionChrome(ctx, worker.ID); !got.Enabled || got.Basis != domain.LadoChromeBasisSetting {
+		t.Fatalf("worker before launch = %+v, want enabled", got)
+	}
+	if value, ok := svc.LaunchEnv(worker, domain.HarnessClaudeCode); value != "1" || !ok {
+		t.Fatalf("worker LaunchEnv = %q, %v; want 1", value, ok)
+	}
+}
+
+// 사람의 Chat 세션은 한도를 묻지도 않는다.
+func TestWorkerChromeAllowedIsNotAskedForChatSessions(t *testing.T) {
+	asked := 0
+	svc, st, _ := newChromeServiceWith(t, func() bool { asked++; return false })
+	ctx := context.Background()
+	human := chatSession("human-1", "", domain.HarnessClaudeCode)
+	st.put(human)
+	if value, _ := svc.LaunchEnv(human, domain.HarnessClaudeCode); value != "1" {
+		t.Fatalf("human chat LaunchEnv = %q, want 1", value)
+	}
+	if got, _ := svc.SessionChrome(ctx, human.ID); !got.Enabled {
+		t.Fatalf("human chat = %+v, want enabled", got)
+	}
+	if asked != 0 {
+		t.Fatalf("the worker limit was asked %d times for a person's Chat session", asked)
 	}
 }
