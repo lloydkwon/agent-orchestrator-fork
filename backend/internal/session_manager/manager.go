@@ -542,6 +542,9 @@ type Manager struct {
 	ladoReadDirs     LadoReadDirectories
 	// LADO fork (#67): worker MCP servers and tools, see lado_worker_tools.go.
 	ladoWorkerTools LadoWorkerTools
+	// LADO fork (#72): the virtual X display LADO workers get, and their
+	// withheld computer use, see lado_worker_display.go.
+	ladoWorkerDisplay LadoWorkerDisplay
 	// LADO fork: sessions a reboot stopped start again, see
 	// lado_startup_restore.go.
 	ladoStartupRestore *ladoStartupRestoreState
@@ -7177,7 +7180,9 @@ func (m *Manager) buildSystemPrompt(ctx context.Context, kind domain.SessionKind
 	if pointer := strings.TrimSpace(m.aoSkillPointer(chat)); pointer != "" {
 		cfg.AdditionalSections = append(cfg.AdditionalSections, pointer)
 	}
-	if chat && m.computerUseEnabled(ctx) {
+	// LADO fork (#72): a LADO worker on LADO's virtual X display gets no
+	// computer use, see lado_worker_display.go.
+	if chat && m.computerUseEnabled(ctx) && !m.ladoWithholdsComputerUseFor(ctx, sessionID) {
 		cfg.AdditionalSections = append(cfg.AdditionalSections, computerUsePrompt(skillassets.Dir(m.dataDir)))
 	}
 	if privacy := macPrivacyPromptFor(chat, desktopOwnedDaemon()); privacy != "" {

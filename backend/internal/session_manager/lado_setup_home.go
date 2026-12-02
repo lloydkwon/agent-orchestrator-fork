@@ -38,7 +38,8 @@ func (m *Manager) SetLadoSetupHome(home ports.LadoSetupHome) {
 // whether or not LADO manages its Claude setup. A Codex start gets its launch
 // values here too, as it has no config home. Last, on the final environment,
 // a LADO worker gets its MCP servers and tools trimmed (applyLadoWorkerTools,
-// issue #67).
+// issue #67) and LADO's virtual X display (applyLadoWorkerDisplay, issue #72;
+// a Codex start gets the display too).
 func (m *Manager) applyLadoSetupHome(ctx context.Context, agent ports.Agent, id domain.SessionID, env map[string]string) error {
 	if env == nil {
 		return nil
@@ -46,16 +47,21 @@ func (m *Manager) applyLadoSetupHome(ctx context.Context, agent ports.Agent, id 
 	if !m.isClaudeCodeAgent(agent) {
 		if m.isAgentFor(agent, domain.HarnessCodex) {
 			m.applyLadoCodexLaunchEnv(ctx, id, env)
+			m.applyLadoWorkerDisplayFor(ctx, id, env)
 		}
 		return nil
 	}
-	if m.ladoSetupHome == nil && m.ladoClaudeChrome == nil && m.ladoLaunchValues == nil && m.ladoWorkerTools == nil {
+	if m.ladoSetupHome == nil && m.ladoClaudeChrome == nil && m.ladoLaunchValues == nil && m.ladoWorkerTools == nil && m.ladoWorkerDisplay == nil {
 		return nil
 	}
 	rec, err := m.getRecord(ctx, id)
 	if err != nil {
 		if m.ladoSetupHome == nil {
 			// Launch values alone never fail a launch.
+			if m.ladoWorkerDisplay != nil {
+				m.logger.Warn("LADO could not read a session to give it the worker display; it starts with the environment it has",
+					"sessionID", id, "err", err)
+			}
 			return nil
 		}
 		return fmt.Errorf("LADO setup home: %w", err)
@@ -64,6 +70,7 @@ func (m *Manager) applyLadoSetupHome(ctx context.Context, agent ports.Agent, id 
 	m.applyLadoWorkerEnv(ctx, rec, env) // issue #44: base branch push guard
 	if m.ladoSetupHome == nil {
 		m.applyLadoWorkerTools(ctx, agent, rec, env)
+		m.applyLadoWorkerDisplay(ctx, rec, env)
 		return nil
 	}
 	if domain.IsLadoPlanWorkerClientRequestID(rec.ClientRequestID) {
@@ -83,6 +90,7 @@ func (m *Manager) applyLadoSetupHome(ctx context.Context, agent ports.Agent, id 
 	}
 	// After the home: the allowed servers come from the config it points at.
 	m.applyLadoWorkerTools(ctx, agent, rec, env)
+	m.applyLadoWorkerDisplay(ctx, rec, env)
 	return nil
 }
 
