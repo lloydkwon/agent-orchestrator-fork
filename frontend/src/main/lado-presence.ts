@@ -2,7 +2,8 @@
 // turning LADO mode off, changing a project's check commands, adopting,
 // restoring and changing local setup, approving a run's integration and
 // merging its approved pull request with the Merge button (#31),
-// turning Claude in Chrome on, changing a repository's production
+// turning Claude in Chrome on, widening the LADO worker tools (#67),
+// changing a repository's production
 // database change settings or applying a pull request's SQL by hand (#97),
 // and turning phone approval on or enrolling a phone's passkey
 // (docs/LJY-PRD/adr/0014-phone-passkey-approvals.md), through the human at
@@ -32,6 +33,7 @@ import {
 	LADO_PRESENCE_CHANGE_PROJECT_CHECKS_CHANNEL,
 	LADO_PRESENCE_CHANGE_RULE_CHANNEL,
 	LADO_PRESENCE_CHANGE_SETUP_CHANNEL,
+	LADO_PRESENCE_CHANGE_WORKER_TOOLS_CHANNEL,
 	LADO_PRESENCE_CONFIRM_RELAY_CHANNEL,
 	LADO_PRESENCE_ENABLE_PHONE_APPROVAL_CHANNEL,
 	LADO_PRESENCE_ENROLL_PHONE_PASSKEY_CHANNEL,
@@ -74,6 +76,8 @@ import {
 	type LadoPresenceSetupChangeResult,
 	type LadoPresenceSetupEntry,
 	type LadoPresenceSetupRestore,
+	type LadoPresenceWorkerToolsResult,
+	type LadoPresenceWorkerToolsSettings,
 } from "../shared/lado-presence";
 import type { AppLocale } from "../shared/ui-locale";
 import { showAttachedMessageBox } from "./attached-message-box";
@@ -131,6 +135,7 @@ const UNSAFE_TEXT = /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u
 const UNSAFE_CHAR = new RegExp(UNSAFE_TEXT.source);
 const SETUP_ADOPTIONS_PATH = "/api/v1/lado/setup/adoptions";
 const CLAUDE_CHROME_PATH = "/api/v1/lado/claude-chrome";
+const WORKER_TOOLS_PATH = "/api/v1/lado/worker-tools";
 const PHONE_STATUS_PATH = "/api/v1/lado/phone/status";
 const PHONE_ENABLE_PATH = "/api/v1/lado/phone/enable";
 const PHONE_LOOKUP_PATH = "/api/v1/lado/phone/pairings/lookup";
@@ -177,6 +182,13 @@ const MAX_DB_SECRET_VALUE_BYTES = 8 << 10;
 const MAX_DB_TEXT = 1024;
 const DB_SECRET_NAME = /^[A-Z_][A-Z0-9_]{0,63}$/;
 const DB_PHASES: readonly LadoPresenceDbChangePhase[] = ["pre_merge", "after_deploy"];
+// The daemon's limits of the LADO worker tools' MCP server list
+// (backend/internal/domain/lado_worker_tools.go): at most 32 names of this
+// alphabet, none twice when case is ignored, and never AO's own server,
+// which every worker gets anyway.
+const MAX_WORKER_TOOL_SERVERS = 32;
+const WORKER_TOOL_SERVER = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+const AO_MCP_SERVER = "ao";
 // A run the developer may start again: it waits for the button, failed, or
 // its merge failed (domain.LadoDBChangeRunState.Retryable).
 const DB_RETRYABLE_RUN_STATES: readonly unknown[] = ["awaiting_human", "failed", "merge_failed"];
@@ -428,6 +440,7 @@ export function registerLadoPresenceIpc(deps: LadoPresenceDeps): void {
 	handle(LADO_PRESENCE_CONFIRM_RELAY_CHANNEL, confirmRelay, "Sending the instruction failed.");
 	handle(LADO_PRESENCE_CHANGE_PROJECT_CHECKS_CHANNEL, changeProjectChecks, "The check commands change failed.");
 	handle(LADO_PRESENCE_CHANGE_CLAUDE_CHROME_CHANNEL, changeClaudeChrome, "Turning on Claude in Chrome failed.");
+	handle(LADO_PRESENCE_CHANGE_WORKER_TOOLS_CHANNEL, changeWorkerTools, "Widening the LADO worker tools failed.");
 	handle(LADO_PRESENCE_CHANGE_DB_CHANGES_CHANNEL, changeDbChanges, "The database change settings change failed.");
 	handle(LADO_PRESENCE_APPLY_DB_CHANGES_CHANNEL, applyDbChanges, "Applying the database changes failed.");
 	handle(LADO_PRESENCE_ENABLE_PHONE_APPROVAL_CHANNEL, enablePhoneApproval, "Turning on phone approval failed.");
@@ -1276,6 +1289,62 @@ async function changeClaudeChrome(
 	return { status: "changed", settings: changed };
 }
 
+// LADO's Claude Code workers use the tools they get without asking (#67), and
+// any local process can call the daemon, so only the human may widen them:
+// add an MCP server name or turn trim off. Main reads the setting from the
+// daemon, names the servers that are added and whether trim turns off, then
+// signs the whole setting. Removing names or turning trim on needs no
+// confirmation: the renderer sends that to the daemon itself, and when
+// nothing widens this channel sends nothing.
+async function changeWorkerTools(
+	deps: LadoPresenceDeps,
+	sender: WebContents,
+	input: unknown,
+): Promise<LadoPresenceWorkerToolsResult> {
+	if (!deps.isTrustedSender(sender)) {
+		return failure("LADO_PRESENCE_UNTRUSTED_SENDER", "Only the AO app window can widen the LADO worker tools.");
+	}
+	// trim and the names are all the renderer gives; anything else it sends is ignored.
+	const request = record(input);
+	const trim = request?.trim;
+	const mcpServers = workerToolServers(request?.mcpServers);
+	// The daemon refuses these as well; asking the human first would only
+	// waste a confirmation.
+	if (typeof trim !== "boolean" || !mcpServers) {
+		return failure(
+			"LADO_WORKER_TOOLS_INVALID",
+			"Send trim and at most 32 MCP server names of letters, digits, _ and -, up to 64 characters each, none twice and not ao.",
+		);
+	}
+	const read = await callDaemon(deps, WORKER_TOOLS_PATH, { method: "GET", headers: { accept: "application/json" } });
+	if (!read.ok) return read.failure;
+	const settings = workerToolsSettings(read.body);
+	if (!settings) return failure(ANSWER_UNREADABLE, "The AO daemon's answer about the LADO worker tools could not be read.");
+	// Names compare exactly, as the daemon compares them: Claude Code finds a
+	// server by its exact name.
+	const added = mcpServers.filter((name) => !settings.mcpServers.includes(name));
+	const trimOff = settings.trim && !trim;
+	// Nothing widens, so there is nothing to confirm.
+	if (added.length === 0 && !trimOff) return { status: "changed", settings };
+	const t = await translator(deps);
+	const detail = [
+		...(added.length > 0 ? [`${t("lado.presence.workerToolsServers")}\n${added.join(", ")}`] : []),
+		...(trimOff ? [t("lado.presence.workerToolsTrimOff")] : []),
+		t("lado.presence.workerToolsDetail"),
+	].join("\n\n");
+	if (!(await confirm(deps, t, t("lado.presence.workerToolsTitle"), detail, t("lado.presence.workerToolsConfirm")))) {
+		return { status: "cancelled" };
+	}
+
+	// The daemon checks the proof against exactly these bytes.
+	const body = JSON.stringify({ trim, mcpServers });
+	const sent = await callDaemon(deps, WORKER_TOOLS_PATH, signed(deps, "PUT", WORKER_TOOLS_PATH, body));
+	if (!sent.ok) return sent.failure;
+	const changed = workerToolsSettings(sent.body);
+	if (!changed) return failure(ANSWER_UNREADABLE, "The LADO worker tools were widened, but the AO daemon's answer could not be read.");
+	return { status: "changed", settings: changed };
+}
+
 // Phone approval lets a passkey on the phone approve plans and integrations
 // (ADR 0014), and any local process can call the daemon, so only the human
 // may turn it on. Main reads the state from the daemon, names the address the
@@ -1698,6 +1767,28 @@ function claudeChromeSettings(body: unknown): LadoPresenceClaudeChromeSettings |
 	const settings = record(body);
 	if (typeof settings?.chatSessions !== "boolean" || typeof settings.ladoWorkers !== "boolean") return null;
 	return { chatSessions: settings.chatSessions, ladoWorkers: settings.ladoWorkers };
+}
+
+// The MCP server names a worker tools change lists, as the daemon takes
+// them, or null.
+function workerToolServers(value: unknown): string[] | null {
+	if (!Array.isArray(value) || value.length > MAX_WORKER_TOOL_SERVERS) return null;
+	// A copy: a hole reads as undefined, and nothing the renderer holds changes it.
+	const names: unknown[] = [...value];
+	if (!names.every((name): name is string => typeof name === "string" && WORKER_TOOL_SERVER.test(name))) return null;
+	const folded = names.map((name) => name.toLowerCase());
+	if (folded.includes(AO_MCP_SERVER) || new Set(folded).size !== folded.length) return null;
+	return names;
+}
+
+// The LADO worker tools setting, from LadoWorkerToolsSettingsResponse.
+function workerToolsSettings(body: unknown): LadoPresenceWorkerToolsSettings | null {
+	const settings = record(body);
+	const mcpServers: unknown = settings?.mcpServers;
+	if (typeof settings?.trim !== "boolean" || !Array.isArray(mcpServers)) return null;
+	const names: unknown[] = [...mcpServers];
+	if (!names.every((name): name is string => typeof name === "string")) return null;
+	return { trim: settings.trim, mcpServers: names };
 }
 
 // Phone approval's state, from LadoPhoneStatusResponse.

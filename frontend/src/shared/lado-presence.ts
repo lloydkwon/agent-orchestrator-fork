@@ -4,7 +4,7 @@
 // project and its mode or check commands, the setup entries to adopt, the
 // adoption to restore, the setup change, the run whose integration to
 // approve or whose approved pull request to merge (#31), the Claude in Chrome
-// setting, or a repository's production
+// setting, the LADO worker tools setting (#67), or a repository's production
 // database change settings and a pull request's SQL to apply (#97), or the
 // relay of a terminal orchestrator to send to a worker (#41), and nothing
 // else.
@@ -23,6 +23,7 @@ export const LADO_PRESENCE_MERGE_INTEGRATION_CHANNEL = "lado:presence:mergeInteg
 export const LADO_PRESENCE_CONFIRM_RELAY_CHANNEL = "lado:presence:confirmRelay";
 export const LADO_PRESENCE_CHANGE_PROJECT_CHECKS_CHANNEL = "lado:presence:changeProjectChecks";
 export const LADO_PRESENCE_CHANGE_CLAUDE_CHROME_CHANNEL = "lado:presence:changeClaudeChrome";
+export const LADO_PRESENCE_CHANGE_WORKER_TOOLS_CHANNEL = "lado:presence:changeWorkerTools";
 export const LADO_PRESENCE_CHANGE_DB_CHANGES_CHANNEL = "lado:presence:changeDbChanges";
 export const LADO_PRESENCE_APPLY_DB_CHANGES_CHANNEL = "lado:presence:applyDbChanges";
 export const LADO_PRESENCE_ENABLE_PHONE_APPROVAL_CHANNEL = "lado:presence:enablePhoneApproval";
@@ -189,6 +190,23 @@ export type LadoPresenceClaudeChromeSettings = components["schemas"]["LadoClaude
 
 export type LadoPresenceClaudeChromeResult =
 	| { status: "changed"; settings: LadoPresenceClaudeChromeSettings }
+	| { status: "cancelled" }
+	| LadoPresenceFailure;
+
+/**
+ * The LADO worker tools setting as it should be (#67): whether LADO's Claude
+ * Code workers start with only AO's own MCP server and the listed ones, and
+ * that list. Workers use what they get without asking, so adding a name or
+ * turning trim off needs the human; removing names does not, and the
+ * renderer sends that to the daemon itself. Plain types rather than
+ * schema.ts: the two fields are all that crosses, and all main reads back.
+ */
+export type LadoPresenceWorkerToolsRequest = { trim: boolean; mcpServers: string[] };
+
+export type LadoPresenceWorkerToolsSettings = { trim: boolean; mcpServers: string[] };
+
+export type LadoPresenceWorkerToolsResult =
+	| { status: "changed"; settings: LadoPresenceWorkerToolsSettings }
 	| { status: "cancelled" }
 	| LadoPresenceFailure;
 

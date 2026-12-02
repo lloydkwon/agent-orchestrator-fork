@@ -13,6 +13,7 @@ import {
 	LADO_PRESENCE_CHANGE_PROJECT_CHECKS_CHANNEL,
 	LADO_PRESENCE_CHANGE_RULE_CHANNEL,
 	LADO_PRESENCE_CHANGE_SETUP_CHANNEL,
+	LADO_PRESENCE_CHANGE_WORKER_TOOLS_CHANNEL,
 	LADO_PRESENCE_CONFIRM_RELAY_CHANNEL,
 	LADO_PRESENCE_ENABLE_PHONE_APPROVAL_CHANNEL,
 	LADO_PRESENCE_ENROLL_PHONE_PASSKEY_CHANNEL,
@@ -44,6 +45,7 @@ import {
 	type LadoPresenceRuleChangeResult,
 	type LadoPresenceSetupChangeResult,
 	type LadoPresenceSetupEntry,
+	type LadoPresenceWorkerToolsResult,
 } from "../shared/lado-presence";
 import type { AppLocale } from "../shared/ui-locale";
 import {
@@ -566,6 +568,11 @@ function dbExecution(prs: DbPR[] = [dbPR()]): components["schemas"]["LadoDBChang
 	return { sessionId: "demo-7", taskId: "lado-task-1", prs };
 }
 
+// The LADO worker tools setting as the daemon starts with it (#67).
+function workerToolsSettings(overrides: Partial<{ trim: boolean; mcpServers: string[] }> = {}) {
+	return { trim: true, mcpServers: ["atuin", "claude-in-chrome", "cua-driver"], ...overrides };
+}
+
 const PHONE_ORIGIN = "https://desk.tail1234.ts.net:8444";
 const CREDENTIAL_SHA = "5e".repeat(32);
 
@@ -662,6 +669,8 @@ type Routes = {
 	merge?: Route;
 	chrome?: Route;
 	chromePut?: Route;
+	workerTools?: Route;
+	workerToolsPut?: Route;
 	dbSettings?: Route;
 	dbSettingsPut?: Route;
 	dbChanges?: Route;
@@ -708,6 +717,10 @@ function setup(overrides: Partial<LadoPresenceDeps> = {}, routes: Routes = {}) {
 		if (pathname === "/api/v1/lado/claude-chrome") {
 			if (init.method === "GET") return routes.chrome ? routes.chrome() : json(200, { chatSessions: true, ladoWorkers: false });
 			return routes.chromePut ? routes.chromePut() : json(200, JSON.parse(String(init.body)));
+		}
+		if (pathname === "/api/v1/lado/worker-tools") {
+			if (init.method === "GET") return routes.workerTools ? routes.workerTools() : json(200, workerToolsSettings());
+			return routes.workerToolsPut ? routes.workerToolsPut() : json(200, JSON.parse(String(init.body)));
 		}
 		if (pathname.startsWith("/api/v1/lado/setup/")) {
 			// A delete asks for its dry run in the query.
@@ -782,6 +795,7 @@ function setup(overrides: Partial<LadoPresenceDeps> = {}, routes: Routes = {}) {
 	const integrationHandler = handlers.get(LADO_PRESENCE_APPROVE_INTEGRATION_CHANNEL);
 	const checksHandler = handlers.get(LADO_PRESENCE_CHANGE_PROJECT_CHECKS_CHANNEL);
 	const chromeHandler = handlers.get(LADO_PRESENCE_CHANGE_CLAUDE_CHROME_CHANNEL);
+	const workerToolsHandler = handlers.get(LADO_PRESENCE_CHANGE_WORKER_TOOLS_CHANNEL);
 	const dbChangesHandler = handlers.get(LADO_PRESENCE_CHANGE_DB_CHANGES_CHANNEL);
 	const dbApplyHandler = handlers.get(LADO_PRESENCE_APPLY_DB_CHANGES_CHANNEL);
 	const enablePhoneHandler = handlers.get(LADO_PRESENCE_ENABLE_PHONE_APPROVAL_CHANNEL);
@@ -798,6 +812,7 @@ function setup(overrides: Partial<LadoPresenceDeps> = {}, routes: Routes = {}) {
 		!integrationHandler ||
 		!checksHandler ||
 		!chromeHandler ||
+		!workerToolsHandler ||
 		!dbChangesHandler ||
 		!dbApplyHandler ||
 		!enablePhoneHandler ||
@@ -826,6 +841,8 @@ function setup(overrides: Partial<LadoPresenceDeps> = {}, routes: Routes = {}) {
 			checksHandler({ sender }, input) as Promise<LadoPresenceChecksResult>,
 		changeChrome: (input: unknown, sender: unknown = shell) =>
 			chromeHandler({ sender }, input) as Promise<LadoPresenceClaudeChromeResult>,
+		changeWorkerTools: (input: unknown, sender: unknown = shell) =>
+			workerToolsHandler({ sender }, input) as Promise<LadoPresenceWorkerToolsResult>,
 		changeDbChanges: (input: unknown, sender: unknown = shell) =>
 			dbChangesHandler({ sender }, input) as Promise<LadoPresenceDbChangesResult>,
 		applyDbChanges: (input: unknown, sender: unknown = shell) =>
@@ -3257,6 +3274,192 @@ describe("turning Claude in Chrome on", () => {
 			status: "error",
 			code: "LADO_PRESENCE_REPLAYED",
 			message: "This confirmation was already used. Confirm again in the AO desktop app.",
+		});
+	});
+});
+
+// LADO fork: LADO's Claude Code workers use the tools they get without
+// asking, so only the human may widen them (#67): add an MCP server name or
+// turn trim off.
+describe("widening the LADO worker tools", () => {
+	const workerToolsPath = "/api/v1/lado/worker-tools";
+
+	it("reads the setting from the daemon, names the servers it adds, then signs the whole setting", async () => {
+		const { changeWorkerTools, calls, dialog, window } = setup();
+		// The renderer cannot add fields or headers.
+		const result = await changeWorkerTools({
+			trim: true,
+			mcpServers: ["atuin", "cua-driver", "agent-desktop", "rea"],
+			extra: "ignored",
+			headers: { [LADO_PRESENCE_HEADER]: "v1.forged" },
+		});
+
+		const sent = { trim: true, mcpServers: ["atuin", "cua-driver", "agent-desktop", "rea"] };
+		expect(result).toEqual({ status: "changed", settings: sent });
+		const en = trayCatalogs.en;
+		expect(dialog.showMessageBox).toHaveBeenCalledWith(
+			window,
+			expect.objectContaining({
+				type: "question",
+				message: en["lado.presence.workerToolsTitle"],
+				// Only the names the list did not have; removing claude-in-chrome needs nobody.
+				detail: `${en["lado.presence.workerToolsServers"]}\nagent-desktop, rea\n\n${en["lado.presence.workerToolsDetail"]}`,
+				buttons: ["Cancel", en["lado.presence.workerToolsConfirm"]],
+				defaultId: 0,
+				cancelId: 0,
+				noLink: true,
+			}),
+		);
+		expect(calls.map(({ url, init }) => [init.method, url])).toEqual([
+			["GET", `${BASE}${workerToolsPath}`],
+			["PUT", `${BASE}${workerToolsPath}`],
+		]);
+		expectSigned(calls[1]!, "PUT", JSON.stringify(sent));
+	});
+
+	it("names turning trim off, in the current language", async () => {
+		const { changeWorkerTools, calls, dialog } = setup({ locale: () => "ko" });
+		const sent = { trim: false, mcpServers: ["atuin", "claude-in-chrome", "cua-driver"] };
+		await expect(changeWorkerTools(sent)).resolves.toEqual({ status: "changed", settings: sent });
+		const ko = trayCatalogs.ko;
+		expect(dialogOptions(dialog)).toMatchObject({
+			message: ko["lado.presence.workerToolsTitle"],
+			detail: [ko["lado.presence.workerToolsTrimOff"], ko["lado.presence.workerToolsDetail"]].join("\n\n"),
+			buttons: [ko["lado.presence.cancel"], ko["lado.presence.workerToolsConfirm"]],
+		});
+		expect(ko["lado.presence.workerToolsTitle"]).not.toBe(trayCatalogs.en["lado.presence.workerToolsTitle"]);
+		expectSigned(calls[1]!, "PUT", JSON.stringify(sent));
+	});
+
+	it("names the added servers and turning trim off together", async () => {
+		const { changeWorkerTools, dialog } = setup();
+		await changeWorkerTools({ trim: false, mcpServers: ["atuin", "rea"] });
+		const en = trayCatalogs.en;
+		expect(dialogOptions(dialog).detail).toBe(
+			[`${en["lado.presence.workerToolsServers"]}\nrea`, en["lado.presence.workerToolsTrimOff"], en["lado.presence.workerToolsDetail"]].join("\n\n"),
+		);
+	});
+
+	it("compares names exactly, as the daemon does", async () => {
+		// Atuin is not the server atuin names: the daemon needs a proof for it.
+		const { changeWorkerTools, calls, dialog } = setup({}, { workerTools: () => json(200, workerToolsSettings({ mcpServers: ["atuin"] })) });
+		await changeWorkerTools({ trim: true, mcpServers: ["Atuin"] });
+		expect(dialogOptions(dialog).detail).toBe(`${trayCatalogs.en["lado.presence.workerToolsServers"]}\nAtuin\n\n${trayCatalogs.en["lado.presence.workerToolsDetail"]}`);
+		expectSigned(calls[1]!, "PUT", `{"trim":true,"mcpServers":["Atuin"]}`);
+	});
+
+	it("takes 32 names of up to 64 characters", async () => {
+		const names = Array.from({ length: 32 }, (_, i) => `s${i}`.padEnd(i === 0 ? 64 : 3, "x"));
+		const { changeWorkerTools, calls } = setup();
+		await expect(changeWorkerTools({ trim: true, mcpServers: names })).resolves.toMatchObject({ status: "changed" });
+		expectSigned(calls[1]!, "PUT", JSON.stringify({ trim: true, mcpServers: names }));
+	});
+
+	it("returns the setting without asking when nothing widens", async () => {
+		const narrowing: [{ trim: boolean; mcpServers: string[] }, ReturnType<typeof workerToolsSettings>][] = [
+			[{ trim: true, mcpServers: ["atuin", "claude-in-chrome", "cua-driver"] }, workerToolsSettings()],
+			[{ trim: true, mcpServers: ["cua-driver", "atuin"] }, workerToolsSettings()],
+			[{ trim: true, mcpServers: [] }, workerToolsSettings()],
+			// Turning trim on narrows, whatever the list.
+			[{ trim: true, mcpServers: ["atuin"] }, workerToolsSettings({ trim: false })],
+			[{ trim: false, mcpServers: ["atuin"] }, workerToolsSettings({ trim: false })],
+		];
+		for (const [input, current] of narrowing) {
+			const { changeWorkerTools, calls, dialog } = setup({}, { workerTools: () => json(200, current) });
+			await expect(changeWorkerTools(input), JSON.stringify(input)).resolves.toEqual({ status: "changed", settings: current });
+			expect(dialog.showMessageBox).not.toHaveBeenCalled();
+			expect(calls.map(({ init }) => init.method)).toEqual(["GET"]);
+		}
+	});
+
+	it("sends nothing when the human cancels", async () => {
+		const { changeWorkerTools, calls, dialog } = setup();
+		dialog.showMessageBox.mockResolvedValueOnce({ response: 0, checkboxChecked: false });
+		await expect(changeWorkerTools({ trim: false, mcpServers: ["rea"] })).resolves.toEqual({ status: "cancelled" });
+		expect(calls.map(({ init }) => init.method)).toEqual(["GET"]);
+	});
+
+	it("refuses an untrusted sender and anything but trim and a list of server names", async () => {
+		const untrusted = setup();
+		await expect(untrusted.changeWorkerTools({ trim: false, mcpServers: [] }, { id: 99 })).resolves.toMatchObject({
+			status: "error",
+			code: "LADO_PRESENCE_UNTRUSTED_SENDER",
+		});
+		expect(untrusted.fetch).not.toHaveBeenCalled();
+		expect(untrusted.dialog.showMessageBox).not.toHaveBeenCalled();
+
+		const invalid: unknown[] = [
+			null,
+			"off",
+			{},
+			{ trim: false },
+			{ mcpServers: ["rea"] },
+			{ trim: "false", mcpServers: [] },
+			{ trim: true, mcpServers: "rea" },
+			{ trim: true, mcpServers: { 0: "rea" } },
+			{ trim: true, mcpServers: [7] },
+			{ trim: true, mcpServers: [""] },
+			{ trim: true, mcpServers: ["-rea"] },
+			{ trim: true, mcpServers: ["_rea"] },
+			{ trim: true, mcpServers: ["re a"] },
+			{ trim: true, mcpServers: ["rea.local"] },
+			{ trim: true, mcpServers: ["rea\nslack"] },
+			{ trim: true, mcpServers: ["rea\u202e"] },
+			{ trim: true, mcpServers: ["x".repeat(65)] },
+			{ trim: true, mcpServers: Array.from({ length: 33 }, (_, i) => `s${i}`) },
+			// AO's own server is always attached, and a name may not appear twice.
+			{ trim: true, mcpServers: ["ao"] },
+			{ trim: true, mcpServers: ["AO"] },
+			{ trim: true, mcpServers: ["rea", "Rea"] },
+		];
+		for (const input of invalid) {
+			const { changeWorkerTools, dialog, fetch } = setup();
+			await expect(changeWorkerTools(input), JSON.stringify(input)).resolves.toMatchObject({
+				status: "error",
+				code: "LADO_WORKER_TOOLS_INVALID",
+			});
+			expect(fetch, JSON.stringify(input)).not.toHaveBeenCalled();
+			expect(dialog.showMessageBox).not.toHaveBeenCalled();
+		}
+	});
+
+	it("does not ask when the daemon's setting cannot be read", async () => {
+		const unreadable: [string, Routes, string | undefined][] = [
+			["a trim that is not a boolean", { workerTools: () => json(200, { trim: "yes", mcpServers: [] }) }, UNREADABLE],
+			["no list", { workerTools: () => json(200, { trim: true }) }, UNREADABLE],
+			["a list that is not names", { workerTools: () => json(200, { trim: true, mcpServers: ["atuin", 7] }) }, UNREADABLE],
+			["a daemon without the route", { workerTools: () => json(501, { error: "not_implemented", code: "NOT_IMPLEMENTED", message: "Not implemented" }) }, "NOT_IMPLEMENTED"],
+			["an unreachable daemon", { workerTools: () => Promise.reject(new TypeError("fetch failed")) }, "SERVICE_UNAVAILABLE"],
+		];
+		for (const [name, routes, code] of unreadable) {
+			const { changeWorkerTools, calls, dialog } = setup({}, routes);
+			const result = await changeWorkerTools({ trim: false, mcpServers: ["rea"] });
+			expect(result, name).toMatchObject({ status: "error" });
+			expect(result.status === "error" ? result.code : "", name).toBe(code);
+			expect(dialog.showMessageBox, name).not.toHaveBeenCalled();
+			expect(calls.every(({ init }) => init.method === "GET"), name).toBe(true);
+		}
+	});
+
+	it("returns the daemon's refusal of the change, and says when its answer cannot be read", async () => {
+		const refused = setup({}, {
+			workerToolsPut: () =>
+				json(403, {
+					error: "forbidden",
+					code: "LADO_PRESENCE_REPLAYED",
+					message: "This confirmation was already used. Confirm again in the AO desktop app.",
+				}),
+		});
+		await expect(refused.changeWorkerTools({ trim: true, mcpServers: ["rea"] })).resolves.toEqual({
+			status: "error",
+			code: "LADO_PRESENCE_REPLAYED",
+			message: "This confirmation was already used. Confirm again in the AO desktop app.",
+		});
+
+		const garbled = setup({}, { workerToolsPut: () => json(200, { trim: true }) });
+		await expect(garbled.changeWorkerTools({ trim: true, mcpServers: ["rea"] })).resolves.toMatchObject({
+			status: "error",
+			code: UNREADABLE,
 		});
 	});
 });
