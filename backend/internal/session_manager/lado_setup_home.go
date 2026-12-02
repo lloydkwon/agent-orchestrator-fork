@@ -36,7 +36,9 @@ func (m *Manager) SetLadoSetupHome(home ports.LadoSetupHome) {
 // switch to Claude Code the stored harness still names the old agent. They do
 // not wait for a config home: a project in LADO mode gets its compact window
 // whether or not LADO manages its Claude setup. A Codex start gets its launch
-// values here too, as it has no config home.
+// values here too, as it has no config home. Last, on the final environment,
+// a LADO worker gets its MCP servers and tools trimmed (applyLadoWorkerTools,
+// issue #67).
 func (m *Manager) applyLadoSetupHome(ctx context.Context, agent ports.Agent, id domain.SessionID, env map[string]string) error {
 	if env == nil {
 		return nil
@@ -47,7 +49,7 @@ func (m *Manager) applyLadoSetupHome(ctx context.Context, agent ports.Agent, id 
 		}
 		return nil
 	}
-	if m.ladoSetupHome == nil && m.ladoClaudeChrome == nil && m.ladoLaunchValues == nil {
+	if m.ladoSetupHome == nil && m.ladoClaudeChrome == nil && m.ladoLaunchValues == nil && m.ladoWorkerTools == nil {
 		return nil
 	}
 	rec, err := m.getRecord(ctx, id)
@@ -61,6 +63,7 @@ func (m *Manager) applyLadoSetupHome(ctx context.Context, agent ports.Agent, id 
 	m.applyLadoLaunchEnv(ctx, rec, domain.HarnessClaudeCode, env)
 	m.applyLadoWorkerEnv(ctx, rec, env) // issue #44: base branch push guard
 	if m.ladoSetupHome == nil {
+		m.applyLadoWorkerTools(ctx, agent, rec, env)
 		return nil
 	}
 	if domain.IsLadoPlanWorkerClientRequestID(rec.ClientRequestID) {
@@ -78,6 +81,8 @@ func (m *Manager) applyLadoSetupHome(ctx context.Context, agent ports.Agent, id 
 	for key, value := range vars {
 		setProtectedEnv(env, key, value, envKeysCaseInsensitive)
 	}
+	// After the home: the allowed servers come from the config it points at.
+	m.applyLadoWorkerTools(ctx, agent, rec, env)
 	return nil
 }
 

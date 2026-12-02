@@ -540,6 +540,8 @@ type Manager struct {
 	// lado_launch_env.go.
 	ladoLaunchValues LadoLaunchValues
 	ladoReadDirs     LadoReadDirectories
+	// LADO fork (#67): worker MCP servers and tools, see lado_worker_tools.go.
+	ladoWorkerTools LadoWorkerTools
 	// LADO fork: sessions a reboot stopped start again, see
 	// lado_startup_restore.go.
 	ladoStartupRestore *ladoStartupRestoreState
