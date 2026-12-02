@@ -2,7 +2,11 @@ import Link from "next/link";
 import defaultMdxComponents from "fumadocs-ui/mdx";
 import { Children, cloneElement, isValidElement, type ComponentPropsWithoutRef, type ReactElement, type ReactNode } from "react";
 import type { MDXComponents } from "mdx/types";
+import type { CodeBlockProps } from "fumadocs-ui/components/codeblock";
+import { LocalizedCodeBlock } from "./code-block";
+import { STATUS_LABEL, type PlatformStatus } from "@/lib/platform-status";
 import { Tab, Tabs } from "./docs-tabs";
+import { DESKTOP_DOWNLOADS, downloadUrl } from "@/lib/downloads";
 
 function textOf(node: ReactNode): string {
   if (typeof node === "string" || typeof node === "number") return String(node);
@@ -186,13 +190,7 @@ export function PluginCard({
   );
 }
 
-type Status = "full" | "partial" | "none";
-
-const STATUS_LABEL: Record<Status, string> = {
-  full: "Supported",
-  partial: "Limited",
-  none: "Not supported",
-};
+type Status = PlatformStatus;
 
 const STATUS_DOT: Record<Status, string> = {
   full: "bg-green-400",
@@ -242,13 +240,7 @@ export function PlatformSupport({
 }
 
 export function InstallDownloads() {
-  const release = "https://github.com/Untrivial-ai/agent-orchestrator/releases/latest/download";
-  const downloads = [
-    { platform: "macOS Apple silicon", assets: [["Disk image", "darwin-arm64.dmg"], ["Zip", "darwin-arm64.zip"]] },
-    { platform: "macOS Intel", assets: [["Disk image", "darwin-x64.dmg"], ["Zip", "darwin-x64.zip"]] },
-    { platform: "Windows x64", assets: [["Installer", "win32-x64.exe"]] },
-    { platform: "Linux x64", assets: [["AppImage", "linux-x64.AppImage"], ["Debian / Ubuntu", "linux-x64.deb"], ["Fedora / RHEL", "linux-x64.rpm"]] },
-  ];
+  const downloads = DESKTOP_DOWNLOADS;
 
   return (
     <div style={{ marginBlock: "1.25rem", overflowX: "auto" }}>
@@ -266,7 +258,7 @@ export function InstallDownloads() {
                   {assets.map(([label, asset], index) => (
                     <span key={asset}>
                       {index > 0 && <span aria-hidden="true"> · </span>}
-                      <a href={`${release}/agent-orchestrator-${asset}`}>{label}</a>
+                      <a href={downloadUrl(asset)}>{label}</a>
                     </span>
                   ))}
                 </div>
@@ -282,6 +274,7 @@ export function InstallDownloads() {
 export function getMDXComponents(components?: MDXComponents) {
   return {
     ...defaultMdxComponents,
+    pre: (props) => <LocalizedCodeBlock {...(props as CodeBlockProps)} />,
     h2: (props) => <Heading level={2} {...props} />,
     h3: (props) => <Heading level={3} {...props} />,
     h4: (props) => <Heading level={4} {...props} />,

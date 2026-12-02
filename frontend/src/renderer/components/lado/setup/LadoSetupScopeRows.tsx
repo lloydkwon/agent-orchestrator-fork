@@ -196,7 +196,7 @@ export function LadoSetupRepositorySection({ projectId }: { projectId: string })
 							size="sm"
 							className="text-settings-muted hover:text-settings-label"
 							aria-label={t("lado.setup.project.editLabel", { path: file.name })}
-							onClick={() => requestNewTask(projectId, undefined, t("lado.setup.project.taskTitle", { path: file.name }))}
+							onClick={() => requestNewTask(projectId, undefined, { prompt: t("lado.setup.project.taskTitle", { path: file.name }) })}
 						>
 							<span className="text-control">{t("lado.rules.edit")}</span>
 						</Button>

@@ -1,0 +1,5 @@
+# LADO fork: 원본 frontend.yml 의 mac-update-helper 가 쓰는 러너 이름을 actionlint v1.7.7 이 모른다(#63).
+# 그 작업은 if: false && … 로 꺼 두었고, 새 actionlint(v1.7.12)는 이 이름을 안다.
+self-hosted-runner:
+  labels:
+    - macos-26-intel

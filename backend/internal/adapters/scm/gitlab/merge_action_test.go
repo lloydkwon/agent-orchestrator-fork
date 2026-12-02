@@ -137,13 +137,12 @@ func TestMergePullRequest_RejectsInvalidArgs(t *testing.T) {
 			modify: func(r ports.SCMMergeRequest) ports.SCMMergeRequest { r.ExpectedHeadSHA = "abc"; return r },
 		},
 		{
-			// LADO fork (#62): merge is supported now; rebase is not.
-			name:   "unsupported method",
-			modify: func(r ports.SCMMergeRequest) ports.SCMMergeRequest { r.Method = "rebase"; return r },
+			name:   "unknown method",
+			modify: func(r ports.SCMMergeRequest) ports.SCMMergeRequest { r.Method = "octopus"; return r },
 		},
 		{
-			name:   "empty method",
-			modify: func(r ports.SCMMergeRequest) ports.SCMMergeRequest { r.Method = ""; return r },
+			name:   "rebase method",
+			modify: func(r ports.SCMMergeRequest) ports.SCMMergeRequest { r.Method = ports.SCMMergeRebase; return r },
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

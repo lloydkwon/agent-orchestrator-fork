@@ -686,6 +686,19 @@ type LadoSubagentUsage struct {
 	PricedEvents int64
 }
 
+// LadoSessionUsage is one session's usage as LADO's task usage adds it up
+// (#63): its models' tokens, each nil when a model does not report it, the
+// estimated cost by AO's coverage rules (nil when nothing is priced), and
+// whether AO knows it did not collect the session's usage in full.
+type LadoSessionUsage struct {
+	SessionID         SessionID
+	Incomplete        bool
+	InputTokens       *int64
+	CachedInputTokens *int64
+	OutputTokens      *int64
+	EstimatedCost     *EstimatedCost
+}
+
 // LadoTranscriptSource is one conversation file of a session that AO's usage
 // pipeline reads: Claude's main transcript (UsageSourceClaudeMain) or a Codex
 // rollout (UsageSourceCodexRollout).

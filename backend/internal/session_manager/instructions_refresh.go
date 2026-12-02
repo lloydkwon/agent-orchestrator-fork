@@ -299,9 +299,10 @@ func (m *Manager) instructionsOutdated(ctx context.Context, rec domain.SessionRe
 	if err != nil {
 		return false, fmt.Errorf("build its instructions: %w", err)
 	}
-	current, err = m.systemPromptForNativeRestore(ctx, rec, current)
-	if err != nil {
-		return false, fmt.Errorf("build its instructions: %w", err)
+	if !chat {
+		// The terminal restore adds a legacy agent switch's handoff the same
+		// way (#63: upstream v0.15.8 replaced systemPromptForNativeRestore).
+		current = m.withLegacySwitchHandoff(ctx, rec, current)
 	}
 	if current == "" {
 		// A launch writes no file for empty instructions.
@@ -488,7 +489,7 @@ func (m *Manager) refreshTUIInstructions(ctx context.Context, id domain.SessionI
 	if again.IsTerminated || again.Activity.State != domain.ActivityExited {
 		return InstructionRefreshNotRunning, nil
 	}
-	if _, err := m.resumeAgentRecordWithPolicy(ctx, operation, again, false, false); err != nil {
+	if _, err := m.resumeAgentRecordWithPolicy(ctx, operation, again, false); err != nil {
 		return InstructionRefreshNotRunning, err
 	}
 	return InstructionRefreshDone, nil

@@ -307,25 +307,25 @@ export function LadoSetupItemEditor({
 					{editable ? (
 						reviewing ? (
 							<>
-								<Button type="button" variant="footer" className={compactButtonClass} disabled={busy} onClick={() => setReviewing(false)}>
+								<Button type="button" variant="secondary" className={compactButtonClass} disabled={busy} onClick={() => setReviewing(false)}>
 									{t("lado.setup.editor.back")}
 								</Button>
-								<Button type="button" variant="footer-primary" className={compactButtonClass} disabled={busy || stale} onClick={save}>
+								<Button type="button" variant="primary" className={compactButtonClass} disabled={busy || stale} onClick={save}>
 									{change.isPending ? t("lado.rules.editor.saving") : t("lado.rules.editor.save")}
 								</Button>
 							</>
 						) : (
 							<>
-								<Button type="button" variant="footer" className={compactButtonClass} disabled={busy} onClick={close}>
+								<Button type="button" variant="secondary" className={compactButtonClass} disabled={busy} onClick={close}>
 									{t("confirm.cancel")}
 								</Button>
-								<Button type="button" variant="footer-primary" className={compactButtonClass} disabled={busy || !dirty || stale} onClick={review}>
+								<Button type="button" variant="primary" className={compactButtonClass} disabled={busy || !dirty || stale} onClick={review}>
 									{preview.isPending ? t("lado.setup.editor.reviewing") : t("lado.setup.editor.review")}
 								</Button>
 							</>
 						)
 					) : (
-						<Button type="button" variant="footer" className={compactButtonClass} onClick={close}>
+						<Button type="button" variant="secondary" className={compactButtonClass} onClick={close}>
 							{t("common.close")}
 						</Button>
 					)}

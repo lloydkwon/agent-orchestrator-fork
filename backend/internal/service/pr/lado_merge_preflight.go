@@ -57,7 +57,7 @@ func (s *ActionService) LadoMergeReadiness(ctx context.Context, prURL string, nu
 	if fresh.Mergeability.Conflict && mergeability == "" {
 		mergeability = domain.MergeConflicting
 	}
-	blockers := mergeBlockers(fresh, review)
+	blockers := mergeBlockers(fresh, review, false)
 	if blockers == nil {
 		blockers = []string{}
 	}

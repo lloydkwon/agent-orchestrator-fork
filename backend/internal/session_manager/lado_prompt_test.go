@@ -139,7 +139,7 @@ func TestBuildSystemPromptTextSwapsTheRoleOnlyForLado(t *testing.T) {
 	}
 	// Workers never get LADO's orchestrator role.
 	worker := buildSystemPromptText(systemPromptConfig{Role: sessionPromptRoleWorker, Project: cfg.Project, LadoOrchestrator: true})
-	if strings.Contains(worker, "AO Orchestrator Role") || !strings.Contains(worker, "## AO Worker Role") {
+	if strings.Contains(worker, "AO Orchestrator Role") || !strings.Contains(worker, "## Worker Role") {
 		t.Fatalf("worker prompt with LadoOrchestrator set:\n%s", worker)
 	}
 }

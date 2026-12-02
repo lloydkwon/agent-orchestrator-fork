@@ -114,7 +114,9 @@ func EvaluateReview(in ReviewInput) (domain.LadoVerifyItem, ReviewAction, error)
 			if decided == nil || newerVerdict(run, *decided) {
 				decided = &in.Runs[i]
 			}
-		case run.Status == domain.ReviewRunRunning:
+		case run.Status.IsActive():
+			// #63: upstream v0.15.8 splits a pass in flight into queued,
+			// launching, running and cancelling; all of them hold the head.
 			running = append(running, run)
 		}
 	}

@@ -12,20 +12,14 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 )
 
-// withLadoPlanWorkerTools adds a plan worker's tool lists to meta; any other
-// session's meta comes back as it is.
-func withLadoPlanWorkerTools(cfg acpdriver.LaunchConfig, meta map[string]any) map[string]any {
+// addLadoPlanWorkerTools adds a plan worker's tool lists to the session's
+// claudeCode options; any other session's options stay as they are. #63 moved
+// it from the whole claudeCode object into the options, which upstream's
+// claudeSessionMeta now builds next to its emitRawSDKMessages.
+func addLadoPlanWorkerTools(cfg acpdriver.LaunchConfig, options map[string]any) {
 	if cfg.Env[domain.LadoPlanWorkerEnv] != "1" {
-		return meta
+		return
 	}
-	if meta == nil {
-		meta = map[string]any{}
-	}
-	meta["claudeCode"] = map[string]any{
-		"options": map[string]any{
-			"allowedTools":    append([]string(nil), domain.LadoPlanWorkerAllowedTools...),
-			"disallowedTools": append([]string(nil), domain.LadoPlanWorkerDisallowedTools...),
-		},
-	}
-	return meta
+	options["allowedTools"] = append([]string(nil), domain.LadoPlanWorkerAllowedTools...)
+	options["disallowedTools"] = append([]string(nil), domain.LadoPlanWorkerDisallowedTools...)
 }

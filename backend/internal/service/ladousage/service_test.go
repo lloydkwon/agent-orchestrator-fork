@@ -285,8 +285,8 @@ func TestTaskUsageFailsOnAUsageReadError(t *testing.T) {
 
 type failingUsage struct{}
 
-func (failingUsage) Get(context.Context, domain.SessionID) (domain.SessionUsageSummary, error) {
-	return domain.SessionUsageSummary{}, errors.New("disk on fire")
+func (failingUsage) Get(context.Context, domain.SessionID) (domain.LadoSessionUsage, error) {
+	return domain.LadoSessionUsage{}, errors.New("disk on fire")
 }
 
 func TestProjectUsageListsTaskTotals(t *testing.T) {

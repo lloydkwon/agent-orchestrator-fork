@@ -25,6 +25,9 @@ type ladoRecordingGate struct {
 	turns    []ports.ChatTurnSettings
 	modeErr  error
 	modes    []domain.PermissionMode
+	// changeErr answers an agent switch; changes are the sessions asked about.
+	changeErr error
+	changes   []domain.SessionID
 }
 
 func (g *ladoRecordingGate) AuthorizeSpawn(context.Context, ports.SpawnConfig) error { return nil }
@@ -50,8 +53,9 @@ func (g *ladoRecordingGate) AuthorizeConfigMode(_ context.Context, _ domain.Sess
 	return g.modeErr
 }
 
-func (g *ladoRecordingGate) AuthorizeExecutionChange(context.Context, domain.SessionID) error {
-	return nil
+func (g *ladoRecordingGate) AuthorizeExecutionChange(_ context.Context, target domain.SessionID) error {
+	g.changes = append(g.changes, target)
+	return g.changeErr
 }
 
 func (g *ladoRecordingGate) AuthorizeRestore(context.Context, domain.SessionID) error {

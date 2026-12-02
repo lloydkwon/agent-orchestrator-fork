@@ -206,7 +206,7 @@ func (c *commandContext) streamBoardEvents(ctx context.Context, send func(tea.Ms
 	// 줄이 올 때마다 늦춘다. 멈춘 연결은 요청을 끊어 읽기에서 빠져나온다.
 	watchdog := time.AfterFunc(idle, cancel)
 	defer watchdog.Stop()
-	url, err := c.daemonURL("/api/v1/events?after=latest")
+	url, err := c.daemonURL(ctx, "/api/v1/events?after=latest")
 	if err != nil {
 		return false, err
 	}

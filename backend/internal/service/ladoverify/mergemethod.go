@@ -35,11 +35,12 @@ var _ ports.LadoMergeMethods = (*Service)(nil)
 // whether it is one.
 var errMergeMethodUnknown = errors.New("the head has a first-parent merge of commits the target lacks, and no computed commit_messages item of its record says whether it is an upstream sync")
 
-// MergeMethod implements ports.LadoMergeMethods. A PR that is not LADO's,
-// or has no approval into the branch it merges into, merges with a squash:
-// the merge gate decided it. An approved head merges with a merge commit when
-// its stored record holds an upstream sync, with a squash when it holds
-// none. A read that fails, and a head that may be a sync whose record does
+// MergeMethod implements ports.LadoMergeMethods. A PR that is not LADO's
+// gets no answer (""): AO merges it with the method the person picked (#63,
+// upstream v0.15.8 offers squash, merge and rebase). A LADO PR without an
+// approval into the branch it merges into merges with a squash: the merge
+// gate decided it. An approved head merges with a merge commit when its
+// stored record holds an upstream sync, with a squash when it holds none. A read that fails, and a head that may be a sync whose record does
 // not say, refuse the merge with LADO_MERGE_GATE_FAILED.
 func (s *Service) MergeMethod(ctx context.Context, pr domain.PullRequest, headSHA string) (ports.SCMMergeMethod, error) {
 	head := strings.ToLower(strings.TrimSpace(headSHA))
@@ -48,7 +49,7 @@ func (s *Service) MergeMethod(ctx context.Context, pr domain.PullRequest, headSH
 	case err != nil:
 		return "", s.mergeGateFailed(pr, head, err)
 	case !isLado:
-		return ports.SCMMergeSquash, nil
+		return "", nil
 	}
 	approval, ok := domain.LadoApprovalFor(approvals, pr.TargetBranch)
 	if !ok {

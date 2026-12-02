@@ -293,3 +293,19 @@ func TestLadoHooksDirGuardIgnoresPathsOutsideTheWorktree(t *testing.T) {
 		t.Fatalf("git status = %q, want clean", status)
 	}
 }
+
+// requireAbsent and requirePresent fail t when path exists or is missing.
+// #63 moved them here from the retired workspace asset copy tests (#22).
+func requireAbsent(t *testing.T, path string) {
+	t.Helper()
+	if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("%s exists (err %v), want absent", path, err)
+	}
+}
+
+func requirePresent(t *testing.T, path string) {
+	t.Helper()
+	if _, err := os.Lstat(path); err != nil {
+		t.Fatalf("%s missing: %v", path, err)
+	}
+}

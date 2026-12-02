@@ -466,12 +466,12 @@ function KnowledgeImportDialog({
 						) : null}
 					</div>
 					<div className={cn(settingsDialogFooterClass, "gap-2 border-t-0 p-4 pt-1")}>
-						<Button type="button" variant="footer" className={compactButtonClass} disabled={busy} onClick={onClose}>
+						<Button type="button" variant="secondary" className={compactButtonClass} disabled={busy} onClick={onClose}>
 							{t("confirm.cancel")}
 						</Button>
 						<Button
 							type="submit"
-							variant="footer-primary"
+							variant="primary"
 							className={compactButtonClass}
 							disabled={busy || (source === "project" && !from)}
 						>

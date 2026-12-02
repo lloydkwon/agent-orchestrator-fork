@@ -37,6 +37,17 @@ func (s *Service) authorizeLadoMessage(ctx context.Context, id domain.SessionID,
 	return s.workGate.AuthorizeSend(ctx, id, ladoMessageOrigin(msg))
 }
 
+// authorizeLadoExecutionChange asks the gate before a provider switch: a LADO
+// execution keeps the agent and the settings it was approved with. #63 moved it
+// here from the session manager's SwitchAgent, which upstream replaced with
+// this switch.
+func (s *Service) authorizeLadoExecutionChange(ctx context.Context, id domain.SessionID) error {
+	if s.workGate == nil {
+		return nil
+	}
+	return s.workGate.AuthorizeExecutionChange(ctx, id)
+}
+
 // ladoMessageOrigin reads who sent a message. A named sender session wins, as
 // in the session manager: the conversation routes mark every request human and
 // carry the CLI's sender separately.

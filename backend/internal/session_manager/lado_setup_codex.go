@@ -35,7 +35,7 @@ func (m *Manager) chatMCPServers(ctx context.Context, rec domain.SessionRecord, 
 	if env != nil && domain.IsLadoPlanWorkerClientRequestID(rec.ClientRequestID) {
 		setProtectedEnv(env, domain.LadoPlanWorkerEnv, "1", envKeysCaseInsensitive)
 	}
-	servers := m.aoMCPServers(harness, env)
+	servers := m.aoMCPServers(ctx, harness, env)
 	if m.ladoChatMCP == nil || harness != domain.HarnessCodex {
 		return servers, nil
 	}

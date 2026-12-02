@@ -12,7 +12,7 @@ import {
 	type LadoTaskExecution,
 } from "../../lib/lado";
 import { ladoPlanFailureText, ladoPlanWaitingText, ladoPlanWorkerPhaseText, ladoReasonText } from "../../lib/lado-errors";
-import { formatResetTime } from "../settings/CodexAccountDetails";
+import { formatResetTime } from "../../lib/lado-format";
 
 export type LadoTaskStatusTone = "muted" | "attention" | "ready" | "working" | "validating" | "merged";
 

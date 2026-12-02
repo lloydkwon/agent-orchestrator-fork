@@ -10,15 +10,18 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/caller"
 	"github.com/aoagents/agent-orchestrator/backend/internal/config"
 	"github.com/aoagents/agent-orchestrator/backend/internal/runfile"
 )
 
-// commandTimeout bounds a mutating daemon call. Spawns do real work (git
-// worktree add, tmux launch, hook install), so it is generous compared to the
-// status probe timeout.
+// commandTimeout bounds a mutating daemon call. Calls do real work (tmux
+// launch, hook install), so it is generous compared to the status probe
+// timeout. A spawn or a restore runs the project's Setup and has no client
+// timeout (postSetupJSON).
 const commandTimeout = 2 * time.Minute
 
 // maxDrainedBodyBytes bounds how much of an unused response body the CLI
@@ -41,11 +44,11 @@ type apiResponseError struct {
 	ErrorBody  apiError
 }
 
-var errDaemonUnavailable = errors.New("AO daemon unavailable")
+var errDaemonUnavailable = errors.New("the Orchestrator daemon is unavailable")
 
 // errDaemonNotRunning distinguishes a missing/stale run file from transport
 // failures so hooks can keep expected restart noise out of the agent's stderr.
-var errDaemonNotRunning = errors.New("AO daemon is not running")
+var errDaemonNotRunning = errors.New("the Orchestrator daemon is not running")
 
 // daemonUnavailableError keeps the established user-facing diagnostics while
 // giving the few idempotent CLI operations that can safely retry a typed signal.
@@ -111,6 +114,15 @@ func (c *commandContext) postJSON(ctx context.Context, path string, body, out an
 	return c.doJSON(ctx, http.MethodPost, path, body, out)
 }
 
+// postSetupJSON is postJSON for a call that runs the project's Setup (a spawn,
+// a restore) with no client timeout. The daemon bounds the call by the Setup
+// steps' own time limits, and any client limit would be a ceiling under them:
+// hanging up cancels the call and its Setup. Interrupting the command closes
+// the connection, which cancels it on the daemon.
+func (c *commandContext) postSetupJSON(ctx context.Context, path string, body, out any) error {
+	return c.doJSONPathWithHeadersAndTimeout(ctx, http.MethodPost, "/api/v1/"+path, body, out, nil, 0)
+}
+
 // patchJSON sends body as JSON to PATCH /api/v1/<path> on the running daemon
 // and decodes a 2xx response into out.
 func (c *commandContext) patchJSON(ctx context.Context, path string, body, out any) error {
@@ -152,7 +164,7 @@ func (c *commandContext) doJSONPathWithHeaders(
 
 // daemonURL 은 running.json 이 가리키는 살아 있는 daemon 의 path 주소다. run-file 이
 // 없거나 그 PID 가 죽었으면 daemonUnavailableError 를 준다.
-func (c *commandContext) daemonURL(path string) (string, error) {
+func (c *commandContext) daemonURL(ctx context.Context, path string) (string, error) {
 	cfg, err := config.Load()
 	if err != nil {
 		return "", err
@@ -162,10 +174,10 @@ func (c *commandContext) daemonURL(path string) (string, error) {
 		return "", err
 	}
 	if info == nil {
-		return "", daemonUnavailableError{message: "AO daemon is not running — start it with `ao start`", cause: errDaemonNotRunning}
+		return "", daemonUnavailableError{message: "Orchestrator daemon is not running — start it with `ao start`", cause: errDaemonNotRunning}
 	}
-	if !c.deps.ProcessAlive(info.PID) {
-		return "", daemonUnavailableError{message: fmt.Sprintf("AO daemon is not running (stale run-file at %s) — start it with `ao start`", cfg.RunFilePath), cause: errDaemonNotRunning}
+	if !c.daemonAlive(ctx, info) {
+		return "", daemonUnavailableError{message: fmt.Sprintf("Orchestrator daemon is not running (stale run-file at %s) — start it with `ao start`", cfg.RunFilePath), cause: errDaemonNotRunning}
 	}
 	return fmt.Sprintf("http://%s:%d%s", config.LoopbackHost, info.Port, path), nil
 }
@@ -177,7 +189,7 @@ func (c *commandContext) doJSONPathWithHeadersAndTimeout(
 	headers map[string]string,
 	timeout time.Duration,
 ) error {
-	url, err := c.daemonURL(path)
+	url, err := c.daemonURL(ctx, path)
 	if err != nil {
 		return err
 	}
@@ -199,6 +211,9 @@ func (c *commandContext) doJSONPathWithHeadersAndTimeout(
 	}
 	for name, value := range headers {
 		req.Header.Set(name, value)
+	}
+	if callerID := callerSession(); callerID != "" {
+		req.Header.Set(caller.Header, callerID)
 	}
 	if sideID := os.Getenv("AO_SIDE_CONVERSATION_ID"); sideID != "" {
 		req.Header.Set("X-AO-Side-Conversation", sideID)
@@ -267,4 +282,14 @@ func (c *commandContext) doJSONPathWithHeadersAndTimeout(
 		return fmt.Errorf("decode response: %w", err)
 	}
 	return nil
+}
+
+// callerSession is the agent session running this command, so the daemon can
+// file the action it takes under that agent's running turn. A shell the user
+// opened in the session's terminal tab has none.
+func callerSession() string {
+	if os.Getenv(caller.ShellTerminalEnv) != "" {
+		return ""
+	}
+	return strings.TrimSpace(os.Getenv("AO_SESSION_ID"))
 }

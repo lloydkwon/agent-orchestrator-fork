@@ -16,7 +16,7 @@ import type { MessageKey } from "../../i18n/messages";
 import type { LadoBranchProtection } from "../../lib/lado";
 import { LADO_PROTECTION_ANY_SOURCE, ladoErrorText, ladoProtectionPartText } from "../../lib/lado-errors";
 import { cn } from "../../lib/utils";
-import { formatResetTime } from "../settings/CodexAccountDetails";
+import { formatResetTime } from "../../lib/lado-format";
 import { SettingsRow } from "../settings/SettingsRow";
 import { SettingsSection } from "../settings/SettingsSection";
 import { Button } from "../ui/button";

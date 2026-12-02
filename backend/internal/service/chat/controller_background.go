@@ -28,9 +28,9 @@ func (c *Controller) applyBackgroundTasks(ctx context.Context, tasks []domain.Ba
 	if tasks == nil {
 		tasks = []domain.BackgroundTask{}
 	}
-	c.backgroundMu.Lock()
-	defer c.backgroundMu.Unlock()
-	c.backgroundNotices.Add(1)
+	c.ladoBackgroundMu.Lock()
+	defer c.ladoBackgroundMu.Unlock()
+	c.ladoBackgroundNotices.Add(1)
 	c.writeBackgroundTasks(ctx, tasks, now)
 }
 
@@ -43,8 +43,8 @@ func (c *Controller) readBackgroundTasks() {
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(context.Background()), backgroundTaskReadTimeout)
 	defer cancel()
-	before := c.backgroundNotices.Load()
-	tasks, known, err := reader.BackgroundTasks(ctx)
+	before := c.ladoBackgroundNotices.Load()
+	tasks, known, err := reader.LadoBackgroundTasks(ctx)
 	if err != nil {
 		c.log.Debug("chat background task read failed", "session", c.sessionID, "error", err)
 		return
@@ -56,9 +56,9 @@ func (c *Controller) readBackgroundTasks() {
 	}
 	// The check and the write hold the notices' lock: a notice cannot slip
 	// in between and be overwritten by this older read.
-	c.backgroundMu.Lock()
-	defer c.backgroundMu.Unlock()
-	if c.backgroundNotices.Load() != before {
+	c.ladoBackgroundMu.Lock()
+	defer c.ladoBackgroundMu.Unlock()
+	if c.ladoBackgroundNotices.Load() != before {
 		return // a notice arrived meanwhile and is at least as new
 	}
 	c.writeBackgroundTasks(ctx, tasks, c.now())

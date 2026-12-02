@@ -337,10 +337,10 @@ export function LadoRuleEditorDialog({
 								{formError}
 							</p>
 						) : null}
-						<Button type="button" variant="footer" className={compactButtonClass} disabled={busy} onClick={close}>
+						<Button type="button" variant="secondary" className={compactButtonClass} disabled={busy} onClick={close}>
 							{t("confirm.cancel")}
 						</Button>
-						<Button type="submit" variant="footer-primary" className={compactButtonClass} disabled={busy || !dirty}>
+						<Button type="submit" variant="primary" className={compactButtonClass} disabled={busy || !dirty}>
 							{change.isPending
 								? t("lado.rules.editor.saving")
 								: base

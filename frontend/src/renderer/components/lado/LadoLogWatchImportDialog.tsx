@@ -186,10 +186,10 @@ export function LadoLogWatchImportDialog({
 					) : null}
 				</div>
 				<div className={cn(settingsDialogFooterClass, "gap-2 border-t-0 p-4 pt-1")}>
-					<Button type="button" variant="footer" className={compactButtonClass} onClick={() => onOpenChange(false)}>
+					<Button type="button" variant="secondary" className={compactButtonClass} onClick={() => onOpenChange(false)}>
 						{t("confirm.cancel")}
 					</Button>
-					<Button type="button" variant="footer-primary" className={compactButtonClass} disabled={hosts.size === 0 || tooMany} onClick={add}>
+					<Button type="button" variant="primary" className={compactButtonClass} disabled={hosts.size === 0 || tooMany} onClick={add}>
 						{t("lado.logWatch.importAdd")}
 					</Button>
 				</div>

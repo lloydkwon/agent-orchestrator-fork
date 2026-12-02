@@ -15,7 +15,7 @@ import { useLadoAccountLimits, useReleaseLadoAccountLimit } from "../../hooks/us
 import type { LadoAccountLimit, LadoTask, LadoTaskPart } from "../../lib/lado";
 import { ladoErrorText } from "../../lib/lado-errors";
 import { cn } from "../../lib/utils";
-import { formatResetTime } from "../settings/CodexAccountDetails";
+import { formatResetTime } from "../../lib/lado-format";
 import { Button } from "../ui/button";
 import {
 	Dialog,
@@ -164,7 +164,7 @@ function ReleaseDialog({
 										</span>
 										<Button
 											type="button"
-											variant="footer-primary"
+											variant="primary"
 											className="h-8 shrink-0 rounded-[10px] px-4 text-sm"
 											aria-label={t("lado.accountLimit.releaseLabel", { account })}
 											disabled={busy}
@@ -194,7 +194,7 @@ function ReleaseDialog({
 				</div>
 				<div className={cn(settingsDialogFooterClass, "gap-2 border-t-0 p-4 pt-1")}>
 					<DialogClose asChild>
-						<Button type="button" variant="footer" className="h-8 rounded-[10px] px-4 text-sm" disabled={busy}>
+						<Button type="button" variant="secondary" className="h-8 rounded-[10px] px-4 text-sm" disabled={busy}>
 							{t("common.close")}
 						</Button>
 					</DialogClose>

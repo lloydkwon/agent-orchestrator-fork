@@ -79,7 +79,8 @@ func TestMergePullRequest_UsesMergeCommitAndExpectedHead(t *testing.T) {
 // LADO fork (#62): squash and merge are the only methods; any other is
 // refused before a request reaches GitHub.
 func TestMergePullRequest_RejectsOtherMethods(t *testing.T) {
-	for _, method := range []ports.SCMMergeMethod{"rebase", "", "Merge", "fast-forward"} {
+	// Upstream v0.15.8 merges with a rebase on GitHub too (#63).
+	for _, method := range []ports.SCMMergeMethod{"", "Merge", "fast-forward"} {
 		t.Run(string(method), func(t *testing.T) {
 			request := validMergeRequest()
 			request.Method = method

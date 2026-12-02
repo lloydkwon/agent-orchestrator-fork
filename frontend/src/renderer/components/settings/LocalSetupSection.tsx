@@ -25,7 +25,7 @@ import {
 	ladoSetupTools,
 } from "../lado/setup/lado-setup-view";
 import { Button } from "../ui/button";
-import { formatResetTime } from "./CodexAccountDetails";
+import { formatResetTime } from "../../lib/lado-format";
 import { SettingsSection } from "./SettingsSection";
 
 export function LocalSetupSection({ titleHidden }: { titleHidden?: boolean }) {

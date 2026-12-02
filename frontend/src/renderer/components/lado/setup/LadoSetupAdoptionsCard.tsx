@@ -11,7 +11,7 @@ import { useTranslation } from "react-i18next";
 import { useLadoSetupAdoption, useRestoreLadoSetup } from "../../../hooks/useLadoSetup";
 import { ladoErrorText, ladoSetupRestoreNoteText, ladoSetupRestoreStatusText, ladoSetupWarningText } from "../../../lib/lado-errors";
 import type { LadoSetupAdoption, LadoSetupInventory, LadoSetupRestoreResult } from "../../../lib/lado-setup";
-import { formatResetTime } from "../../settings/CodexAccountDetails";
+import { formatResetTime } from "../../../lib/lado-format";
 import { SettingsRow } from "../../settings/SettingsRow";
 import { SettingsSection } from "../../settings/SettingsSection";
 import { Button } from "../../ui/button";

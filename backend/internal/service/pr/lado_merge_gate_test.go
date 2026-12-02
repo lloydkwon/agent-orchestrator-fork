@@ -275,7 +275,7 @@ func TestMergeBlockers(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			o, review := ready.observation, ready.review
 			c.mutate(&o, &review)
-			if got := mergeBlockers(o, review); strings.Join(got, ",") != strings.Join(c.want, ",") {
+			if got := mergeBlockers(o, review, false); strings.Join(got, ",") != strings.Join(c.want, ",") {
 				t.Errorf("mergeBlockers = %v, want %v", got, c.want)
 			}
 		})
@@ -299,8 +299,9 @@ func (g *fakeLadoMergeMethods) MergeMethod(_ context.Context, pr domain.PullRequ
 // #62: AO's merge asks the gate how to merge only after the gate, the head
 // check and the live read let the merge through, and merges the way the gate
 // names: a merge commit for an upstream sync LADO approved. A gate without
-// the interface, or no gate, merges with a squash; a gate that cannot tell
-// stops the merge.
+// the interface, no gate, and a gate with no answer merge with the requested
+// method (#63, a squash when none was asked); a gate that cannot tell stops
+// the merge.
 func TestMergeAsksTheGateForTheMethod(t *testing.T) {
 	setup := func() (domain.PullRequest, *fakeSCMAction, *ActionService) {
 		pr, scm := mergeableActionFixture()
@@ -309,6 +310,9 @@ func TestMergeAsksTheGateForTheMethod(t *testing.T) {
 	}
 	merge := func(svc *ActionService, pr domain.PullRequest) (MergeResult, error) {
 		return svc.Merge(context.Background(), MergeRequest{PRID: "42", PRURL: pr.URL, ExpectedHeadSHA: pr.HeadSHA})
+	}
+	mergeRebase := func(svc *ActionService, pr domain.PullRequest) (MergeResult, error) {
+		return svc.Merge(context.Background(), MergeRequest{PRID: "42", PRURL: pr.URL, ExpectedHeadSHA: pr.HeadSHA, Method: "rebase"})
 	}
 	mergedWith := func(t *testing.T, result MergeResult, err error, scm *fakeSCMAction, want ports.SCMMergeMethod) {
 		t.Helper()
@@ -356,6 +360,13 @@ func TestMergeAsksTheGateForTheMethod(t *testing.T) {
 		mergedWith(t, result, err, scm, ports.SCMMergeSquash)
 	})
 
+	t.Run("a gate that names a squash over a requested rebase", func(t *testing.T) {
+		pr, scm, svc := setup()
+		svc.SetMergeGate(&fakeLadoMergeMethods{method: ports.SCMMergeSquash})
+		result, err := mergeRebase(svc, pr)
+		mergedWith(t, result, err, scm, ports.SCMMergeSquash)
+	})
+
 	t.Run("a gate without the methods", func(t *testing.T) {
 		pr, scm, svc := setup()
 		svc.SetMergeGate(&fakeLadoMergeGate{})
@@ -363,10 +374,34 @@ func TestMergeAsksTheGateForTheMethod(t *testing.T) {
 		mergedWith(t, result, err, scm, ports.SCMMergeSquash)
 	})
 
+	t.Run("a gate without the methods keeps the requested rebase", func(t *testing.T) {
+		pr, scm, svc := setup()
+		svc.SetMergeGate(&fakeLadoMergeGate{})
+		result, err := mergeRebase(svc, pr)
+		mergedWith(t, result, err, scm, ports.SCMMergeRebase)
+	})
+
+	t.Run("a gate with no answer keeps the requested rebase", func(t *testing.T) {
+		pr, scm, svc := setup()
+		gate := &fakeLadoMergeMethods{}
+		svc.SetMergeGate(gate)
+		result, err := mergeRebase(svc, pr)
+		mergedWith(t, result, err, scm, ports.SCMMergeRebase)
+		if len(gate.methodAsks) != 1 {
+			t.Errorf("method asked %v, want once", gate.methodAsks)
+		}
+	})
+
 	t.Run("no gate", func(t *testing.T) {
 		pr, scm, svc := setup()
 		result, err := merge(svc, pr)
 		mergedWith(t, result, err, scm, ports.SCMMergeSquash)
+	})
+
+	t.Run("no gate keeps the requested rebase", func(t *testing.T) {
+		pr, scm, svc := setup()
+		result, err := mergeRebase(svc, pr)
+		mergedWith(t, result, err, scm, ports.SCMMergeRebase)
 	})
 
 	t.Run("a method that fails", func(t *testing.T) {

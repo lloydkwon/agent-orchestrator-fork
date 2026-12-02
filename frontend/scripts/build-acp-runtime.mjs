@@ -17,8 +17,10 @@ import {
 	npmInvocation,
 	patchClaudeBackgroundTaskReport,
 	patchClaudeContextUsage,
+	patchClaudeContextWindowProbe,
 	patchClaudeFoldedPromptSettlement,
 	patchClaudeHibernationCheck,
+	patchClaudeBackgroundTasks,
 	patchClaudeRetryDetails,
 	patchClaudeStaleIdleDebt,
 	patchClaudeSteerSettlement,
@@ -26,7 +28,8 @@ import {
 	runtimeSourceFiles,
 } from "./build-acp-runtime-helpers.mjs";
 
-const NODE_VERSION = "22.23.2";
+const NODE_VERSION = "22.23.5";
+const DOWNLOAD_ATTEMPTS = 3;
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
 const frontendRoot = resolve(scriptsDir, "..");
 const sourceDir = join(frontendRoot, "acp-runtime");
@@ -89,8 +92,10 @@ const npm = npmInvocation(["ci", "--omit=dev", "--omit=optional", "--ignore-scri
 run(npm.command, npm.args, { cwd: outDir });
 patchClaudeRetryDetails(claudeAdapter);
 patchClaudeContextUsage(claudeAdapter);
+patchClaudeContextWindowProbe(claudeAdapter);
 patchClaudeHibernationCheck(claudeAdapter);
 patchClaudeBackgroundTaskReport(claudeAdapter);
+patchClaudeBackgroundTasks(claudeAdapter);
 patchClaudeFoldedPromptSettlement(claudeAdapter);
 patchClaudeStaleIdleDebt(claudeAdapter);
 patchClaudeSteerSettlement(claudeAdapter);
@@ -156,8 +161,19 @@ function run(command, args, options = {}) {
 	if (result.status !== 0) throw new Error(`${command} exited ${result.status}`);
 }
 
+// Release runners sometimes lose the nodejs.org connection mid-body; one
+// dropped socket used to fail the whole stable release.
 async function download(url) {
-	const response = await fetch(url);
-	if (!response.ok) throw new Error(`download ${url}: HTTP ${response.status}`);
-	return Buffer.from(await response.arrayBuffer());
+	let lastError;
+	for (let attempt = 1; attempt <= DOWNLOAD_ATTEMPTS; attempt += 1) {
+		try {
+			const response = await fetch(url);
+			if (response.ok) return Buffer.from(await response.arrayBuffer());
+			lastError = new Error(`HTTP ${response.status}`);
+		} catch (error) {
+			lastError = error;
+		}
+		if (attempt < DOWNLOAD_ATTEMPTS) await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
+	}
+	throw new Error(`download ${url}: ${lastError?.message ?? String(lastError)}`);
 }

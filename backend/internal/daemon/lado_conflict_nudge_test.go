@@ -177,7 +177,10 @@ func seedLadoConflictWorker(t *testing.T, store *sqlite.Store, role string, harn
 	worker, err := store.CreateSession(ctx, domain.SessionRecord{
 		ProjectID: "mer", Kind: domain.KindWorker, Harness: harness, Mode: domain.SessionModeChat,
 		ClientRequestID: requestID, ClientRequestHash: strings.Repeat("e", 64),
-		CreatedAt: at, UpdatedAt: at,
+		// As a spawn records it. Since #63 (upstream v0.15.8) the CI switch
+		// also covers the merge-conflict nudge.
+		AutoInjectCI: true,
+		CreatedAt:    at, UpdatedAt: at,
 	})
 	if err != nil {
 		t.Fatalf("CreateSession: %v", err)

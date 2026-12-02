@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next";
 import { formatCostNanos } from "../../lib/format-cost";
 import type { LadoPlan, LadoPlanFinding, LadoPlanMetrics } from "../../lib/lado";
 import { cn } from "../../lib/utils";
-import { formatCompactNumber } from "../settings/CodexAccountDetails";
+import { formatCompactNumber } from "../../lib/lado-format";
 
 const severityOrder: Record<LadoPlanFinding["severity"], number> = { P1: 0, major: 1, minor: 2 };
 

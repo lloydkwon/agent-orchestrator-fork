@@ -271,7 +271,7 @@ func TestTickSendsOneFixRequestPerHeadAndItem(t *testing.T) {
 	review := strings.Repeat("Rename the handler to loginHandler. ", 120)
 	f.reviews.setRuns(one.SessionID, domain.ReviewRun{
 		ID: "review-9", SessionID: one.SessionID, Harness: domain.ReviewerCodex, PRURL: one.PR.URL, TargetSHA: verifyHead1,
-		Status: domain.ReviewRunComplete, Verdict: domain.VerdictChangesRequested, Body: review, CreatedAt: t0,
+		Status: domain.ReviewRunCompleted, Verdict: domain.VerdictChangesRequested, Body: review, CreatedAt: t0,
 	})
 	// Another worker's session ended; a third cannot take a message yet.
 	ended := f.addExecution("2", verifyHead3)

@@ -311,7 +311,7 @@ func TestReviewCommentBatch_SharedEmptyKeyOnce(t *testing.T) {
 // (i): a suppressed send records nothing, so the whole batch goes later.
 func TestReviewCommentBatch_SuppressedRecordsNothing(t *testing.T) {
 	m, st, msg := newBatchManager(t)
-	m.SetSessionInputLease(fixedLifecycleInputLease(false))
+	m.guard.SetInputLease(batchInputLease(false))
 	st.comments["pr1"] = batchComments(1, 4)
 	observeBatch(t, m, batchObservation())
 
@@ -327,7 +327,7 @@ func TestReviewCommentBatch_SuppressedRecordsNothing(t *testing.T) {
 		}
 	}
 
-	m.SetSessionInputLease(fixedLifecycleInputLease(true))
+	m.guard.SetInputLease(batchInputLease(true))
 	observeBatch(t, m, batchObservation())
 	if len(msg.msgs) != 1 {
 		t.Fatalf("sent %d messages after the lease opened, want 1", len(msg.msgs))
@@ -362,4 +362,16 @@ func TestReviewCommentBatch_AlongsideCIAndChangesRequested(t *testing.T) {
 	if len(msg.msgs) != 3 {
 		t.Fatalf("unchanged pass sent %d more messages: %q", len(msg.msgs)-3, msg.msgs[3:])
 	}
+}
+
+// batchInputLease grants or refuses the pane input a send asks for. #63:
+// upstream v0.15.8 dropped Manager.SetSessionInputLease (#7197), so the test
+// binds the lease on the session guard itself.
+type batchInputLease bool
+
+func (l batchInputLease) AcquireSessionInput(domain.SessionID) (func(), bool) {
+	if !l {
+		return nil, false
+	}
+	return func() {}, true
 }

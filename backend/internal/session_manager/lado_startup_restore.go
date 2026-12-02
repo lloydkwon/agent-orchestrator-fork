@@ -81,14 +81,15 @@ func (m *Manager) AwaitingStartupRestore() bool {
 
 // agentMissingAtStartup settles a session the startup health pass found
 // without its agent: it starts the agent again when the setting, the worker
-// gate and LADO allow, and records the agent exited otherwise, which is
-// upstream's behavior. The pass read stale before it fenced the session, so
-// the row is read again here: a session ended meanwhile stays ended.
+// gate and LADO allow, and otherwise records it stopped with recordStopped,
+// upstream's step for that kind of session (a terminal also releases its dead
+// launch, #63). The pass read stale before it fenced the session, so the row
+// is read again here: a session ended meanwhile stays ended.
 //
 // A start that fails leaves the session exited (reconcileLive). A Chat
 // session then stays resumable; a terminal session's runtime is gone, so the
 // reaper terminates it next, and a person restores it from the archive.
-func (m *Manager) agentMissingAtStartup(ctx context.Context, stale domain.SessionRecord) error {
+func (m *Manager) agentMissingAtStartup(ctx context.Context, stale domain.SessionRecord, recordStopped func(context.Context, domain.SessionRecord) error) error {
 	rec, found, err := m.store.GetSession(ctx, stale.ID)
 	if err != nil {
 		return err
@@ -97,14 +98,14 @@ func (m *Manager) agentMissingAtStartup(ctx context.Context, stale domain.Sessio
 		return nil
 	}
 	if !m.restoresAtStartup(ctx, rec) {
-		return m.recordAgentExited(ctx, rec)
+		return recordStopped(ctx, rec)
 	}
 	// The same interlock Resume and Restore keep: no agent starts while its
 	// install or update runs.
 	releaseHarness, err := m.beginHarnessUse(rec.Harness)
 	if err != nil {
 		m.logger.Info("startup restore: the agent's install is running; the session stays stopped", "sessionID", rec.ID, "harness", rec.Harness)
-		return m.recordAgentExited(ctx, rec)
+		return recordStopped(ctx, rec)
 	}
 	defer releaseHarness()
 	if err := m.reconcileLive(ctx, rec); err != nil {

@@ -174,8 +174,6 @@ func TestLadoKnowledgeWriteUsageErrors(t *testing.T) {
 	}
 }
 
-func intPtr(n int) *int { return &n }
-
 // ladoKnowledgeServer answers like ladoServer with 200 and also keeps the
 // last request's method.
 func ladoKnowledgeServer(t *testing.T, respBody string) (*httptest.Server, *activityCapture, *string) {

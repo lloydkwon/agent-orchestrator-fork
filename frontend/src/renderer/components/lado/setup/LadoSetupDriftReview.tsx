@@ -223,7 +223,7 @@ export function LadoSetupDriftDialog({
 					{/* Reverting throws the hand edits away, so it is worded by what it writes. */}
 					<Button
 						type="button"
-						variant="footer"
+						variant="secondary"
 						className={cn(compactButtonClass, "text-destructive")}
 						disabled={busy || !drift}
 						onClick={() => resolve("revert")}
@@ -236,7 +236,7 @@ export function LadoSetupDriftDialog({
 					</Button>
 					<Button
 						type="button"
-						variant="footer-primary"
+						variant="primary"
 						className={compactButtonClass}
 						disabled={busy || !preview.data}
 						onClick={() => resolve("keep")}

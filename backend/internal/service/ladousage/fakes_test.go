@@ -164,21 +164,21 @@ func (f *fakeStore) ListLadoSessionTranscriptSources(_ context.Context, id domai
 
 // fakeUsage answers each session's usage summary; a session without one is
 // unknown to AO.
-type fakeUsage map[domain.SessionID]domain.SessionUsageSummary
+type fakeUsage map[domain.SessionID]domain.LadoSessionUsage
 
-func (u fakeUsage) Get(_ context.Context, id domain.SessionID) (domain.SessionUsageSummary, error) {
+func (u fakeUsage) Get(_ context.Context, id domain.SessionID) (domain.LadoSessionUsage, error) {
 	s, ok := u[id]
 	if !ok {
-		return domain.SessionUsageSummary{}, apierr.NotFound("SESSION_NOT_FOUND", "Unknown session")
+		return domain.LadoSessionUsage{}, apierr.NotFound("SESSION_NOT_FOUND", "Unknown session")
 	}
 	return s, nil
 }
 
-func usageOf(costNanos, input, cached, output int64) domain.SessionUsageSummary {
-	return domain.SessionUsageSummary{Totals: domain.UsageMetricTotals{
+func usageOf(costNanos, input, cached, output int64) domain.LadoSessionUsage {
+	return domain.LadoSessionUsage{
 		InputTokens: &input, CachedInputTokens: &cached, OutputTokens: &output,
 		EstimatedCost: &domain.EstimatedCost{TotalNanos: costNanos},
-	}}
+	}
 }
 
 func quietLog() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }

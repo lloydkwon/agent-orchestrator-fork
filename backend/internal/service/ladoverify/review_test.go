@@ -40,8 +40,8 @@ func TestReviewPolicyRounds(t *testing.T) {
 	// Two rounds on the old head, both asking for changes.
 	twoOldRounds := []domain.LadoExecutionReview{ladoRoundFor("rv1", oldHead, 1, ago(150*time.Minute)), ladoRoundFor("rv2", oldHead, 2, ago(100*time.Minute))}
 	twoOldRuns := []domain.ReviewRun{
-		reviewRunOn("rv1", oldHead, domain.ReviewRunDelivered, domain.VerdictChangesRequested, ago(150*time.Minute), manual),
-		reviewRunOn("rv2", oldHead, domain.ReviewRunDelivered, domain.VerdictChangesRequested, ago(100*time.Minute), manual),
+		reviewRunOn("rv1", oldHead, domain.ReviewRunCompleted, domain.VerdictChangesRequested, ago(150*time.Minute), manual),
+		reviewRunOn("rv2", oldHead, domain.ReviewRunCompleted, domain.VerdictChangesRequested, ago(100*time.Minute), manual),
 	}
 	cancelled := ladoRoundFor("rv3", head, 3, ago(2*time.Hour))
 	cancelled.CancelledAt = ago(time.Hour)
@@ -76,7 +76,7 @@ func TestReviewPolicyRounds(t *testing.T) {
 			name: "an approval on the head passes, whoever asked and however ready",
 			edit: func(in *ReviewInput) {
 				in.Ready = false
-				in.Runs = []domain.ReviewRun{reviewRunOn("auto1", head, domain.ReviewRunComplete, domain.VerdictApproved, ago(time.Hour), auto)}
+				in.Runs = []domain.ReviewRun{reviewRunOn("auto1", head, domain.ReviewRunCompleted, domain.VerdictApproved, ago(time.Hour), auto)}
 			},
 			outcome: domain.LadoVerifyPass,
 			details: domain.LadoReviewDetails{RunID: "auto1", Verdict: "approved", Harness: "claude-code"},
@@ -85,7 +85,7 @@ func TestReviewPolicyRounds(t *testing.T) {
 			name: "a request for changes on the head fails",
 			edit: func(in *ReviewInput) {
 				in.Rounds = []domain.LadoExecutionReview{ladoRoundFor("rv1", head, 1, ago(time.Hour))}
-				in.Runs = []domain.ReviewRun{reviewRunOn("rv1", head, domain.ReviewRunDelivered, domain.VerdictChangesRequested, ago(time.Hour), manual)}
+				in.Runs = []domain.ReviewRun{reviewRunOn("rv1", head, domain.ReviewRunCompleted, domain.VerdictChangesRequested, ago(time.Hour), manual)}
 			},
 			outcome: domain.LadoVerifyFail, code: domain.LadoCodeChangesRequested,
 			details: domain.LadoReviewDetails{Rounds: 1, RunID: "rv1", Verdict: "changes_requested", Harness: "claude-code"},
@@ -94,8 +94,8 @@ func TestReviewPolicyRounds(t *testing.T) {
 			name: "the newest verdict on the head decides",
 			edit: func(in *ReviewInput) {
 				in.Runs = []domain.ReviewRun{
-					reviewRunOn("new", head, domain.ReviewRunComplete, domain.VerdictApproved, ago(time.Hour), manual),
-					reviewRunOn("old", head, domain.ReviewRunDelivered, domain.VerdictChangesRequested, ago(2*time.Hour), manual),
+					reviewRunOn("new", head, domain.ReviewRunCompleted, domain.VerdictApproved, ago(time.Hour), manual),
+					reviewRunOn("old", head, domain.ReviewRunCompleted, domain.VerdictChangesRequested, ago(2*time.Hour), manual),
 				}
 			},
 			outcome: domain.LadoVerifyPass,
@@ -105,8 +105,8 @@ func TestReviewPolicyRounds(t *testing.T) {
 			name: "of two verdicts at once, the request for changes wins",
 			edit: func(in *ReviewInput) {
 				in.Runs = []domain.ReviewRun{
-					reviewRunOn("yes", head, domain.ReviewRunComplete, domain.VerdictApproved, ago(time.Hour), manual),
-					reviewRunOn("no", head, domain.ReviewRunComplete, domain.VerdictChangesRequested, ago(time.Hour), manual),
+					reviewRunOn("yes", head, domain.ReviewRunCompleted, domain.VerdictApproved, ago(time.Hour), manual),
+					reviewRunOn("no", head, domain.ReviewRunCompleted, domain.VerdictChangesRequested, ago(time.Hour), manual),
 				}
 			},
 			outcome: domain.LadoVerifyFail, code: domain.LadoCodeChangesRequested,
@@ -144,7 +144,7 @@ func TestReviewPolicyRounds(t *testing.T) {
 			name: "a new head after the last round is inconclusive",
 			edit: func(in *ReviewInput) {
 				in.Rounds = slices.Concat(twoOldRounds, []domain.LadoExecutionReview{ladoRoundFor("rv3", oldHead, 3, ago(80*time.Minute))})
-				in.Runs = slices.Concat(twoOldRuns, []domain.ReviewRun{reviewRunOn("rv3", oldHead, domain.ReviewRunDelivered, domain.VerdictChangesRequested, ago(80*time.Minute), manual)})
+				in.Runs = slices.Concat(twoOldRuns, []domain.ReviewRun{reviewRunOn("rv3", oldHead, domain.ReviewRunCompleted, domain.VerdictChangesRequested, ago(80*time.Minute), manual)})
 			},
 			outcome: domain.LadoVerifyConfirm, code: domain.LadoCodeReviewInconclusive,
 			details: domain.LadoReviewDetails{Rounds: 3, Harness: "codex"},
@@ -189,7 +189,7 @@ func TestReviewPolicyRounds(t *testing.T) {
 			name: "a verdict on another head says nothing",
 			edit: func(in *ReviewInput) {
 				in.Rounds = []domain.LadoExecutionReview{ladoRoundFor("rv1", oldHead, 1, ago(time.Hour))}
-				in.Runs = []domain.ReviewRun{reviewRunOn("rv1", oldHead, domain.ReviewRunComplete, domain.VerdictApproved, ago(time.Hour), manual)}
+				in.Runs = []domain.ReviewRun{reviewRunOn("rv1", oldHead, domain.ReviewRunCompleted, domain.VerdictApproved, ago(time.Hour), manual)}
 			},
 			outcome: domain.LadoVerifyWait, code: domain.LadoCodeReviewPending,
 			action:  ReviewAction{Trigger: true, Harness: domain.ReviewerCodex},
@@ -198,7 +198,7 @@ func TestReviewPolicyRounds(t *testing.T) {
 		{
 			name: "a verdict on another PR says nothing",
 			edit: func(in *ReviewInput) {
-				other := reviewRunOn("x1", head, domain.ReviewRunComplete, domain.VerdictApproved, ago(time.Hour), manual)
+				other := reviewRunOn("x1", head, domain.ReviewRunCompleted, domain.VerdictApproved, ago(time.Hour), manual)
 				other.PRURL = "https://github.com/acme/demo/pull/8"
 				in.Runs = []domain.ReviewRun{other}
 			},

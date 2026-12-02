@@ -186,7 +186,7 @@ func TestLadoCloneIntoWorkspaceAddsARepository(t *testing.T) {
 	if status := gitOut(t, root, "status", "--porcelain"); status != "" {
 		t.Fatalf("workspace root is not clean:\n%s", status)
 	}
-	if got := gitOut(t, root, "log", "-1", "--format=%s"); got != "chore: configure AO workspace ignores" {
+	if got := gitOut(t, root, "log", "-1", "--format=%s"); got != "chore: configure Orchestrator workspace ignores" {
 		t.Fatalf("last workspace commit = %q, want the ignore commit", got)
 	}
 	if got, err := m.Get(ctx, created.ID); err != nil || got.Project == nil || got.Project.Name != "product" {

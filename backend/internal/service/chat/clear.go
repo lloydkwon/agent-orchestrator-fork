@@ -226,8 +226,8 @@ func (s *Service) ClearContext(ctx context.Context, id domain.SessionID) (ClearC
 	}
 	conversation := source.conversation
 	conversation.ActiveBranchID = branchID
-	replacement := newController(id, source.owner(), conversation, generation, source.harness, provider,
-		s.store, s.activity, s.log, s.newID, s.now, s.onAccountChanged, s.onCodexCapacityChanged, s.reader)
+	replacement := newController(id, source.owner(), conversation, generation, source.harness, source.workspacePath, provider,
+		s.store, s.activity, s.log, s.newID, s.now, s.onAccountChanged, s.recheckAccount, s.prChanged, s.onCodexCapacityChanged, s.reader)
 	replacement.memo = source.memo
 	if err := s.installBranchController(operationCtx, id, source, replacement, sourceBranchID); err != nil {
 		s.deliverCarriedTurns(operationCtx, id, carried)

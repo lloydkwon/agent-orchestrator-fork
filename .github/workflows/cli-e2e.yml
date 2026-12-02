@@ -1,13 +1,11 @@
 name: CLI E2E
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-    paths:
-      - "backend/**"
-      - "test/cli/**"
-      - ".github/workflows/cli-e2e.yml"
+  workflow_call:
+    inputs:
+      native:
+        type: boolean
+        required: true
 
 permissions:
   contents: read
@@ -22,9 +20,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # LADO fork: 리눅스 전용이라 macOS·Windows 작업을 뺀다(#38).
+        # LADO fork: 리눅스 전용이라 macOS·Windows 러너를 쓰지 않는다(#38). 원본은 inputs.native 가 참이면
+        # 세 OS 를 고르는 fromJSON 식이다. main push 의 full=true 에서도 ubuntu 하나만 돈다(#63).
         os: [ubuntu-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: backend
@@ -33,7 +33,7 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.27.1"
+          go-version: "1.27.4"
           cache: false
 
       - name: CLI E2E (native)
@@ -46,13 +46,14 @@ jobs:
   # after `stop` instead of lingering as a zombie.
   container:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
       - name: Build fresh-install image
         run: |
           docker build -f test/cli/Dockerfile -t ao-cli-smoke \
-            --build-arg GO_IMAGE=mirror.gcr.io/library/golang:1.27.1-bookworm \
+            --build-arg GO_IMAGE=mirror.gcr.io/library/golang:1.27.4-bookworm \
             --build-arg RUNTIME_IMAGE=mirror.gcr.io/library/debian:bookworm-slim .
 
       - name: Fresh-install check (container)

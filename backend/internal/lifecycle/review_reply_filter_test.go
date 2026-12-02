@@ -34,7 +34,7 @@ func newReviewRunManager(runs ...domain.ReviewRun) (*Manager, *reviewRunStore, *
 }
 
 func completeRun(prURL, githubReviewID string) domain.ReviewRun {
-	return domain.ReviewRun{SessionID: "mer-1", PRURL: prURL, Status: domain.ReviewRunComplete, GithubReviewID: githubReviewID}
+	return domain.ReviewRun{SessionID: "mer-1", PRURL: prURL, Status: domain.ReviewRunCompleted, GithubReviewID: githubReviewID}
 }
 
 func reviewComment(id, reviewID, author, body string) domain.PullRequestComment {
@@ -138,9 +138,13 @@ func TestReviewReplyFilter_AuthorNormalized(t *testing.T) {
 func TestReviewReplyFilter_ClaimedPROriginalAuthorInjected(t *testing.T) {
 	m, st, msg := newReviewRunManager(completeRun("pr1", "R1"))
 	st.prs["mer-1"] = []domain.PullRequest{{URL: "pr1", Author: "alice"}}
+	// #63: upstream drops the PR author's replies inside a thread
+	// (withoutPRAuthorReplies), so the original author's note opens its own.
+	note := reviewComment("a1", "A1", "alice", "author note")
+	note.ThreadID = "T2"
 	st.comments["pr1"] = []domain.PullRequestComment{
 		reviewComment("c1", "R1", "W", "review finding"),
-		reviewComment("a1", "A1", "alice", "author note"),
+		note,
 		reviewComment("c2", "R2", "W", "fixed in abc123"),
 	}
 	applyPR1(t, m)
@@ -207,6 +211,20 @@ func TestReviewReplyFilter_RunningRunCommentInjectedOnceIDRecorded(t *testing.T)
 	msg.msgs = nil
 	applyPR1(t, m)
 	assertNudged(t, msg.msgs, 1, []string{"second pass finding"}, []string{"review finding"})
+}
+
+// #63: upstream's other active statuses hold the filter as a running pass does.
+func TestReviewReplyFilter_ActiveRunsKeepTheFilter(t *testing.T) {
+	for _, status := range []domain.ReviewRunStatus{domain.ReviewRunQueued, domain.ReviewRunLaunching, domain.ReviewRunCancelling} {
+		active := domain.ReviewRun{SessionID: "mer-1", PRURL: "pr1", Status: status}
+		m, st, msg := newReviewRunManager(completeRun("pr1", "R1"), active)
+		st.comments["pr1"] = []domain.PullRequestComment{
+			reviewComment("c1", "R1", "W", "review finding"),
+			reviewComment("c9", "R9", "W", "second pass finding"),
+		}
+		applyPR1(t, m)
+		assertNudged(t, msg.msgs, 1, []string{"review finding"}, []string{"second pass finding"})
+	}
 }
 
 func TestReviewReplyFilter_RunsReadOnlyWhenCommentsWouldBeInjected(t *testing.T) {

@@ -55,7 +55,7 @@ func TestLadoOrchestratorsSendTellsRetryableFailuresApart(t *testing.T) {
 		{sessionmanager.ErrTerminated, true},
 		{sessionmanager.ErrAgentExited, true},
 		{sessionmanager.ErrStartupPending, false},
-		{sessionmanager.ErrSwitchInProgress, false},
+		{sessionmanager.ErrInterfaceTransitionInProgress, false},
 		{sessionmanager.ErrAwaitingDecision, false},
 	} {
 		orchestrators := ladoOrchestrators{sender: ladoSenderStub{err: tc.err}}

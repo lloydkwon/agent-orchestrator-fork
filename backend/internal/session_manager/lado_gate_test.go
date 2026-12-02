@@ -458,25 +458,34 @@ func TestOrchestratorSystemPromptKeepsTheLadoRole(t *testing.T) {
 	assertLadoOrchestratorPrompt(t, agent.lastRestore.SystemPrompt)
 }
 
-func TestSwitchAgentAsksTheLadoGate(t *testing.T) {
-	manager, store, _ := newSwitchTestManager(t, &fakeRestartRuntime{fakeRuntime: &fakeRuntime{}})
+func TestSwitchTUIProviderAsksTheLadoGate(t *testing.T) {
+	ctx := context.Background()
+	st := newFakeStore()
+	st.projects["mer"] = domain.ProjectRecord{ID: "mer", Config: testRoleAgents()}
+	rec := mkLive("mer-1")
+	rec.Harness, rec.Mode, rec.Kind = domain.HarnessClaudeCode, domain.SessionModeTUI, domain.KindWorker
+	rec.Metadata.Branch, rec.Metadata.AgentSessionID = "branch", "source-native"
+	st.sessions[rec.ID] = rec
+	runtime := &childProbeRuntime{fakeRuntime: &fakeRuntime{}, childAlive: true}
+	manager := New(Deps{Runtime: runtime, Agents: singleAgent{agent: &recordingAgent{}},
+		Workspace: &fakeWorkspace{}, Store: &launchOptionsFakeStore{fakeStore: st}, Messenger: &fakeMessenger{}, Lifecycle: &fakeLCM{store: st},
+		LookPath: func(string) (string, error) { return "/bin/true", nil }})
 	refusal := errors.New("refused by LADO")
 	gate := &recordingWorkGate{executionErr: refusal}
 	manager.SetWorkGate(gate)
 
-	_, err := manager.SwitchAgent(context.Background(), "proj-1", SwitchAgentConfig{
-		TargetHarness: domain.HarnessCodex, IdempotencyKey: "lado-execution",
-	})
+	// A forced switch would otherwise go through; the gate refuses it first.
+	err := manager.SwitchTUIProvider(ctx, rec.ID, domain.ProviderSwitchRequest{TargetHarness: domain.HarnessMuse, Force: true})
 	if !errors.Is(err, refusal) {
-		t.Fatalf("SwitchAgent error = %v, want the gate's refusal", err)
+		t.Fatalf("SwitchTUIProvider error = %v, want the gate's refusal", err)
 	}
-	if want := []domain.SessionID{"proj-1"}; !reflect.DeepEqual(gate.changes, want) {
+	if want := []domain.SessionID{rec.ID}; !reflect.DeepEqual(gate.changes, want) {
 		t.Fatalf("gate saw %v, want %v", gate.changes, want)
 	}
-	if active, found, err := store.GetActiveAgentSwitch(context.Background(), "proj-1"); err != nil || found {
-		t.Fatalf("active switch after a refusal = (%+v, %v, %v), want none", active, found, err)
+	if len(runtime.interrupts) != 0 {
+		t.Fatalf("interrupts after a refusal = %v, want none", runtime.interrupts)
 	}
-	if harness := store.sessions["proj-1"].Harness; harness != domain.HarnessClaudeCode {
+	if harness := st.sessions[rec.ID].Harness; harness != domain.HarnessClaudeCode {
 		t.Fatalf("harness after a refusal = %q, want claude-code", harness)
 	}
 }

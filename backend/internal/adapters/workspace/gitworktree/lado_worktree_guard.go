@@ -125,10 +125,10 @@ func (w *Workspace) guardHooksDir(ctx context.Context, worktree string) error {
 	if err != nil {
 		return err
 	}
-	if !assetPathWithin(root, dir) {
+	if !ladoPathWithin(root, dir) {
 		return nil
 	}
-	rel := filepath.ToSlash(relativeOrEmpty(root, dir))
+	rel := filepath.ToSlash(ladoRelativeOrEmpty(root, dir))
 	if rel == "" || rel == "." {
 		return nil
 	}
@@ -165,4 +165,18 @@ func (w *Workspace) guardHooksDir(ctx context.Context, worktree string) error {
 func hasGitMetadata(dir string) bool {
 	_, err := os.Lstat(filepath.Join(dir, ".git"))
 	return err == nil
+}
+
+// ladoPathWithin reports whether path is root or below it. Both are cleaned
+// first; neither is resolved. #63 moved it here from the retired workspace
+// asset copy (#22).
+func ladoPathWithin(root, path string) bool {
+	rel, err := filepath.Rel(filepath.Clean(root), filepath.Clean(path))
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+// ladoRelativeOrEmpty is path relative to root, or "" when it has none.
+func ladoRelativeOrEmpty(root, path string) string {
+	rel, _ := filepath.Rel(root, path)
+	return rel
 }
