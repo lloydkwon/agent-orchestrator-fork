@@ -153,6 +153,15 @@ const errorKeys: Partial<Record<string, LadoErrorKey>> = {
 	LADO_LOG_CI_NOT_FOUND: "lado.error.logCINotFound",
 	LADO_LOG_CI_UNSUPPORTED: "lado.error.logCIUnsupported",
 	LADO_LOG_WATCH_FAILED: "lado.error.internal",
+	// How long chat history is kept, and the database file (issue #110).
+	LADO_CHAT_RETENTION_INVALID: "lado.error.chatRetentionInvalid",
+	LADO_CHAT_RETENTION_CONFIRM_REQUIRED: "lado.error.chatRetentionConfirmRequired",
+	LADO_CHAT_RETENTION_BUSY: "lado.error.chatRetentionBusy",
+	LADO_CHAT_RETENTION_STOPPING: "lado.error.chatRetentionStopping",
+	LADO_CHAT_RETENTION_COMPACT_TOO_LARGE: "lado.error.chatRetentionCompactTooLarge",
+	LADO_CHAT_RETENTION_COMPACT_DISK_LOW: "lado.error.chatRetentionCompactDiskLow",
+	LADO_CHAT_RETENTION_LOAD_FAILED: "lado.error.internal",
+	LADO_CHAT_RETENTION_SAVE_FAILED: "lado.error.internal",
 	// Production database changes (issue #97); the settings card names each
 	// problem of LADO_DB_CHANGE_INVALID itself.
 	LADO_DB_CHANGE_INVALID: "lado.error.dbChangeInvalid",
@@ -445,6 +454,9 @@ function detailValues(t: TFunction, code: string, details: Record<string, unknow
 		paths: paths.join(", "),
 		revision: text("currentRevision"),
 		ownerPath: text("ownerPath"),
+		// The range of the chat retention's periods (#110).
+		minDays: text("minDays"),
+		maxDays: text("maxDays"),
 		// The log watch setting the daemon refused (#87).
 		field: text("field"),
 		// The tailnet serve port phone approval could not use (ADR 0014).

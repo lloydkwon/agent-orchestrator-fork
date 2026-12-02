@@ -520,6 +520,30 @@ type LadoAuditEvent struct {
 	PrevSha256  string
 }
 
+type LadoChatRetention struct {
+	ID                 int64
+	Enabled            int64
+	EventDays          int64
+	OutputDays         int64
+	CompactRequestedAt sql.NullTime
+	UpdatedAt          time.Time
+}
+
+type LadoChatRetentionRun struct {
+	Kind           string
+	StartedBy      string
+	Outcome        string
+	Reason         string
+	StartedAt      time.Time
+	FinishedAt     time.Time
+	EventsDeleted  int64
+	EventsCleared  int64
+	OutputsCleared int64
+	FreedBytes     int64
+	DbBytesBefore  int64
+	DbBytesAfter   int64
+}
+
 type LadoCheckRun struct {
 	ID                 string
 	ExecutionSessionID string

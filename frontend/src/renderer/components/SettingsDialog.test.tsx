@@ -537,9 +537,10 @@ describe("SettingsDialog", () => {
 		expect(await screen.findByTestId("global-settings-section")).toHaveTextContent("general");
 	});
 
-	// LADO fork: Local setup (the developer's Claude Code and Codex setup) and Runs (how many
-	// approved tasks run at once, and for how long) sit under Rules, in that order.
-	it("lists Local setup and Runs right after Rules and opens Runs as its own page", async () => {
+	// LADO fork: Local setup (the developer's Claude Code and Codex setup), Runs (how many
+	// approved tasks run at once, and for how long) and Chat history (how long it is kept) sit
+	// under Rules, in that order.
+	it("lists Local setup, Runs and Chat history right after Rules and opens Runs as its own page", async () => {
 		useUiStore.getState().openGlobalSettings("runs");
 		renderSettingsDialog();
 
@@ -548,9 +549,10 @@ describe("SettingsDialog", () => {
 		expect(names.indexOf("Rules")).toBeGreaterThan(-1);
 		expect(names.indexOf("Local setup")).toBe(names.indexOf("Rules") + 1);
 		expect(names.indexOf("Runs")).toBe(names.indexOf("Rules") + 2);
+		expect(names.indexOf("Chat history")).toBe(names.indexOf("Rules") + 3);
 		expect(screen.getByRole("button", { name: "Runs" })).toHaveAttribute("aria-current", "page");
 		const ids = visibleGlobalSettings({ cloudEnabled: true, diagnostics: true, customCoder: true, selfServeBilling: true }).map((item) => item.id);
-		expect(ids.slice(ids.indexOf("rules"), ids.indexOf("rules") + 3)).toEqual(["rules", "localSetup", "runs"]);
+		expect(ids.slice(ids.indexOf("rules"), ids.indexOf("rules") + 4)).toEqual(["rules", "localSetup", "runs", "chatHistory"]);
 	});
 
 	it("does not expose Downloads as a standalone settings page", async () => {

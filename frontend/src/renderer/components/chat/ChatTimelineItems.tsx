@@ -470,11 +470,14 @@ function TwoRowTimelineMarker({
 	message,
 	detail,
 	detailTone = "text-muted-foreground/70",
+	action,
 	wrapDetail = false,
 }: {
 	message: string;
 	detail?: string;
 	detailTone?: string;
+	/** LADO fork: a control at the end of the message line (the /clear fold). */
+	action?: ReactNode;
 	/** The detail is an instruction the reader needs whole, so it wraps instead of truncating. */
 	wrapDetail?: boolean;
 }) {
@@ -490,6 +493,7 @@ function TwoRowTimelineMarker({
 						{detail}
 					</span>
 				) : null}
+				{action}
 			</div>
 			<span aria-hidden="true" className="h-px w-full bg-border" />
 		</div>
@@ -511,14 +515,38 @@ export function CompactionMarker({ activity }: { activity: ConversationActivity 
 	);
 }
 
-/** Where `/clear` started a fresh agent context. The history above it stays readable. */
-export function ContextClearedMarker() {
+/** The control on the last `/clear` marker that folds the messages above it (LADO fork). */
+export interface ClearFoldControl {
+	boundaryId: string;
+	folded: boolean;
+	onToggle: () => void;
+}
+
+/**
+ * Where `/clear` started a fresh agent context. The history above it stays readable;
+ * with folding on, the last marker also hides or shows it.
+ */
+export function ContextClearedMarker({ fold }: { fold?: ClearFoldControl }) {
+	const { t } = useTranslation();
 	return (
-		<TwoRowTimelineMarker
-			message="Context cleared"
-			detail="earlier messages stay visible, but the agent no longer remembers them"
-			wrapDetail
-		/>
+		<div data-chat-clear-boundary={fold ? "" : undefined}>
+			<TwoRowTimelineMarker
+				message={t("chat.clear.marker")}
+				detail={t(fold?.folded ? "chat.clear.foldedDetail" : "chat.clear.detail")}
+				wrapDetail
+				action={fold ? (
+					<button
+						type="button"
+						aria-expanded={!fold.folded}
+						onClick={fold.onToggle}
+						className="inline-flex shrink-0 items-center gap-1 self-center rounded px-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+					>
+						<ChevronRight aria-hidden="true" className={cn("size-3 transition-transform motion-reduce:transition-none", !fold.folded && "rotate-90")} />
+						<span className="text-xs">{t(fold.folded ? "chat.clear.showEarlier" : "chat.clear.hideEarlier")}</span>
+					</button>
+				) : undefined}
+			/>
+		</div>
 	);
 }
 
@@ -2232,8 +2260,22 @@ function genericActivityHasBody(activity: ConversationActivity): boolean {
 		files.length > 1 || (files.length === 1 && Boolean(fileChangePatch(files[0])));
 	return Boolean(
 		detail?.command ||
-		(!isFileChange && (detail?.output || detail?.reason || detail?.text || detail?.terminalInput)) || hasFileBody,
+		(!isFileChange && (
+			detail?.output || detail?.reason || detail?.text || detail?.terminalInput ||
+			detail?.outputPruned || detail?.terminalInputPruned
+		)) || hasFileBody || fileChangePatchPruned(activity),
 	);
+}
+
+/**
+ * LADO fork: whether the chat retention cleanup emptied a file edit's streamed patch.
+ * The streamed patch only fills in for changes whose own patch never arrived, so its
+ * cleanup is worth saying only when there is no patch left to read.
+ */
+function fileChangePatchPruned(activity: ConversationActivity): boolean {
+	return activity.activityKind === "file_change"
+		&& Boolean(activity.detail?.patchOutputPruned)
+		&& !fileChangeFiles(activity).some((file) => fileChangePatch(file));
 }
 
 /** What a step's row opens onto: the command and its output, a patch, or a file list. */
@@ -2243,7 +2285,7 @@ function GenericActivityBody({ activity }: { activity: ConversationActivity }) {
 	const isFileChange = activity.activityKind === "file_change";
 	if (
 		activity.activityKind === "command" &&
-		(detail?.command || detail?.output || detail?.terminalInput)
+		(detail?.command || detail?.output || detail?.terminalInput || detail?.outputPruned || detail?.terminalInputPruned)
 	) {
 		return <CommandExploreBody activity={activity} />;
 	}
@@ -2255,6 +2297,7 @@ function GenericActivityBody({ activity }: { activity: ConversationActivity }) {
 				<Patch patch={fileChangePatch(files[0])!} truncated={files[0].patchTruncated} />
 			) : null}
 			{files.length > 1 ? <FileChangeList files={files} /> : null}
+			{fileChangePatchPruned(activity) ? <PrunedNote kind="patch" /> : null}
 			{!isFileChange && detail?.command ? (
 				// Said explicitly rather than implied by the label: "Ran command"
 				// alone never tells the reader what ran, and the collapsed row
@@ -2274,7 +2317,9 @@ function GenericActivityBody({ activity }: { activity: ConversationActivity }) {
 					truncated={detail.terminalInputTruncated}
 				/>
 			) : null}
+			{!isFileChange && detail?.terminalInputPruned ? <PrunedNote kind="terminalInput" /> : null}
 			{!isFileChange && detail?.output ? <CommandOutput activity={activity} /> : null}
+			{!isFileChange && detail?.outputPruned ? <PrunedNote kind="output" /> : null}
 		</div>
 	);
 }
@@ -2316,6 +2361,7 @@ function CommandExploreBody({ activity }: { activity: ConversationActivity }) {
 	const reason = (detail?.reason ?? detail?.text)?.trim();
 	const binary = command ? commandBinaryLabel(command) : undefined;
 	const showPrompt = Boolean(reason && reason !== command);
+	const pruned = Boolean(detail?.outputPruned || detail?.terminalInputPruned);
 
 	return (
 		<div className="cursor-chat-explore-box mt-1 flex min-w-0 flex-col overflow-hidden rounded-lg border">
@@ -2344,7 +2390,7 @@ function CommandExploreBody({ activity }: { activity: ConversationActivity }) {
 				<pre data-no-swipe-nav=""
 					className={cn(
 						"cursor-chat-explore-command overflow-x-auto px-3 py-2 font-mono text-caption leading-relaxed text-foreground/85",
-						(detail?.output || detail?.terminalInput) && "border-b border-border/60",
+						(detail?.output || detail?.terminalInput || pruned) && "border-b border-border/60",
 					)}
 				>
 					{command}
@@ -2352,7 +2398,7 @@ function CommandExploreBody({ activity }: { activity: ConversationActivity }) {
 			) : null}
 
 			{detail?.terminalInput ? (
-				<div className={cn("px-3 py-2", detail?.output && "border-b border-border/60")}>
+				<div className={cn("px-3 py-2", (detail?.output || pruned) && "border-b border-border/60")}>
 					<TerminalInput
 						text={detail.terminalInput}
 						truncated={detail.terminalInputTruncated}
@@ -2360,8 +2406,30 @@ function CommandExploreBody({ activity }: { activity: ConversationActivity }) {
 				</div>
 			) : null}
 			{detail?.output ? <CommandOutput activity={activity} embedded /> : null}
+			{pruned ? (
+				<div className={cn("flex flex-col gap-1 px-3 py-2", detail?.output && "border-t border-border/60")}>
+					{detail?.terminalInputPruned ? <PrunedNote kind="terminalInput" /> : null}
+					{detail?.outputPruned ? <PrunedNote kind="output" /> : null}
+				</div>
+			) : null}
 		</div>
 	);
+}
+
+const PRUNED_NOTE_KEYS = {
+	output: "chat.pruned.output",
+	terminalInput: "chat.pruned.terminalInput",
+	progress: "chat.pruned.progress",
+	patch: "chat.pruned.patch",
+} as const;
+
+/**
+ * LADO fork: what stands where the chat retention cleanup emptied stored text. The
+ * row keeps its summary; this says the body is gone on purpose rather than missing.
+ */
+function PrunedNote({ kind }: { kind: keyof typeof PRUNED_NOTE_KEYS }) {
+	const { t } = useTranslation();
+	return <p className="text-xs leading-relaxed text-muted-foreground">{t(PRUNED_NOTE_KEYS[kind])}</p>;
 }
 
 /**
@@ -2935,7 +3003,8 @@ function mcpToolHasBody(activity: ConversationActivity): boolean {
 		present(detail?.result) ||
 		present(detail?.content) ||
 		detail?.error ||
-		detail?.progress,
+		detail?.progress ||
+		detail?.progressPruned,
 	);
 }
 
@@ -2965,6 +3034,7 @@ function McpToolBody({ activity }: { activity: ConversationActivity }) {
 					</pre>
 				</div>
 			) : null}
+			{detail?.progressPruned ? <PrunedNote kind="progress" /> : null}
 		</div>
 	);
 }

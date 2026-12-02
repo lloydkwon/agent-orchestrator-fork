@@ -110,6 +110,9 @@ type APIDeps struct {
 	// LadoAttention computes a project's attention lists: what LADO work
 	// needs from the developer now and what runs (agent-orchestrator-fork#46).
 	LadoAttention controllers.LadoAttentionService
+	// LadoChatRetention cleans the parts of chats that only pile up
+	// (agent-orchestrator-fork#93, from LJY981008 fork issue #110).
+	LadoChatRetention controllers.LadoChatRetentionService
 	// ProjectMemos serves the orchestrator's project memo (issue #50). Nil
 	// builds the default over Projects and the config's data dir.
 	ProjectMemos controllers.ProjectMemoService
@@ -303,7 +306,7 @@ func newAPIWithLogger(cfg config.Config, deps APIDeps, log *slog.Logger) *API {
 		fs:            &controllers.FSController{Svc: deps.Directories},
 		shellTerms:    &controllers.ShellTerminalsController{Svc: deps.ShellTerminals},
 		cues:          &controllers.CuesController{Svc: deps.Cues},
-		lado:          &controllers.LadoController{Projects: deps.LadoProjects, Connections: deps.LadoConnections, Tasks: deps.LadoTasks, Rules: deps.LadoRules, Queue: deps.LadoQueue, Setup: deps.LadoSetup, Verify: deps.LadoVerify, Chrome: deps.LadoClaudeChrome, WorkerTools: deps.LadoWorkerTools, Usage: deps.LadoUsage, Watch: deps.LadoWatch, Compact: deps.LadoCompact, Knowledge: deps.LadoKnowledge, Presence: deps.LadoPresence, Relay: deps.LadoRelay, LogWatch: deps.LadoLogWatch, AccountLimits: deps.LadoAccountLimits, Background: deps.LadoBackground, DBChanges: deps.LadoDBChanges, Merges: deps.LadoMerges, Phone: deps.LadoPhone, Notices: deps.LadoNotices, Attention: deps.LadoAttention},
+		lado:          &controllers.LadoController{Projects: deps.LadoProjects, Connections: deps.LadoConnections, Tasks: deps.LadoTasks, Rules: deps.LadoRules, Queue: deps.LadoQueue, Setup: deps.LadoSetup, Verify: deps.LadoVerify, Chrome: deps.LadoClaudeChrome, WorkerTools: deps.LadoWorkerTools, Usage: deps.LadoUsage, Watch: deps.LadoWatch, Compact: deps.LadoCompact, Knowledge: deps.LadoKnowledge, Presence: deps.LadoPresence, Relay: deps.LadoRelay, LogWatch: deps.LadoLogWatch, AccountLimits: deps.LadoAccountLimits, Background: deps.LadoBackground, DBChanges: deps.LadoDBChanges, Merges: deps.LadoMerges, Phone: deps.LadoPhone, Notices: deps.LadoNotices, Attention: deps.LadoAttention, ChatRetention: deps.LadoChatRetention},
 		projectMemos:  &controllers.ProjectMemoController{Svc: projectMemoServiceFor(cfg, deps)},
 		conversations: &controllers.ConversationsController{Svc: deps.Conversations, Renders: attachmentstore.New(cfg.DataDir), Search: deps.ConversationSearch, UserMessages: userMessageRecorder(deps.Sessions), Models: deps.Agents},
 		settings:      &controllers.SettingsController{Svc: deps.Settings},

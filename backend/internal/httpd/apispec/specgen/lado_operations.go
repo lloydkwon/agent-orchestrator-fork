@@ -333,6 +333,16 @@ var ladoSchemaNames = map[string]string{ //nolint:gosec // G101: schema names, n
 	"ControllersLadoPhonePasskeyResponse":          "LadoPhonePasskeyResponse",
 	"ControllersLadoPhonePasskeyListResponse":      "LadoPhonePasskeyListResponse",
 	"ControllersLadoPhoneRevokeResponse":           "LadoPhoneRevokeResponse",
+
+	// The chat retention (agent-orchestrator-fork#93).
+	"ControllersLadoChatRetentionResponse":         "LadoChatRetentionResponse",
+	"ControllersLadoChatRetentionDatabaseResponse": "LadoChatRetentionDatabaseResponse",
+	"ControllersLadoChatRetentionCompactResponse":  "LadoChatRetentionCompactResponse",
+	"ControllersLadoChatRetentionJobResponse":      "LadoChatRetentionJobResponse",
+	"ControllersLadoChatRetentionEstimateResponse": "LadoChatRetentionEstimateResponse",
+	"ControllersLadoChatRetentionRunResponse":      "LadoChatRetentionRunResponse",
+	"ControllersUpdateLadoChatRetentionRequest":    "UpdateLadoChatRetentionRequest",
+	"ControllersConfirmLadoChatRetentionRequest":   "ConfirmLadoChatRetentionRequest",
 }
 
 func ladoOperations() []operation {
@@ -774,7 +784,7 @@ func ladoOperations() []operation {
 			reqBody:    controllers.WriteLadoKnowledgeNoteRequest{},
 			resps:      ladoResps(http.StatusOK, controllers.LadoKnowledgeNoteResponse{}, http.StatusBadRequest, http.StatusNotFound, http.StatusConflict),
 		},
-	}, slices.Concat(ladoSetupOperations(), ladoLogWatchOperations(), ladoAccountLimitOperations(), ladoBackgroundOperations(), ladoDBChangeOperations(), ladoPhoneOperations())...)
+	}, slices.Concat(ladoSetupOperations(), ladoLogWatchOperations(), ladoAccountLimitOperations(), ladoBackgroundOperations(), ladoDBChangeOperations(), ladoPhoneOperations(), ladoChatRetentionOperations())...)
 }
 
 // ladoSetupOperations are the local setup routes (step 7 plan §13). Routes
@@ -1068,6 +1078,52 @@ func ladoPhoneOperations() []operation {
 			summary:    "Revoke a phone passkey; needs no human-presence proof. Its row stays, so the credential cannot be enrolled again",
 			pathParams: []any{controllers.LadoPhonePasskeyIDParam{}},
 			resps:      ladoResps(http.StatusOK, controllers.LadoPhoneRevokeResponse{}, http.StatusNotFound),
+		},
+	}
+}
+
+// ladoChatRetentionOperations are the chat retention routes (issue #110).
+// Every route answers with the whole state.
+func ladoChatRetentionOperations() []operation {
+	state := controllers.LadoChatRetentionResponse{}
+	return []operation{
+		{
+			method: http.MethodGet, path: "/api/v1/lado/chat-retention", id: "getLadoChatRetention", tag: "lado",
+			summary: "Get how long raw provider events and activity output are kept, the database's size, the running job, the last count and the last results",
+			resps:   ladoResps(http.StatusOK, state),
+		},
+		{
+			method: http.MethodPut, path: "/api/v1/lado/chat-retention", id: "updateLadoChatRetention", tag: "lado",
+			summary: "Change the automatic clean or the periods; turning it on, or shortening a period while it is on, needs confirm",
+			reqBody: controllers.UpdateLadoChatRetentionRequest{},
+			resps:   ladoResps(http.StatusOK, state, http.StatusBadRequest),
+		},
+		{
+			method: http.MethodPost, path: "/api/v1/lado/chat-retention/count", id: "countLadoChatRetention", tag: "lado",
+			summary: "Start counting what a clean would free; it writes nothing and ends after 10 minutes at the latest. 409 while a clean or count the developer started runs",
+			resps:   ladoResps(http.StatusAccepted, state, http.StatusConflict, http.StatusServiceUnavailable),
+		},
+		{
+			method: http.MethodPost, path: "/api/v1/lado/chat-retention/clean", id: "cleanLadoChatRetention", tag: "lado",
+			summary: "Start a clean of what is older than the periods, with confirm: it deletes old raw provider events and empties old activity output for good. 409 while a clean or count the developer started runs",
+			reqBody: controllers.ConfirmLadoChatRetentionRequest{},
+			resps:   ladoResps(http.StatusAccepted, state, http.StatusBadRequest, http.StatusConflict, http.StatusServiceUnavailable),
+		},
+		{
+			method: http.MethodPost, path: "/api/v1/lado/chat-retention/stop", id: "stopLadoChatRetention", tag: "lado",
+			summary: "Stop the running clean or count; what it did stays. Nothing happens while none runs",
+			resps:   ladoResps(http.StatusOK, state),
+		},
+		{
+			method: http.MethodPost, path: "/api/v1/lado/chat-retention/compact", id: "requestLadoChatRetentionCompact", tag: "lado",
+			summary: "Ask, with confirm, for the database file to be made smaller once when the daemon next starts; 409 when it holds too much data or the disk has too little free space",
+			reqBody: controllers.ConfirmLadoChatRetentionRequest{},
+			resps:   ladoResps(http.StatusOK, state, http.StatusBadRequest, http.StatusConflict),
+		},
+		{
+			method: http.MethodDelete, path: "/api/v1/lado/chat-retention/compact", id: "cancelLadoChatRetentionCompact", tag: "lado",
+			summary: "Take back the request to make the database file smaller; nothing happens without one",
+			resps:   ladoResps(http.StatusOK, state),
 		},
 	}
 }
