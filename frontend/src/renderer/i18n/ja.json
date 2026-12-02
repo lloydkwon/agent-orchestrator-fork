@@ -6685,6 +6685,8 @@
 	"lado.notice.notificationTitle": "LADO · {{project}}",
 	"lado.card.alerts": "未確認のアラート: {{alerts}} 件",
 	"lado.card.costHint": "タスクのセッションの API 料金での推定コスト",
+	"lado.card.relays": "指示の確認待ち",
+	"lado.card.relaysLabel": "確認を待っている指示: {{count}} 件。クリックして送信または却下します。",
 	"lado.watch.title": "ワーカー監視",
 	"lado.watch.note": "次回の実行から適用: すでに動いているセッションは変わりません。",
 	"lado.watch.scope": "設定の範囲",

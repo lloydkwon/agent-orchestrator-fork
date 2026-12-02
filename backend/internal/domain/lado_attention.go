@@ -241,7 +241,7 @@ var ladoActionTexts = map[LadoAttentionAction]string{
 	LadoActionApproveIntegration: "PR 카드에서 통합 승인",
 	LadoActionMerge:              "PR 카드의 «병합» 버튼",
 	LadoActionAnswerWorker:       "워커 세션에서 답하기",
-	LadoActionConfirmRelay:       "작업 창 «전달»에서 보내기 또는 거절",
+	LadoActionConfirmRelay:       "작업 창 «지시 전달» 탭에서 보내기 또는 거절",
 	LadoActionResolveConflict:    "PR 의 충돌을 직접 풀기",
 }
 
@@ -277,6 +277,9 @@ type LadoAttentionItem struct {
 	// the developer, the one a relay waits to reach, or the run's.
 	SessionID SessionID
 	RelayID   LadoRelayID
+	// ConfirmBy is when the relay that waits for the developer expires; zero
+	// for every other item.
+	ConfirmBy time.Time
 	// RevisionNumber is the plan revision a plan item is about.
 	RevisionNumber int
 	Parts          LadoTaskPartsSummary

@@ -150,7 +150,7 @@ describe("listenLadoRelayClicks", () => {
 describe("the relay's awaiting event", () => {
 	it("hands the relays recorded as awaiting to the batch's option once per flush", () => {
 		const onAwaitingRelays = vi.fn();
-		const batch = createLadoEventBatch({ getQueryData: () => undefined }, { onAwaitingRelays });
+		const batch = createLadoEventBatch({ getQueryData: () => undefined, getQueryState: () => undefined }, { onAwaitingRelays });
 		expect(batch.note({ kind: "lado_relay", op: "awaiting", relayId: "lado-relay-1", taskId: "lado-task-1", projectId: "water_ai" })).toBe(true);
 		expect(batch.note({ kind: "lado_relay", op: "awaiting", relayId: "lado-relay-1", taskId: "lado-task-1", projectId: "water_ai" })).toBe(true);
 		// An event without a relay or task names nothing to show.

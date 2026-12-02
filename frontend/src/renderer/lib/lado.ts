@@ -78,6 +78,8 @@ export type LadoRelayDetail = components["schemas"]["LadoRelayDetailResponse"];
 export type LadoAlert = components["schemas"]["LadoAlertResponse"];
 export type LadoNotice = components["schemas"]["LadoNoticeResponse"];
 export type LadoUnseenAlertCounts = components["schemas"]["LadoUnseenAlertCountsResponse"];
+export type LadoAttention = components["schemas"]["LadoAttentionResponse"];
+export type LadoAttentionItem = components["schemas"]["LadoAttentionItemResponse"];
 export type LadoAlertKind = LadoAlert["kind"];
 export type LadoWatchSettings = components["schemas"]["LadoWatchSettingsResponse"];
 /** An account usage limit LADO recorded, held or released (issue #92). */
@@ -206,6 +208,13 @@ export const ladoTaskRelaysQueryKey = (taskId: string) => ["lado", "task-relays"
 /** One relay with its task's issue, for the confirm dialog (issue #41). */
 export const ladoRelayQueryKey = (relayId: string) => ["lado", "relay", relayId] as const;
 export const ladoProjectUsageQueryKey = (projectId: string) => ["lado", "usage", projectId] as const;
+/**
+ * A project's attention lists (agent-orchestrator-fork#46). The board's
+ * session cards read the relays that wait for the developer from it, one
+ * request for all of a project's cards (issue #66).
+ */
+export const ladoAttentionQueryRoot = ["lado", "attention"] as const;
+export const ladoAttentionQueryKey = (projectId: string) => ["lado", "attention", projectId] as const;
 /** Every alert list of a project: the board's unseen ones and each task's. */
 export const ladoAlertsProjectQueryKey = (projectId: string) => ["lado", "alerts", projectId] as const;
 /** Under the project's alerts key, so the alert events and a seen mark refresh it. */
@@ -950,6 +959,15 @@ export async function fetchLadoProjectUsage(projectId: string): Promise<LadoProj
 		params: { path: { projectId } },
 	});
 	if (error) throw ladoError(error, "Could not load the project's usage");
+	return data;
+}
+
+/** What a project's LADO work needs from the developer now, what runs and what completed lately (agent-orchestrator-fork#46). */
+export async function fetchLadoAttention(projectId: string): Promise<LadoAttention> {
+	const { data, error } = await apiClient.GET("/api/v1/lado/projects/{projectId}/attention", {
+		params: { path: { projectId } },
+	});
+	if (error) throw ladoError(error, "Could not load the project's LADO work");
 	return data;
 }
 

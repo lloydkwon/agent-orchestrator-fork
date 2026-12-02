@@ -16,6 +16,8 @@ vi.mock("../../lib/lado", async (original) => ({
 	fetchLadoTasks: vi.fn(),
 	fetchLadoProjectUsage: vi.fn(),
 	fetchLadoUnseenAlertCounts: vi.fn(),
+	// The relays that wait for the developer (issue #66, LadoCardRelays.test.tsx).
+	fetchLadoAttention: vi.fn(),
 }));
 
 // The project's production SQL that waits or failed (issue #97).
@@ -81,6 +83,7 @@ beforeEach(() => {
 	vi.mocked(lado.fetchLadoTasks).mockResolvedValue([task, { ...task, id: "lado-task-2", state: "queued", execution: undefined }]);
 	vi.mocked(lado.fetchLadoProjectUsage).mockResolvedValue({ projectId: "demo", tasks: [] });
 	vi.mocked(lado.fetchLadoUnseenAlertCounts).mockResolvedValue({ tasks: [] });
+	vi.mocked(lado.fetchLadoAttention).mockResolvedValue({ projectId: "demo", computedAt: "2026-10-23T09:00:00Z", archived: false, ladoMode: true, human: [], inProgress: [], recent: [], lanes: { plan: 0, planReview: 0, queued: 0, board: 1 }, statusLine: "" });
 	vi.mocked(dbChanges.fetchLadoProjectDBChanges).mockResolvedValue([]);
 });
 

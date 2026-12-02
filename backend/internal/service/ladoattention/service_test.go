@@ -125,7 +125,7 @@ func TestRelaysWaitUntilTheyExpire(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(att.Human) != 1 || att.Human[0].RelayID != "lado-relay-1" || att.Human[0].Kind != domain.LadoAttentionRelayConfirmation ||
-		att.Human[0].SessionID != "demo-7" || !att.Human[0].Since.Equal(relay.CreatedAt) {
+		att.Human[0].SessionID != "demo-7" || !att.Human[0].Since.Equal(relay.CreatedAt) || !att.Human[0].ConfirmBy.Equal(relay.ConfirmBy) {
 		t.Fatalf("human = %+v, want the one relay that waits", att.Human)
 	}
 }
