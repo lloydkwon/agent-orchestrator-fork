@@ -7436,5 +7436,22 @@
 	"lado.verify.upstream.summary_many": "Upstream release {{tag}} sync · {{count}} upstream commits left out of the check · Merges with a merge commit after approval",
 	"lado.verify.upstream.summary_other": "Upstream release {{tag}} sync · {{count}} upstream commits left out of the check · Merges with a merge commit after approval",
 	"lado.verify.upstream.remote": "Release tags read from remote {{remote}}:",
-	"lado.verify.upstream.review": "Review instead of the whole diff: our commits, how each merge of ours resolved conflicts, and the diff after the last sync merge"
+	"lado.verify.upstream.review": "Review instead of the whole diff: our commits, how each merge of ours resolved conflicts, and the diff after the last sync merge",
+	"lado.settings.workerTools.title": "Ferramentas dos workers do LADO",
+	"lado.settings.workerTools.note": "Os servidores MCP e as ferramentas que os workers do Claude Code iniciados pelo LADO recebem. Uma alteração vale para os workers que começam depois.",
+	"lado.settings.workerTools.trim": "Remover servidores MCP e ferramentas não usados",
+	"lado.settings.workerTools.trimHint": "Os workers recebem só o servidor ao do AO e os servidores MCP permitidos abaixo. Não recebem conectores do claude.ai, servidores MCP de plugins nem seis ferramentas integradas não usadas, como Workflow. Orquestradores e sessões que você mesmo inicia continuam iguais.",
+	"lado.settings.workerTools.servers": "Servidores MCP permitidos",
+	"lado.settings.workerTools.serversHint": "Você só pode permitir servidores MCP das suas configurações de usuário ou gerenciados pelo LADO. Servidores de plugins, conectores do claude.ai e servidores do .mcp.json de um projeto não se conectam, mesmo que estejam na lista. claude-in-chrome só se conecta se Workers do LADO também estiver ativado nas configurações do Claude in Chrome. Workers de plano não usam ferramentas MCP, então não recebem servidores permitidos.",
+	"lado.settings.workerTools.serversEmpty": "Nenhum servidor MCP permitido. Os workers recebem só o servidor ao.",
+	"lado.settings.workerTools.add": "Adicionar",
+	"lado.settings.workerTools.addPlaceholder": "Nome do servidor MCP, por ex. atuin",
+	"lado.settings.workerTools.remove": "Remover {{name}}",
+	"lado.settings.workerTools.invalidName": "Um nome começa com uma letra ou um dígito e usa só letras, dígitos, _ e - (até 64 caracteres). ao não é permitido.",
+	"lado.settings.workerTools.duplicate": "Este nome já está na lista.",
+	"lado.presence.workerToolsTitle": "Ampliar as ferramentas dos workers do LADO?",
+	"lado.presence.workerToolsServers": "Os workers do LADO vão receber estes servidores MCP:",
+	"lado.presence.workerToolsTrimOff": "A remoção de servidores MCP e ferramentas não usados será desativada. Os workers do LADO voltam a receber todos os servidores MCP das suas configurações, conectores do claude.ai, servidores MCP de plugins e todas as ferramentas integradas.",
+	"lado.presence.workerToolsDetail": "Os workers do LADO usam as ferramentas que recebem sem perguntar. Vale para os workers que começam depois.",
+	"lado.presence.workerToolsConfirm": "Ampliar"
 }
