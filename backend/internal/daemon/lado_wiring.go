@@ -21,6 +21,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/ladosetup"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/ladotask"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/ladoverify"
+	"github.com/aoagents/agent-orchestrator/backend/internal/service/ladoworkertools"
 	projectsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/project"
 	sessionmanager "github.com/aoagents/agent-orchestrator/backend/internal/session_manager"
 	"github.com/aoagents/agent-orchestrator/backend/internal/storage/ladoblob"
@@ -67,6 +68,9 @@ type ladoWork struct {
 	setup   *ladosetup.Service
 	verify  *ladoverify.Service
 	chrome  *ladochrome.Service
+	// workerTools is the MCP servers and tools LADO's Claude Code workers get
+	// (issue #67); it caps chrome for LADO workers.
+	workerTools *ladoworkertools.Service
 	// watch is the worker watch (issue #42), whose loop the daemon starts
 	// with startLadoWatch.
 	watch ladoWatchServices
@@ -178,9 +182,12 @@ func wireLadoWork(ctx context.Context, cfg config.Config, store *sqlite.Store, p
 	}
 	tasks.SetPlanQueue(queue)
 	verify := wireLadoVerify(store, blobs, clients, work, log)
-	chrome := wireLadoClaudeChrome(cfg, store, work.setup.sessions, log)
+	// Before Claude in Chrome: the worker tools setting caps what LADO workers
+	// get from it (issue #67).
+	workerTools := wireLadoWorkerTools(cfg, store, work.setup.sessions, log)
+	chrome := wireLadoClaudeChrome(cfg, store, work.setup.sessions, workerTools, log)
 	relay := wireLadoRelay(store, blobs, work.sender, log)
-	return ladoWork{connections: connections, clients: clients, tasks: tasks, rules: rules, queue: queue, setup: setup, verify: verify, chrome: chrome, watch: watch, relay: relay, attention: attention, blobs: blobs}
+	return ladoWork{connections: connections, clients: clients, tasks: tasks, rules: rules, queue: queue, setup: setup, verify: verify, chrome: chrome, workerTools: workerTools, watch: watch, relay: relay, attention: attention, blobs: blobs}
 }
 
 // ladoQueueSender is how the dispatcher tells a running resolve worker about

@@ -1428,6 +1428,7 @@ func Run(buildVersion string) (retErr error) {
 		LadoSetup:          ladoSetup,
 		LadoVerify:         ladoVerify,
 		LadoClaudeChrome:   lado.chrome,
+		LadoWorkerTools:    lado.workerTools,
 		LadoUsage:          lado.watch.usage,
 		LadoWatch:          lado.watch.alerts,
 		LadoCompact:        lado.watch.launch,

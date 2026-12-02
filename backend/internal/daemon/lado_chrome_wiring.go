@@ -3,6 +3,7 @@ package daemon
 // LADO fork: Claude in Chrome (docs/LJY-PRD/TDD.md). The setting lives in
 // <DataDir>/lado/claude-chrome.json; the session manager asks it for the
 // CLAUDE_CODE_ENABLE_CFC value of every Claude Code controller it starts.
+// LADO 워커 도구 설정(#67)이 LADO 워커의 위쪽 한도다.
 
 import (
 	"log/slog"
@@ -21,9 +22,14 @@ type ladoChromeSessions interface {
 
 // wireLadoClaudeChrome builds the Claude in Chrome service and, when sessions
 // is the session manager, installs it as the launch value source before
-// anything spawns or restores.
-func wireLadoClaudeChrome(cfg config.Config, store *sqlite.Store, sessions any, log *slog.Logger) *ladochrome.Service {
-	chrome := ladochrome.New(ladochrome.Options{DataDir: cfg.DataDir, Store: store, Log: log})
+// anything spawns or restores. workerTools caps what LADO workers get: a
+// worker whose allow list leaves claude-in-chrome out starts without it and
+// its session state says so (#67). Without workerTools there is no cap.
+func wireLadoClaudeChrome(cfg config.Config, store *sqlite.Store, sessions any, workerTools sessionmanager.LadoWorkerTools, log *slog.Logger) *ladochrome.Service {
+	chrome := ladochrome.New(ladochrome.Options{
+		DataDir: cfg.DataDir, Store: store, Log: log,
+		WorkerChromeAllowed: ladoWorkerChromeAllowed(workerTools),
+	})
 	if hook, ok := sessions.(ladoChromeSessions); ok {
 		hook.SetLadoClaudeChrome(chrome)
 	}
