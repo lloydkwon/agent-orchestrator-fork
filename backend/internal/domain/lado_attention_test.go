@@ -413,6 +413,20 @@ func TestLadoAttentionStatusLine(t *testing.T) {
 	})
 }
 
+// The orchestrator reads the relay's action from `ao lado todo --json` and
+// tells the developer where to go: the task view's tab is «지시 전달»
+// (lado.relays.title), and a shorter name sent the developer looking for a
+// tab that does not exist (issue #66).
+func TestLadoConfirmRelayActionNamesTheRelaysTab(t *testing.T) {
+	item := statusItem(domain.LadoAttentionRelayConfirmation, 7, "relay")
+	if got, want := item.Action(), domain.LadoActionConfirmRelay; got != want {
+		t.Fatalf("action = %q, want %q", got, want)
+	}
+	if got, want := item.Action().Text(), "작업 창 «지시 전달» 탭에서 보내기 또는 거절"; got != want {
+		t.Fatalf("action text = %q, want %q", got, want)
+	}
+}
+
 func TestLadoAttentionSortsByKindThenAge(t *testing.T) {
 	var att domain.LadoAttention
 	older := statusItem(domain.LadoAttentionPlanApproval, 9, "b")

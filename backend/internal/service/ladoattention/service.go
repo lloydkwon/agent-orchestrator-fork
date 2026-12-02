@@ -137,7 +137,7 @@ func (s *Service) Project(ctx context.Context, projectID domain.ProjectID) (doma
 			continue
 		}
 		item := domain.NewLadoAttentionItem(task, domain.LadoAttentionRelayConfirmation, now)
-		item.SessionID, item.RelayID, item.Since = r.WorkerSessionID, r.ID, r.CreatedAt
+		item.SessionID, item.RelayID, item.Since, item.ConfirmBy = r.WorkerSessionID, r.ID, r.CreatedAt, r.ConfirmBy
 		att.Add(item)
 	}
 	att.Sort()

@@ -366,6 +366,13 @@ func TestLadoAPI_ProjectAttention(t *testing.T) {
 	if relay.RelayID != "lado-relay-1" || relay.Action != "confirm_relay" || relay.SessionID != "demo-11" {
 		t.Errorf("relay = %+v", relay)
 	}
+	// The app's session card hides a relay past its deadline and opens the earliest one.
+	if relay.ConfirmBy == nil || !relay.ConfirmBy.Equal(attentionAt(time.Hour)) {
+		t.Errorf("relay confirmBy = %v, want %v", relay.ConfirmBy, attentionAt(time.Hour))
+	}
+	if waiting.ConfirmBy != nil {
+		t.Errorf("worker input confirmBy = %v, want none", waiting.ConfirmBy)
+	}
 	if n := len(got.Human); n != 11 {
 		t.Errorf("%d human items, want 11: %+v", n, got.Human)
 	}
