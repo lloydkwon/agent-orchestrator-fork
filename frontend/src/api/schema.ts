@@ -3231,6 +3231,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/lado/worker-tools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the MCP servers and tools the Claude Code workers LADO starts get: whether they start trimmed, and the MCP servers they keep */
+        get: operations["getLadoWorkerTools"];
+        /** Replace the LADO worker tools setting; adding an MCP server or turning trimming off needs a human-presence proof, and it applies from each worker's next start */
+        put: operations["updateLadoWorkerTools"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/link-preview": {
         parameters: {
             query?: never;
@@ -12438,6 +12456,16 @@ export interface components {
             taskCostCents: null | number;
             /** @description Let LADO send its two fixed wake messages to the workers: the limit resume and the stall nudge. */
             wakeEnabled: null | boolean;
+        };
+        LadoWorkerToolsSettingsRequest: {
+            /** @description Each name starts with a letter or digit and uses only letters, digits, _ and -, up to 64 characters; names may not repeat ignoring case, and ao is AO's own server. An invalid list refuses with LADO_WORKER_TOOLS_INVALID. */
+            mcpServers: string[];
+            trim: boolean;
+        };
+        LadoWorkerToolsSettingsResponse: {
+            /** @description The MCP servers LADO's Claude Code workers keep while trimming is on: names from the user's Claude Code settings or LADO's managed servers, and claude-in-chrome, which also needs the LADO workers switch of Claude in Chrome. */
+            mcpServers: string[];
+            trim: boolean;
         };
         LinkPreviewResponse: {
             description?: string;
@@ -27356,6 +27384,107 @@ export interface operations {
             };
             /** @description Bad Request */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getLadoWorkerTools: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoWorkerToolsSettingsResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    updateLadoWorkerTools: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Human-presence proof v1.<nonce>.<expires>.<mac>, signed by the AO desktop app over the method, path and body. */
+                "X-LADO-Presence"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LadoWorkerToolsSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoWorkerToolsSettingsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

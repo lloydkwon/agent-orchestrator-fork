@@ -38,6 +38,7 @@ import type { TerminalShellKind } from "../../../shared/ui-locale";
 import { isMacPlatform, isWindowsPlatform } from "../../lib/platform";
 import { LadoBackgroundSection } from "../lado/LadoBackgroundSection";
 import { LadoClaudeChromeSection } from "../lado/LadoClaudeChromeSection";
+import { LadoWorkerToolsSection } from "../lado/LadoWorkerToolsSection";
 import type { TerminalClickMode } from "../../lib/terminal-mouse";
 
 /**
@@ -507,6 +508,8 @@ export function GeneralSettingsSection({
 			<LadoBackgroundSection />
 
 			<LadoClaudeChromeSection />
+
+			<LadoWorkerToolsSection />
 
 			<DefaultCloudSandboxSection />
 

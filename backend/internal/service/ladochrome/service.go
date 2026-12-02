@@ -46,6 +46,11 @@ type Options struct {
 	Store   Store
 	Log     *slog.Logger
 	Now     func() time.Time
+	// WorkerChromeAllowed 는 LADO 워커 도구 설정(#67)이 Claude in Chrome 을
+	// 허용하는지다(domain.LadoWorkerToolsSettings.AllowsClaudeInChrome). LADO
+	// 워커의 위쪽 한도라, false 면 «LADO 워커» 스위치가 켜져 있어도 워커는 끈
+	// 채로 시작한다. nil 이면 늘 허용한다.
+	WorkerChromeAllowed func() bool
 }
 
 // Service reads and changes the setting and answers per-session state.
@@ -54,6 +59,8 @@ type Service struct {
 	store Store
 	log   *slog.Logger
 	now   func() time.Time
+	// workerChromeAllowed 는 Options.WorkerChromeAllowed 이고, nil 이면 늘 true 다.
+	workerChromeAllowed func() bool
 
 	// mu serializes changes so the presence decision and the write see the
 	// same current value; two racing requests cannot both skip the check.
@@ -74,12 +81,17 @@ func New(opts Options) *Service {
 	if now == nil {
 		now = time.Now
 	}
+	workerChromeAllowed := opts.WorkerChromeAllowed
+	if workerChromeAllowed == nil {
+		workerChromeAllowed = func() bool { return true }
+	}
 	return &Service{
-		path:     filepath.Join(opts.DataDir, "lado", "claude-chrome.json"),
-		store:    opts.Store,
-		log:      log,
-		now:      now,
-		launched: map[domain.SessionID]bool{},
+		path:                filepath.Join(opts.DataDir, "lado", "claude-chrome.json"),
+		store:               opts.Store,
+		log:                 log,
+		now:                 now,
+		workerChromeAllowed: workerChromeAllowed,
+		launched:            map[domain.SessionID]bool{},
 	}
 }
 
@@ -233,16 +245,26 @@ func settingFor(settings domain.LadoClaudeChromeSettings, kind domain.LadoChrome
 	return settings.ChatSessions
 }
 
+// enabledFor 는 그 종류의 세션이 다음 시작에 받는 값이다: 스위치 값에, LADO
+// 워커라면 워커 도구 설정의 한도를 더한다. 한도는 스위치를 넘어 켜지 않는다.
+func (s *Service) enabledFor(settings domain.LadoClaudeChromeSettings, kind domain.LadoChromeSessionKind) bool {
+	on := settingFor(settings, kind)
+	if kind == domain.LadoChromeKindLadoWorker {
+		return on && s.workerChromeAllowed()
+	}
+	return on
+}
+
 // LaunchEnv is the CLAUDE_CODE_ENABLE_CFC value for a controller start, and
 // false when the session is not covered. harness is the agent being started,
 // not the stored rec.Harness, which still names the old agent while an agent
 // switch is in flight. Every answer is remembered as the session's launch
-// value.
+// value. LADO 워커는 워커 도구 설정의 한도(WorkerChromeAllowed)도 따른다.
 func (s *Service) LaunchEnv(rec domain.SessionRecord, harness domain.AgentHarness) (string, bool) {
 	if !covered(rec, harness) {
 		return "", false
 	}
-	on := settingFor(s.read(), kindOf(rec))
+	on := s.enabledFor(s.read(), kindOf(rec))
 	s.launchMu.Lock()
 	s.launched[rec.ID] = on
 	s.launchMu.Unlock()
@@ -256,6 +278,8 @@ func (s *Service) LaunchEnv(rec domain.SessionRecord, harness domain.AgentHarnes
 // the value it started with (basis launch). A session without a recorded
 // start, or one hibernated or terminated, answers with what its next start
 // gets (basis setting): a hibernated session wakes with the current setting.
+// SettingOn 은 스위치 값 그대로이고, LADO 워커의 Enabled 는 워커 도구 설정의
+// 한도를 더한 값이라 허용 목록에 claude-in-chrome 이 없으면 false 다.
 func (s *Service) SessionChrome(ctx context.Context, id domain.SessionID) (domain.LadoSessionChrome, error) {
 	rec, found, err := s.store.GetSession(ctx, id)
 	if err != nil {
@@ -268,10 +292,10 @@ func (s *Service) SessionChrome(ctx context.Context, id domain.SessionID) (domai
 		return domain.LadoSessionChrome{Supported: false}, nil
 	}
 	kind := kindOf(rec)
-	settingOn := settingFor(s.read(), kind)
+	settings := s.read()
 	state := domain.LadoSessionChrome{
-		Supported: true, Kind: kind, SettingOn: settingOn,
-		Enabled: settingOn, Basis: domain.LadoChromeBasisSetting,
+		Supported: true, Kind: kind, SettingOn: settingFor(settings, kind),
+		Enabled: s.enabledFor(settings, kind), Basis: domain.LadoChromeBasisSetting,
 	}
 	if rec.HibernatedAt != nil || rec.IsTerminated {
 		return state, nil

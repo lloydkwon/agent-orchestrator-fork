@@ -9594,6 +9594,85 @@ paths:
         and a change applies from each session's next start
       tags:
       - lado
+  /api/v1/lado/worker-tools:
+    get:
+      operationId: getLadoWorkerTools
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LadoWorkerToolsSettingsResponse'
+          description: OK
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: 'Get the MCP servers and tools the Claude Code workers LADO starts
+        get: whether they start trimmed, and the MCP servers they keep'
+      tags:
+      - lado
+    put:
+      operationId: updateLadoWorkerTools
+      parameters:
+      - description: Human-presence proof v1.<nonce>.<expires>.<mac>, signed by the
+          AO desktop app over the method, path and body.
+        in: header
+        name: X-LADO-Presence
+        schema:
+          description: Human-presence proof v1.<nonce>.<expires>.<mac>, signed by
+            the AO desktop app over the method, path and body.
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LadoWorkerToolsSettingsRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LadoWorkerToolsSettingsResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Replace the LADO worker tools setting; adding an MCP server or turning
+        trimming off needs a human-presence proof, and it applies from each worker's
+        next start
+      tags:
+      - lado
   /api/v1/link-preview:
     get:
       operationId: getLinkPreview
@@ -35403,6 +35482,38 @@ components:
       - stallMinutes
       - wakeEnabled
       - awaitMinutes
+      type: object
+    LadoWorkerToolsSettingsRequest:
+      properties:
+        mcpServers:
+          description: Each name starts with a letter or digit and uses only letters,
+            digits, _ and -, up to 64 characters; names may not repeat ignoring case,
+            and ao is AO's own server. An invalid list refuses with LADO_WORKER_TOOLS_INVALID.
+          items:
+            type: string
+          maxItems: 32
+          type: array
+        trim:
+          type: boolean
+      required:
+      - trim
+      - mcpServers
+      type: object
+    LadoWorkerToolsSettingsResponse:
+      properties:
+        mcpServers:
+          description: 'The MCP servers LADO''s Claude Code workers keep while trimming
+            is on: names from the user''s Claude Code settings or LADO''s managed
+            servers, and claude-in-chrome, which also needs the LADO workers switch
+            of Claude in Chrome.'
+          items:
+            type: string
+          type: array
+        trim:
+          type: boolean
+      required:
+      - trim
+      - mcpServers
       type: object
     LinkPreviewResponse:
       properties:

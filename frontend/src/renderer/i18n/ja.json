@@ -7230,5 +7230,22 @@
 	"lado.verify.upstream.summary_one": "Upstream release {{tag}} sync · {{count}} upstream commit left out of the check · Merges with a merge commit after approval",
 	"lado.verify.upstream.summary_other": "Upstream release {{tag}} sync · {{count}} upstream commits left out of the check · Merges with a merge commit after approval",
 	"lado.verify.upstream.remote": "Release tags read from remote {{remote}}:",
-	"lado.verify.upstream.review": "Review instead of the whole diff: our commits, how each merge of ours resolved conflicts, and the diff after the last sync merge"
+	"lado.verify.upstream.review": "Review instead of the whole diff: our commits, how each merge of ours resolved conflicts, and the diff after the last sync merge",
+	"lado.settings.workerTools.title": "LADO ワーカーのツール",
+	"lado.settings.workerTools.note": "LADO が開始する Claude Code ワーカーが受け取る MCP サーバーとツールです。変更は、その後に開始するワーカーから適用されます。",
+	"lado.settings.workerTools.trim": "使わない MCP とツールを外す",
+	"lado.settings.workerTools.trimHint": "ワーカーは AO の ao サーバーと、下で許可した MCP サーバーだけを受け取ります。claude.ai コネクタ、プラグインの MCP、Workflow など使わない組み込みツール 6 個は受け取りません。オーケストレーターと自分で開始したセッションはそのままです。",
+	"lado.settings.workerTools.servers": "許可する MCP サーバー",
+	"lado.settings.workerTools.serversHint": "許可できるのは、ユーザー設定にある MCP サーバーか LADO が管理する MCP サーバーの名前だけです。プラグイン、claude.ai コネクタ、プロジェクトの .mcp.json のサーバーは、一覧にあっても接続されません。claude-in-chrome は、Claude in Chrome 設定の LADO ワーカーもオンにした場合にだけ接続されます。計画ワーカーは MCP ツールを使わないため、許可したサーバーも受け取りません。",
+	"lado.settings.workerTools.serversEmpty": "許可した MCP サーバーはありません。ワーカーは ao サーバーだけを受け取ります。",
+	"lado.settings.workerTools.add": "追加",
+	"lado.settings.workerTools.addPlaceholder": "MCP サーバー名 (例: atuin)",
+	"lado.settings.workerTools.remove": "{{name}} を削除",
+	"lado.settings.workerTools.invalidName": "名前は英字か数字で始め、英字・数字・_・- だけを使えます (64 文字まで)。ao は使えません。",
+	"lado.settings.workerTools.duplicate": "この名前はすでに一覧にあります。",
+	"lado.presence.workerToolsTitle": "LADO ワーカーのツールを広げますか？",
+	"lado.presence.workerToolsServers": "LADO ワーカーが次の MCP サーバーを受け取ります:",
+	"lado.presence.workerToolsTrimOff": "使わない MCP とツールを外す設定をオフにします。LADO ワーカーは、ユーザー設定のすべての MCP サーバー、claude.ai コネクタ、プラグインの MCP、すべての組み込みツールを再び受け取ります。",
+	"lado.presence.workerToolsDetail": "LADO ワーカーは受け取ったツールを確認なしで使います。その後に開始するワーカーから適用されます。",
+	"lado.presence.workerToolsConfirm": "広げる"
 }
