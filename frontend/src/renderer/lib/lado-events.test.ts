@@ -223,16 +223,23 @@ describe("createLadoEventBatch and the relays on the session cards", () => {
 		expect(refreshed([{ kind: "lado_task", projectId: "demo", taskId: "lado-task-1" }])).toEqual(["demo"]);
 	});
 
-	// The first read after a relay started waiting may answer after the relay
-	// closed: a task change while the lists are read reads them again, so the
-	// answer that still names the closed relay is not the one the card keeps.
-	it("refreshes them for any task's change while the project's lists are being read", () => {
-		const queryClient = new QueryClient();
-		void queryClient.fetchQuery({ queryKey: ladoAttentionQueryKey("demo"), queryFn: () => new Promise<LadoAttention>(() => undefined) });
-		const batch = createLadoEventBatch(queryClient);
-		expect(batch.note({ kind: "lado_task", projectId: "demo", taskId: "lado-task-1" })).toBe(true);
-		batch.flush((queryKey) => void queryClient.invalidateQueries({ queryKey }));
-		expect(queryClient.getQueryState(ladoAttentionQueryKey("demo"))?.isInvalidated).toBe(true);
+	// A read of the lists may answer after a relay closed: a task change that
+	// comes while they are read asks for them again, with or without an
+	// earlier answer. The event transport's invalidation waits for the running
+	// read and then reads once more ("catches up after a fetch started outside
+	// the transport", event-transport.test.ts), so that answer is not the last.
+	it("asks for the project's lists again on any task's change while they are being read", () => {
+		for (const earlier of [undefined, attention("lado-task-9")]) {
+			const queryClient = new QueryClient();
+			if (earlier) queryClient.setQueryData(ladoAttentionQueryKey("demo"), earlier);
+			void queryClient.fetchQuery({ queryKey: ladoAttentionQueryKey("demo"), queryFn: () => new Promise<LadoAttention>(() => undefined), staleTime: 0 });
+			expect(queryClient.getQueryState(ladoAttentionQueryKey("demo"))?.fetchStatus).toBe("fetching");
+			const batch = createLadoEventBatch(queryClient);
+			expect(batch.note({ kind: "lado_task", projectId: "demo", taskId: "lado-task-1" })).toBe(true);
+			const asked: QueryKey[] = [];
+			batch.flush((queryKey) => asked.push(queryKey));
+			expect(asked, earlier ? "a read again" : "the first read").toContainEqual(ladoAttentionQueryKey("demo"));
+		}
 	});
 
 	it("leaves them alone for another task's change and for a relay event that is not a wait", () => {
