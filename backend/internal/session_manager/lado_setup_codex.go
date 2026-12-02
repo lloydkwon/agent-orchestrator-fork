@@ -30,6 +30,8 @@ func (m *Manager) SetLadoChatServers(servers LadoChatServers) {
 // worker's base environment too, and a LADO worker's whose MCP servers and
 // tools are trimmed (issue #67, markLadoWorkerToolsChatEnv): only the marks,
 // as a resume or reconnect must not touch a running worker's home or file.
+// A LADO worker on LADO's virtual X display gets AO's server without computer
+// use (issue #72).
 func (m *Manager) chatMCPServers(ctx context.Context, rec domain.SessionRecord, harness domain.AgentHarness, env map[string]string) ([]ports.ChatMCPServerConfig, error) {
 	// Chat spawn and resume both build their base environment before this
 	// call, and the Chat driver reads a plan worker's mark from it for its
@@ -39,6 +41,11 @@ func (m *Manager) chatMCPServers(ctx context.Context, rec domain.SessionRecord, 
 	}
 	m.markLadoWorkerToolsChatEnv(ctx, rec, harness, env)
 	servers := m.aoMCPServers(ctx, harness, env)
+	if m.ladoWithholdsComputerUse(rec) {
+		// #72: AO's computer use drives the daemon's (the person's) display,
+		// around the worker's own (lado_worker_display.go).
+		servers = withoutAOComputerUse(servers)
+	}
 	if m.ladoChatMCP == nil || harness != domain.HarnessCodex {
 		return servers, nil
 	}
