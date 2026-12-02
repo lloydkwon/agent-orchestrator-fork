@@ -151,10 +151,10 @@ export function SideComposer({
 		Boolean(draft.text.trim() || files.length || draft.attachments.length || draft.references.length);
 	return (
 		<div className="cursor-chat-composer-dock shrink-0 px-4 pb-3">
-			<div className="mx-auto w-full max-w-3xl">
+			<div className="mx-auto w-full max-w-(--chat-column-max-width)">
 				{queuedDock}
 				<form
-					className="cursor-chat-composer relative mx-auto flex w-full max-w-3xl cursor-text flex-col gap-1.5 px-3 pt-3 pb-3"
+					className="cursor-chat-composer relative mx-auto flex w-full max-w-(--chat-column-max-width) cursor-text flex-col gap-1.5 px-3 pt-3 pb-3"
 					onSubmit={(event) => {
 						event.preventDefault();
 						const text = editor.current?.getSnapshot().text ?? draft.text;
@@ -2107,7 +2107,7 @@ export function useIndependentSideChats(
 						) : null}
 						{!readOnly && pendingInteractions.length ? (
 							<div className="shrink-0 px-4 pb-2">
-								<div className="mx-auto flex w-full max-w-3xl flex-col gap-2">
+								<div className="mx-auto flex w-full max-w-(--chat-column-max-width) flex-col gap-2">
 									{pendingInteractions.map(renderPendingInteraction)}
 								</div>
 							</div>

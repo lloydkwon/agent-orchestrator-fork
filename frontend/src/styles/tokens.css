@@ -367,6 +367,12 @@
 	--size-select-menu-max: 320px; /* agent/select dropdown scroll cap (was max-h-80) */
 	--size-settings-menu-width: 20rem; /* settings option menus — matches agent picker box width */
 	--size-settings-agent-menu-min-width: 20rem; /* agent harness picker — fixed width for status columns */
+	/* LADO fork (#73): the readable width Chat's conversation, its composer dock
+	 * and composer share with side chats and a subagent's composer. A narrower
+	 * window or split pane still fits its own width. */
+	--chat-column-max-width: 64rem;
+	/* The user's bubble, and the attachments above it, within that column. */
+	--chat-human-bubble-max-width: min(78%, 744px);
 	--size-notification-icon: 26px;
 	--size-session-topbar: calc(var(--size-inspector-tabs) + (2 * var(--space-1)));
 	/* DaemonFailureBanner floating toast (was w-[min(22rem,…)] / max-h-40). */

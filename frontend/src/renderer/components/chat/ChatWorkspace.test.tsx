@@ -206,10 +206,14 @@ function stubGeometry(
 	});
 }
 
+/** The readable column's class and the width its token (`--chat-column-max-width`) paints. */
+const CHAT_COLUMN_CLASS = "max-w-(--chat-column-max-width)";
+const CHAT_COLUMN_PX = 1024;
+
 /**
  * Lays out the minimap track and the centered text column as a chat `width()`
- * pixels wide would: a 768px column inside 16px padding, the 24px track 4px
- * from the right edge.
+ * pixels wide would: a column capped at `--chat-column-max-width` (64rem) inside
+ * 16px padding, the 24px track 4px from the right edge.
  */
 function stubMinimapRoom(width: () => number) {
 	const original = HTMLElement.prototype.getBoundingClientRect;
@@ -218,8 +222,8 @@ function stubMinimapRoom(width: () => number) {
 	return vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
 		const chatWidth = width();
 		if (this.dataset.testid === "chat-conversation-minimap") return rect(chatWidth - 28, 24);
-		if (this.parentElement?.getAttribute("role") === "log" && this.classList.contains("max-w-3xl")) {
-			const column = Math.min(768, chatWidth - 32);
+		if (this.parentElement?.getAttribute("role") === "log" && this.classList.contains(CHAT_COLUMN_CLASS)) {
+			const column = Math.min(CHAT_COLUMN_PX, chatWidth - 32);
 			return rect((chatWidth - column) / 2, column);
 		}
 		return original.call(this);
@@ -1486,7 +1490,7 @@ describe("ChatWorkspace timeline", () => {
 	it("keeps the composer aligned to the readable conversation width", () => {
 		render(<ChatWorkspace snapshot={idleSnapshot(chatFixtureSettled)} />);
 		const composer = screen.getByLabelText("Message the agent").closest("form");
-		expect(composer?.parentElement).toHaveClass("mx-auto", "w-full", "max-w-3xl");
+		expect(composer?.parentElement).toHaveClass("mx-auto", "w-full", CHAT_COLUMN_CLASS);
 	});
 
 	it("keeps the live action row in the response while the composer owns the stop action", async () => {
@@ -4417,7 +4421,7 @@ describe("ChatWorkspace timeline", () => {
 		useUiStore.setState({
 			inspectorSessions: { "ao-long": { isOpen: true, view: "summary" } },
 		});
-		const rects = stubMinimapRoom(() => 1000);
+		const rects = stubMinimapRoom(() => 1200);
 		try {
 			render(<ChatWorkspace snapshot={chatFixtureLongHistory(8)} />);
 			const log = screen.getByRole("log");
@@ -4437,7 +4441,7 @@ describe("ChatWorkspace timeline", () => {
 	});
 
 	it("updates the minimap interaction boundary as the chat narrows past it and widens again", () => {
-		let width = 1000;
+		let width = 1200;
 		const rects = stubMinimapRoom(() => width);
 		const observers = captureResizeObservers();
 		try {
@@ -4449,15 +4453,15 @@ describe("ChatWorkspace timeline", () => {
 			fireEvent.scroll(log);
 			expect(scrollbar).toHaveAttribute("tabindex", "0");
 
-			// At 840px only 8px separates the column from the track: the hovered dash would reach the text.
-			width = 840;
+			// At 1096px only 8px separates the column from the track: the hovered dash would reach the text.
+			width = 1096;
 			act(() => observers.resize(log, width, 800));
 			expect(scrollbar).toHaveAttribute("aria-hidden", "true");
 			expect(scrollbar).toHaveAttribute("tabindex", "-1");
 			fireEvent.wheel(scrollbar, { deltaY: 200 });
 			expect(log.scrollTop).toBe(1000);
 
-			width = 860;
+			width = 1116;
 			act(() => observers.resize(log, width, 800));
 			expect(scrollbar).toHaveAttribute("aria-hidden", "false");
 			expect(scrollbar).toHaveAttribute("tabindex", "0");
