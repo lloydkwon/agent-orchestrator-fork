@@ -1466,8 +1466,14 @@ async function createWindowInternal(): Promise<void> {
 		terminalFocused = false;
 		terminalFontSizeFocused = false;
 		artifactZoomEngaged = false;
-		chatFontSizeEngaged = false;
 		trayLifecycle.clear();
+	});
+	// LADO fork (#69): did-start-loading also fires when an iframe in the shell
+	// loads, and the Chat reports its engagement only when it changes. Clear it
+	// on main-frame navigation only, where the reloaded renderer starts
+	// disengaged too.
+	shellWebContents.on("did-navigate", () => {
+		chatFontSizeEngaged = false;
 	});
 	shellWebContents.on("render-process-gone", () => trayLifecycle.clear());
 
