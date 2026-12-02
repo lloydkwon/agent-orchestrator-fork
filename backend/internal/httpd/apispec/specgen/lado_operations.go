@@ -183,6 +183,8 @@ var ladoSchemaNames = map[string]string{ //nolint:gosec // G101: schema names, n
 	"ControllersLadoClaudeChromeSettingsResponse":  "LadoClaudeChromeSettingsResponse",
 	"ControllersUpdateLadoClaudeChromeRequest":     "UpdateLadoClaudeChromeRequest",
 	"ControllersLadoSessionClaudeChromeResponse":   "LadoSessionClaudeChromeResponse",
+	"ControllersLadoWorkerToolsSettingsRequest":    "LadoWorkerToolsSettingsRequest",
+	"ControllersLadoWorkerToolsSettingsResponse":   "LadoWorkerToolsSettingsResponse",
 	"ControllersLadoKnowledgeSlugParam":            "LadoKnowledgeSlugParam",
 	"ControllersLadoKnowledgeNoteResponse":         "LadoKnowledgeNoteResponse",
 	"ControllersLadoKnowledgeOwnerResponse":        "LadoKnowledgeOwnerResponse",
@@ -733,6 +735,18 @@ func ladoOperations() []operation {
 			summary:    "Get whether a session has Claude in Chrome: the value its running controller started with, or what its next start gets",
 			pathParams: []any{controllers.SessionIDParam{}},
 			resps:      ladoResps(http.StatusOK, controllers.LadoSessionClaudeChromeResponse{}, http.StatusNotFound),
+		},
+		{
+			method: http.MethodGet, path: "/api/v1/lado/worker-tools", id: "getLadoWorkerTools", tag: "lado",
+			summary: "Get the MCP servers and tools the Claude Code workers LADO starts get: whether they start trimmed, and the MCP servers they keep",
+			resps:   ladoResps(http.StatusOK, controllers.LadoWorkerToolsSettingsResponse{}),
+		},
+		{
+			method: http.MethodPut, path: "/api/v1/lado/worker-tools", id: "updateLadoWorkerTools", tag: "lado",
+			summary:    "Replace the LADO worker tools setting; adding an MCP server or turning trimming off needs a human-presence proof, and it applies from each worker's next start",
+			pathParams: []any{controllers.LadoPresenceHeaderParam{}},
+			reqBody:    controllers.LadoWorkerToolsSettingsRequest{},
+			resps:      ladoResps(http.StatusOK, controllers.LadoWorkerToolsSettingsResponse{}, http.StatusBadRequest, http.StatusForbidden),
 		},
 		{
 			method: http.MethodGet, path: "/api/v1/lado/projects/{projectId}/knowledge", id: "getLadoProjectKnowledge", tag: "lado",
