@@ -6667,6 +6667,8 @@
 	"lado.notice.notificationTitle": "LADO · {{project}}",
 	"lado.card.alerts": "未查看的提醒: {{alerts}} 个",
 	"lado.card.costHint": "任务各会话按 API 价格的估算费用",
+	"lado.card.relays": "指示待确认",
+	"lado.card.relaysLabel": "等待确认的指示: {{count}} 个。点击发送或拒绝。",
 	"lado.watch.title": "工作者监视",
 	"lado.watch.note": "从下次运行起生效: 已在运行的会话不会改变。",
 	"lado.watch.scope": "设置范围",

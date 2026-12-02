@@ -6869,6 +6869,8 @@
 	"lado.notice.notificationTitle": "LADO · {{project}}",
 	"lado.card.alerts": "Alertas não vistos: {{alerts}}",
 	"lado.card.costHint": "Custo estimado das sessões da tarefa a preços de API",
+	"lado.card.relays": "Instrução aguardando você",
+	"lado.card.relaysLabel": "Instruções aguardando você: {{count}}. Clique para enviar ou rejeitar.",
 	"lado.watch.title": "Monitoramento de workers",
 	"lado.watch.note": "Vale a partir da próxima execução: sessões já em execução mantêm seus valores.",
 	"lado.watch.scope": "Configurações de",

@@ -128,6 +128,16 @@ function showProjectBoard(projectId: string): void {
 }
 
 /**
+ * Opens the relay's task on its Relays tab with the relay's confirm dialog,
+ * on its project's board: the board of all projects has no LADO lanes to
+ * open it (a notification's click, or a session card's badge, issue #66).
+ */
+export function openLadoRelayConfirm(relay: LadoRelayEvent, navigate: (projectId: string) => void = showProjectBoard): void {
+	requestLadoTaskOpen({ projectId: relay.projectId, taskId: relay.taskId, tab: "relays", relayId: relay.relayId });
+	navigate(relay.projectId);
+}
+
+/**
  * Listens for clicks on LADO's relay notifications and opens the relay's task
  * on its Relays tab with the relay's confirm dialog. Other ids are AO's or
  * LADO's other notifications' and left to their listeners.
@@ -138,7 +148,6 @@ export function listenLadoRelayClicks(navigate: (projectId: string) => void = sh
 		const relayId = id.slice(LADO_RELAY_NOTIFICATION_PREFIX.length);
 		const shown = readRing().find((entry) => entry.relayId === relayId);
 		if (!shown) return;
-		requestLadoTaskOpen({ projectId: shown.projectId, taskId: shown.taskId, tab: "relays", relayId });
-		navigate(shown.projectId);
+		openLadoRelayConfirm(shown, navigate);
 	});
 }

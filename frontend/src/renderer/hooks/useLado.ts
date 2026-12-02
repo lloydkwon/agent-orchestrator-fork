@@ -16,6 +16,7 @@ import {
 	deleteLadoRule,
 	fetchLadoAccountLimits,
 	fetchLadoAlerts,
+	fetchLadoAttention,
 	fetchLadoUnseenAlertCounts,
 	fetchLadoCheckLog,
 	fetchLadoDispatchSettings,
@@ -45,6 +46,8 @@ import {
 	LadoApiError,
 	ladoAccountLimitsQueryKey,
 	ladoAlertsProjectQueryKey,
+	ladoAttentionQueryKey,
+	ladoAttentionQueryRoot,
 	ladoAlertsQueryKey,
 	ladoUnseenAlertCountsQueryKey,
 	ladoCheckLogQueryKey,
@@ -696,6 +699,8 @@ export function useDecideLadoRelay(taskId: string, relayId: string) {
 	const refresh = () => {
 		void queryClient.invalidateQueries({ queryKey: ladoTaskRelaysQueryKey(taskId) });
 		void queryClient.invalidateQueries({ queryKey: ladoRelayQueryKey(relayId) });
+		// The board's session card stops saying the relay waits (issue #66).
+		void queryClient.invalidateQueries({ queryKey: ladoAttentionQueryRoot });
 	};
 	return useMutation({
 		mutationFn: (decision: "send" | "reject") => (decision === "send" ? confirmLadoRelay(relayId) : rejectLadoRelay(relayId)),
@@ -718,6 +723,21 @@ export function useLadoProjectUsage(projectId: string, enabled = true) {
 		queryFn: () => fetchLadoProjectUsage(projectId),
 		enabled: enabled && Boolean(projectId),
 		refetchInterval: LADO_BOARD_USAGE_REFRESH_MS,
+		retry: false,
+	});
+}
+
+/**
+ * A project's attention lists, for the relays that wait for the developer on
+ * the board's session cards (issue #66). The daemon works them out from every
+ * task of the project, so they are read once for all the cards and again only
+ * when a relay starts or stops waiting (lado-events.ts).
+ */
+export function useLadoProjectAttention(projectId: string, enabled = true) {
+	return useQuery({
+		queryKey: ladoAttentionQueryKey(projectId),
+		queryFn: () => fetchLadoAttention(projectId),
+		enabled: enabled && Boolean(projectId),
 		retry: false,
 	});
 }
