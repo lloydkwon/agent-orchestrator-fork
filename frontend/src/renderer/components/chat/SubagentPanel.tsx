@@ -312,7 +312,7 @@ function SubagentConversation({
 			<div className="cursor-chat-composer-dock shrink-0 px-4 pb-3">
 				<div
 					data-testid="subagent-read-only-composer"
-					className="cursor-chat-composer mx-auto flex w-full max-w-3xl cursor-default flex-col gap-1.5 px-3 pt-3 pb-3"
+					className="cursor-chat-composer mx-auto flex w-full max-w-(--chat-column-max-width) cursor-default flex-col gap-1.5 px-3 pt-3 pb-3"
 				>
 					<p className="min-h-[4.5rem] py-1 pl-[7px] text-base! leading-relaxed text-muted-foreground">
 						{t("chat.subagent.readOnly")}

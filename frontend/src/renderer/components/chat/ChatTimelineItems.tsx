@@ -1123,7 +1123,7 @@ export function formatMessageTimestamp(iso: string, now = new Date()): string {
 /** The user's bubble. A queued one reads as not-yet-sent rather than as sent-and-ignored. */
 export function humanBubbleClass(queued?: boolean): string {
 	return cn(
-		"cursor-chat-human-message w-fit max-w-[min(78%,560px)] rounded-[10px] px-3 py-2.5 text-sm leading-[1.55]",
+		"cursor-chat-human-message w-fit max-w-(--chat-human-bubble-max-width) rounded-[10px] px-3 py-2.5 text-sm leading-[1.55]",
 		queued ? "border border-dashed border-border-strong bg-transparent text-muted-foreground" : "bg-raised text-foreground",
 	);
 }
@@ -3684,7 +3684,7 @@ export function SteerMessage({
 						</AttachmentStrip>
 					) : null}
 					{body || (!annotationSummary && attachments.length === 0 && remainingContent.length === 0) ? (
-						<div className="break-words text-sm leading-[1.55] w-fit max-w-[min(78%,560px)] rounded-[10px] bg-raised px-3 py-2.5 text-foreground">
+						<div className="break-words text-sm leading-[1.55] w-fit max-w-(--chat-human-bubble-max-width) rounded-[10px] bg-raised px-3 py-2.5 text-foreground">
 							{body ? (
 								<div className={USER_BODY_CLASS} onCopy={(event) => copyWholeMessageAsTyped(event, body)}>
 									<UserMarkdown text={body} renderText={renderText} />
