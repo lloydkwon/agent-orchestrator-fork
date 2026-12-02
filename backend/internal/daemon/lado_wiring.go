@@ -5,6 +5,8 @@ package daemon
 import (
 	"context"
 	"log/slog"
+	"os"
+	"runtime"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/config"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
@@ -13,6 +15,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/ladochrome"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/ladoconnect"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/ladogate"
+	"github.com/aoagents/agent-orchestrator/backend/internal/service/ladompx"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/ladonotify"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/ladopolicy"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/ladoproject"
@@ -71,6 +74,10 @@ type ladoWork struct {
 	// workerTools is the MCP servers and tools LADO's Claude Code workers get
 	// (issue #67); it caps chrome for LADO workers.
 	workerTools *ladoworkertools.Service
+	// mpxSweeper sweeps the CUA MPX masters cua-driver leaves on the human
+	// X display (issue #72); nil off Linux X11. The daemon starts its loop
+	// with startLadoMPXSweep.
+	mpxSweeper *ladompx.Sweeper
 	// watch is the worker watch (issue #42), whose loop the daemon starts
 	// with startLadoWatch.
 	watch ladoWatchServices
@@ -186,8 +193,10 @@ func wireLadoWork(ctx context.Context, cfg config.Config, store *sqlite.Store, p
 	// get from it (issue #67).
 	workerTools := wireLadoWorkerTools(cfg, store, work.setup.sessions, log)
 	chrome := wireLadoClaudeChrome(cfg, store, work.setup.sessions, workerTools, log)
+	// Before anything spawns too: LADO workers' own X display (issue #72).
+	mpxSweeper := wireLadoWorkerDisplay(cfg, work.setup.sessions, os.Getenv, runtime.GOOS, log)
 	relay := wireLadoRelay(store, blobs, work.sender, log)
-	return ladoWork{connections: connections, clients: clients, tasks: tasks, rules: rules, queue: queue, setup: setup, verify: verify, chrome: chrome, workerTools: workerTools, watch: watch, relay: relay, attention: attention, blobs: blobs}
+	return ladoWork{connections: connections, clients: clients, tasks: tasks, rules: rules, queue: queue, setup: setup, verify: verify, chrome: chrome, workerTools: workerTools, mpxSweeper: mpxSweeper, watch: watch, relay: relay, attention: attention, blobs: blobs}
 }
 
 // ladoQueueSender is how the dispatcher tells a running resolve worker about

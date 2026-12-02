@@ -1239,6 +1239,8 @@ func Run(buildVersion string) (retErr error) {
 	lado.relay.Start(ctx)    // LADO fork: closes relays nobody confirmed in time (issue #41)
 	// LADO fork: the worker watch may message workers too (issue #42).
 	ladoWatchDone := startLadoWatch(ctx, lado.watch, ladoWatchInterval, log)
+	// LADO fork (#72): sweeps cua-driver MPX masters left on the human display.
+	ladoMPXSweepDone := startLadoMPXSweep(ctx, lado.mpxSweeper, ladoMPXSweepInterval, log)
 	// LADO fork: the production log watch (issue #87) may request plans,
 	// which start plan workers; it reads only, and closes its log streams
 	// when ctx ends.
@@ -1806,6 +1808,8 @@ func Run(buildVersion string) (retErr error) {
 	<-ladoQueueDone // LADO fork
 	<-ladoSetupDone // LADO fork
 	<-ladoWatchDone // LADO fork
+	// LADO fork (#72): the CUA MPX sweep loop.
+	<-ladoMPXSweepDone
 	// LADO fork: the log watch has closed every log stream.
 	<-ladoLogWatchDone
 	// LADO fork: the verification loop and the check commands it started.

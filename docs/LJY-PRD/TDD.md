@@ -159,6 +159,8 @@ This is the complete list of upstream files LADO edits. Each edit stays a few li
 | `frontend/src/preload.ts`, `frontend/src/renderer/lib/bridge.ts`, `frontend/src/renderer/test/setup.ts`, `frontend/e2e/support/fake-bridge.ts` | #67: the presence call `changeWorkerTools` (10 lines in `preload.ts`, which passes the switch and the names only) and its stubs (1, 1 and 2 lines) |
 | `frontend/src/renderer/components/settings/GeneralSettingsSection.tsx` | #67: render `LadoWorkerToolsSection` right after `LadoClaudeChromeSection` (3 lines) |
 | `frontend/scripts/sync-tray-catalog.mjs` | #67: the five `lado.presence.workerTools*` keys of the worker tools confirmation (6 lines) |
+| `session_manager/manager.go` (#72) | The `ladoWorkerDisplay` field with its comment, and in `buildSystemPrompt` the condition `!m.ladoWithholdsComputerUseFor(ctx, sessionID)` on the `## Computer use` section with its comment (7 lines: 6 added, 1 removed); the setter, `applyLadoWorkerDisplay(For)`, `ladoWithholdsComputerUse(For)` and `withoutAOComputerUse` are in `session_manager/lado_worker_display.go`. The LADO files `lado_setup_home.go` (`applyLadoWorkerDisplay` after `applyLadoWorkerTools` on both successful returns, `applyLadoWorkerDisplayFor` on the Codex branch, and the field in the first nil check) and `lado_setup_codex.go` (`chatMCPServers` drops `config.EnvComputerUse` from a copy of the `ao` server's env) call them |
+| `daemon/daemon.go`, `daemon/lado_wiring.go` (LADO file) | #72: `startLadoMPXSweep(ctx, lado.mpxSweeper, …)` right after `startLadoWatch`, and `<-ladoMPXSweepDone` under its own comment line after `<-ladoWatchDone` (4 lines added; the comment line keeps gofmt from realigning the `<-…Done // LADO fork` lines above it); `wireLadoWork` calls `wireLadoWorkerDisplay` (`daemon/lado_worker_display_wiring.go`, which on Linux X11 only, judged from the daemon's `DISPLAY` and `WAYLAND_DISPLAY`, installs `ladodisplay.Service` on the session manager through an interface assertion and builds the `ladompx.Sweeper` of the human display, and asserts at compile time that the service is a `sessionmanager.LadoWorkerDisplay`) after `wireLadoClaudeChrome`, and keeps the sweeper in `ladoWork.mpxSweeper` |
 
 The separate migration track (§4.1) means no upstream migration test needs an edit.
 
@@ -179,6 +181,8 @@ As built for merging on the integration approval (#31, [adr/0015](adr/0015-merge
 As built for upstream sync PRs (#62), the rows that name #62 are all its upstream edits, counted against `main` at `f071b16fc`. It adds no migration and no SQL: the sync rides in the commit_messages details, which leave `upstream` out while it is empty, so the records before #62 keep their hashes.
 
 As built for the LADO worker tools (#67), the rows that name #67 are all its upstream edits, counted against `main` at `d4c2757c8`. It adds no migration and no SQL: the setting is a file (§5.6) and the store method writes through the existing presence proof and audit statements.
+
+As built for the LADO worker display (#72), the rows that name #72 are all its upstream edits, counted against `main` at `aa3a22325`. It adds no migration, no SQL and no API field: the worker display's state, cookie and log are files under `<DataDir>/lado/worker-display/`, and the Xvfb's lock and socket are the X server's own under `/tmp`.
 
 ### 1.3 Generated files
 
