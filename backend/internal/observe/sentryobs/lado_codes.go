@@ -1,0 +1,67 @@
+package sentryobs
+
+// LADO fork (#80): upstream v0.15.9 (upstream PR 9378) keeps the daemon's own
+// server-fault codes through the Sentry scrubber, and its test
+// TestServerFaultCodesAreSafeForSentry scans the backend for every code passed
+// to apierr.Internal, apierr.NotImplemented or a 5xx error envelope. These are
+// the codes LADO's services (service/lado*) answer with. They are fixed
+// identifiers in LADO's source, as upstream's are, so naming them sends nothing
+// about the user. A new LADO server-fault code goes here; the test lists any
+// that is missing.
+var ladoServerFaultCodes = []string{
+	"LADO_ALERTS_LOAD_FAILED",
+	"LADO_ALERT_SEEN_FAILED",
+	"LADO_ATTENTION_LOAD_FAILED",
+	"LADO_CLAUDE_CHROME_SAVE_FAILED",
+	"LADO_CREDENTIALS_LOAD_FAILED",
+	"LADO_CREDENTIAL_DELETE_FAILED",
+	"LADO_CREDENTIAL_STORE_FAILED",
+	"LADO_DB_CHANGE_APPLY_FAILED",
+	"LADO_DB_CHANGE_LOAD_FAILED",
+	"LADO_DB_CHANGE_SECRETS_FAILED",
+	"LADO_DB_CHANGE_UPDATE_FAILED",
+	"LADO_DISPATCH_SETTINGS_LOAD_FAILED",
+	"LADO_DISPATCH_SETTINGS_UPDATE_FAILED",
+	"LADO_EXECUTION_LOAD_FAILED",
+	"LADO_ISSUE_PLAN_SAVE_FAILED",
+	"LADO_MERGE_GATE_FAILED",
+	"LADO_MERGE_LOAD_FAILED",
+	"LADO_MERGE_REQUEST_FAILED",
+	"LADO_PARTS_LOAD_FAILED",
+	"LADO_PHONE_FAILED",
+	"LADO_PHONE_READ_FAILED",
+	"LADO_PHONE_SAVE_FAILED",
+	"LADO_PHONE_SOCKET_FAILED",
+	"LADO_PLANS_LOAD_FAILED",
+	"LADO_PLAN_APPROVE_FAILED",
+	"LADO_PLAN_REQUEST_SAVE_FAILED",
+	"LADO_PLAN_SUBMIT_FAILED",
+	"LADO_PROJECT_LOAD_FAILED",
+	"LADO_QUEUE_LOAD_FAILED",
+	"LADO_RULES_LOAD_FAILED",
+	"LADO_RULES_SAVE_FAILED",
+	"LADO_RULES_UNAVAILABLE",
+	"LADO_SETTINGS_LOAD_FAILED",
+	"LADO_SETTINGS_UPDATE_FAILED",
+	"LADO_SNAPSHOT_SAVE_FAILED",
+	"LADO_SSH_KEY_SETUP_FAILED",
+	"LADO_TASKS_LOAD_FAILED",
+	"LADO_TASK_CANCEL_FAILED",
+	"LADO_TASK_CREATE_FAILED",
+	"LADO_TASK_LINK_FAILED",
+	"LADO_TASK_LOAD_FAILED",
+	"LADO_TASK_UPDATE_FAILED",
+	"LADO_TIMINGS_LOAD_FAILED",
+	"LADO_USAGE_LOAD_FAILED",
+	"LADO_VERIFY_FAILED",
+	"LADO_WATCH_SETTINGS_LOAD_FAILED",
+	"LADO_WATCH_SETTINGS_SAVE_FAILED",
+	"LADO_WORKER_TOOLS_SAVE_FAILED",
+	"SESSION_READ_FAILED",
+}
+
+func init() {
+	for _, code := range ladoServerFaultCodes {
+		safeErrorCodes[code] = struct{}{}
+	}
+}

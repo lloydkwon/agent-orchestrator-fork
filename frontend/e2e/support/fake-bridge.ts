@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 
+import type { components } from "../../src/api/schema";
 import type { UpdateSettings, UpdateStatus } from "../../src/main/update-settings";
 import type { AoBridge } from "../../src/preload";
 import type { DaemonStatus } from "../../src/shared/daemon-status";
@@ -463,6 +464,7 @@ export async function installFakeBridge(page: Page, opts: FakeBridgeOptions = {}
 					install: async () => undefined,
 					isPostUpdateRelaunch: async () => false,
 					relaunch: async () => undefined,
+					shellShown: () => undefined,
 					onStatus: (listener: (status: UpdateStatus) => void) => {
 						updateListeners.add(listener);
 						return () => {
@@ -593,6 +595,7 @@ export type FakeWorker = {
 	activity?: "active" | "idle" | "waiting_input" | "exited";
 	previewUrl?: string;
 	previewRevision?: number;
+	artifactFiles?: components["schemas"]["SessionArtifact"][];
 };
 
 export type FakeAgentOptions = {
@@ -746,6 +749,7 @@ export async function installFakeAgent(page: Page, opts: FakeAgentOptions = {}):
 				activity: { state: w.activity ?? "active", lastActivityAt: new Date().toISOString() },
 				previewUrl: w.previewUrl,
 				previewRevision: w.previewRevision,
+				artifactFiles: w.artifactFiles,
 				prs: [],
 			});
 
@@ -1504,6 +1508,7 @@ export async function installFakeAgent(page: Page, opts: FakeAgentOptions = {}):
 					install: async () => undefined,
 					isPostUpdateRelaunch: async () => false,
 					relaunch: async () => undefined,
+					shellShown: () => undefined,
 					onStatus: unsubscribe,
 					onTelemetry: unsubscribe,
 				},

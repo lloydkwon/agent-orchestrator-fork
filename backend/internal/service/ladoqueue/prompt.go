@@ -49,6 +49,7 @@ func workerPrompt(task domain.LadoTask, in ladotask.RunInput, base string, works
 	b.WriteString("\n## Verification and evidence\n\n")
 	b.WriteString(verificationParagraph(in.Snapshot, checks))
 	b.WriteString("\n\n" + evidenceForm)
+	b.WriteString("\n" + finalReportWithPullRequest + "\n")
 	return b.String()
 }
 

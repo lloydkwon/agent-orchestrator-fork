@@ -16,6 +16,9 @@ var aoDelegationPhrases = []string{
 	"ao spawn --project",
 	"spawn or redirect workers",
 	"When spawning workers",
+	// Upstream PR 9334's clean-up request goes through `ao send`, which
+	// LADO refuses an orchestrator (#80).
+	"ask it with `ao send` to stop its monitors and background tasks",
 }
 
 // The rules of AO's orchestrator role a LADO project's orchestrator keeps.
@@ -25,6 +28,7 @@ var ladoOrchestratorKeeps = []string{
 	"Do not bypass AO or LADO by writing to tmux, PTY, pipes or runtime internals, or by calling the daemon's session send API to reach a worker",
 	"Do not use the agent runtime's built-in subagent or task-delegation tools for implementation work",
 	"Never claim a PR into the orchestrator session",
+	"Never end a turn promising to check on something later unless something will bring it back to you: a LADO notice, a worker's report, or a monitor or background task you started that is still running.",
 	"`ao status`",
 	"`ao session ls --project mer`",
 	"`ao session get <worker-session-id>`",
@@ -152,5 +156,25 @@ func TestLadoWorkspaceOrchestratorPromptDropsOnlyTheSpawnSentence(t *testing.T) 
 	}
 	if ladoWorkspaceOrchestratorPrompt("") != "" {
 		t.Fatal("a project that is not a workspace gets a workspace paragraph")
+	}
+}
+
+// A LADO worker keeps upstream's "Background Work and Monitoring" section
+// (upstream PR 9334) in its role, with LADO's rules after it; its task adds
+// the final report LADO reads (ladoqueue/final_report.go, #80).
+func TestLadoWorkerPromptKeepsUpstreamBackgroundWorkSection(t *testing.T) {
+	m := newLadoPromptManager(&recordingLadoSource{})
+	prompt, err := m.buildSystemPrompt(context.Background(), domain.KindWorker, "mer", "mer-1", "", false)
+	if err != nil {
+		t.Fatalf("buildSystemPrompt: %v", err)
+	}
+	section := workerBackgroundWorkRules(false)
+	background := strings.Index(prompt, section)
+	lado := strings.Index(prompt, ladoWorkerSection)
+	if background < 0 || lado < 0 || background > lado {
+		t.Fatalf("worker prompt: want upstream's section (at %d) before LADO's rules (at %d):\n%s", background, lado, prompt)
+	}
+	if !strings.HasPrefix(section, "## Background Work and Monitoring\n") {
+		t.Fatalf("upstream's section changed its heading:\n%s", section)
 	}
 }

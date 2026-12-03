@@ -502,9 +502,11 @@ var goldenWorkspaceRepos = []domain.WorkspaceRepoRecord{
 
 // Pinned from origin/main before LADO's orchestrator role (#51): an
 // orchestrator outside LADO mode keeps AO's prompt byte for byte. #63 took
-// upstream v0.15.8's prompt; its own code gives these sums for this config.
+// upstream v0.15.8's prompt and #80 upstream v0.15.9's (upstream PR 9334
+// changed the orchestrator role); upstream's own code gives these sums for
+// this config.
 const (
-	goldenOrchestratorPromptSHA256 = "bf8ad04e7d936b653faf2aeaa3cf94d2710e1bb1f49f7c239d5c0bc7ac2184a9"
+	goldenOrchestratorPromptSHA256 = "f811ab308b0aa00be29f2ca5cdd68384373465cb201e037cdd21f39762ad7993"
 	goldenWorkspaceOrchestratorSHA = "08f87c332fd0a01a456ef6ff39a74937844aab993965caa3a7f686a36642fd9c"
 )
 
@@ -532,5 +534,38 @@ func TestBuildTaskPrompt_StackedTaskNamesItsBase(t *testing.T) {
 	// A promptless worker waits for its instructions; there is nothing to add to.
 	if got := buildTaskPrompt(taskPromptConfig{Role: sessionPromptRoleWorker, BaseBranch: "feat/parent"}); got != "" {
 		t.Fatalf("empty prompt = %q", got)
+	}
+}
+
+func TestBuildSystemPrompt_BackgroundWorkEndsWithTheReport(t *testing.T) {
+	worker := buildSystemPromptText(systemPromptConfig{
+		Role:                  sessionPromptRoleWorker,
+		Project:               promptProject{ID: "mer", Name: "Mercury"},
+		OrchestratorSessionID: "mer-orchestrator",
+	})
+	for _, want := range []string{
+		"## Background Work and Monitoring",
+		"You may watch CI or a long job with a Monitor",
+		"Never end a turn promising future work",
+		"When CI passes and your task is complete, always send your final report (`ao report --done`)",
+		"If CI fails, fix it and push again instead.",
+		"when the orchestrator asks, and on your own after your final report",
+	} {
+		if !strings.Contains(worker, want) {
+			t.Fatalf("worker prompt missing %q", want)
+		}
+	}
+	orchestrator := buildSystemPromptText(systemPromptConfig{
+		Role:    sessionPromptRoleOrchestrator,
+		Project: promptProject{ID: "mer", Name: "Mercury"},
+	})
+	for _, want := range []string{
+		"Never end a turn promising to check on something later",
+		"ask it with `ao send` to stop its monitors and background tasks",
+		"a report is not a reason to `ao session kill` it",
+	} {
+		if !strings.Contains(orchestrator, want) {
+			t.Fatalf("orchestrator prompt missing %q", want)
+		}
 	}
 }

@@ -71,6 +71,7 @@ func partPrompt(task domain.LadoTask, in ladotask.RunInput, part domain.LadoTask
 	b.WriteString("- Run the build and the tests that cover your change before you finish.\n")
 	b.WriteString("- Commit on that branch before you report done: a part reported done with no commit on its branch stops the whole run, unless the plan marks the part `allow_empty`.\n")
 	b.WriteString("- When your part is done and committed, run `ao report --done --note \"<one paragraph: what you changed, the files, the tests you ran, anything the integration worker must know>\"`. LADO reads that report; your session then ends.\n")
+	b.WriteString("- " + finalReportWithoutPullRequest + "\n")
 	b.WriteString("- If you cannot go on without a decision, run `ao report --needs-input --note \"<what you need>\"` and wait.\n\n")
 	b.WriteString(planSection(in))
 	return b.String()
@@ -109,6 +110,7 @@ func mergePrompt(task domain.LadoTask, in ladotask.RunInput, part domain.LadoTas
 	b.WriteString("- Run the build and the tests that cover the conflicting files, fix what the merge broke, and commit the merge on your branch, following the repository's commit rules.\n")
 	b.WriteString("- Do not push and do not open a pull request. Do not do any other step of the plan.\n")
 	b.WriteString("- When the merge is committed, run `ao report --done --note \"<one paragraph: the conflicts and how you resolved them>\"`. LADO then moves the integration branch to your commit.\n")
+	b.WriteString("- " + finalReportWithoutPullRequest + "\n")
 	b.WriteString("- If resolving needs a decision the plan does not make, run `ao report --needs-input --note \"<the decision>\"` and wait.\n\n")
 	if part.Summary != "" {
 		fmt.Fprintf(&b, "The part's worker reported:\n\n> %s\n\n", oneLine(part.Summary))
@@ -188,6 +190,7 @@ func integrationPrompt(task domain.LadoTask, in ladotask.RunInput, checks []doma
 	b.WriteString("\n## Verification and evidence\n\n")
 	b.WriteString(verificationParagraph(in.Snapshot, checks))
 	b.WriteString("\n\n" + evidenceForm)
+	b.WriteString("\n" + finalReportWithPullRequest + "\n")
 	return b.String()
 }
 

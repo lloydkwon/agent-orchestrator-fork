@@ -15,9 +15,15 @@ package scm
 // threshold the observer tells DeliveryAlerter once a run (LADO raises the
 // alert of its worker). A success ends the run and logs that the change went
 // through again.
+//
+// Upstream PR 7583 runs each session's reactions on its own goroutine, so the
+// reactions only note their outcomes in a deliveryEvents. The runs are counted
+// after the dispatch, on the Poll goroutine, in dispatchOrder: deliveryRuns
+// has no lock, and the logs and alerts keep one order.
 
 import (
 	"context"
+	"sync"
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
@@ -71,7 +77,7 @@ func (r deliveryRun) crossedThreshold(now time.Time) bool {
 
 // deliveryFailed records one more failure of a session's PR delivery, logs
 // it when the run's logging calls for it, and tells DeliveryAlerter once the
-// run passes the threshold.
+// run passes the threshold. Call it from the Poll goroutine only.
 func (o *Observer) deliveryFailed(ctx context.Context, session domain.SessionID, prKey, prURL string, err error, now time.Time) {
 	key := deliveryRunKey(session, prKey)
 	run, ok := o.deliveryRuns[key]
@@ -115,7 +121,7 @@ func (o *Observer) tellDeliveryFailing(ctx context.Context, session domain.Sessi
 }
 
 // deliveryDelivered ends a session's PR run with a delivery that went
-// through, and logs that it did.
+// through, and logs that it did. Call it from the Poll goroutine only.
 func (o *Observer) deliveryDelivered(session domain.SessionID, prKey, prURL string, now time.Time) {
 	key := deliveryRunKey(session, prKey)
 	run, ok := o.deliveryRuns[key]
@@ -130,7 +136,7 @@ func (o *Observer) deliveryDelivered(session domain.SessionID, prKey, prURL stri
 // deliveryNoReaction ends a session's PR run without a delivery: the session
 // ended and gets no lifecycle reaction now. A poll that only sees no change
 // keeps the run; a partial observation can hide a change still pending, and
-// only a delivery ends it then.
+// only a delivery ends it then. Call it from the Poll goroutine only.
 func (o *Observer) deliveryNoReaction(session domain.SessionID, prKey, prURL string) {
 	key := deliveryRunKey(session, prKey)
 	run, ok := o.deliveryRuns[key]
@@ -143,11 +149,82 @@ func (o *Observer) deliveryNoReaction(session domain.SessionID, prKey, prURL str
 }
 
 // expireDeliveryRuns forgets the runs that did not fail again within
-// deliveryFailureForget.
+// deliveryFailureForget. Call it from the Poll goroutine only.
 func (o *Observer) expireDeliveryRuns(now time.Time) {
 	for key, run := range o.deliveryRuns {
 		if now.Sub(run.lastFailedAt) > deliveryFailureForget {
 			delete(o.deliveryRuns, key)
+		}
+	}
+}
+
+// deliveryOutcome is how one poll's reaction to a session's PR went, for the
+// runs above.
+type deliveryOutcome int
+
+const (
+	deliveryOutcomeFailed deliveryOutcome = iota + 1
+	deliveryOutcomeDelivered
+	deliveryOutcomeNoReaction
+)
+
+type deliveryEvent struct {
+	outcome deliveryOutcome
+	session domain.SessionID
+	prURL   string
+	err     error
+}
+
+// deliveryEvents holds one poll's reaction outcomes by PR key. The per-session
+// reaction goroutines note them; recordDeliveries counts them afterwards.
+type deliveryEvents struct {
+	mu    sync.Mutex
+	byKey map[string]deliveryEvent
+}
+
+func newDeliveryEvents() *deliveryEvents {
+	return &deliveryEvents{byKey: map[string]deliveryEvent{}}
+}
+
+func (e *deliveryEvents) note(prKey string, ev deliveryEvent) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.byKey[prKey] = ev
+}
+
+func (e *deliveryEvents) failed(session domain.SessionID, prKey, prURL string, err error) {
+	e.note(prKey, deliveryEvent{outcome: deliveryOutcomeFailed, session: session, prURL: prURL, err: err})
+}
+
+func (e *deliveryEvents) delivered(session domain.SessionID, prKey, prURL string) {
+	e.note(prKey, deliveryEvent{outcome: deliveryOutcomeDelivered, session: session, prURL: prURL})
+}
+
+func (e *deliveryEvents) noReaction(session domain.SessionID, prKey, prURL string) {
+	e.note(prKey, deliveryEvent{outcome: deliveryOutcomeNoReaction, session: session, prURL: prURL})
+}
+
+// recordDeliveries counts the outcomes events noted, in keys order, once the
+// dispatch is over. Call it from the Poll goroutine only. A cancelled poll
+// returns before it, and its outcomes are dropped: the runs are in memory and
+// the same changes are delivered again.
+func (o *Observer) recordDeliveries(ctx context.Context, keys []string, events *deliveryEvents, now time.Time) {
+	events.mu.Lock()
+	byKey := events.byKey
+	events.byKey = map[string]deliveryEvent{}
+	events.mu.Unlock()
+	for _, key := range keys {
+		ev, ok := byKey[key]
+		if !ok {
+			continue
+		}
+		switch ev.outcome {
+		case deliveryOutcomeFailed:
+			o.deliveryFailed(ctx, ev.session, key, ev.prURL, ev.err, now)
+		case deliveryOutcomeDelivered:
+			o.deliveryDelivered(ev.session, key, ev.prURL, now)
+		case deliveryOutcomeNoReaction:
+			o.deliveryNoReaction(ev.session, key, ev.prURL)
 		}
 	}
 }

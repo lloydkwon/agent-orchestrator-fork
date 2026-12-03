@@ -420,6 +420,7 @@ LADO 의 보호 경로는 `.github/**`, `.gitlab-ci.yml`, `.gitlab/**`, `**/CLAU
 | 날짜 | 태그(커밋) | 이슈 | 충돌 | 원본 마이그레이션 | 원본 변경에 맞춘 LADO 기능 |
 |---|---|---|---|---|---|
 | 2026-12-02 | v0.15.8 (`5e44c43ff`) | #63 | 157개 파일(내용 145, 두 쪽 추가 5, 지움/고침 7), 덩어리 567개 | 82개 더함(186 → 268), LADO 트랙 변화 없음(`0001`~`0029`) | 아래 목록 |
+| 2026-12-03 | v0.15.9 (`b9504148a`) | #80 | 5개 파일(모두 내용 충돌, 백엔드), 덩어리 9개 | 없음(268 그대로), LADO 트랙 변화 없음(`0001`~`0029`) | 아래 목록 |
 
 v0.15.8 에서 원본이 코드를 옮기거나 지워 LADO 훅의 자리가 바뀐 것:
 
@@ -435,6 +436,23 @@ v0.15.8 에서 원본이 코드를 옮기거나 지워 LADO 훅의 자리가 바
 - 원본이 Cloud 프로젝트 설정에도 스크립트·환경·cue 를 띄운다. 오케스트레이터 메모(#50)는 로컬 프로젝트에만 둔다.
 - 웹 링크를 그냥 누르면 시스템 브라우저로 여는 포크 규칙(TDD §11)이 원본의 새 링크 시험과 반대라, 그 시험은 수정키 클릭으로 바꿨다.
 
+v0.15.9 의 충돌은 모두 원본 PR 7583(세션마다 관찰을 따로 goroutine 에서 처리, `sendOnce` 의 키별 잠금, 보내기 직전 리뷰 스레드 다시 읽기)과 7613(도구 호출 기록) 자리다. 두 쪽을 다 남겨 풀었다(`git show --remerge-diff <병합 커밋>`).
+
+- `lifecycle/reactions.go`(덩어리 5): 포크의 묶음 상수와 원본의 `reviewThreadRereadTimeout`, `pendingNudge` 의 포크 `commentBatch` 와 원본 `threadID`, 포크의 리뷰 댓글 묶음 루프, 원본 `dropResolvedThreads` 호출 뒤의 포크 묶음·개별 분기, `sendOnce` 뒤의 원본 `nudgeDue` 와 포크 `sendReviewCommentBatch` 를 함께 둔다.
+- `daemon/scm_wiring.go`: 포크의 `scmObserverConfig`·`DeliveryAlerts` 로 관측기를 만들고, 원본의 `lcm.SetReviewThreadReader(observer)` 를 `reviewRefresher.Bind` 앞에 둔다.
+- `observe/scm/observer.go`: 원본의 `apply` 클로저·`dispatchObservations`·결과 루프를 받고, 포크 훅(`prURL`, 보존 세션은 반응하지 않음, 전달 실패 집계)을 같은 자리로 옮겼다.
+- `lifecycle/manager.go`: 원본 7613 의 블록에 포크의 `!resumeFirstSignal` 조건을 넣었다.
+- `lifecycle/toolflight_test.go`: 포크의 Chat 시험과 원본의 새 시험을 모두 둔다.
+
+v0.15.9 에서 원본 변경에 맞춘 LADO 기능:
+
+- 전달 실패 집계(#27): 원본이 세션마다 반응을 따로 goroutine 에서 돌려, `deliveryRuns` 맵을 여러 goroutine 이 함께 고치게 됐다(경쟁 검사에서 DATA RACE). 이제 `apply` 는 키별 전달 결과를 잠금이 있는 작은 모음에 적기만 하고, Poll goroutine 이 반응이 끝난 뒤 키 순서대로 센다(`observe/scm/delivery.go` 의 `recordDeliveries`).
+- 리뷰 댓글 묶음 잠금(#89): 묶음 전송이 `react.mu` 를 쥔 채 pane 에 쓰고 Chat 배달을 읽어, 한 세션에서 걸리면 다른 세션의 nudge 까지 멈췄다. 원본 `sendOnce` 처럼 PR 단위 키 잠금(`"comment-batch:"+prURL`)을 확인·전송·기록 내내 쥐고, `react.mu` 는 dedup 맵을 읽고 쓸 때만 쥔다(`lifecycle/review_comment_batch_send.go`).
+- 묶음의 스레드 다시 읽기: 원본의 보내기 직전 다시 읽기(`dropResolvedThreads`)가 묶음도 거른다. 그사이 해결된 스레드의 댓글은 묶음에서 빠지고, 남은 댓글이 없으면 묶음을 보내지 않는다. 원본 함수에는 `// LADO fork` 훅 두 곳만 두고, 판단은 `lifecycle/review_comment_batch_resolved.go` 에 있다.
+- 지시문(원본 PR 9334): 원본 워커 지시의 «Background Work and Monitoring» 절은 그대로 두고, LADO 워커 지시마다 그 작업의 최종 보고 규칙을 붙였다(`service/ladoqueue/final_report.go`). 작업·통합 워커는 PR 을 모두 열고 증거를 쓴 뒤 `ao report --done` 하며 Monitor 없이 CI 를 기다리며 턴을 끝내지 않는다. 파트·병합 워커는 커밋 뒤 바로, 충돌 해결 워커는 push 뒤 바로 보고한다. LADO 오케스트레이터에는 «깨울 것 없이 나중에 확인하겠다며 턴을 끝내지 않는다»를 더했고, 원본의 «최종 보고 뒤 `ao send` 로 모니터 정리 요청» 줄은 게이트가 `LADO_SEND_REFUSED` 로 막으므로 넣지 않았다(TDD §5.1).
+- Sentry 서버 오류 코드(원본 PR 9378): 원본 시험 `TestServerFaultCodesAreSafeForSentry` 가 백엔드 소스에서 서버 오류로 답하는 코드를 모두 찾아 Sentry 스크러버의 `safeErrorCodes` 에 있어야 한다고 본다. LADO 서비스의 코드 49개가 없어 실패했다. 원본 `faultcodes.go` 와 같은 꼴로 포크 파일 `observe/sentryobs/lado_codes.go` 의 `init` 에서 더한다. 새 LADO 서버 오류 코드는 이 파일에 적는다(시험이 빠진 코드를 보여 준다).
+- 원본 #9468(ACP 원격 취소를 «실패» 대신 «중단»으로) 판단: 이제 -32800 으로 끝난 턴은 `Interrupted` 다. LADO 감시의 `ownerStopped()`(`ladowatch/service.go:321-326`)는 `Interrupted` 를 «사람이 멈춤»으로 읽고 네 곳을 막는다. 멈춤 nudge(`ladowatch/watch.go:202-207`), 재시작 재개(`restart.go:68-74`), 사용 한도 재개(`watch.go:106-110`), «주인 대기» 알림(`awaiting.go:47-48`)이다. 그래서 알림이 가는 것은 PR 이 열리기 전의 멈춤 경보뿐이다. acp-go-sdk 는 핸들러가 `context.Canceled` 로 끝나면 이유를 묻지 않고 -32800 을 보내고, 스키마도 이 코드를 종료·자원 부족의 중단에 쓴다고 적는다. 사람이 Stop 을 누르지 않아도 에이전트나 지속 호스트가 끊은 턴이 «사람이 멈춤»으로 읽힐 수 있다. 동기화 PR 은 원본이 깨는 코드만 고치고, 턴 상태만으로는 사람의 Stop 과 원격 종료를 가를 수 없어 이 PR 에서는 바꾸지 않았다. 후속 후보: `ownerStopped` 가 사람의 Stop 만 보게 Stop·interrupt 요청 기록으로 판정한다.
+
 ## 확인 기록
 
 2026-12-01 에 다음을 실제로 돌려 확인했다.
@@ -448,3 +466,9 @@ v0.15.8 에서 원본이 코드를 옮기거나 지워 LADO 훅의 자리가 바
 - 동기화 병합과 검토 명령: 임시 저장소에서 충돌이 나는 태그를 `--no-ff` 로 합치고, 병합 앞·뒤에 커밋을 하나씩 두었다. `git log --no-merges <head> --not <merge-base> <태그 커밋>` 이 우리 커밋 둘만 보였고, `git show --remerge-diff` 가 충돌 해결을 보였다.
 - LJY981008 포크: `git merge-base refs/remotes/upstream/main refs/remotes/inc/main` 이 `55b02b848`. 번호는 `gh api repos/LJY981008/agent-orchestrator-fork/contents/...` 와 `gh pr view 112 -R LJY981008/agent-orchestrator-fork --json files` 로 읽었다.
 - DB 백업: 쓰는 연결을 연 채 WAL 에만 쓰기를 남긴 임시 DB 에서, 위 Python 명령의 사본에는 1,000행이 있었고 `cp` 한 `ao.db` 에는 표가 없었다.
+
+2026-12-03 에 v0.15.9 동기화(#80)로 다음을 확인했다.
+
+- 원본 태그: `git log -1 --format=%H refs/remotes/inc/tags/v0.15.9` 가 `b9504148a7f87ec8e3f1ba7284870dfe63bfe406`(원본 PR 9510 의 병합), `git merge-base origin/main refs/remotes/inc/tags/v0.15.9` 가 v0.15.8 `5e44c43ff`.
+- v0.15.9 의 규모: `git diff --name-only origin/main...refs/remotes/inc/tags/v0.15.9` 211개 파일, `git rev-list --count --no-merges origin/main..refs/remotes/inc/tags/v0.15.9` 46개 커밋. 원본 마이그레이션과 `.github/` 는 바뀌지 않았다.
+- 충돌: `git show --remerge-diff <병합 커밋>` 에 5개 파일, `<<<<<<<` 9개(reactions.go 5, 나머지 넷 1개씩). 이슈 #80 본문의 «7덩어리»는 같은 본문 표의 합(9)과 다른 셈 착오다.
