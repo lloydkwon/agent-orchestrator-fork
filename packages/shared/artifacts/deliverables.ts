@@ -28,13 +28,32 @@ export type Deliverable<T extends ArtifactFacts> = T & { bundle?: ArtifactBundle
 const IMAGE = /\.(apng|avif|bmp|gif|heic|heif|jpe?g|png|svg|webp)$/i;
 
 /**
- * The files to list, in the order given. Files in a bundle directory collapse
- * into one entry. Then: the registered entries if there are any, or else those
- * at the root of the artifact directory, or else all of them. A session from
- * before registration, or whose agent never registered, takes the fallback.
+ * Where LADO keeps its own files in a session's artifact directory: a plan
+ * worker's plan and a worker's evidence. They are LADO's records, not the
+ * person's deliverables, so no list shows them, registered or not. The daemon
+ * still lists and versions them, since LADO pins those versions.
+ */
+const LADO_DIRECTORY = "lado/";
+
+/** Whether `path`, relative to the artifact directory, is one of LADO's own files. */
+export function isLadoArtifactPath(path: string): boolean {
+	return path.startsWith(LADO_DIRECTORY);
+}
+
+/** Whether {@link deliverableArtifacts} lists anything for these files, without building the list. */
+export function hasDeliverableArtifacts(files: readonly Pick<ArtifactFacts, "path">[]): boolean {
+	return files.some((file) => !isLadoArtifactPath(file.path));
+}
+
+/**
+ * The files to list, in the order given. LADO's own files never count. Files
+ * in a bundle directory collapse into one entry. Then: the registered entries
+ * if there are any, or else those at the root of the artifact directory, or
+ * else all of them. A session from before registration, or whose agent never
+ * registered, takes the fallback.
  */
 export function deliverableArtifacts<T extends ArtifactFacts>(files: readonly T[]): Deliverable<T>[] {
-	const entries = collapseBundles(files);
+	const entries = collapseBundles(files.filter((file) => !isLadoArtifactPath(file.path)));
 	const registered = entries.filter((entry) => entry.file.registered);
 	if (registered.length > 0) return registered.map((entry) => entry.file);
 	const root = entries.filter((entry) => !entry.location.includes("/"));

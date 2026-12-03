@@ -97,6 +97,7 @@ import { pendingMergeRequestFor, useMergeRequestActions, useProjectMergeRequests
 import { useSessionBrowserLink } from "../hooks/useSessionBrowserLink";
 import { clearTerminateSessionState, useTerminateSession } from "../hooks/useTerminateSession";
 import { prBrowserUrl, prCanMerge, prCardPresentation, prHasNoChecks, prNounKeys, prRepositoryFromUrl, prsSpanRepositories, sessionBranchPR, sessionPRDisplaySummaries, prRepositoryShortName } from "../lib/pr-display";
+import { hasDeliverableArtifacts } from "../../../../packages/shared/artifacts/deliverables";
 import type { SessionArtifact, WorkspaceSession, WorkspaceSummary } from "../types/workspace";
 import {
 	openPRs,
@@ -267,16 +268,20 @@ export const SessionInspector = memo(function SessionInspector({
 	const cloudFilesChangedCount = cloudReview.data?.summary.files;
 	const filesChangedCount = session?.cloud ? (cloudFilesChangedCount ? cloudFilesChangedCount : undefined) : localFilesChangedCount;
 	const hasWorkspaceInventory = session?.cloud ? Boolean(cloudReview.data?.files.length) : Boolean(localWorkspaceData?.files?.length);
+	// The Artifacts tab shows when the session lists a deliverable. LADO's own
+	// files alone do not make one.
+	const listsArtifacts = hasDeliverableArtifacts(session?.artifactFiles ?? []);
 	// An artifact link can open the Artifacts tab before a session refresh lists
 	// the file. The request keeps the tab available until the file is listed or
-	// another tab is picked.
+	// another tab is picked; a link to one of LADO's files in a session that
+	// lists nothing else keeps it until another tab is picked.
 	const [settledArtifactRequestKey, setSettledArtifactRequestKey] = useState<number>();
 	const artifactRequestPending = artifactRequest != null && artifactRequest.key !== settledArtifactRequestKey;
 	useEffect(() => {
-		if (artifactRequest && session?.artifactFiles?.some((file) => file.path === artifactRequest.path)) {
+		if (artifactRequest && listsArtifacts && session?.artifactFiles?.some((file) => file.path === artifactRequest.path)) {
 			setSettledArtifactRequestKey(artifactRequest.key);
 		}
-	}, [artifactRequest, session?.artifactFiles]);
+	}, [artifactRequest, listsArtifacts, session?.artifactFiles]);
 	const setView = useCallback((next: InspectorView) => {
 		setInternalView(next);
 		onViewChange?.(next);
@@ -292,14 +297,14 @@ export const SessionInspector = memo(function SessionInspector({
 	const availableViewDefs = orchestrator ? VIEW_DEFS.filter((entry) =>
 		entry.id === "summary" || entry.id === "browser"
 		|| (entry.id === "subagents" && subagentsView !== undefined)
-		|| (entry.id === "artifacts" && ((session?.artifactFiles?.length ?? 0) > 0 || artifactRequestPending)))
+		|| (entry.id === "artifacts" && (listsArtifacts || artifactRequestPending)))
 		: VIEW_DEFS.filter((entry) => (!hostId || entry.id !== "browser" || browserView) && (reviewsAvailable || entry.id !== "reviews")
 			// The host passes a side chat view only where side chats can run.
 			&& (entry.id !== "sideChat" || sideChatView !== undefined)
 			&& (entry.id !== "subagents" || subagentsView !== undefined)
-			// Artifacts shows whenever the session lists files, or while an artifact
-			// link waits for the list to refresh.
-			&& (entry.id !== "artifacts" || (session?.artifactFiles?.length ?? 0) > 0 || artifactRequestPending));
+			// Artifacts shows whenever the session lists a deliverable, or while an
+			// artifact link waits for the list to refresh.
+			&& (entry.id !== "artifacts" || listsArtifacts || artifactRequestPending));
 	const view: InspectorView = availableViewDefs.some((entry) => entry.id === requestedView) ? requestedView : "summary";
 	useTelemetrySurface(INSPECTOR_SURFACES[view], Boolean(isInspectorVisible));
 	const sessionLoaded = session !== undefined;

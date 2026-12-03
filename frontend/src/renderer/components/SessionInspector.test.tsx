@@ -2763,6 +2763,41 @@ describe("SessionInspector Artifacts section", () => {
     expect(screen.getByRole("tab", { name: "Summary" })).toHaveAttribute("aria-selected", "true");
   });
 
+  it("hides the Artifacts tab and section when the session has only LADO's own files", () => {
+    renderWithQuery(
+      <SessionInspector
+        session={session([], {
+          outputType: "artifact",
+          artifactFiles: [
+            artifact({ path: "lado/evidence.md", name: "evidence.md", kind: "markdown", registered: true }),
+            artifact({ path: "lado/lado-task-x/plan.md", name: "plan.md", kind: "markdown" }),
+          ],
+        })}
+        view="artifacts"
+      />,
+    );
+
+    expect(screen.queryByRole("tab", { name: "Artifacts" })).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Summary" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByText("evidence.md")).not.toBeInTheDocument();
+    expect(screen.queryByText("plan.md")).not.toBeInTheDocument();
+  });
+
+  it("keeps the Artifacts tab for a requested LADO file while the session lists nothing else", () => {
+    const onViewChange = vi.fn();
+    renderWithQuery(
+      <SessionInspector
+        artifactRequest={{ key: 1, path: "lado/evidence.md" }}
+        onViewChange={onViewChange}
+        session={session([], { artifactFiles: [artifact({ path: "lado/evidence.md", name: "evidence.md", kind: "markdown" })] })}
+        view="artifacts"
+      />,
+    );
+
+    expect(screen.getByRole("tab", { name: "Artifacts" })).toHaveAttribute("aria-selected", "true");
+    expect(onViewChange).not.toHaveBeenCalledWith("summary");
+  });
+
   it("does not render a feedback button on artifact rows", () => {
     renderWithQuery(
       <SessionInspector

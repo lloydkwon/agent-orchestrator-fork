@@ -242,9 +242,17 @@ func TestBuildSystemPrompt_WorkerRequiresDurableReports(t *testing.T) {
 		"`--artifact <absolute-path>`",
 		"`--artifact` takes only a path to a file in the session artifact directory",
 		"`--done` does not terminate the session",
+		// An artifact is attached only when the user asked for one.
+		"a deliverable the user asked for with `--artifact`",
+		"Use `--artifact <absolute-path>` only when the user asked for a deliverable; without that request there is nothing to attach.",
 	} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("worker prompt missing report instruction %q:\n%s", want, got)
+		}
+	}
+	for _, unwanted := range []string{"Attach deliverables with", "Attach each deliverable with"} {
+		if strings.Contains(got, unwanted) {
+			t.Fatalf("worker prompt still attaches unrequested deliverables (%q):\n%s", unwanted, got)
 		}
 	}
 }

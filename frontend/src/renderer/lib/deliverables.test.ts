@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { artifactAtPath, bundleDirectory, deliverableArtifacts, type ArtifactFacts } from "../../../../packages/shared/artifacts/deliverables";
+import { artifactAtPath, bundleDirectory, deliverableArtifacts, hasDeliverableArtifacts, isLadoArtifactPath, type ArtifactFacts } from "../../../../packages/shared/artifacts/deliverables";
 
 function file(path: string, overrides: Partial<ArtifactFacts> = {}): ArtifactFacts {
 	return {
@@ -47,6 +47,44 @@ describe("deliverableArtifacts", () => {
 
 	it("returns nothing for no files", () => {
 		expect(deliverableArtifacts([])).toEqual([]);
+	});
+});
+
+describe("LADO's own files", () => {
+	it("lists nothing for a session with only LADO's evidence and nothing registered", () => {
+		expect(deliverableArtifacts([file("lado/evidence.md")])).toEqual([]);
+	});
+
+	it("lists nothing for a registered LADO plan", () => {
+		expect(deliverableArtifacts([file("lado/lado-task-x/plan.md", { registered: true })])).toEqual([]);
+	});
+
+	it("lists the registered deliverable beside LADO's evidence", () => {
+		const files = [file("report.md", { registered: true }), file("lado/evidence.md", { registered: true })];
+		expect(paths(deliverableArtifacts(files))).toEqual(["report.md"]);
+	});
+
+	it("lists the root file beside LADO's evidence when nothing is registered", () => {
+		const files = [file("report.md"), file("lado/evidence.md")];
+		expect(paths(deliverableArtifacts(files))).toEqual(["report.md"]);
+	});
+
+	it("keeps a nested deliverable the fallback lists, and a root file named like the directory", () => {
+		expect(paths(deliverableArtifacts([file("lado/evidence.md"), file("site/index.html")]))).toEqual(["site/index.html"]);
+		expect(paths(deliverableArtifacts([file("lado.md"), file("docs/lado/notes.md")]))).toEqual(["lado.md"]);
+	});
+
+	it("tells LADO's files from the rest by their directory", () => {
+		expect(isLadoArtifactPath("lado/evidence.md")).toBe(true);
+		expect(isLadoArtifactPath("lado/lado-task-x/plan.md")).toBe(true);
+		expect(isLadoArtifactPath("lado.md")).toBe(false);
+		expect(isLadoArtifactPath("docs/lado/notes.md")).toBe(false);
+	});
+
+	it("has deliverables exactly when the list would show one", () => {
+		expect(hasDeliverableArtifacts([file("lado/evidence.md"), file("lado/lado-task-x/plan.md")])).toBe(false);
+		expect(hasDeliverableArtifacts([file("lado/evidence.md"), file("site/index.html")])).toBe(true);
+		expect(hasDeliverableArtifacts([])).toBe(false);
 	});
 });
 

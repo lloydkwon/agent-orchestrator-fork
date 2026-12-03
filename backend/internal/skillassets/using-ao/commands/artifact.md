@@ -19,9 +19,13 @@ listed as one artifact.
 Only registered files are listed as the session's artifacts. Other files stay in
 the directory, so a page's relative links to its images keep working, but they
 are not listed. A session that registers nothing lists the files at the root of
-its artifact directory instead.
+its artifact directory instead. Files under `lado/` are LADO's own records: no
+list shows them, registered or not, so do not register them.
 
-Register each deliverable once, as soon as it exists:
+Register a file only when the user asked for that deliverable in the
+conversation. Without that request, register nothing: summaries, answers,
+validation results, screenshots, logs, and scripts are not artifacts. Register
+each requested deliverable once, as soon as it exists:
 
 ```bash
 ao artifact add report.html

@@ -1027,7 +1027,7 @@ export function SessionArtifactsView({
 				<PanelMessage action={<Button onClick={() => setSelectedPath(null)} size="sm" type="button" variant="secondary">{t("artifacts.back")}</Button>}>
 					{t("artifacts.notListedYet", { name: selectedPath })}
 				</PanelMessage>
-			) : artifacts.length === 0 ? (
+			) : listedArtifacts.length === 0 ? (
 				<PanelMessage>{t("artifacts.sessionEmpty")}</PanelMessage>
 			) : (
 				<ul ref={grid.listRef} className="board-scrollbar grid min-h-0 flex-1 grid-cols-2 content-start gap-3 overflow-y-auto px-3 pb-3 pt-1">

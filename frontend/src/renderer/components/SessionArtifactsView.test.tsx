@@ -519,6 +519,17 @@ describe("SessionArtifactsView", () => {
 		expect(screen.queryByRole("button", { name: /^Open in (?!session)/ })).not.toBeInTheDocument();
 	});
 
+	it("shows the empty state, not an empty grid, when the session has only LADO's own files", () => {
+		renderView(<SessionArtifactsView session={session([
+			{ kind: "markdown", name: "evidence.md", path: "lado/evidence.md", size: 12, updatedAt: "2026-09-22T00:00:00Z", registered: true },
+			{ kind: "markdown", name: "plan.md", path: "lado/lado-task-x/plan.md", size: 12, updatedAt: "2026-09-22T00:00:00Z" },
+		])} />);
+
+		expect(screen.getByText("No artifacts in this session yet.")).toBeInTheDocument();
+		expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
+		expect(screen.queryByText("evidence.md")).not.toBeInTheDocument();
+	});
+
 	it("opens the artifact folder in the file manager and the terminal", async () => {
 		const openArtifacts = vi.spyOn(aoBridge.editorHandoff, "openArtifacts");
 		renderView(<SessionArtifactsView session={session()} />);
