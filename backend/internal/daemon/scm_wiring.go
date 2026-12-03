@@ -47,6 +47,7 @@ func startSCMObserver(ctx context.Context, store *sqlite.Store, lcm *lifecycle.M
 	cfg := scmObserverConfig(store, provider, branchStates, logger)
 	cfg.DeliveryAlerts = deliveryAlerts
 	observer := scmobserve.New(provider, store, lcm, cfg)
+	lcm.SetReviewThreadReader(observer)
 	reviewRefresher.Bind(observer)
 	return observer.Start(ctx)
 }
