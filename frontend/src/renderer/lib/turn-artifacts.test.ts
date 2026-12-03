@@ -59,6 +59,18 @@ describe("splitTurnArtifacts", () => {
 		expect(split.files.map((file) => file.path)).toEqual([`${ROOT}/clock.html`, "src/app.ts"]);
 	});
 
+	it("makes no card for LADO's own files, registered or not, from the diff or the daemon's record", () => {
+		const split = splitTurnArtifacts(
+			{ files: [{ path: `${ROOT}/lado/evidence.md`, additions: 12, deletions: 0, status: "added" }] },
+			SESSION,
+			[artifact("lado/evidence.md", { registered: true }), artifact("lado/lado-task-x/plan.md")],
+			undefined,
+			[{ path: "lado/lado-task-x/plan.md", status: "added" }],
+		);
+		expect(split.artifacts).toEqual([]);
+		expect(split.files.map((file) => file.path)).toEqual([`${ROOT}/lado/evidence.md`]);
+	});
+
 	it("keeps a deleted artifact as a changed file", () => {
 		const split = splitTurnArtifacts(
 			{ files: [{ path: `${ROOT}/report.md`, additions: 0, deletions: 5, status: "deleted" }] },

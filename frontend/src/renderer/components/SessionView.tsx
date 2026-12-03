@@ -1,7 +1,7 @@
 import { apiErrorException } from "../lib/api-error-exception";
 import { getApiBaseUrl } from "../lib/api-client";
 import { baseUrlForHost } from "../lib/host-clients";
-import { artifactAtPath } from "../../../../packages/shared/artifacts/deliverables";
+import { artifactAtPath, isLadoArtifactPath } from "../../../../packages/shared/artifacts/deliverables";
 import { isCancelledError, useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, PanelRight, Plus, SquareTerminal } from "@/components/app-icons";
 import { useBlocker } from "@tanstack/react-router";
@@ -2498,7 +2498,8 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 	const artifactListUnsettled = (Boolean(hostId) && remoteSessionQuery.isStale) || Boolean(session?.artifactFilesPending);
 	useEffect(() => {
 		if (!hasInspector) return;
-		const registered = (artifactFiles ?? []).filter((file) => file.registered);
+		// LADO's own files are not deliverables, even when an agent registers one.
+		const registered = (artifactFiles ?? []).filter((file) => file.registered && !isLadoArtifactPath(file.path));
 		const keyOf = (file: SessionArtifact) => file.id ?? file.path;
 		const baseline = registeredArtifactsBaselineRef.current;
 		if (!baseline || baseline.sessionId !== uiSessionId) {

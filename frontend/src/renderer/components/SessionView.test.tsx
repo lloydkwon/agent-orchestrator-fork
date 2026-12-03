@@ -6252,6 +6252,23 @@ describe("SessionView", () => {
 		}
 	});
 
+	it("does not reveal one of LADO's own files an agent registers", () => {
+		const worker = workerSession("sess-1");
+		worker.artifactFiles = [{ id: "a1", kind: "markdown", name: "old.md", path: "old.md", size: 10, updatedAt: "2026-06-10T00:00:00Z", registered: true }];
+		try {
+			const view = render(<SessionView sessionId="sess-1" />);
+			worker.artifactFiles = [
+				...worker.artifactFiles,
+				{ id: "a2", kind: "markdown", name: "evidence.md", path: "lado/evidence.md", size: 10, updatedAt: "2026-06-11T00:00:00Z", registered: true },
+			];
+			view.rerender(<SessionView sessionId="sess-1" />);
+			expect(useUiStore.getState().inspectorSessions["sess-1"]?.view).not.toBe("artifacts");
+			expect(screen.queryByText("selected lado/evidence.md")).not.toBeInTheDocument();
+		} finally {
+			delete worker.artifactFiles;
+		}
+	});
+
 	it("opens an absolute orchestrator chat path to a listed artifact", async () => {
 		const orchestrator = workerSession("sess-orch");
 		orchestrator.mode = "chat";
