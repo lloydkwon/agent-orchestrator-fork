@@ -4,7 +4,11 @@ package sessionmanager
 // (docs/LJY-PRD/TDD.md §5.1). LADO's section defines its role, so AO's
 // orchestrator role and delegation rules ("spawn or redirect a worker for
 // every task") are replaced, not sent alongside it. The rules from AO's role
-// that still hold are kept here.
+// that still hold are kept here. Upstream PR 9334's rule against ending a turn
+// with nothing to wake it holds (#80); its rule to ask a worker with `ao send`
+// to stop its monitors after its final report does not, since LADO refuses an
+// orchestrator's `ao send` (LADO_SEND_REFUSED) and each LADO task tells its
+// worker to stop them itself (ladoqueue/final_report.go).
 
 import (
 	"fmt"
@@ -23,6 +27,7 @@ You are the human-facing orchestrator for project %s. This project runs in LADO 
 - Do not bypass AO or LADO by writing to tmux, PTY, pipes or runtime internals, or by calling the daemon's session send API to reach a worker.
 - Do not use the agent runtime's built-in subagent or task-delegation tools for implementation work.
 - Never claim a PR into the orchestrator session.
+- Never end a turn promising to check on something later unless something will bring it back to you: a LADO notice, a worker's report, or a monitor or background task you started that is still running.
 
 ## Core Commands
 
