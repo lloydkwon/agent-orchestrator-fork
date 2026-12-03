@@ -712,6 +712,9 @@ func (o *Observer) Poll(ctx context.Context) (pollErr error) {
 		return err
 	}
 
+	// LADO fork (issue #27): apply runs on one goroutine per session, so it
+	// only notes delivery outcomes; recordDeliveries counts them below.
+	deliveries := newDeliveryEvents()
 	apply := func(lifecycleCtx context.Context, key string, subj *subject) dispatchOutcome {
 		obs := observations[key]
 		// Nil out transient per-observation failure metadata before persistence.
@@ -771,7 +774,7 @@ func (o *Observer) Poll(ctx context.Context) (pollErr error) {
 			}
 			pr, checks, reviews, threads, comments = domainFromObservation(subj.session.ID, subj.session, prepared, local, pendingOpts, now)
 		} else {
-			o.deliveryNoReaction(subj.session.ID, key, prURL)
+			deliveries.noReaction(subj.session.ID, key, prURL)
 		}
 		if err := o.store.WriteSCMObservation(ctx, pr, checks, reviews, threads, comments, reviewMode); err != nil {
 			o.logger.Error("scm observer: DB write failed", "session", subj.session.ID, "pr", pr.URL, "err", err)
@@ -789,10 +792,10 @@ func (o *Observer) Poll(ctx context.Context) (pollErr error) {
 			if err := o.lifecycle.ApplySCMObservation(reactionCtx, subj.session.ID, prepared); err != nil {
 				// LADO fork (issue #27): counted and logged by the run, not
 				// at ERROR on every poll (delivery.go).
-				o.deliveryFailed(ctx, subj.session.ID, key, prURL, err, now)
+				deliveries.failed(subj.session.ID, key, prURL, err)
 				return dispatchFailed
 			}
-			o.deliveryDelivered(subj.session.ID, key, prURL, now)
+			deliveries.delivered(subj.session.ID, key, prURL)
 			if err := o.store.WriteSCMObservation(ctx, finalPR, finalChecks, nil, nil, nil, ports.ReviewWritePreserve); err != nil {
 				o.logger.Error("scm observer: DB lifecycle acknowledgement failed", "session", subj.session.ID, "pr", finalPR.URL, "err", err)
 				sentryobs.CaptureBackground(ctx, err, "scm", "scm_persist", map[string]string{"reason": "db_write"})
@@ -806,6 +809,7 @@ func (o *Observer) Poll(ctx context.Context) (pollErr error) {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	o.recordDeliveries(ctx, keys, deliveries, now)
 	for i, key := range keys {
 		switch outcomes[i] {
 		case dispatchUnchanged:
