@@ -40,7 +40,9 @@ func wantPrompt() string {
 		"```markdown\n---\nhead: <the full SHA of the commit this evidence describes>\ncriteria:\n" +
 		"  - criterion: 1            # the 1-based number of the acceptance criterion in the approved plan\n" +
 		"    evidence:\n      - check: <a CI check name on the pull request>\n      - command: <a LADO check command name>\n" +
-		"      - commit: <a commit SHA in this branch>\n    note: <one line>\n---\n```\n"
+		"      - commit: <a commit SHA in this branch>\n    note: <one line>\n---\n```\n" +
+		// #80: the task's final-report rule (final_report.go) follows the form.
+		"\n" + finalReportWithPullRequest + "\n"
 }
 
 func TestDispatchSpawnsAnApprovedTask(t *testing.T) {
