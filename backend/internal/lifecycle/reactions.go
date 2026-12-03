@@ -1390,11 +1390,12 @@ func (m *Manager) sendOnce(ctx context.Context, id domain.SessionID, prURL, key,
 }
 
 // sendReviewCommentBatch sends the due comments of b as one nudge (#89). It
-// follows sendOnce's order — lock, load the persisted dedup state, skip what is
-// deduped or out of budget, guard, record only on Sent, persist once — but per
-// comment: a comment already sent with the same signature, or whose attempts
-// reached b.maxAttempts, stays out of the message. The message is built here,
-// under the lock, because only the dedup state says which comments are due.
+// follows sendOnce's order and lock shape — one lock for the PR's batch across
+// check, send and record, react.mu only around the dedup maps
+// (review_comment_batch_send.go) — but per comment: a comment already sent
+// with the same signature, or whose attempts reached b.maxAttempts, stays out
+// of the message. Only a Sent outcome records anything, and the PR's state is
+// persisted once.
 //
 // Comments past reviewCommentBatchMaxComments or reviewCommentBatchMaxBytes are
 // named without their bodies and are not recorded, so their full text goes on
@@ -1403,67 +1404,44 @@ func (m *Manager) sendReviewCommentBatch(ctx context.Context, id domain.SessionI
 	if m.guard == nil {
 		return sendOnceAccounted, nil
 	}
-	m.react.mu.Lock()
-	defer m.react.mu.Unlock()
-
-	if prURL != "" && !m.react.loaded[prURL] {
-		if err := m.loadPRSignaturesLocked(ctx, prURL); err != nil {
-			return sendOnceAccounted, err
-		}
-		m.react.loaded[prURL] = true
+	defer m.react.lockKey(reviewBatchLockKey(prURL))()
+	if err := m.loadPRSignatures(ctx, prURL); err != nil {
+		return sendOnceAccounted, err
 	}
-
 	// LADO fork (#63): a Chat session takes the batch as upstream's
 	// per-comment feedback goes (review_comment_batch_chat.go).
-	chat, chatMode, err := m.reviewBatchChat(ctx, id)
+	target, err := m.reviewBatchTargetOf(ctx, id, prURL)
 	if err != nil {
 		return sendOnceSuppressed, err
 	}
+	var inFlight map[string]bool
 	settled := false
-	due := make([]reviewCommentNudge, 0, len(b.comments))
-	for _, c := range b.comments {
-		if chatMode {
-			inFlight, changed, err := m.settleReviewBatchCommentLocked(ctx, chat, id, c)
-			if err != nil {
-				return sendOnceSuppressed, err
-			}
-			settled = settled || changed
-			if inFlight {
-				continue
-			}
+	if target.chat != nil {
+		if inFlight, settled, err = m.settleReviewBatchComments(ctx, target, b.comments); err != nil {
+			return sendOnceSuppressed, err
 		}
-		if m.react.seen[c.key] == c.sig {
-			continue
-		}
-		if b.maxAttempts > 0 && m.react.attempts[c.key] >= b.maxAttempts {
-			continue
-		}
-		due = append(due, c)
 	}
+	m.react.mu.Lock()
+	due := m.dueReviewBatchCommentsLocked(b, inFlight)
 	if len(due) == 0 {
+		var persistErr error
 		if settled && prURL != "" {
-			return sendOnceAccounted, m.persistPRSignaturesLocked(ctx, prURL)
+			persistErr = m.persistPRSignaturesLocked(ctx, prURL)
 		}
-		return sendOnceAccounted, nil
+		m.react.mu.Unlock()
+		return sendOnceAccounted, persistErr
 	}
-	fit := reviewCommentBatchFit(due)
-	sent := make([]ports.PRCommentObservation, 0, fit)
-	for _, c := range due[:fit] {
-		sent = append(sent, c.comment)
+	sent := due[:reviewCommentBatchFit(due)]
+	sendCtx, clientID := ctx, ""
+	if target.chat != nil {
+		clientID = reviewBatchClientID(prURL, sent, m.react.attempts)
+		sendCtx = ports.WithClientMessageID(ctx, clientID)
 	}
-	var omitted []ports.PRCommentObservation
-	for _, c := range due[fit:] {
-		omitted = append(omitted, c.comment)
-	}
-	msg := b.message(sent, omitted)
+	m.react.mu.Unlock()
 
 	// Same guard semantics as sendOnce: a suppressed paste records nothing so
 	// the whole batch re-fires once the session is workable again.
-	sendCtx, clientID := ctx, ""
-	if chatMode {
-		clientID = reviewBatchClientID(prURL, due[:fit], m.react.attempts)
-		sendCtx = ports.WithClientMessageID(ctx, clientID)
-	}
+	msg := b.message(reviewCommentsOf(sent), reviewCommentsOf(due[len(sent):]))
 	outcome, err := m.guard.Nudge(sendCtx, id, msg)
 	if err != nil {
 		if outcome != sessionguard.Sent {
@@ -1474,25 +1452,7 @@ func (m *Manager) sendReviewCommentBatch(ctx context.Context, id domain.SessionI
 	if outcome != sessionguard.Sent {
 		return sendOnceSuppressed, nil
 	}
-	// Send → in-memory mutation → durable persist, as in sendOnce. Only the
-	// comments whose bodies went in are recorded. A Chat relay is an attempt
-	// until its turn starts.
-	for _, c := range due[:fit] {
-		if !chatMode {
-			m.react.seen[c.key] = c.sig
-		}
-		m.react.attempts[c.key]++
-	}
-	var readErr error
-	if chatMode {
-		readErr = m.rememberReviewBatchLocked(ctx, chat, id, clientID, due[:fit])
-	}
-	if prURL != "" {
-		if err := m.persistPRSignaturesLocked(ctx, prURL); err != nil {
-			return sendOnceAccounted, err
-		}
-	}
-	return sendOnceAccounted, readErr
+	return sendOnceAccounted, m.recordReviewBatchSend(ctx, target, clientID, sent)
 }
 
 // reviewCommentBatchFit reports how many leading comments of due go into one
