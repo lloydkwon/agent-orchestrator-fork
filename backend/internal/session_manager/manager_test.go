@@ -7335,7 +7335,12 @@ func TestSystemPrompt_AppendsArtifactGuidance(t *testing.T) {
 		t.Fatalf("system prompt missing artifact dir %q:\n%s", wantDir, sp)
 	}
 	for _, want := range []string{
-		"summaries, final answers, and validation results stay in chat or Orchestrator report notes",
+		// An artifact is made and registered only on the user's direct request.
+		"Create and register an artifact only when the user directly asks for one in this conversation",
+		"Without such a request, create and register no artifact: summaries, answers, validation results, screenshots, logs, and scripts stay in chat, in Orchestrator report notes, or in the system temp directory.",
+		"Run `ao artifact add <path>` once for each deliverable the user asked for, as soon as it exists",
+		// LADO's records live in the directory but are not artifacts.
+		"such as records under `lado/`, are not artifacts: write them as instructed and do not register them.",
 		"Everything produced along the way is working material and goes in the system temp directory",
 		"intermediate outputs such as frames or partial renders",
 		"If a file is neither opened on its own nor needed by a deliverable, it is working material.",
@@ -7346,8 +7351,12 @@ func TestSystemPrompt_AppendsArtifactGuidance(t *testing.T) {
 			t.Fatalf("system prompt missing artifact boundary %q", want)
 		}
 	}
-	if strings.Contains(sp, "naturally document-shaped") {
-		t.Fatal("system prompt must not require files for ordinary summaries")
+	// No exception lets the agent decide on its own that a task needs an artifact.
+	section := promptSection(sp, "## Session Artifacts")
+	for _, unwanted := range []string{"naturally document-shaped", "reviewable", "the task needs", "or will open directly"} {
+		if strings.Contains(section, unwanted) {
+			t.Fatalf("Session Artifacts section lets an agent make an unrequested artifact (%q):\n%s", unwanted, section)
+		}
 	}
 	// Only a chat session has a thread to show a page in.
 	const inThread = "it is working material.\n\nIn a chat session, a chart, table, or diagram that answers a question goes in the thread with `html_render`, not into this directory.\n\n"
@@ -7369,6 +7378,20 @@ func TestSystemPrompt_AppendsArtifactGuidance(t *testing.T) {
 	if strings.Contains(sp, "ao render --artifact") {
 		t.Fatalf("terminal session prompt names ao render:\n%s", sp)
 	}
+}
+
+// promptSection is the part of a system prompt from heading up to the next
+// second-level heading, or the rest of the prompt; empty without the heading.
+func promptSection(prompt, heading string) string {
+	start := strings.Index(prompt, heading)
+	if start < 0 {
+		return ""
+	}
+	section := prompt[start:]
+	if end := strings.Index(section[len(heading):], "\n## "); end >= 0 {
+		return section[:len(heading)+end]
+	}
+	return section
 }
 
 // An orchestrator's files are listed by the same rule as a worker's, so its

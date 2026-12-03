@@ -350,8 +350,8 @@ func TestEmbeddedReportGuidanceDistinguishesDeliverablesFromDiagnostics(t *testi
 	guidance := strings.Join(strings.Fields(string(body)), " ")
 	for _, want := range []string{
 		"working material, not deliverables",
-		"Do not attach them unless requested or needed to explain an actionable failure",
-		"Summarize validation in the report note",
+		"Do not attach them unless the user asked for that file",
+		"Summarize validation, and explain a failure, in the report note",
 		"not external publishing authorization",
 		"In a chat session, an HTML file from the artifact directory that you attach with `--artifact` also shows in the thread.",
 	} {
@@ -394,6 +394,47 @@ func TestArtifactGuidanceUsesPathsThatWorkInLocalSessions(t *testing.T) {
 	for _, want := range []string{"ao artifact add report.html", "`artifact: true` in `html_render`"} {
 		if !strings.Contains(guidance, want) {
 			t.Fatalf("artifact guidance missing %q", want)
+		}
+	}
+}
+
+// An agent registers and reports an artifact only when the user asked for it,
+// and never registers LADO's own records.
+func TestArtifactGuidanceCoversOnlyRequestedDeliverables(t *testing.T) {
+	read := func(name string) string {
+		body, err := files.ReadFile("using-ao/commands/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Join(strings.Fields(string(body)), " ")
+	}
+	artifact := read("artifact.md")
+	for _, want := range []string{
+		"Register a file only when the user asked for that deliverable in the conversation.",
+		"Without that request, register nothing",
+		"Register each requested deliverable once, as soon as it exists",
+		"Files under `lado/` are LADO's own records: no list shows them, registered or not, so do not register them.",
+	} {
+		if !strings.Contains(artifact, want) {
+			t.Fatalf("artifact guidance missing %q:\n%s", want, artifact)
+		}
+	}
+	if strings.Contains(artifact, "Register each deliverable once") {
+		t.Fatal("artifact guidance still registers every deliverable")
+	}
+	report := read("report.md")
+	for _, want := range []string{
+		"Use `--artifact` only for a deliverable the user asked for; without that request there is nothing to attach.",
+		"Attach a requested deliverable as soon as it is ready",
+		"Do not attach them unless the user asked for that file.",
+	} {
+		if !strings.Contains(report, want) {
+			t.Fatalf("report guidance missing %q:\n%s", want, report)
+		}
+	}
+	for _, unwanted := range []string{"reviewable deliverable", "needed to explain an actionable failure", "when a separate deliverable is useful"} {
+		if strings.Contains(report, unwanted) {
+			t.Fatalf("report guidance still attaches unrequested files (%q)", unwanted)
 		}
 	}
 }
