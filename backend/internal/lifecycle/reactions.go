@@ -467,6 +467,17 @@ func (m *Manager) dropResolvedThreads(ctx context.Context, scm *ports.SCMObserva
 	}
 	due := false
 	for _, n := range nudges {
+		if n.commentBatch != nil { // LADO fork (#80): a batch is due while one of its comments is
+			ok, err := m.reviewBatchRereadDue(ctx, prURL, n.commentBatch)
+			if err != nil {
+				return nil, err
+			}
+			if ok {
+				due = true
+				break
+			}
+			continue
+		}
 		if n.threadID == "" {
 			continue
 		}
@@ -506,6 +517,13 @@ func (m *Manager) dropResolvedThreads(ctx context.Context, scm *ports.SCMObserva
 	}
 	kept := make([]pendingNudge, 0, len(nudges))
 	for _, n := range nudges {
+		if n.commentBatch != nil { // LADO fork (#80): drop resolved comments, and the batch once none is left
+			if batch, left := withoutResolvedBatchComments(*n.commentBatch, resolved); left {
+				n.commentBatch = &batch
+				kept = append(kept, n)
+			}
+			continue
+		}
 		if n.threadID == "" || !resolved[n.threadID] {
 			kept = append(kept, n)
 		}
