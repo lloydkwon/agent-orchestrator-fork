@@ -255,4 +255,6 @@ type LadoEffectiveResponse struct {
 	CompactWindow   int                          `json:"compactWindow" description:"The token count the project's Claude Code sessions compact at: the project's watch setting over the global one over the default."`
 	CompactApplies  bool                         `json:"compactApplies" description:"The project is in LADO mode, so its new sessions get compactWindow; false leaves them on the agent's own default."`
 	CompactWarnings []LadoCompactWarningResponse `json:"compactWarnings" description:"Settings that turn Claude Code's auto-compact off, so compactWindow does nothing."`
+	// LADO fork (issue #86): the orchestrator's own compact window.
+	OrchestratorCompactWindow int `json:"orchestratorCompactWindow" description:"The token count the project's orchestrator session compacts at: the project's orchestratorCompactWindow watch setting over the global one over compactWindow. Its other sessions get compactWindow."`
 }

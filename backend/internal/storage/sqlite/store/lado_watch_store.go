@@ -58,6 +58,10 @@ func (s *Store) LadoWatchSettings(ctx context.Context, scope domain.ProjectID) (
 		v := int(row.AwaitMinutes.Int64)
 		o.AwaitMinutes = &v
 	}
+	if row.OrchestratorCompactWindow.Valid {
+		v := int(row.OrchestratorCompactWindow.Int64)
+		o.OrchestratorCompactWindow = &v
+	}
 	return o, true, nil
 }
 
@@ -94,15 +98,16 @@ func (s *Store) PutLadoWatchSettings(ctx context.Context, scope domain.ProjectID
 	}
 	defer s.writeMu.Unlock()
 	if err := s.qw.UpsertLadoWatchSettings(ctx, gen.UpsertLadoWatchSettingsParams{
-		ProjectID:          string(scope),
-		CompactWindow:      nullInt(o.CompactWindow),
-		TaskCostCents:      nullInt64(o.TaskCostCents),
-		SessionCostCents:   nullInt64(o.SessionCostCents),
-		SessionCompactions: nullInt(o.SessionCompactions),
-		StallMinutes:       nullInt(o.StallMinutes),
-		WakeEnabled:        wake,
-		AwaitMinutes:       nullInt(o.AwaitMinutes),
-		UpdatedAt:          updated.UTC(),
+		ProjectID:                 string(scope),
+		CompactWindow:             nullInt(o.CompactWindow),
+		TaskCostCents:             nullInt64(o.TaskCostCents),
+		SessionCostCents:          nullInt64(o.SessionCostCents),
+		SessionCompactions:        nullInt(o.SessionCompactions),
+		StallMinutes:              nullInt(o.StallMinutes),
+		WakeEnabled:               wake,
+		AwaitMinutes:              nullInt(o.AwaitMinutes),
+		OrchestratorCompactWindow: nullInt(o.OrchestratorCompactWindow),
+		UpdatedAt:                 updated.UTC(),
 	}); err != nil {
 		return fmt.Errorf("store LADO watch settings: %w", err)
 	}

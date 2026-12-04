@@ -169,13 +169,117 @@ func TestCodexOverridesNameTheSessionsProject(t *testing.T) {
 	}
 }
 
+// The orchestrator gets its own compact window (issue #86), on Claude Code
+// and Codex alike and in its Codex -c options; a worker and AO's reviewers
+// keep the project's compact window. Without an orchestrator window the
+// orchestrator gets the compact window, and with LADO mode off nothing.
+func TestOrchestratorGetsItsOwnCompactWindow(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	orchestrator := domain.SessionRecord{ID: "o-1", ProjectID: "lado", Kind: domain.KindOrchestrator}
+	worker := domain.SessionRecord{ID: "w-1", ProjectID: "lado", Kind: domain.KindWorker}
+	f.store.sessions[orchestrator.ID] = orchestrator
+	f.store.sessions[worker.ID] = worker
+	launch := func(rec domain.SessionRecord) (claude, codex string) {
+		t.Helper()
+		c, err := f.svc.LaunchValues(ctx, rec, domain.HarnessClaudeCode, map[string]string{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		x, err := f.svc.LaunchValues(ctx, rec, domain.HarnessCodex, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c[domain.LadoClaudeCompactWindowEnv], x[domain.LadoCodexCompactLimitEnv]
+	}
+	overrides := func(id domain.SessionID) []string {
+		t.Helper()
+		got, err := f.svc.CodexOverrides(ctx, string(id))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	reviewer := func() string {
+		t.Helper()
+		got, err := f.svc.ReviewerValues(ctx, "lado", domain.HarnessClaudeCode)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got[domain.LadoClaudeCompactWindowEnv]
+	}
+
+	// No orchestrator window: everyone gets the project's compact window.
+	f.store.global = domain.LadoWatchOverrides{CompactWindow: intPtr(300_000)}
+	f.store.project["lado"] = domain.LadoWatchOverrides{CompactWindow: intPtr(400_000)}
+	if claude, codex := launch(orchestrator); claude != "400000" || codex != "400000" {
+		t.Fatalf("orchestrator without its own window = %q, %q; want the compact window", claude, codex)
+	}
+	if got := overrides(orchestrator.ID); !reflect.DeepEqual(got, []string{"-c", "model_auto_compact_token_limit=400000"}) {
+		t.Fatalf("orchestrator -c without its own window = %q", got)
+	}
+
+	// The global orchestrator window, then the project's over it.
+	f.store.global.OrchestratorCompactWindow = intPtr(500_000)
+	if claude, codex := launch(orchestrator); claude != "500000" || codex != "500000" {
+		t.Fatalf("orchestrator under the global window = %q, %q; want 500000", claude, codex)
+	}
+	f.store.project["lado"] = domain.LadoWatchOverrides{CompactWindow: intPtr(400_000), OrchestratorCompactWindow: intPtr(600_000)}
+	if claude, codex := launch(orchestrator); claude != "600000" || codex != "600000" {
+		t.Fatalf("orchestrator = %q, %q; want 600000", claude, codex)
+	}
+	if got := overrides(orchestrator.ID); !reflect.DeepEqual(got, []string{"-c", "model_auto_compact_token_limit=600000"}) {
+		t.Fatalf("orchestrator -c = %q", got)
+	}
+
+	// A worker, a session of no kind and the reviewers keep 400000.
+	if claude, codex := launch(worker); claude != "400000" || codex != "400000" {
+		t.Fatalf("worker = %q, %q; want the compact window", claude, codex)
+	}
+	if claude, _ := launch(domain.SessionRecord{ID: "x-1", ProjectID: "lado"}); claude != "400000" {
+		t.Fatalf("a session of no kind = %q; want the compact window", claude)
+	}
+	if got := overrides(worker.ID); !reflect.DeepEqual(got, []string{"-c", "model_auto_compact_token_limit=400000"}) {
+		t.Fatalf("worker -c = %q", got)
+	}
+	if got := reviewer(); got != "400000" {
+		t.Fatalf("reviewer = %q; want the compact window", got)
+	}
+
+	// LADO mode off: nothing for the orchestrator either.
+	f.store.lado["lado"] = false
+	for _, harness := range []domain.AgentHarness{domain.HarnessClaudeCode, domain.HarnessCodex} {
+		if got, err := f.svc.LaunchValues(ctx, orchestrator, harness, map[string]string{}); err != nil || got != nil {
+			t.Fatalf("%s orchestrator with LADO mode off = %v, %v; want none", harness, got, err)
+		}
+	}
+	if got := overrides(orchestrator.ID); got != nil {
+		t.Fatalf("orchestrator -c with LADO mode off = %q; want none", got)
+	}
+}
+
 func TestCompactInfoFindsTheSettingsThatTurnAutoCompactOff(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 	info, err := f.svc.CompactInfo(ctx, "lado")
-	if err != nil || !info.Applies || info.Window != 200_000 || len(info.Warnings) != 0 {
+	if err != nil || !info.Applies || info.Window != 200_000 || info.OrchestratorWindow != 200_000 || len(info.Warnings) != 0 {
 		t.Fatalf("clean = %+v, %v", info, err)
 	}
+	// The orchestrator window (issue #86) is its own setting, else Window.
+	f.store.project["lado"] = domain.LadoWatchOverrides{CompactWindow: intPtr(400_000)}
+	if info, err := f.svc.CompactInfo(ctx, "lado"); err != nil || info.Window != 400_000 || info.OrchestratorWindow != 400_000 {
+		t.Fatalf("without an orchestrator window = %+v, %v", info, err)
+	}
+	f.store.project["lado"] = domain.LadoWatchOverrides{CompactWindow: intPtr(400_000), OrchestratorCompactWindow: intPtr(600_000)}
+	if info, err := f.svc.CompactInfo(ctx, "lado"); err != nil || info.Window != 400_000 || info.OrchestratorWindow != 600_000 {
+		t.Fatalf("with an orchestrator window = %+v, %v", info, err)
+	}
+	f.store.project["plain"] = domain.LadoWatchOverrides{OrchestratorCompactWindow: intPtr(700_000)}
+	if info, err := f.svc.CompactInfo(ctx, "plain"); err != nil || info.Applies || info.OrchestratorWindow != 700_000 {
+		t.Fatalf("LADO mode off = %+v, %v; want the setting shown", info, err)
+	}
+	delete(f.store.project, "lado")
+	delete(f.store.project, "plain")
 
 	projectSettings := filepath.Join(f.repo, ".claude", "settings.json")
 	// A larger autoCompactWindow is no warning: the variable wins over it.

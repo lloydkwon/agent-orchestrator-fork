@@ -9977,6 +9977,8 @@ export interface components {
             compactWarnings: components["schemas"]["LadoCompactWarningResponse"][];
             /** @description The token count the project's Claude Code sessions compact at: the project's watch setting over the global one over the default. */
             compactWindow: number;
+            /** @description The token count the project's orchestrator session compacts at: the project's orchestratorCompactWindow watch setting over the global one over compactWindow. Its other sessions get compactWindow. */
+            orchestratorCompactWindow: number;
             /** @enum {string} */
             permissionCeiling: "accept-edits" | "auto" | "bypass-permissions";
             /**
@@ -12416,6 +12418,7 @@ export interface components {
         LadoWatchSettingsResolved: {
             awaitMinutes: number;
             compactWindow: number;
+            orchestratorCompactWindow: number;
             sessionCompactions: number;
             /** Format: int64 */
             sessionCostCents: number;
@@ -12429,7 +12432,7 @@ export interface components {
             defaults: components["schemas"]["LadoWatchSettingsResolved"];
             /** @description The settings the scope runs with. */
             effective: components["schemas"]["LadoWatchSettingsResolved"];
-            /** @description What a null value follows: the global row over the defaults for a project, the defaults for the global row. */
+            /** @description What a null value follows: the global row over the defaults for a project, the defaults for the global row. A null orchestratorCompactWindow follows the global row's, else the compact window the scope runs with. */
             inherited: components["schemas"]["LadoWatchSettingsResolved"];
             /** @description The project; empty for the global row. */
             projectId: string;
@@ -12446,6 +12449,8 @@ export interface components {
             awaitMinutes: null | number;
             /** @description The token count Claude Code sessions of a project in LADO mode compact at (CLAUDE_CODE_AUTO_COMPACT_WINDOW), and Codex sessions' compact limit. */
             compactWindow: null | number;
+            /** @description The compact window of the project's orchestrator session alone, for Claude Code and Codex alike; workers, plan workers and AO's reviewers keep compactWindow. null follows the global row for a project, and the compact window the scope runs with for the global row. It applies from the orchestrator's next start, a Chat /clear included. */
+            orchestratorCompactWindow: null | number;
             /** @description How many times one session may compact before LADO alerts. */
             sessionCompactions: null | number;
             /** @description The estimated cost, in cents, of one session past which LADO alerts, and once more past twice it. */
@@ -14738,6 +14743,8 @@ export interface components {
             awaitMinutes: null | number;
             /** @description The token count Claude Code sessions of a project in LADO mode compact at (CLAUDE_CODE_AUTO_COMPACT_WINDOW), and Codex sessions' compact limit. */
             compactWindow: null | number;
+            /** @description The compact window of the project's orchestrator session alone, for Claude Code and Codex alike; workers, plan workers and AO's reviewers keep compactWindow. null follows the global row for a project, and the compact window the scope runs with for the global row. It applies from the orchestrator's next start, a Chat /clear included. */
+            orchestratorCompactWindow: null | number;
             /** @description How many times one session may compact before LADO alerts. */
             sessionCompactions: null | number;
             /** @description The estimated cost, in cents, of one session past which LADO alerts, and once more past twice it. */

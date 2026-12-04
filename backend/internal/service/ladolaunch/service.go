@@ -4,8 +4,10 @@
 //
 // The compact window goes only to sessions of a project in LADO mode, and to
 // every one of them: workers, plan workers, Chat and terminal sessions, the
-// orchestrator and AO's reviewers. It does not depend on LADO managing the
-// project's Claude setup. Ordinary AO projects keep upstream behavior.
+// orchestrator and AO's reviewers. The orchestrator gets its own window
+// (issue #86), which follows the others' while no settings row sets it. It
+// does not depend on LADO managing the project's Claude setup. Ordinary AO
+// projects keep upstream behavior.
 package ladolaunch
 
 import (
@@ -83,31 +85,57 @@ func New(opts Options) *Service {
 // project's watch setting over the global one over the default. ok is false
 // for a project with LADO mode off, whose sessions get nothing.
 func (s *Service) CompactWindow(ctx context.Context, project domain.ProjectID) (window int, ok bool, err error) {
+	watch, ok, err := s.ladoWatchSettings(ctx, project)
+	if err != nil || !ok {
+		return 0, false, err
+	}
+	return watch.CompactWindow, true, nil
+}
+
+// sessionCompactWindow returns the compact window of the session rec: the
+// orchestrator compact window for the project's orchestrator (issue #86) and
+// the compact window for any other session. ok is false for a project with
+// LADO mode off.
+func (s *Service) sessionCompactWindow(ctx context.Context, rec domain.SessionRecord) (window int, ok bool, err error) {
+	watch, ok, err := s.ladoWatchSettings(ctx, rec.ProjectID)
+	if err != nil || !ok {
+		return 0, false, err
+	}
+	if rec.Kind == domain.KindOrchestrator {
+		return watch.OrchestratorCompactWindow, true, nil
+	}
+	return watch.CompactWindow, true, nil
+}
+
+// ladoWatchSettings returns the watch settings of a project in LADO mode. ok
+// is false for any other project.
+func (s *Service) ladoWatchSettings(ctx context.Context, project domain.ProjectID) (watch domain.LadoWatchSettings, ok bool, err error) {
 	if s == nil || s.opts.Store == nil || project == "" {
-		return 0, false, nil
+		return domain.LadoWatchSettings{}, false, nil
 	}
 	settings, err := s.opts.Store.LadoProjectSettings(ctx, project)
 	if err != nil {
-		return 0, false, fmt.Errorf("read the LADO settings of project %s: %w", project, err)
+		return domain.LadoWatchSettings{}, false, fmt.Errorf("read the LADO settings of project %s: %w", project, err)
 	}
 	if !settings.LadoMode {
-		return 0, false, nil
+		return domain.LadoWatchSettings{}, false, nil
 	}
-	watch, err := s.opts.Store.LadoEffectiveWatchSettings(ctx, project)
+	watch, err = s.opts.Store.LadoEffectiveWatchSettings(ctx, project)
 	if err != nil {
-		return 0, false, fmt.Errorf("read the watch settings of project %s: %w", project, err)
+		return domain.LadoWatchSettings{}, false, fmt.Errorf("read the watch settings of project %s: %w", project, err)
 	}
-	return watch.CompactWindow, true, nil
+	return watch, true, nil
 }
 
 // LaunchValues returns the environment values LADO puts on a launch of
 // harness for the session rec, nil for none: the compact window for Claude
 // Code, and for Codex the value the Chat driver moves into the thread config.
-// env is the launch environment so far, which it reads but does not change. A
-// Claude Code start with auto-compact turned off records AuditCompactBlocked
-// once per session.
+// An orchestrator session gets the orchestrator compact window. env is the
+// launch environment so far, which it reads but does not change. A Claude
+// Code start with auto-compact turned off records AuditCompactBlocked once
+// per session.
 func (s *Service) LaunchValues(ctx context.Context, rec domain.SessionRecord, harness domain.AgentHarness, env map[string]string) (map[string]string, error) {
-	window, ok, err := s.CompactWindow(ctx, rec.ProjectID)
+	window, ok, err := s.sessionCompactWindow(ctx, rec)
 	if err != nil || !ok {
 		return nil, err
 	}
@@ -123,7 +151,8 @@ func (s *Service) LaunchValues(ctx context.Context, rec domain.SessionRecord, ha
 }
 
 // ReviewerValues returns the environment values LADO puts on an AO reviewer
-// of the worker's project on harness, nil for none.
+// of the worker's project on harness, nil for none. A reviewer gets the
+// project's compact window, never the orchestrator's.
 func (s *Service) ReviewerValues(ctx context.Context, project domain.ProjectID, harness domain.AgentHarness) (map[string]string, error) {
 	window, ok, err := s.CompactWindow(ctx, project)
 	if err != nil || !ok {
@@ -140,8 +169,9 @@ func (s *Service) ReviewerValues(ctx context.Context, project domain.ProjectID, 
 }
 
 // CodexOverrides returns the -c options that carry the compact limit into a
-// Codex terminal session, nil for none. The codex adapter appends them to
-// its launch and restore commands.
+// Codex terminal session, nil for none: the orchestrator compact window for
+// an orchestrator session. The codex adapter appends them to its launch and
+// restore commands.
 func (s *Service) CodexOverrides(ctx context.Context, sessionID string) ([]string, error) {
 	if s == nil || s.opts.Store == nil || sessionID == "" {
 		return nil, nil
@@ -153,7 +183,7 @@ func (s *Service) CodexOverrides(ctx context.Context, sessionID string) ([]strin
 	if !found {
 		return nil, nil
 	}
-	window, ok, err := s.CompactWindow(ctx, rec.ProjectID)
+	window, ok, err := s.sessionCompactWindow(ctx, rec)
 	if err != nil || !ok {
 		return nil, err
 	}

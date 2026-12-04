@@ -218,6 +218,7 @@ func (c *LadoController) getEffective(w http.ResponseWriter, r *http.Request) {
 	// LADO fork (issue #42): the compact window the project's sessions get,
 	// and the settings that turn auto-compact off so it does nothing.
 	resp.CompactWindow, resp.CompactWarnings = domain.LadoDefaultCompactWindow, []LadoCompactWarningResponse{}
+	resp.OrchestratorCompactWindow = domain.LadoDefaultOrchestratorCompactWindow
 	if c.Compact != nil {
 		info, err := c.Compact.CompactInfo(r.Context(), view.Content.ProjectID)
 		if err != nil {
@@ -225,6 +226,7 @@ func (c *LadoController) getEffective(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		resp.CompactWindow, resp.CompactApplies, resp.CompactWarnings = info.Window, info.Applies, ladoCompactWarnings(info.Warnings)
+		resp.OrchestratorCompactWindow = info.OrchestratorWindow
 	}
 	envelope.WriteJSON(w, http.StatusOK, resp)
 }

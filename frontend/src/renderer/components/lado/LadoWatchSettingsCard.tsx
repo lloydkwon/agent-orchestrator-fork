@@ -4,8 +4,10 @@
 // which it alerts, how long a worker may rest before it counts as stalled,
 // whether LADO sends its two wake messages, and how long a worker may rest
 // after its turn before LADO tells the owner it waits on them. A project's value can follow
-// the global one, and the global one the built-in default. The values reach
-// sessions as they start, so a change applies from the next run.
+// the global one, and the global one the built-in default. The orchestrator's own
+// compact window (issue #86) follows the global one, else the compact window the
+// scope runs with. The values reach sessions as they start, so a change applies
+// from the next run.
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLadoWatchSettings, useUpdateLadoWatchSettings } from "../../hooks/useLado";
@@ -22,6 +24,7 @@ type NumberSetting = Exclude<WatchSetting, "wakeEnabled">;
 /** The choices each value offers; a value saved outside them still shows as itself. */
 const choices: Record<NumberSetting, readonly number[]> = {
 	compactWindow: [100_000, 150_000, 200_000, 300_000, 400_000, 500_000, 750_000, 1_000_000],
+	orchestratorCompactWindow: [200_000, 300_000, 400_000, 500_000, 600_000, 750_000, 1_000_000],
 	taskCostCents: [10_00, 25_00, 50_00, 100_00, 200_00, 500_00],
 	sessionCostCents: [5_00, 10_00, 20_00, 30_00, 50_00, 100_00],
 	sessionCompactions: [1, 2, 3, 4, 5, 8, 10],
@@ -34,6 +37,7 @@ const INHERIT = "inherit";
 
 const labelKeys = {
 	compactWindow: "lado.watch.compactWindow",
+	orchestratorCompactWindow: "lado.watch.orchestratorCompactWindow",
 	taskCostCents: "lado.watch.taskCost",
 	sessionCostCents: "lado.watch.sessionCost",
 	sessionCompactions: "lado.watch.sessionCompactions",
@@ -44,6 +48,7 @@ const labelKeys = {
 
 const hintKeys = {
 	compactWindow: "lado.watch.compactWindowHint",
+	orchestratorCompactWindow: "lado.watch.orchestratorCompactWindowHint",
 	taskCostCents: "lado.watch.taskCostHint",
 	sessionCostCents: "lado.watch.sessionCostHint",
 	sessionCompactions: "lado.watch.sessionCompactionsHint",
@@ -54,6 +59,7 @@ const hintKeys = {
 
 const settingOrder: readonly WatchSetting[] = [
 	"compactWindow",
+	"orchestratorCompactWindow",
 	"taskCostCents",
 	"sessionCostCents",
 	"sessionCompactions",
@@ -129,6 +135,7 @@ function WatchRows({ projectId }: { projectId?: string }) {
 		const locale = i18n.language;
 		switch (setting) {
 			case "compactWindow":
+			case "orchestratorCompactWindow":
 				return t("lado.watch.tokens", { tokens: ladoTokensText(Number(value), locale) });
 			case "taskCostCents":
 			case "sessionCostCents":
@@ -146,10 +153,13 @@ function WatchRows({ projectId }: { projectId?: string }) {
 		}
 	};
 
-	const inherited = (setting: WatchSetting, from: LadoWatchSettingsResolved) =>
-		projectId
-			? t("lado.watch.inheritGlobal", { value: valueText(setting, from[setting]) })
-			: t("lado.watch.inheritDefault", { value: valueText(setting, from[setting]) });
+	const inherited = (setting: WatchSetting, from: LadoWatchSettingsResolved) => {
+		const value = valueText(setting, from[setting]);
+		// The orchestrator's window may follow the compact window rather than
+		// the row below, so its choice names no source.
+		if (setting === "orchestratorCompactWindow") return t("lado.watch.inheritOrchestrator", { value });
+		return projectId ? t("lado.watch.inheritGlobal", { value }) : t("lado.watch.inheritDefault", { value });
+	};
 
 	const options = (setting: WatchSetting): SettingsOption<string>[] => {
 		const values: readonly (number | boolean)[] =

@@ -12,6 +12,7 @@ func TestLadoWatchDefaults(t *testing.T) {
 	want := LadoWatchSettings{
 		CompactWindow: 200_000, TaskCostCents: 100_00, SessionCostCents: 30_00,
 		SessionCompactions: 3, StallMinutes: 120, WakeEnabled: true, AwaitMinutes: 10,
+		OrchestratorCompactWindow: 200_000,
 	}
 	if d != want {
 		t.Fatalf("defaults = %+v, want %+v", d, want)
@@ -35,6 +36,8 @@ func TestLadoWatchEffectiveLayersProjectOverGlobal(t *testing.T) {
 		CompactWindow: 150_000, TaskCostCents: 50_00, SessionCostCents: LadoDefaultSessionCostCents,
 		SessionCompactions: 5, StallMinutes: LadoDefaultStallMinutes, WakeEnabled: false,
 		AwaitMinutes: LadoDefaultAwaitMinutes,
+		// No row sets the orchestrator's window: it is the project's.
+		OrchestratorCompactWindow: 150_000,
 	}
 	if got != want {
 		t.Fatalf("effective = %+v, want %+v", got, want)
@@ -51,6 +54,83 @@ func TestLadoWatchEffectiveLayersProjectOverGlobal(t *testing.T) {
 	}
 }
 
+// The orchestrator compact window (issue #86) is the project's, else the
+// global row's, else the compact window the project runs with; a value out of
+// range falls back like any other.
+func TestLadoWatchEffectiveOrchestratorCompactWindow(t *testing.T) {
+	intp := func(v int) *int { return &v }
+	for name, tc := range map[string]struct {
+		global, project LadoWatchOverrides
+		want            int
+	}{
+		"no rows":                      {LadoWatchOverrides{}, LadoWatchOverrides{}, LadoDefaultCompactWindow},
+		"the project's compact window": {LadoWatchOverrides{CompactWindow: intp(300_000)}, LadoWatchOverrides{CompactWindow: intp(400_000)}, 400_000},
+		"the global compact window":    {LadoWatchOverrides{CompactWindow: intp(300_000)}, LadoWatchOverrides{}, 300_000},
+		"the global orchestrator window over the project's compact window": {
+			LadoWatchOverrides{OrchestratorCompactWindow: intp(500_000)}, LadoWatchOverrides{CompactWindow: intp(400_000)}, 500_000,
+		},
+		"the project's orchestrator window over the global one": {
+			LadoWatchOverrides{OrchestratorCompactWindow: intp(500_000)}, LadoWatchOverrides{OrchestratorCompactWindow: intp(600_000)}, 600_000,
+		},
+		"a project orchestrator window out of range falls back": {
+			LadoWatchOverrides{OrchestratorCompactWindow: intp(500_000)}, LadoWatchOverrides{OrchestratorCompactWindow: intp(50_000)}, 500_000,
+		},
+		"a global orchestrator window out of range falls back": {
+			LadoWatchOverrides{OrchestratorCompactWindow: intp(2_000_000)}, LadoWatchOverrides{CompactWindow: intp(400_000)}, 400_000,
+		},
+	} {
+		got := LadoWatchEffective(tc.global, tc.project)
+		if got.OrchestratorCompactWindow != tc.want {
+			t.Fatalf("%s: orchestrator compact window = %d, want %d", name, got.OrchestratorCompactWindow, tc.want)
+		}
+		// The orchestrator's window never moves the others' window.
+		if plain := LadoWatchEffective(tc.global.withoutOrchestratorCompactWindow(), tc.project.withoutOrchestratorCompactWindow()); got.CompactWindow != plain.CompactWindow {
+			t.Fatalf("%s: compact window = %d, want %d", name, got.CompactWindow, plain.CompactWindow)
+		}
+	}
+}
+
+// What a nil orchestrator compact window follows (issue #86): the global
+// row's is the compact window the global row runs with, and a project's the
+// global row's orchestrator window, else the compact window the project runs
+// with. The other values follow the row below as before.
+func TestLadoWatchInheritedOrchestratorCompactWindow(t *testing.T) {
+	intp := func(v int) *int { return &v }
+	global := LadoWatchOverrides{CompactWindow: intp(300_000), StallMinutes: intp(30)}
+	project := LadoWatchOverrides{CompactWindow: intp(400_000), OrchestratorCompactWindow: intp(700_000)}
+
+	g := LadoWatchGlobalInherited(global)
+	want := LadoWatchDefaults()
+	want.OrchestratorCompactWindow = 300_000
+	if g != want {
+		t.Fatalf("global inherited = %+v, want %+v", g, want)
+	}
+	// The global row's own orchestrator window does not change what it
+	// inherits.
+	withOwn := global
+	withOwn.OrchestratorCompactWindow = intp(900_000)
+	if g := LadoWatchGlobalInherited(withOwn); g.OrchestratorCompactWindow != 300_000 {
+		t.Fatalf("global inherited with its own orchestrator window = %d, want 300000", g.OrchestratorCompactWindow)
+	}
+	if g := LadoWatchGlobalInherited(LadoWatchOverrides{}); g.OrchestratorCompactWindow != LadoDefaultCompactWindow {
+		t.Fatalf("global inherited without a row = %d, want the default", g.OrchestratorCompactWindow)
+	}
+
+	// Without a global orchestrator window the project inherits its own
+	// effective compact window, not the global one.
+	p := LadoWatchProjectInherited(global, project)
+	if p.OrchestratorCompactWindow != 400_000 || p.CompactWindow != 300_000 || p.StallMinutes != 30 {
+		t.Fatalf("project inherited = %+v; want orchestrator 400000, compact 300000, stall 30", p)
+	}
+	if got := LadoWatchProjectInherited(global, LadoWatchOverrides{}).OrchestratorCompactWindow; got != 300_000 {
+		t.Fatalf("project inherited without a project row = %d, want the global compact window 300000", got)
+	}
+	// With one, the project inherits it.
+	if got := LadoWatchProjectInherited(withOwn, project).OrchestratorCompactWindow; got != 900_000 {
+		t.Fatalf("project inherited under a global orchestrator window = %d, want 900000", got)
+	}
+}
+
 func TestLadoWatchOverridesValidate(t *testing.T) {
 	intp := func(v int) *int { return &v }
 	centsp := func(v int64) *int64 { return &v }
@@ -58,18 +138,22 @@ func TestLadoWatchOverridesValidate(t *testing.T) {
 		o  LadoWatchOverrides
 		ok bool
 	}{
-		"nothing set":                    {LadoWatchOverrides{}, true},
-		"the lowest compact window":      {LadoWatchOverrides{CompactWindow: intp(100_000)}, true},
-		"the highest compact window":     {LadoWatchOverrides{CompactWindow: intp(1_000_000)}, true},
-		"a compact window below 100000":  {LadoWatchOverrides{CompactWindow: intp(99_999)}, false},
-		"a compact window above 1000000": {LadoWatchOverrides{CompactWindow: intp(1_000_001)}, false},
-		"a one cent task cost":           {LadoWatchOverrides{TaskCostCents: centsp(1)}, true},
-		"a zero task cost":               {LadoWatchOverrides{TaskCostCents: centsp(0)}, false},
-		"a session cost too high":        {LadoWatchOverrides{SessionCostCents: centsp(LadoMaxCostCents + 1)}, false},
-		"zero compactions":               {LadoWatchOverrides{SessionCompactions: intp(0)}, false},
-		"101 compactions":                {LadoWatchOverrides{SessionCompactions: intp(101)}, false},
-		"a nine minute stall":            {LadoWatchOverrides{StallMinutes: intp(9)}, false},
-		"a week's stall":                 {LadoWatchOverrides{StallMinutes: intp(7 * 24 * 60)}, true},
+		"nothing set":                     {LadoWatchOverrides{}, true},
+		"the lowest compact window":       {LadoWatchOverrides{CompactWindow: intp(100_000)}, true},
+		"the highest compact window":      {LadoWatchOverrides{CompactWindow: intp(1_000_000)}, true},
+		"a compact window below 100000":   {LadoWatchOverrides{CompactWindow: intp(99_999)}, false},
+		"a compact window above 1000000":  {LadoWatchOverrides{CompactWindow: intp(1_000_001)}, false},
+		"the lowest orchestrator window":  {LadoWatchOverrides{OrchestratorCompactWindow: intp(100_000)}, true},
+		"the highest orchestrator window": {LadoWatchOverrides{OrchestratorCompactWindow: intp(1_000_000)}, true},
+		"an orchestrator window of 99999": {LadoWatchOverrides{OrchestratorCompactWindow: intp(99_999)}, false},
+		"an orchestrator window too high": {LadoWatchOverrides{OrchestratorCompactWindow: intp(1_000_001)}, false},
+		"a one cent task cost":            {LadoWatchOverrides{TaskCostCents: centsp(1)}, true},
+		"a zero task cost":                {LadoWatchOverrides{TaskCostCents: centsp(0)}, false},
+		"a session cost too high":         {LadoWatchOverrides{SessionCostCents: centsp(LadoMaxCostCents + 1)}, false},
+		"zero compactions":                {LadoWatchOverrides{SessionCompactions: intp(0)}, false},
+		"101 compactions":                 {LadoWatchOverrides{SessionCompactions: intp(101)}, false},
+		"a nine minute stall":             {LadoWatchOverrides{StallMinutes: intp(9)}, false},
+		"a week's stall":                  {LadoWatchOverrides{StallMinutes: intp(7 * 24 * 60)}, true},
 	} {
 		err := tc.o.Validate()
 		if tc.ok && err != nil {

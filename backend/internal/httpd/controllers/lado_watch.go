@@ -190,6 +190,8 @@ func writeLadoWatchSettings(w http.ResponseWriter, r *http.Request, view ladoale
 			StallMinutes:       view.Values.StallMinutes,
 			WakeEnabled:        view.Values.WakeEnabled,
 			AwaitMinutes:       view.Values.AwaitMinutes,
+
+			OrchestratorCompactWindow: view.Values.OrchestratorCompactWindow,
 		},
 		Inherited: ladoWatchResolved(view.Inherited),
 		Effective: ladoWatchResolved(view.Effective),
@@ -207,6 +209,8 @@ func ladoWatchOverrides(req UpdateLadoWatchSettingsRequest) domain.LadoWatchOver
 		StallMinutes:       req.StallMinutes,
 		WakeEnabled:        req.WakeEnabled,
 		AwaitMinutes:       req.AwaitMinutes,
+
+		OrchestratorCompactWindow: req.OrchestratorCompactWindow,
 	}
 }
 
@@ -219,6 +223,8 @@ func ladoWatchResolved(s domain.LadoWatchSettings) LadoWatchSettingsResolved {
 		StallMinutes:       s.StallMinutes,
 		WakeEnabled:        s.WakeEnabled,
 		AwaitMinutes:       s.AwaitMinutes,
+
+		OrchestratorCompactWindow: s.OrchestratorCompactWindow,
 	}
 }
 

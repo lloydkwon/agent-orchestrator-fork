@@ -15,6 +15,8 @@ type LadoWatchSettingsValues struct {
 	StallMinutes       *int   `json:"stallMinutes" minimum:"10" maximum:"10080" description:"How long a running worker may rest without a report before LADO takes it as stalled."`
 	WakeEnabled        *bool  `json:"wakeEnabled" description:"Let LADO send its two fixed wake messages to the workers: the limit resume and the stall nudge."`
 	AwaitMinutes       *int   `json:"awaitMinutes" minimum:"0" maximum:"10080" description:"How long a running worker may rest after its turn, without a report, before LADO tells the owner it waits on them with a needs_input notification. 0 tells only of a needs-input report."`
+	// LADO fork (issue #86).
+	OrchestratorCompactWindow *int `json:"orchestratorCompactWindow" minimum:"100000" maximum:"1000000" description:"The compact window of the project's orchestrator session alone, for Claude Code and Codex alike; workers, plan workers and AO's reviewers keep compactWindow. null follows the global row for a project, and the compact window the scope runs with for the global row. It applies from the orchestrator's next start, a Chat /clear included."`
 }
 
 // LadoWatchSettingsResolved is a settings row resolved: every value set.
@@ -26,6 +28,8 @@ type LadoWatchSettingsResolved struct {
 	StallMinutes       int   `json:"stallMinutes"`
 	WakeEnabled        bool  `json:"wakeEnabled"`
 	AwaitMinutes       int   `json:"awaitMinutes"`
+	// LADO fork (issue #86).
+	OrchestratorCompactWindow int `json:"orchestratorCompactWindow"`
 }
 
 // LadoWatchSettingsResponse is one settings row, what its nulls follow and
@@ -33,7 +37,7 @@ type LadoWatchSettingsResolved struct {
 type LadoWatchSettingsResponse struct {
 	ProjectID string                    `json:"projectId" description:"The project; empty for the global row."`
 	Values    LadoWatchSettingsValues   `json:"values" description:"The row as stored; null follows inherited."`
-	Inherited LadoWatchSettingsResolved `json:"inherited" description:"What a null value follows: the global row over the defaults for a project, the defaults for the global row."`
+	Inherited LadoWatchSettingsResolved `json:"inherited" description:"What a null value follows: the global row over the defaults for a project, the defaults for the global row. A null orchestratorCompactWindow follows the global row's, else the compact window the scope runs with."`
 	Effective LadoWatchSettingsResolved `json:"effective" description:"The settings the scope runs with."`
 	Defaults  LadoWatchSettingsResolved `json:"defaults" description:"The built-in defaults."`
 	UpdatedAt *time.Time                `json:"updatedAt,omitempty" description:"When the row was last saved; omitted without a row."`

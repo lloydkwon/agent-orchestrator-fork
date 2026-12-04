@@ -273,21 +273,22 @@ func (q *Queries) GetLadoSessionWatch(ctx context.Context, sessionID string) (La
 const getLadoWatchSettings = `-- name: GetLadoWatchSettings :one
 
 SELECT project_id, compact_window, task_cost_cents, session_cost_cents, session_compactions,
-    stall_minutes, wake_enabled, await_minutes, updated_at
+    stall_minutes, wake_enabled, await_minutes, orchestrator_compact_window, updated_at
 FROM lado_watch_settings
 WHERE project_id = ?
 `
 
 type GetLadoWatchSettingsRow struct {
-	ProjectID          string
-	CompactWindow      sql.NullInt64
-	TaskCostCents      sql.NullInt64
-	SessionCostCents   sql.NullInt64
-	SessionCompactions sql.NullInt64
-	StallMinutes       sql.NullInt64
-	WakeEnabled        sql.NullInt64
-	AwaitMinutes       sql.NullInt64
-	UpdatedAt          time.Time
+	ProjectID                 string
+	CompactWindow             sql.NullInt64
+	TaskCostCents             sql.NullInt64
+	SessionCostCents          sql.NullInt64
+	SessionCompactions        sql.NullInt64
+	StallMinutes              sql.NullInt64
+	WakeEnabled               sql.NullInt64
+	AwaitMinutes              sql.NullInt64
+	OrchestratorCompactWindow sql.NullInt64
+	UpdatedAt                 time.Time
 }
 
 // LADO fork: worker watch (issue #42). Settings, the session watch, account
@@ -305,6 +306,7 @@ func (q *Queries) GetLadoWatchSettings(ctx context.Context, projectID string) (G
 		&i.StallMinutes,
 		&i.WakeEnabled,
 		&i.AwaitMinutes,
+		&i.OrchestratorCompactWindow,
 		&i.UpdatedAt,
 	)
 	return i, err
@@ -1023,8 +1025,8 @@ func (q *Queries) UpsertLadoSessionBackgroundReading(ctx context.Context, arg Up
 const upsertLadoWatchSettings = `-- name: UpsertLadoWatchSettings :exec
 INSERT INTO lado_watch_settings (
     project_id, compact_window, task_cost_cents, session_cost_cents, session_compactions,
-    stall_minutes, wake_enabled, await_minutes, updated_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    stall_minutes, wake_enabled, await_minutes, orchestrator_compact_window, updated_at
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (project_id) DO UPDATE SET
     compact_window = excluded.compact_window,
     task_cost_cents = excluded.task_cost_cents,
@@ -1033,19 +1035,21 @@ ON CONFLICT (project_id) DO UPDATE SET
     stall_minutes = excluded.stall_minutes,
     wake_enabled = excluded.wake_enabled,
     await_minutes = excluded.await_minutes,
+    orchestrator_compact_window = excluded.orchestrator_compact_window,
     updated_at = excluded.updated_at
 `
 
 type UpsertLadoWatchSettingsParams struct {
-	ProjectID          string
-	CompactWindow      sql.NullInt64
-	TaskCostCents      sql.NullInt64
-	SessionCostCents   sql.NullInt64
-	SessionCompactions sql.NullInt64
-	StallMinutes       sql.NullInt64
-	WakeEnabled        sql.NullInt64
-	AwaitMinutes       sql.NullInt64
-	UpdatedAt          time.Time
+	ProjectID                 string
+	CompactWindow             sql.NullInt64
+	TaskCostCents             sql.NullInt64
+	SessionCostCents          sql.NullInt64
+	SessionCompactions        sql.NullInt64
+	StallMinutes              sql.NullInt64
+	WakeEnabled               sql.NullInt64
+	AwaitMinutes              sql.NullInt64
+	OrchestratorCompactWindow sql.NullInt64
+	UpdatedAt                 time.Time
 }
 
 // Writes a whole settings row; a NULL follows the row below it.
@@ -1059,6 +1063,7 @@ func (q *Queries) UpsertLadoWatchSettings(ctx context.Context, arg UpsertLadoWat
 		arg.StallMinutes,
 		arg.WakeEnabled,
 		arg.AwaitMinutes,
+		arg.OrchestratorCompactWindow,
 		arg.UpdatedAt,
 	)
 	return err
