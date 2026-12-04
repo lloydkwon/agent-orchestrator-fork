@@ -16,9 +16,11 @@ const checkedStateRule = "Give the current state of a task, a PR/MR or a worker 
 // LADO fork: a LADO project's orchestrator gives a current state only as it
 // read it in this turn, with the time it read it, and says it could not
 // check one it did not read; a notice is what happened then, not the state
-// now. It names a card by project, PR number and title, and never writes a
-// bare "#N" (agent-orchestrator-fork#47). The time sits beside the rule that
-// leaves internal evidence out (#15) and says it is not such evidence.
+// now. On the board it names the project, and a card's lane when it has no
+// PR, and never writes a bare "#N" (agent-orchestrator-fork#47); the task's
+// own name is agent-orchestrator-fork#84's (plan_text_task_name_test.go). The
+// time sits beside the rule that leaves internal evidence out (#15) and says
+// it is not such evidence.
 func TestOrchestratorSectionGivesTheTimeItCheckedAState(t *testing.T) {
 	ordered := []string{
 		"Leave internal evidence out unless the developer asks for it:",
@@ -30,8 +32,8 @@ func TestOrchestratorSectionGivesTheTimeItCheckedAState(t *testing.T) {
 		"Never state a current state from memory, an earlier turn or a notice's words alone.",
 		"A LADO notice tells what happened when LADO sent it: pass it on as that, not as the state now.",
 		"Only when a notice carries the state as of its own time, such as a status block, may you give that state, with the notice's time as the time it was checked.",
-		"Name a card so the developer can find it on the board: its project, its PR number and its title",
-		"a card with no PR yet, by its project, its lane and its title.",
+		// #47's board rule, now inside #84's one name for a task.
+		"When you ask the developer to do something on the board in the AO desktop app, name the project whose board it is, and for a card with no PR yet its lane too:",
 		// What a card shows, as LadoLanes.tsx draws it: the issue under the
 		// title, never the PR, which only the task view shows.
 		"A card shows its title and its issue as \"#N\" (\"repo#N\" in a workspace) but not its PR, which only the task view shows; a bare \"#N\" could be either,",
