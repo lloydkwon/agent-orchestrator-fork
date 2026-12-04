@@ -211,14 +211,23 @@ func (s *Store) readLadoExecutionPRs(ctx context.Context, executions []domain.La
 		if row.ReplacedAt.Valid {
 			continue
 		}
-		pr := ladoExecutionPR(row.PRURL, row.PRNumber, domain.PRState(row.PRState), row.PRHeadSha, row.PRTargetBranch, row.PRTitle, domain.Mergeability(row.PRMergeability))
+		// A settled merge, or a settled PR AO no longer has a row for, counts
+		// in its settled state (#90): the session retention deletes AO's PR
+		// rows with the session, and a merge cannot be undone.
+		settled := domain.PRState(row.SettledPRState)
+		state := domain.LadoTrackedPRState(domain.PRState(row.PRState), settled)
+		number := row.PRNumber
+		if number <= 0 {
+			number = int64(domain.LadoPRNumberFromURL(row.PRURL))
+		}
+		pr := ladoExecutionPR(row.PRURL, number, state, row.PRHeadSha, row.PRTargetBranch, row.PRTitle, domain.Mergeability(row.PRMergeability))
 		tracked[session] = append(tracked[session], domain.LadoExecutionTrackedPR{
 			PR:       pr,
 			Repo:     row.RepoKey,
 			Position: int(row.Position),
-			// Settled in the state the PR is in: a settled PR that opened
+			// Settled in the state the PR counts in: a settled PR that opened
 			// again is not.
-			Settled: row.SettledAt.Valid && (row.PRState == "" || row.PRState == row.SettledPRState),
+			Settled: row.SettledAt.Valid && state == settled,
 		})
 	}
 	// Rows come newest first within each session.
@@ -277,6 +286,9 @@ func (s *Store) readLadoExecutionPRs(ctx context.Context, executions []domain.La
 // host's merge time (merged_at_provider) counts: without it the approval
 // does not. The rule reads past records right as well; it changes no row
 // and no audit event. An open PR's revoked approval never counts.
+//
+// A settled merge whose head AO no longer has takes what settling decided
+// (fillLadoSettledMerges, #90).
 func (s *Store) fillLadoVerification(ctx context.Context, executions []domain.LadoExecution) error {
 	type head struct {
 		session domain.SessionID
@@ -296,7 +308,7 @@ func (s *Store) fillLadoVerification(ctx context.Context, executions []domain.La
 		}
 	}
 	if len(sessions) == 0 {
-		return nil
+		return s.fillLadoSettledMerges(ctx, executions)
 	}
 	// Each query reads the rows of every session and head asked for; only the
 	// pairs asked for count.
@@ -391,7 +403,67 @@ func (s *Store) fillLadoVerification(ctx context.Context, executions []domain.La
 			tracked.Verification, tracked.Integration = facts(execution.SessionID, tracked.PR)
 		}
 	}
+	return s.fillLadoSettledMerges(ctx, executions)
+}
+
+// fillLadoSettledMerges sets whether the merged head had an integration
+// approval for each tracked PR that settled merged and whose head AO no
+// longer has (#90): the session retention deletes AO's PR rows with the
+// session, and the head goes with them, so no approval can be matched to it.
+// What settling decided then stands. The merged head had an approval when
+// LADO approved the PR at some head and settling did not audit
+// execution.merged_without_approval for it, as it does when the merged head
+// had none (ladoverify's settle). Execution PRs of the same URL and without a
+// head get the same.
+func (s *Store) fillLadoSettledMerges(ctx context.Context, executions []domain.LadoExecution) error {
+	var sessions, urls []string
+	for _, execution := range executions {
+		for _, tracked := range execution.PRs {
+			if ladoHeadlessSettledMerge(tracked) {
+				sessions = append(sessions, string(execution.SessionID))
+				urls = append(urls, tracked.PR.URL)
+			}
+		}
+	}
+	if len(sessions) == 0 {
+		return nil
+	}
+	approvals, err := s.qr.ListLadoApprovedPRs(ctx, gen.ListLadoApprovedPRsParams{SessionIds: sessions, PRUrls: urls})
+	if err != nil {
+		return fmt.Errorf("read LADO integration approvals of settled merges: %w", err)
+	}
+	unapproved, err := s.qr.ListLadoPRsMergedWithoutApproval(ctx, sessions)
+	if err != nil {
+		return fmt.Errorf("read LADO merges without approval: %w", err)
+	}
+	approved := make(map[ladoPRKey]bool, len(approvals))
+	for _, row := range approvals {
+		approved[ladoPRKey{domain.SessionID(row.ExecutionSessionID), row.PRURL}] = true
+	}
+	for _, row := range unapproved {
+		delete(approved, ladoPRKey{domain.SessionID(row.ExecutionSessionID), row.PRURL})
+	}
+	for i := range executions {
+		execution := &executions[i]
+		for j := range execution.PRs {
+			tracked := &execution.PRs[j]
+			if !ladoHeadlessSettledMerge(*tracked) {
+				continue
+			}
+			ok := approved[ladoPRKey{execution.SessionID, tracked.PR.URL}]
+			tracked.Integration.HeadApproved, tracked.Integration.MergedHeadApproved = ok, ok
+			if execution.PR.URL == tracked.PR.URL && execution.PR.HeadSHA == "" {
+				execution.Integration.HeadApproved, execution.Integration.MergedHeadApproved = ok, ok
+			}
+		}
+	}
 	return nil
+}
+
+// ladoHeadlessSettledMerge reports whether pr settled merged while AO no
+// longer has its head (#90).
+func ladoHeadlessSettledMerge(pr domain.LadoExecutionTrackedPR) bool {
+	return pr.Settled && pr.PR.Merged && pr.PR.HeadSHA == ""
 }
 
 // ladoRevokedAfterMerge reports whether approval was revoked for a base

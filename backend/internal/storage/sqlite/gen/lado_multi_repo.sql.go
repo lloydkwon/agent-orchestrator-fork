@@ -147,6 +147,67 @@ func (q *Queries) InsertLadoPartRunRepo(ctx context.Context, arg InsertLadoPartR
 	return err
 }
 
+const listLadoApprovedPRs = `-- name: ListLadoApprovedPRs :many
+SELECT DISTINCT execution_session_id, pr_url
+FROM lado_integration_approvals
+WHERE execution_session_id IN (/*SLICE:session_ids*/?)
+  AND pr_url IN (/*SLICE:pr_urls*/?)
+`
+
+type ListLadoApprovedPRsParams struct {
+	SessionIds []string
+	PRUrls     []string
+}
+
+type ListLadoApprovedPRsRow struct {
+	ExecutionSessionID string
+	PRURL              string
+}
+
+// The given PRs of the given executions LADO approved an integration of, at
+// any head, revoked approvals too (agent-orchestrator-fork#90). The caller
+// keeps the (execution, PR) pairs it asked for.
+func (q *Queries) ListLadoApprovedPRs(ctx context.Context, arg ListLadoApprovedPRsParams) ([]ListLadoApprovedPRsRow, error) {
+	query := listLadoApprovedPRs
+	var queryParams []interface{}
+	if len(arg.SessionIds) > 0 {
+		for _, v := range arg.SessionIds {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:session_ids*/?", strings.Repeat(",?", len(arg.SessionIds))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:session_ids*/?", "NULL", 1)
+	}
+	if len(arg.PRUrls) > 0 {
+		for _, v := range arg.PRUrls {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:pr_urls*/?", strings.Repeat(",?", len(arg.PRUrls))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:pr_urls*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLadoApprovedPRsRow{}
+	for rows.Next() {
+		var i ListLadoApprovedPRsRow
+		if err := rows.Scan(&i.ExecutionSessionID, &i.PRURL); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLadoExecutionPRReviews = `-- name: ListLadoExecutionPRReviews :many
 SELECT review_run_id, execution_session_id, head_sha, round, created_at, cancelled_at, pr_url
 FROM lado_execution_reviews
@@ -357,6 +418,56 @@ func (q *Queries) ListLadoExecutionsWithUntrackedPRs(ctx context.Context, maxExe
 			&i.LadoExecution.PRReposFirm,
 			&i.SessionTerminated,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLadoPRsMergedWithoutApproval = `-- name: ListLadoPRsMergedWithoutApproval :many
+SELECT DISTINCT CAST(subject_id AS TEXT) AS execution_session_id,
+    CAST(COALESCE(json_extract(payload_json, '$.pr'), '') AS TEXT) AS pr_url
+FROM lado_audit_events
+WHERE action = 'execution.merged_without_approval'
+  AND subject_kind = 'execution'
+  AND subject_id IN (/*SLICE:session_ids*/?)
+`
+
+type ListLadoPRsMergedWithoutApprovalRow struct {
+	ExecutionSessionID string
+	PRURL              string
+}
+
+// The PRs of the given executions whose settling audited a merge of a head
+// without an integration approval (execution.merged_without_approval,
+// agent-orchestrator-fork#90).
+func (q *Queries) ListLadoPRsMergedWithoutApproval(ctx context.Context, sessionIds []string) ([]ListLadoPRsMergedWithoutApprovalRow, error) {
+	query := listLadoPRsMergedWithoutApproval
+	var queryParams []interface{}
+	if len(sessionIds) > 0 {
+		for _, v := range sessionIds {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:session_ids*/?", strings.Repeat(",?", len(sessionIds))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:session_ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLadoPRsMergedWithoutApprovalRow{}
+	for rows.Next() {
+		var i ListLadoPRsMergedWithoutApprovalRow
+		if err := rows.Scan(&i.ExecutionSessionID, &i.PRURL); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
