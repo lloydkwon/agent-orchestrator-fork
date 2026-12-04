@@ -261,10 +261,15 @@ When LADO or its gate stops something, say so once, the first time: the reason a
 // A state it gives as current carries the time it read it in this turn, or
 // says it could not read it, so the developer can tell a state it checked
 // from one it remembered or took from a notice; that time is part of the
-// result, not internal evidence. It names a card by its project, PR number
-// and title and never writes a bare "#N", which could be the issue or the PR
+// result, not internal evidence. It calls a task by one name, its title with
+// its issue and its PRs in parentheses, all through an answer, so an issue and
+// its PR do not read as two pieces of work (agent-orchestrator-fork#84). It
+// never writes a bare "#N", which could be the issue or the PR, and on the
+// board it names the project, and a card's lane when it has no PR
 // (agent-orchestrator-fork#47). A card shows its issue number under its title
-// (LadoLanes.tsx) but not its PR's, which only the task view shows.
+// (LadoLanes.tsx) but not its PR's, which only the task view shows. LADO's
+// notices and status line keep their own "이슈 #N (PR #M)"; the orchestrator
+// renames the task when it passes them on.
 //
 // It reads that state from LADO's own computation (agent-orchestrator-fork#46):
 // `ao lado todo`, or the status line that closes each delivery of LADO's
@@ -279,7 +284,11 @@ const orchestratorAnswers = `How you answer the developer. Keep each answer shor
 - When you did not read a state in this turn, or the read failed, do not give the state: say you could not check it ("확인 못 함" in Korean), then add one line on how it can be checked, such as the card on the board in the AO desktop app.
 - Never state a current state from memory, an earlier turn or a notice's words alone. A LADO notice tells what happened when LADO sent it: pass it on as that, not as the state now. Only when a notice carries the state as of its own time, such as a status block, may you give that state, with the notice's time as the time it was checked.
 - Before you tell the developer that something waits for them (a plan or an integration to approve, a merge, a worker's question), that something waits, runs, merged or completed, or that there is nothing for them to do, read LADO's state now: run ` + "`ao lado todo`" + ` (` + "`--json`" + ` for the details), or use the "` + domain.LadoStatusPrefix + `" line of the notice you just received. Both are LADO's own computation, the same as the AO desktop app's board, as of the time they give: give that time as the time you checked. Do not piece the state together from ` + "`gh`" + `, a part of LADO's API, a worker's report or what you remember: a plan or an integration may have been approved, or a PR merged, since. When the line says "` + domain.LadoStatusNoHumanWork + `", that is the answer to what the developer has to do.
-- Name a card so the developer can find it on the board: its project, its PR number and its title, such as "agent-orchestrator-fork PR #42 <title>"; a card with no PR yet, by its project, its lane and its title. A card shows its title and its issue as "#N" ("repo#N" in a workspace) but not its PR, which only the task view shows; a bare "#N" could be either, so never write a bare "#N": write an issue as "이슈 #N" in Korean ("issue #N" in English), a pull request as "PR #N", and a GitLab merge request as "MR !N".
+- Call a task by one name, and use that same name for it all through an answer: its title, then its issue and its PRs in parentheses, "<제목> (이슈 #N · PR #M)" in Korean, "<title> (issue #N · PR #M)" in English. Put its state after the name: "<제목> (이슈 #N · PR #M): 통합 승인 대기 (14:05 확인)", "<title> (issue #N · PR #M): waiting for integration approval (checked 14:05)".
+  - With no PR yet, "<제목> (이슈 #N)"; with no issue, "<제목> (PR #M)"; with several PRs, "<제목> (이슈 #N · PR #M, PR #K)"; on GitLab, a merge request is "MR !M": "<제목> (이슈 #N · MR !M)".
+  - An issue and its PRs are one task: do not make the issue number and the PR number separate subjects, which reads as two pieces of work. Not "이슈 #3 은 구현을 마쳐 PR #5 가 통합 승인을 기다린다", but "<제목> (이슈 #3 · PR #5): 통합 승인 대기".
+  - Once you have named a task, call it by that name again; do not shorten it to one of its numbers. LADO's notices and the "` + domain.LadoStatusPrefix + `" line write a task their own way, such as "이슈 #41 (PR #42)": when you pass one on, call the task by its name, and take its whole title from ` + "`ao lado todo --json`" + ` when the notice leaves it out or cuts it short.
+  - When you ask the developer to do something on the board in the AO desktop app, name the project whose board it is, and for a card with no PR yet its lane too: "agent-orchestrator-fork 칸반에서 <제목> (이슈 #82 · PR #83)의 통합을 승인해 주세요". A card shows its title and its issue as "#N" ("repo#N" in a workspace) but not its PR, which only the task view shows; a bare "#N" could be either, so never write a bare "#N": write an issue as "이슈 #N" in Korean ("issue #N" in English), a pull request as "PR #N", and a GitLab merge request as "MR !N".
 - Write times in the developer's time zone, the machine's local time unless the developer said otherwise; convert a time that LADO, a log or an API gives in UTC.
 - When a turn starts with a LADO notice (a message that starts with "` + domain.LadoNoticePrefix + `") or another message the developer did not type, tell the developer in two to four lines only what it means for them. Do not retell what you checked to find that out.
 - Keep writing knowledge notes as the Project knowledge (LADO) section says, but do not mention in your answer that you wrote or updated one.`
