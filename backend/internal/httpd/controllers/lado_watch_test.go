@@ -102,6 +102,80 @@ func TestLadoAPI_WatchSettings(t *testing.T) {
 	wantLadoErrorCode(t, body, status, http.StatusNotFound, "PROJECT_NOT_FOUND")
 }
 
+// The orchestrator compact window (issue #86) goes through values,
+// inherited, effective and defaults of both rows. Neither row setting it, it
+// is the compact window the scope runs with; the global row's wins over that
+// for a project, the project's over both; null clears it; 99999 and 1000001
+// are 400s that write nothing.
+func TestLadoAPI_WatchSettingsOrchestratorCompactWindow(t *testing.T) {
+	s := newLadoWatchStore(t)
+	srv := newLadoTestServer(t, httpd.APIDeps{LadoWatch: ladoalert.New(ladoalert.Deps{
+		Store: s, Clock: func() time.Time { return ladoWatchTime }, Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+	})})
+	put := func(path, req string) controllers.LadoWatchSettingsResponse {
+		t.Helper()
+		body, status, _ := doRequest(t, srv, "PUT", path, req)
+		if status != http.StatusOK {
+			t.Fatalf("PUT %s %s = %d %s", path, req, status, body)
+		}
+		return decodeLadoJSON[controllers.LadoWatchSettingsResponse](t, body)
+	}
+	get := func(path string) controllers.LadoWatchSettingsResponse {
+		t.Helper()
+		body, status, _ := doRequest(t, srv, "GET", path, "")
+		if status != http.StatusOK {
+			t.Fatalf("GET %s = %d %s", path, status, body)
+		}
+		return decodeLadoJSON[controllers.LadoWatchSettingsResponse](t, body)
+	}
+	const globalPath, projectPath = "/api/v1/lado/watch-settings", "/api/v1/lado/projects/mer/watch-settings"
+
+	if g := get(globalPath); g.Values.OrchestratorCompactWindow != nil || g.Defaults.OrchestratorCompactWindow != 200_000 ||
+		g.Inherited.OrchestratorCompactWindow != 200_000 || g.Effective.OrchestratorCompactWindow != 200_000 {
+		t.Fatalf("global without a row = %+v", g)
+	}
+	g := put(globalPath, `{"compactWindow":300000}`)
+	if g.Values.OrchestratorCompactWindow != nil || g.Inherited.OrchestratorCompactWindow != 300_000 || g.Effective.OrchestratorCompactWindow != 300_000 ||
+		g.Defaults.OrchestratorCompactWindow != 200_000 {
+		t.Fatalf("global without an orchestrator window = %+v", g)
+	}
+	p := put(projectPath, `{"compactWindow":400000}`)
+	if p.Values.OrchestratorCompactWindow != nil || p.Inherited.OrchestratorCompactWindow != 400_000 || p.Effective.OrchestratorCompactWindow != 400_000 {
+		t.Fatalf("project without orchestrator windows = %+v", p)
+	}
+
+	g = put(globalPath, `{"compactWindow":300000,"orchestratorCompactWindow":500000}`)
+	if g.Values.OrchestratorCompactWindow == nil || *g.Values.OrchestratorCompactWindow != 500_000 ||
+		g.Inherited.OrchestratorCompactWindow != 300_000 || g.Effective.OrchestratorCompactWindow != 500_000 {
+		t.Fatalf("global with an orchestrator window = %+v", g)
+	}
+	if p := get(projectPath); p.Inherited.OrchestratorCompactWindow != 500_000 || p.Effective.OrchestratorCompactWindow != 500_000 ||
+		p.Effective.CompactWindow != 400_000 {
+		t.Fatalf("project under the global orchestrator window = %+v", p)
+	}
+	p = put(projectPath, `{"compactWindow":400000,"orchestratorCompactWindow":600000}`)
+	if p.Values.OrchestratorCompactWindow == nil || *p.Values.OrchestratorCompactWindow != 600_000 ||
+		p.Inherited.OrchestratorCompactWindow != 500_000 || p.Effective.OrchestratorCompactWindow != 600_000 || p.Effective.CompactWindow != 400_000 {
+		t.Fatalf("project with its own orchestrator window = %+v", p)
+	}
+
+	for _, bad := range []string{`{"orchestratorCompactWindow":99999}`, `{"orchestratorCompactWindow":1000001}`} {
+		body, status, _ := doRequest(t, srv, "PUT", projectPath, bad)
+		wantLadoErrorCode(t, body, status, http.StatusBadRequest, "LADO_WATCH_SETTING_OUT_OF_RANGE")
+		body, status, _ = doRequest(t, srv, "PUT", globalPath, bad)
+		wantLadoErrorCode(t, body, status, http.StatusBadRequest, "LADO_WATCH_SETTING_OUT_OF_RANGE")
+	}
+	if p := get(projectPath); p.Effective.OrchestratorCompactWindow != 600_000 {
+		t.Fatalf("a refused change wrote: %+v", p)
+	}
+
+	// null follows the global row again.
+	p = put(projectPath, `{"compactWindow":400000,"orchestratorCompactWindow":null}`)
+	if p.Values.OrchestratorCompactWindow != nil || p.Effective.OrchestratorCompactWindow != 500_000 {
+		t.Fatalf("project after clearing its orchestrator window = %+v", p)
+	}
+}
+
 // The alert list carries each alert's one line and desktop notification
 // id, narrows to a task and to the unseen ones, and seen marks one.
 func TestLadoAPI_Alerts(t *testing.T) {
@@ -216,6 +290,19 @@ func TestLadoAPI_EffectiveCompactInfo(t *testing.T) {
 	if resp.CompactWindow != 120_000 || !resp.CompactApplies || len(resp.CompactWarnings) != 1 || resp.CompactWarnings[0] != want {
 		t.Fatalf("compact = %d %v %+v", resp.CompactWindow, resp.CompactApplies, resp.CompactWarnings)
 	}
+	// Without an orchestrator window the orchestrator gets the compact window
+	// (issue #86); with one, its own.
+	if resp.OrchestratorCompactWindow != 120_000 {
+		t.Fatalf("orchestrator compact window without a setting = %d, want 120000", resp.OrchestratorCompactWindow)
+	}
+	orchestrator := 600_000
+	if err := s.PutLadoWatchSettings(ctx, "mer", domain.LadoWatchOverrides{CompactWindow: &window, OrchestratorCompactWindow: &orchestrator}); err != nil {
+		t.Fatal(err)
+	}
+	body, _, _ = doRequest(t, srv, "GET", "/api/v1/lado/effective?projectId=mer", "")
+	if resp := decodeLadoJSON[controllers.LadoEffectiveResponse](t, body); resp.CompactWindow != 120_000 || resp.OrchestratorCompactWindow != 600_000 {
+		t.Fatalf("with an orchestrator window = compact %d, orchestrator %d", resp.CompactWindow, resp.OrchestratorCompactWindow)
+	}
 
 	// A project in LADO mode off gets no window; the view says so.
 	rules.effective.Content.ProjectID = "other"
@@ -227,7 +314,8 @@ func TestLadoAPI_EffectiveCompactInfo(t *testing.T) {
 	// Without the compact service the view keeps the default window.
 	srv = newLadoTestServer(t, httpd.APIDeps{LadoRules: rules})
 	body, _, _ = doRequest(t, srv, "GET", "/api/v1/lado/effective?projectId=other", "")
-	if resp := decodeLadoJSON[controllers.LadoEffectiveResponse](t, body); resp.CompactApplies || resp.CompactWindow != 200_000 || resp.CompactWarnings == nil {
+	if resp := decodeLadoJSON[controllers.LadoEffectiveResponse](t, body); resp.CompactApplies || resp.CompactWindow != 200_000 || resp.CompactWarnings == nil ||
+		resp.OrchestratorCompactWindow != 200_000 {
 		t.Fatalf("without the service = %+v", resp)
 	}
 }

@@ -29299,6 +29299,11 @@ components:
           description: 'The token count the project''s Claude Code sessions compact
             at: the project''s watch setting over the global one over the default.'
           type: integer
+        orchestratorCompactWindow:
+          description: 'The token count the project''s orchestrator session compacts
+            at: the project''s orchestratorCompactWindow watch setting over the global
+            one over compactWindow. Its other sessions get compactWindow.'
+          type: integer
         permissionCeiling:
           enum:
           - accept-edits
@@ -29355,6 +29360,7 @@ components:
       - compactWindow
       - compactApplies
       - compactWarnings
+      - orchestratorCompactWindow
       type: object
     LadoEffectiveRuleResponse:
       properties:
@@ -35365,6 +35371,8 @@ components:
           type: integer
         compactWindow:
           type: integer
+        orchestratorCompactWindow:
+          type: integer
         sessionCompactions:
           type: integer
         sessionCostCents:
@@ -35385,6 +35393,7 @@ components:
       - stallMinutes
       - wakeEnabled
       - awaitMinutes
+      - orchestratorCompactWindow
       type: object
     LadoWatchSettingsResponse:
       properties:
@@ -35397,7 +35406,8 @@ components:
         inherited:
           $ref: '#/components/schemas/LadoWatchSettingsResolved'
           description: 'What a null value follows: the global row over the defaults
-            for a project, the defaults for the global row.'
+            for a project, the defaults for the global row. A null orchestratorCompactWindow
+            follows the global row''s, else the compact window the scope runs with.'
         projectId:
           description: The project; empty for the global row.
           type: string
@@ -35432,6 +35442,17 @@ components:
           description: The token count Claude Code sessions of a project in LADO mode
             compact at (CLAUDE_CODE_AUTO_COMPACT_WINDOW), and Codex sessions' compact
             limit.
+          maximum: 1e+06
+          minimum: 100000
+          type:
+          - "null"
+          - integer
+        orchestratorCompactWindow:
+          description: The compact window of the project's orchestrator session alone,
+            for Claude Code and Codex alike; workers, plan workers and AO's reviewers
+            keep compactWindow. null follows the global row for a project, and the
+            compact window the scope runs with for the global row. It applies from
+            the orchestrator's next start, a Chat /clear included.
           maximum: 1e+06
           minimum: 100000
           type:
@@ -35482,6 +35503,7 @@ components:
       - stallMinutes
       - wakeEnabled
       - awaitMinutes
+      - orchestratorCompactWindow
       type: object
     LadoWorkerToolsSettingsRequest:
       properties:
@@ -41371,6 +41393,17 @@ components:
           type:
           - "null"
           - integer
+        orchestratorCompactWindow:
+          description: The compact window of the project's orchestrator session alone,
+            for Claude Code and Codex alike; workers, plan workers and AO's reviewers
+            keep compactWindow. null follows the global row for a project, and the
+            compact window the scope runs with for the global row. It applies from
+            the orchestrator's next start, a Chat /clear included.
+          maximum: 1e+06
+          minimum: 100000
+          type:
+          - "null"
+          - integer
         sessionCompactions:
           description: How many times one session may compact before LADO alerts.
           maximum: 100
@@ -41416,6 +41449,7 @@ components:
       - stallMinutes
       - wakeEnabled
       - awaitMinutes
+      - orchestratorCompactWindow
       type: object
     UpdateProjectSettingsInput:
       properties:

@@ -26,7 +26,9 @@ type SettingsView struct {
 	// Values is the row as stored; a nil value follows Inherited.
 	Values domain.LadoWatchOverrides
 	// Inherited is what a nil value follows: the global row over the defaults
-	// for a project, the defaults for the global row.
+	// for a project, the defaults for the global row. A nil orchestrator
+	// compact window follows the global row's, else the compact window the
+	// scope runs with (issue #86).
 	Inherited domain.LadoWatchSettings
 	// Effective is the settings the scope runs with.
 	Effective domain.LadoWatchSettings
@@ -91,7 +93,7 @@ func (s *Service) settingsView(ctx context.Context, scope domain.ProjectID) (Set
 		return SettingsView{
 			Scope:     scope,
 			Values:    global,
-			Inherited: domain.LadoWatchDefaults(),
+			Inherited: domain.LadoWatchGlobalInherited(global),
 			Effective: domain.LadoWatchEffective(global, domain.LadoWatchOverrides{}),
 		}, nil
 	}
@@ -102,7 +104,7 @@ func (s *Service) settingsView(ctx context.Context, scope domain.ProjectID) (Set
 	return SettingsView{
 		Scope:     scope,
 		Values:    own,
-		Inherited: domain.LadoWatchEffective(global, domain.LadoWatchOverrides{}),
+		Inherited: domain.LadoWatchProjectInherited(global, own),
 		Effective: domain.LadoWatchEffective(global, own),
 	}, nil
 }

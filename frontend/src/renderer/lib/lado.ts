@@ -1031,6 +1031,7 @@ export async function updateLadoWatchSettings(projectId: string | undefined, val
 		stallMinutes: values.stallMinutes,
 		wakeEnabled: values.wakeEnabled,
 		awaitMinutes: values.awaitMinutes,
+		orchestratorCompactWindow: values.orchestratorCompactWindow,
 	};
 	const { data, error } = projectId
 		? await apiClient.PUT("/api/v1/lado/projects/{projectId}/watch-settings", { params: { path: { projectId } }, body })

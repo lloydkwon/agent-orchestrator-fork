@@ -14,8 +14,11 @@ var ladoWatchTables = []struct {
 	name    string
 	columns []string
 }{
-	// 0024 adds await_minutes.
-	{"lado_watch_settings", []string{"project_id", "compact_window", "task_cost_cents", "session_cost_cents", "session_compactions", "stall_minutes", "wake_enabled", "updated_at", "await_minutes"}},
+	// 0024 adds await_minutes, 0030 orchestrator_compact_window.
+	{"lado_watch_settings", []string{
+		"project_id", "compact_window", "task_cost_cents", "session_cost_cents", "session_compactions",
+		"stall_minutes", "wake_enabled", "updated_at", "await_minutes", "orchestrator_compact_window",
+	}},
 	{"lado_session_watch", []string{
 		"session_id", "task_id", "read_offsets_json", "compactions", "compacted_at",
 		"limit_state", "limit_reset_at", "limit_reset_guess", "limit_seen_at", "resumes", "resumed_at", "limit_stops",

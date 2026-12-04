@@ -1291,15 +1291,16 @@ type LadoVerification struct {
 }
 
 type LadoWatchSetting struct {
-	ProjectID          string
-	CompactWindow      sql.NullInt64
-	TaskCostCents      sql.NullInt64
-	SessionCostCents   sql.NullInt64
-	SessionCompactions sql.NullInt64
-	StallMinutes       sql.NullInt64
-	WakeEnabled        sql.NullInt64
-	UpdatedAt          time.Time
-	AwaitMinutes       sql.NullInt64
+	ProjectID                 string
+	CompactWindow             sql.NullInt64
+	TaskCostCents             sql.NullInt64
+	SessionCostCents          sql.NullInt64
+	SessionCompactions        sql.NullInt64
+	StallMinutes              sql.NullInt64
+	WakeEnabled               sql.NullInt64
+	UpdatedAt                 time.Time
+	AwaitMinutes              sql.NullInt64
+	OrchestratorCompactWindow sql.NullInt64
 }
 
 type ManagedHarnessRelease struct {

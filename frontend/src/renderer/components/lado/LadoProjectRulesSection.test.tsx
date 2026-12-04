@@ -137,6 +137,7 @@ function effective(fields: Partial<lado.LadoEffective> = {}): lado.LadoEffective
 		setup: { items: [], aoSystemSha256: "", conflicts: [], accepted: [] },
 		compactApplies: true,
 		compactWindow: 200_000,
+		orchestratorCompactWindow: 200_000,
 		compactWarnings: [],
 		...fields,
 	};

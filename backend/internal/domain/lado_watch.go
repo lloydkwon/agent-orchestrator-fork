@@ -22,6 +22,11 @@ type LadoWatchSettings struct {
 	// CompactWindow is the token count Claude Code compacts at,
 	// CLAUDE_CODE_AUTO_COMPACT_WINDOW.
 	CompactWindow int
+	// OrchestratorCompactWindow (issue #86) is the compact window of the
+	// project's orchestrator session alone; workers, plan workers and AO's
+	// reviewers keep CompactWindow. Without a row that sets it, it is
+	// CompactWindow.
+	OrchestratorCompactWindow int
 	// TaskCostCents and SessionCostCents are the estimated cost, in cents, of
 	// a task's sessions together and of one session, past which LADO alerts.
 	TaskCostCents    int64
@@ -67,7 +72,11 @@ type LadoWatchOverrides struct {
 	StallMinutes       *int
 	WakeEnabled        *bool
 	AwaitMinutes       *int
-	UpdatedAt          time.Time
+	// OrchestratorCompactWindow (issue #86): a nil value follows the global
+	// row for a project, and the compact window the scope runs with for the
+	// global row.
+	OrchestratorCompactWindow *int
+	UpdatedAt                 time.Time
 }
 
 // Built-in defaults (owner's decision, plan decisions 1 and 2).
@@ -81,6 +90,9 @@ const (
 	// LADO fork: owner's decision 2026-11-27 — a worker that rests ten
 	// minutes after a turn without reporting waits on the owner.
 	LadoDefaultAwaitMinutes = 10
+	// LADO fork (issue #86): without any row the orchestrator compacts where
+	// every other session does.
+	LadoDefaultOrchestratorCompactWindow = LadoDefaultCompactWindow
 )
 
 // Ranges a settings value must fall in. The compact window range is Claude
@@ -108,6 +120,8 @@ func LadoWatchDefaults() LadoWatchSettings {
 		StallMinutes:       LadoDefaultStallMinutes,
 		WakeEnabled:        LadoDefaultWakeEnabled,
 		AwaitMinutes:       LadoDefaultAwaitMinutes,
+
+		OrchestratorCompactWindow: LadoDefaultOrchestratorCompactWindow,
 	}
 }
 
@@ -153,17 +167,68 @@ func (o LadoWatchOverrides) Validate() error {
 			return err
 		}
 	}
+	if o.OrchestratorCompactWindow != nil {
+		if err := check("orchestratorCompactWindow", int64(*o.OrchestratorCompactWindow), LadoMinCompactWindow, LadoMaxCompactWindow); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
 // LadoWatchEffective lays the global row over the defaults and the project's
 // row over both. A value out of range, which the store refuses to write,
-// falls back to the row below it.
+// falls back to the row below it. The orchestrator compact window is the
+// project's, else the global row's, else the compact window the project runs
+// with (issue #86).
 func LadoWatchEffective(global, project LadoWatchOverrides) LadoWatchSettings {
-	return project.applyValid(global.applyValid(LadoWatchDefaults()))
+	s := project.applyValid(global.applyValid(LadoWatchDefaults()))
+	s.OrchestratorCompactWindow = s.CompactWindow
+	if window, ok := project.validOrchestratorCompactWindow(); ok {
+		s.OrchestratorCompactWindow = window
+	} else if window, ok := global.validOrchestratorCompactWindow(); ok {
+		s.OrchestratorCompactWindow = window
+	}
+	return s
 }
 
-// applyValid lays o's set values that are in range over s.
+// LadoWatchGlobalInherited is what a nil value of the global row follows:
+// the defaults, and for the orchestrator compact window the compact window
+// the global row runs with (issue #86).
+func LadoWatchGlobalInherited(global LadoWatchOverrides) LadoWatchSettings {
+	s := LadoWatchDefaults()
+	s.OrchestratorCompactWindow = LadoWatchEffective(global.withoutOrchestratorCompactWindow(), LadoWatchOverrides{}).OrchestratorCompactWindow
+	return s
+}
+
+// LadoWatchProjectInherited is what a nil value of a project's row follows:
+// the global row over the defaults, and for the orchestrator compact window
+// the global row's, else the compact window the project runs with (issue
+// #86).
+func LadoWatchProjectInherited(global, project LadoWatchOverrides) LadoWatchSettings {
+	s := LadoWatchEffective(global, LadoWatchOverrides{})
+	s.OrchestratorCompactWindow = LadoWatchEffective(global, project.withoutOrchestratorCompactWindow()).OrchestratorCompactWindow
+	return s
+}
+
+// validOrchestratorCompactWindow is o's orchestrator compact window when it
+// is set and in range.
+func (o LadoWatchOverrides) validOrchestratorCompactWindow() (int, bool) {
+	if o.OrchestratorCompactWindow == nil || (LadoWatchOverrides{OrchestratorCompactWindow: o.OrchestratorCompactWindow}).Validate() != nil {
+		return 0, false
+	}
+	return *o.OrchestratorCompactWindow, true
+}
+
+// withoutOrchestratorCompactWindow is a copy of o whose orchestrator compact
+// window follows the row below it.
+func (o LadoWatchOverrides) withoutOrchestratorCompactWindow() LadoWatchOverrides {
+	o.OrchestratorCompactWindow = nil
+	return o
+}
+
+// applyValid lays o's set values that are in range over s. The orchestrator
+// compact window is LadoWatchEffective's: it falls back to the compact
+// window, not to a default.
 func (o LadoWatchOverrides) applyValid(s LadoWatchSettings) LadoWatchSettings {
 	if o.CompactWindow != nil && (LadoWatchOverrides{CompactWindow: o.CompactWindow}).Validate() == nil {
 		s.CompactWindow = *o.CompactWindow

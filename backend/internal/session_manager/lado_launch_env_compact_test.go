@@ -16,11 +16,12 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite/sqlitetest"
 )
 
-// compactStore is what ladolaunch reads: which projects are in LADO mode and
-// their compact windows.
+// compactStore is what ladolaunch reads: which projects are in LADO mode,
+// their compact windows and their orchestrator compact windows (issue #86).
 type compactStore struct {
-	lado    map[domain.ProjectID]bool
-	windows map[domain.ProjectID]int
+	lado         map[domain.ProjectID]bool
+	windows      map[domain.ProjectID]int
+	orchestrator map[domain.ProjectID]int
 }
 
 func (s compactStore) GetSession(context.Context, domain.SessionID) (domain.SessionRecord, bool, error) {
@@ -35,6 +36,9 @@ func (s compactStore) LadoEffectiveWatchSettings(_ context.Context, id domain.Pr
 	var o domain.LadoWatchOverrides
 	if n, ok := s.windows[id]; ok {
 		o.CompactWindow = &n
+	}
+	if n, ok := s.orchestrator[id]; ok {
+		o.OrchestratorCompactWindow = &n
 	}
 	return domain.LadoWatchEffective(domain.LadoWatchOverrides{}, o), nil
 }

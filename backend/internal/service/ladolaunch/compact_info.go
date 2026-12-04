@@ -59,6 +59,9 @@ type CompactInfo struct {
 	Applies bool
 	// Window is the project's compact window setting.
 	Window int
+	// OrchestratorWindow is the compact window of the project's
+	// orchestrator (issue #86): its own setting, else Window.
+	OrchestratorWindow int
 	// Warnings are the settings that turn auto-compact off, so the window
 	// does nothing for Claude Code.
 	Warnings []CompactWarning
@@ -68,21 +71,19 @@ type CompactInfo struct {
 // repository, the computer's Claude setup, LADO's managed Claude settings and
 // the project's environment that turn auto-compact off.
 func (s *Service) CompactInfo(ctx context.Context, project domain.ProjectID) (CompactInfo, error) {
-	window, ok, err := s.CompactWindow(ctx, project)
+	watch, ok, err := s.ladoWatchSettings(ctx, project)
 	if err != nil {
 		return CompactInfo{}, err
 	}
-	info := CompactInfo{Applies: ok, Window: window}
 	if !ok {
-		info.Window = domain.LadoDefaultCompactWindow
+		watch = domain.LadoWatchDefaults()
 		if s != nil && s.opts.Store != nil && project != "" {
-			watch, err := s.opts.Store.LadoEffectiveWatchSettings(ctx, project)
-			if err != nil {
+			if watch, err = s.opts.Store.LadoEffectiveWatchSettings(ctx, project); err != nil {
 				return CompactInfo{}, err
 			}
-			info.Window = watch.CompactWindow
 		}
 	}
+	info := CompactInfo{Applies: ok, Window: watch.CompactWindow, OrchestratorWindow: watch.OrchestratorCompactWindow}
 	info.Warnings = s.compactWarnings(ctx, compactInput{project: project})
 	if info.Warnings == nil {
 		info.Warnings = []CompactWarning{}

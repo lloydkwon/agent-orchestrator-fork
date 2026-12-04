@@ -20,6 +20,7 @@ const defaults: lado.LadoWatchSettingsResolved = {
 	stallMinutes: 120,
 	wakeEnabled: true,
 	awaitMinutes: 10,
+	orchestratorCompactWindow: 200_000,
 };
 
 const empty: lado.LadoWatchSettingsValues = {
@@ -30,6 +31,7 @@ const empty: lado.LadoWatchSettingsValues = {
 	stallMinutes: null,
 	wakeEnabled: null,
 	awaitMinutes: null,
+	orchestratorCompactWindow: null,
 };
 
 function settings(projectId: string, values: Partial<lado.LadoWatchSettingsValues>, inherited = defaults): lado.LadoWatchSettings {
@@ -112,6 +114,65 @@ describe("LadoWatchSettingsCard", () => {
 		await user.click(await screen.findByRole("menuitem", { name: "Global defaults" }));
 		expect(await within(card).findByRole("button", { name: "Compact window" })).toHaveTextContent("300K tokens");
 		expect(lado.fetchLadoWatchSettings).toHaveBeenCalledWith(undefined);
+	});
+
+	it("shows the orchestrator's own compact window right under the compact window, saves a pick and saves null to inherit", async () => {
+		const user = userEvent.setup();
+		// The global row runs with 400K and sets no orchestrator window: it inherits 400K.
+		const inherited = { ...defaults, orchestratorCompactWindow: 400_000 };
+		let saved = settings("", { compactWindow: 400_000 }, inherited);
+		vi.mocked(lado.fetchLadoWatchSettings).mockImplementation(async () => saved);
+		vi.mocked(lado.updateLadoWatchSettings).mockImplementation(async (_projectId, values) => {
+			saved = settings("", values, inherited);
+			return saved;
+		});
+		renderCard();
+
+		const card = await screen.findByTestId("lado-watch-settings");
+		const compact = await within(card).findByRole("button", { name: "Compact window" });
+		const orchestrator = within(card).getByRole("button", { name: "Orchestrator compact window" });
+		expect(orchestrator).toHaveTextContent("Inherited (400K tokens)");
+		expect(within(card).getByText(/Only the orchestrator compacts at this context size/)).toHaveTextContent("/clear included");
+		// Its row comes right after the compact window's.
+		const rowButtons = within(card).getAllByRole("button");
+		expect(rowButtons.indexOf(orchestrator)).toBe(rowButtons.indexOf(compact) + 1);
+
+		await user.click(orchestrator);
+		const items = await screen.findAllByRole("menuitem");
+		expect(items.map((item) => item.textContent)).toEqual([
+			"Inherited (400K tokens)",
+			"200K tokens",
+			"300K tokens",
+			"400K tokens",
+			"500K tokens",
+			"600K tokens",
+			"750K tokens",
+			"1M tokens",
+		]);
+		await user.click(screen.getByRole("menuitem", { name: "600K tokens" }));
+		await waitFor(() =>
+			expect(lado.updateLadoWatchSettings).toHaveBeenCalledWith(undefined, { ...empty, compactWindow: 400_000, orchestratorCompactWindow: 600_000 }),
+		);
+		expect(await within(card).findByRole("button", { name: "Orchestrator compact window" })).toHaveTextContent("600K tokens");
+
+		await user.click(within(card).getByRole("button", { name: "Orchestrator compact window" }));
+		await user.click(await screen.findByRole("menuitem", { name: "Inherited (400K tokens)" }));
+		await waitFor(() =>
+			expect(lado.updateLadoWatchSettings).toHaveBeenLastCalledWith(undefined, { ...empty, compactWindow: 400_000, orchestratorCompactWindow: null }),
+		);
+	});
+
+	it("names a project's inherited orchestrator window by its value, not as the global one", async () => {
+		vi.mocked(lado.fetchLadoWatchSettings).mockImplementation(async (projectId) =>
+			projectId
+				? settings(projectId, { compactWindow: 400_000 }, { ...defaults, compactWindow: 300_000, orchestratorCompactWindow: 400_000 })
+				: settings("", {}),
+		);
+		renderCard("demo");
+
+		const card = await screen.findByTestId("lado-watch-settings");
+		expect(await within(card).findByRole("button", { name: "Compact window" })).toHaveTextContent("400K tokens");
+		expect(within(card).getByRole("button", { name: "Orchestrator compact window" })).toHaveTextContent("Inherited (400K tokens)");
 	});
 
 	it("shows the daemon's refusal under the row", async () => {

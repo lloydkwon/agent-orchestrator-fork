@@ -42,43 +42,49 @@ func TestLadoWatchSettingsLayerAndRefuseOutOfRange(t *testing.T) {
 
 	if err := s.PutLadoWatchSettings(ctx, domain.LadoWatchGlobalScope, domain.LadoWatchOverrides{
 		CompactWindow: intp(300_000), TaskCostCents: centsp(50_00), WakeEnabled: boolp(false), UpdatedAt: ladoWatchAt,
+		OrchestratorCompactWindow: intp(500_000),
 	}); err != nil {
 		t.Fatalf("put global row: %v", err)
 	}
 	if err := s.PutLadoWatchSettings(ctx, "mer", domain.LadoWatchOverrides{
 		CompactWindow: intp(150_000), StallMinutes: intp(30), WakeEnabled: boolp(true), AwaitMinutes: intp(0),
+		OrchestratorCompactWindow: intp(600_000),
 	}); err != nil {
 		t.Fatalf("put project row: %v", err)
 	}
 	global, ok, err := s.LadoWatchSettings(ctx, domain.LadoWatchGlobalScope)
 	if err != nil || !ok || *global.CompactWindow != 300_000 || *global.TaskCostCents != 50_00 || *global.WakeEnabled ||
-		global.SessionCostCents != nil || global.StallMinutes != nil || !global.UpdatedAt.Equal(ladoWatchAt) {
+		global.SessionCostCents != nil || global.StallMinutes != nil || !global.UpdatedAt.Equal(ladoWatchAt) ||
+		global.OrchestratorCompactWindow == nil || *global.OrchestratorCompactWindow != 500_000 {
 		t.Fatalf("global row = %+v, %v, %v", global, ok, err)
 	}
 	want := domain.LadoWatchSettings{
 		CompactWindow: 150_000, TaskCostCents: 50_00, SessionCostCents: domain.LadoDefaultSessionCostCents,
 		SessionCompactions: domain.LadoDefaultSessionCompactions, StallMinutes: 30, WakeEnabled: true,
 		// 0 is stored as 0, not as "follow the global row".
-		AwaitMinutes: 0,
+		AwaitMinutes:              0,
+		OrchestratorCompactWindow: 600_000,
 	}
 	if got, err := s.LadoEffectiveWatchSettings(ctx, "mer"); err != nil || got != want {
 		t.Fatalf("effective project settings = %+v, %v; want %+v", got, err, want)
 	}
 	// Another project follows the global row.
 	if got, err := s.LadoEffectiveWatchSettings(ctx, "other"); err != nil || got.CompactWindow != 300_000 || got.WakeEnabled ||
-		got.AwaitMinutes != domain.LadoDefaultAwaitMinutes {
+		got.AwaitMinutes != domain.LadoDefaultAwaitMinutes || got.OrchestratorCompactWindow != 500_000 {
 		t.Fatalf("effective settings of a project without a row = %+v, %v", got, err)
 	}
 
 	for name, o := range map[string]domain.LadoWatchOverrides{
-		"a compact window below 100000":  {CompactWindow: intp(99_999)},
-		"a compact window above 1000000": {CompactWindow: intp(1_000_001)},
-		"a zero task cost":               {TaskCostCents: centsp(0)},
-		"a negative session cost":        {SessionCostCents: centsp(-1)},
-		"zero compactions":               {SessionCompactions: intp(0)},
-		"a stall of one minute":          {StallMinutes: intp(1)},
-		"a negative await":               {AwaitMinutes: intp(-1)},
-		"an await over a week":           {AwaitMinutes: intp(domain.LadoMaxAwaitMinutes + 1)},
+		"a compact window below 100000":   {CompactWindow: intp(99_999)},
+		"a compact window above 1000000":  {CompactWindow: intp(1_000_001)},
+		"a zero task cost":                {TaskCostCents: centsp(0)},
+		"a negative session cost":         {SessionCostCents: centsp(-1)},
+		"zero compactions":                {SessionCompactions: intp(0)},
+		"a stall of one minute":           {StallMinutes: intp(1)},
+		"a negative await":                {AwaitMinutes: intp(-1)},
+		"an await over a week":            {AwaitMinutes: intp(domain.LadoMaxAwaitMinutes + 1)},
+		"an orchestrator window of 99999": {OrchestratorCompactWindow: intp(99_999)},
+		"an orchestrator window too high": {OrchestratorCompactWindow: intp(1_000_001)},
 	} {
 		if err := s.PutLadoWatchSettings(ctx, "mer", o); !errors.Is(err, domain.ErrLadoWatchSettingOutOfRange) {
 			t.Fatalf("%s: err = %v, want out of range", name, err)
@@ -88,8 +94,20 @@ func TestLadoWatchSettingsLayerAndRefuseOutOfRange(t *testing.T) {
 	if err := s.PutLadoWatchSettings(ctx, "mer", domain.LadoWatchOverrides{}); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := s.LadoEffectiveWatchSettings(ctx, "mer"); err != nil || got.CompactWindow != 300_000 || got.StallMinutes != domain.LadoDefaultStallMinutes {
+	if got, err := s.LadoEffectiveWatchSettings(ctx, "mer"); err != nil || got.CompactWindow != 300_000 || got.StallMinutes != domain.LadoDefaultStallMinutes ||
+		got.OrchestratorCompactWindow != 500_000 {
 		t.Fatalf("effective settings after clearing the project row = %+v, %v", got, err)
+	}
+	// Without an orchestrator window in either row the orchestrator compacts
+	// where the project's other sessions do.
+	if err := s.PutLadoWatchSettings(ctx, domain.LadoWatchGlobalScope, domain.LadoWatchOverrides{CompactWindow: intp(300_000)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.PutLadoWatchSettings(ctx, "mer", domain.LadoWatchOverrides{CompactWindow: intp(400_000)}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.LadoEffectiveWatchSettings(ctx, "mer"); err != nil || got.CompactWindow != 400_000 || got.OrchestratorCompactWindow != 400_000 {
+		t.Fatalf("effective settings without orchestrator windows = %+v, %v; want both 400000", got, err)
 	}
 }
 

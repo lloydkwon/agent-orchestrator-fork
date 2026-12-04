@@ -299,6 +299,71 @@ func TestSettingsLayerAndRefuseOutOfRange(t *testing.T) {
 	}
 }
 
+// The orchestrator compact window (issue #86) resolves as project, global,
+// then the compact window the project runs with. A null in the global row
+// follows the global compact window, and a null in a project's row the
+// global orchestrator window, else the project's compact window. A value out
+// of range is a 400 that writes nothing.
+func TestSettingsResolveTheOrchestratorCompactWindow(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	intp := func(v int) *int { return &v }
+
+	global, err := f.svc.UpdateGlobalSettings(ctx, domain.LadoWatchOverrides{CompactWindow: intp(300_000)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if global.Values.OrchestratorCompactWindow != nil || global.Inherited.OrchestratorCompactWindow != 300_000 ||
+		global.Effective.OrchestratorCompactWindow != 300_000 || global.Inherited.CompactWindow != domain.LadoDefaultCompactWindow {
+		t.Fatalf("global view without an orchestrator window = %+v", global)
+	}
+	project, err := f.svc.UpdateProjectSettings(ctx, "mer", domain.LadoWatchOverrides{CompactWindow: intp(400_000)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Neither row sets it: the project's own compact window, not the global.
+	if project.Inherited.OrchestratorCompactWindow != 400_000 || project.Effective.OrchestratorCompactWindow != 400_000 ||
+		project.Inherited.CompactWindow != 300_000 {
+		t.Fatalf("project view without orchestrator windows = %+v", project)
+	}
+
+	global, err = f.svc.UpdateGlobalSettings(ctx, domain.LadoWatchOverrides{CompactWindow: intp(300_000), OrchestratorCompactWindow: intp(500_000)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *global.Values.OrchestratorCompactWindow != 500_000 || global.Inherited.OrchestratorCompactWindow != 300_000 ||
+		global.Effective.OrchestratorCompactWindow != 500_000 {
+		t.Fatalf("global view with an orchestrator window = %+v", global)
+	}
+	if project, err = f.svc.ProjectSettings(ctx, "mer"); err != nil || project.Inherited.OrchestratorCompactWindow != 500_000 ||
+		project.Effective.OrchestratorCompactWindow != 500_000 || project.Effective.CompactWindow != 400_000 {
+		t.Fatalf("project view under the global orchestrator window = %+v, %v", project, err)
+	}
+
+	project, err = f.svc.UpdateProjectSettings(ctx, "mer", domain.LadoWatchOverrides{CompactWindow: intp(400_000), OrchestratorCompactWindow: intp(600_000)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *project.Values.OrchestratorCompactWindow != 600_000 || project.Inherited.OrchestratorCompactWindow != 500_000 ||
+		project.Effective.OrchestratorCompactWindow != 600_000 || project.Effective.CompactWindow != 400_000 {
+		t.Fatalf("project view with its own orchestrator window = %+v", project)
+	}
+
+	for _, bad := range []int{99_999, 1_000_001} {
+		_, err := f.svc.UpdateProjectSettings(ctx, "mer", domain.LadoWatchOverrides{OrchestratorCompactWindow: &bad})
+		var apiErr *apierr.Error
+		if !errors.As(err, &apiErr) || apiErr.Kind != apierr.KindInvalid || apiErr.Code != "LADO_WATCH_SETTING_OUT_OF_RANGE" {
+			t.Fatalf("orchestrator compact window %d: %v, want a 400", bad, err)
+		}
+		if _, err := f.svc.UpdateGlobalSettings(ctx, domain.LadoWatchOverrides{OrchestratorCompactWindow: &bad}); !isKind(err, apierr.KindInvalid) {
+			t.Fatalf("global orchestrator compact window %d: %v, want a 400", bad, err)
+		}
+	}
+	if view, _ := f.svc.ProjectSettings(ctx, "mer"); view.Effective.OrchestratorCompactWindow != 600_000 {
+		t.Fatalf("a refused change wrote: %+v", view)
+	}
+}
+
 func isKind(err error, kind apierr.Kind) bool {
 	var apiErr *apierr.Error
 	return errors.As(err, &apiErr) && apiErr.Kind == kind
