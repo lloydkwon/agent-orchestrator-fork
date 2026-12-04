@@ -3734,8 +3734,9 @@ export function SteerMessage({
 							/>
 						</AttachmentStrip>
 					) : null}
+					{/* LADO fork (#82): 타임라인의 사람 말풍선 규칙에 걸리지 않는 말풍선이라 줄 높이 변수를 직접 쓴다. 타임라인 밖에서는 원래 값이다. */}
 					{body || (!annotationSummary && attachments.length === 0 && remainingContent.length === 0) ? (
-						<div className="break-words text-sm leading-[1.55] w-fit max-w-(--chat-human-bubble-max-width) rounded-[10px] bg-raised px-3 py-2.5 text-foreground">
+						<div className="break-words text-sm leading-[var(--chat-line-height,1.55)] w-fit max-w-(--chat-human-bubble-max-width) rounded-[10px] bg-raised px-3 py-2.5 text-foreground">
 							{body ? (
 								<div className={USER_BODY_CLASS} onCopy={(event) => copyWholeMessageAsTyped(event, body)}>
 									<UserMarkdown text={body} renderText={renderText} />
