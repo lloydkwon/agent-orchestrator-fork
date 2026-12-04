@@ -22,6 +22,26 @@ LEFT JOIN pr p ON p.url = x.pr_url
 WHERE x.execution_session_id IN (sqlc.slice('session_ids'))
 ORDER BY x.execution_session_id, x.replaced_at IS NOT NULL, x.position, x.tracked_at, x.pr_url;
 
+-- name: ListLadoApprovedPRs :many
+-- The given PRs of the given executions LADO approved an integration of, at
+-- any head, revoked approvals too (agent-orchestrator-fork#90). The caller
+-- keeps the (execution, PR) pairs it asked for.
+SELECT DISTINCT execution_session_id, pr_url
+FROM lado_integration_approvals
+WHERE execution_session_id IN (sqlc.slice('session_ids'))
+  AND pr_url IN (sqlc.slice('pr_urls'));
+
+-- name: ListLadoPRsMergedWithoutApproval :many
+-- The PRs of the given executions whose settling audited a merge of a head
+-- without an integration approval (execution.merged_without_approval,
+-- agent-orchestrator-fork#90).
+SELECT DISTINCT CAST(subject_id AS TEXT) AS execution_session_id,
+    CAST(COALESCE(json_extract(payload_json, '$.pr'), '') AS TEXT) AS pr_url
+FROM lado_audit_events
+WHERE action = 'execution.merged_without_approval'
+  AND subject_kind = 'execution'
+  AND subject_id IN (sqlc.slice('session_ids'));
+
 -- name: ListLadoExecutionsWithUntrackedPRs :many
 -- Executions that ran a PR (role empty or integration) whose session has a PR
 -- LADO does not track for them yet, newest first, with whether the session

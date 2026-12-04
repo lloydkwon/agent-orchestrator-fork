@@ -452,6 +452,32 @@ type LadoExecutionPR struct {
 	Mergeability Mergeability
 }
 
+// LadoTrackedPRState is the state LADO counts a tracked PR in
+// (agent-orchestrator-fork#90): from observed, the state AO last observed
+// the PR in ("" when AO has no row for it), and settled, the state
+// verification settled it in ("" while it is not settled). A settled merge
+// wins over any observation: a merge cannot be undone, so an observed open
+// or closed state is older than it. Otherwise AO's observation wins, as a PR
+// settled closed may open again. Without an observation the settled state
+// stands: AO deletes a session's PR rows with the session once its retention
+// passes, and LADO's settled record outlives them.
+func LadoTrackedPRState(observed, settled PRState) PRState {
+	switch {
+	case settled == PRStateMerged:
+		return PRStateMerged
+	case observed != "":
+		return observed
+	default:
+		return settled
+	}
+}
+
+// LadoPRNumberFromURL is the number a PR's URL ends in (".../pull/7",
+// ".../-/merge_requests/7"), 0 when it ends in none.
+func LadoPRNumberFromURL(url string) int {
+	return ladoTrailingNumber(url)
+}
+
 // LadoExecutionVerification is the verification record of an execution's PR
 // at its current head: the head the record is for and its overall outcome
 // and reason (LadoVerification.Overall). It is zero while that head has no

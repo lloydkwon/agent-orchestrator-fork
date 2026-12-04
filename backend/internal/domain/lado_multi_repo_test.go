@@ -304,6 +304,46 @@ func TestLadoExecutionTrackedPRs(t *testing.T) {
 	}
 }
 
+// A tracked PR counts in its settled state once AO no longer has its row,
+// a settled merge wins over any observation, and otherwise AO's observation
+// wins (agent-orchestrator-fork#90).
+func TestLadoTrackedPRState(t *testing.T) {
+	for _, tc := range []struct {
+		observed, settled, want domain.PRState
+	}{
+		{"", "", ""},
+		{domain.PRStateOpen, "", domain.PRStateOpen},
+		{domain.PRStateMerged, "", domain.PRStateMerged},
+		{"", domain.PRStateMerged, domain.PRStateMerged},
+		{"", domain.PRStateClosed, domain.PRStateClosed},
+		{domain.PRStateMerged, domain.PRStateMerged, domain.PRStateMerged},
+		{domain.PRStateOpen, domain.PRStateMerged, domain.PRStateMerged},
+		{domain.PRStateClosed, domain.PRStateMerged, domain.PRStateMerged},
+		// A PR settled closed that opened again, or opened and merged.
+		{domain.PRStateOpen, domain.PRStateClosed, domain.PRStateOpen},
+		{domain.PRStateMerged, domain.PRStateClosed, domain.PRStateMerged},
+	} {
+		if got := domain.LadoTrackedPRState(tc.observed, tc.settled); got != tc.want {
+			t.Errorf("LadoTrackedPRState(%q, %q) = %q, want %q", tc.observed, tc.settled, got, tc.want)
+		}
+	}
+}
+
+func TestLadoPRNumberFromURL(t *testing.T) {
+	for url, want := range map[string]int{
+		"https://github.com/acme/demo/pull/7":              7,
+		"https://github.com/acme/demo/pull/11/":            11,
+		"https://gitlab.com/acme/demo/-/merge_requests/12": 12,
+		"https://github.com/acme/demo/pull/":               0,
+		"https://github.com/acme/demo/pull/abc":            0,
+		"":                                                 0,
+	} {
+		if got := domain.LadoPRNumberFromURL(url); got != want {
+			t.Errorf("LadoPRNumberFromURL(%q) = %d, want %d", url, got, want)
+		}
+	}
+}
+
 func TestLadoMergeBlockers(t *testing.T) {
 	e := multiExec()
 	back, front := e.PRs[1].PR.URL, e.PRs[0].PR.URL
