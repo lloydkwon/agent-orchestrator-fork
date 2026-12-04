@@ -158,6 +158,15 @@ func TestCommitSelectionNonAdjacentReplaysWithoutTouchingIndexWorktreeOrRefs(t *
 }
 
 func TestCommitSelectionReportsConflict(t *testing.T) {
+	t.Run("inherited locale", checkCommitSelectionReportsConflict)
+	// LADO fork (#88): 한국어 로캘의 데몬에서도 충돌 경로를 읽는다.
+	t.Run("ko_KR.UTF-8 daemon", func(t *testing.T) {
+		useTranslatingGitLocale(t, koreanDaemonLocale)
+		checkCommitSelectionReportsConflict(t)
+	})
+}
+
+func checkCommitSelectionReportsConflict(t *testing.T) {
 	repo := newWorkspaceRepo(t)
 	runGit(t, repo, "branch", "-M", "main")
 	base := gitHead(t, repo)

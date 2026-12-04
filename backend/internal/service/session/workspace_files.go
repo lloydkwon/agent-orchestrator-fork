@@ -2755,7 +2755,8 @@ func workspaceGitCommand(ctx context.Context, root string, args ...string) *exec
 	globalArgs := make([]string, 0, 10+len(args))
 	globalArgs = append(globalArgs, "--no-pager", "--no-optional-locks", "-c", "core.hooksPath="+os.DevNull, "-c", "diff.external=", "-c", "core.fsmonitor=false", "-C", root)
 	cmd := aoprocess.CommandContext(ctx, "git", append(globalArgs, args...)...)
-	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GCM_INTERACTIVE=Never")
+	// LADO fork (#88): git 메시지만 영어로 돌린다(workspace_git_locale.go).
+	cmd.Env = untranslatedWorkspaceGitEnv(append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GCM_INTERACTIVE=Never"))
 	return cmd
 }
 
