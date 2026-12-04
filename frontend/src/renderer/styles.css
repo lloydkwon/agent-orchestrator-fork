@@ -3038,6 +3038,9 @@ html.sidebar-reordering * {
 	   (`font-mono`, which Tailwind resolves to --font-family-mono) included. */
 	--font-family-mono: var(--font-chat);
 	--font-mono: var(--font-chat);
+	/* LADO fork (#82): 대화 글의 줄 높이. 값은 여기 한 곳에만 둔다. 터미널
+	   (Cascadia Code, 셀 높이 113%)의 약 1.31배에 맞췄다. */
+	--chat-line-height: 1.32;
 	font-family: var(--font-chat);
 	background: transparent;
 }
@@ -3049,7 +3052,13 @@ html.sidebar-reordering * {
 .cursor-chat-timeline .cursor-chat-human-message,
 .cursor-chat-timeline .cursor-chat-origin-message > p {
 	font-size: var(--chat-readable-font-size);
-	line-height: 1.58;
+	line-height: var(--chat-line-height);
+}
+
+/* LADO fork (#82): 답 속 코드 블록(완료·스트리밍·Mermaid 원문)도 본문과 같은
+   줄 높이다. 도구 실행 결과 칸은 `.chat-md` 밖이라 제 값을 그대로 둔다. */
+.cursor-chat-timeline .chat-md pre > code {
+	line-height: var(--chat-line-height);
 }
 
 .cursor-chat-timeline .chat-md h3,

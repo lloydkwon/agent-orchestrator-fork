@@ -509,7 +509,8 @@ export function FromAgent({ item, queued, children }: { item: ConversationItem; 
 	);
 }
 
-const SENDER_NAME = "float-left mr-2 text-[length:var(--chat-readable-font-size)] font-medium leading-[1.58] text-foreground";
+// LADO fork (#82): 이름과 시각은 본문 첫 줄에 맞춰 떠 있으니 본문과 같은 줄 높이 변수를 쓴다.
+const SENDER_NAME = "float-left mr-2 text-[length:var(--chat-readable-font-size)] font-medium leading-(--chat-line-height) text-foreground";
 
 function SenderRow({ avatar, createdAt, body, queued, children }: { avatar: ReactNode; createdAt: string; body: string; queued?: boolean; children: ReactNode }) {
 	return (
@@ -517,7 +518,7 @@ function SenderRow({ avatar, createdAt, body, queued, children }: { avatar: Reac
 			{avatar}
 			<Folded watch={body}>
 				{/* The name and time float into the message's first line; the rest wraps under the name. */}
-				<span className="float-right ml-3 text-xs leading-[calc(var(--chat-readable-font-size)*1.58)] tabular-nums text-muted-foreground">
+				<span className="float-right ml-3 text-xs leading-[calc(var(--chat-readable-font-size)*var(--chat-line-height))] tabular-nums text-muted-foreground">
 					{formatTime(createdAt)}
 				</span>
 				{children}
