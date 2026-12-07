@@ -242,3 +242,37 @@ func TestFailedClosingNeverFailsTheSubmit(t *testing.T) {
 		t.Fatalf("stored run = %+v ok=%v err=%v, want the approved verdict", stored, ok, err)
 	}
 }
+
+func TestLadoWorkerRestoreLeavesTheClosedReviewerClosed(t *testing.T) {
+	ctx := context.Background()
+	f := newReviewFlow(t, domain.LadoClientRequestID("entry-1", 1))
+	f.pass(t, domain.VerdictApproved)
+	f.waitForClosedReviewer(t)
+
+	if err := f.svc.LadoRestoreReviewerWithWorker(ctx, f.worker.ID); err != nil {
+		t.Fatalf("restore with the worker: %v", err)
+	}
+	if spawns, _, _ := f.launcher.state(); len(spawns) != 1 {
+		t.Fatalf("launches = %d after the worker's restore, want the closed reviewer left closed", len(spawns))
+	}
+	if handle := f.reviewer(t).ReviewerHandleID; handle != "" {
+		t.Fatalf("reviewer handle = %q after the worker's restore, want none", handle)
+	}
+}
+
+func TestOrdinaryWorkerRestoreRelaunchesItsReviewer(t *testing.T) {
+	ctx := context.Background()
+	f := newReviewFlow(t, "")
+	f.pass(t, domain.VerdictApproved)
+	f.launcher.mu.Lock()
+	delete(f.launcher.live, "review-flow-1") // the reboot that stopped the worker stopped its reviewer too
+	f.launcher.mu.Unlock()
+
+	if err := f.svc.LadoRestoreReviewerWithWorker(ctx, f.worker.ID); err != nil {
+		t.Fatalf("restore with the worker: %v", err)
+	}
+	spawns, _, _ := f.launcher.state()
+	if len(spawns) != 2 || spawns[1].AgentSessionID != "agent-session-1" {
+		t.Fatalf("launches = %+v, want AO's relaunch of the reviewer with its agent session", spawns)
+	}
+}

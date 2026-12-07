@@ -9,7 +9,10 @@ package review
 // worker when LADO asks it to bring its folder to the PR head or to merge its
 // base. The review row keeps the reviewer's agent session id and Chat
 // conversation, so the next pass relaunches the reviewer and resumes them
-// (TriggerWithOptions). Other sessions keep AO's behaviour.
+// (TriggerWithOptions). A closed reviewer stays closed when the daemon starts
+// again (the Chat recovery, restoreRecoverableChatReviewer) and when its
+// worker is restored (LadoKeepsReviewerClosed), which would otherwise launch
+// it again in the worker's folder. Other sessions keep AO's behaviour.
 
 import (
 	"context"
@@ -130,6 +133,59 @@ func (e *Engine) ladoRetireIdleReviewer(ctx context.Context, workerID domain.Ses
 		closed = append(closed, review.ReviewerHandleID)
 	}
 	return closed, errors.Join(errs...)
+}
+
+// LadoKeepsReviewerClosed reports whether the restore of workerID's session
+// should leave its reviewers closed: workerID is a LADO execution worker and
+// every reviewer it has was closed after its verdict, with no pass asked for
+// since. Restoring a worker relaunches its reviewer (restoreReviewerLocked),
+// which would bring a closed reviewer back into the worker's folder until its
+// next verdict; the next pass launches it anyway. A person's own restore of
+// the reviewer (the reviewer's Resume) does not ask this.
+func (e *Engine) LadoKeepsReviewerClosed(ctx context.Context, workerID domain.SessionID) (bool, error) {
+	if e == nil || e.sessions == nil || workerID == "" {
+		return false, nil
+	}
+	if err := e.waitForChatRecovery(ctx); err != nil {
+		return false, err
+	}
+	unlock := e.lockWorker(workerID)
+	defer unlock()
+	worker, found, err := e.sessions.GetSession(ctx, workerID)
+	if err != nil {
+		return false, fmt.Errorf("read the worker: %w", err)
+	}
+	if !found || !ladoRunWorker(worker) {
+		return false, nil
+	}
+	runs, err := e.store.ListReviewRunsBySession(ctx, workerID)
+	if err != nil {
+		return false, fmt.Errorf("list the review runs: %w", err)
+	}
+	reviews, err := e.store.ListReviewsBySession(ctx, workerID)
+	if err != nil {
+		return false, fmt.Errorf("list the reviewers: %w", err)
+	}
+	closed := 0
+	for _, review := range reviews {
+		if review.IsArchived {
+			continue
+		}
+		if !ladoRetiredReviewer(worker, review, runs) {
+			return false, nil
+		}
+		closed++
+	}
+	return closed > 0, nil
+}
+
+// ladoRetiredReviewer reports whether review is a reviewer of a LADO
+// execution worker that was closed after its verdict and that no pass has
+// needed since: it has no handle, and the worker's passes allow it to stay
+// closed. Restoring it would bring it back into the worker's folder; the next
+// pass launches it again with its agent session and Chat conversation.
+func ladoRetiredReviewer(worker domain.SessionRecord, review domain.Review, runs []domain.ReviewRun) bool {
+	return review.ReviewerHandleID == "" && ladoRunWorker(worker) && ladoReviewerRetirable(runs)
 }
 
 // ladoRunWorker reports whether worker is a worker LADO runs: a single

@@ -1213,6 +1213,9 @@ func (e *Engine) restoreRecoverableChatReviewer(ctx stdctx.Context, review domai
 	if err != nil {
 		return RestoreReviewerResult{}, err
 	}
+	if ladoRetiredReviewer(worker, review, runs) { // LADO fork (#101): a LADO worker's reviewer closed after its verdict stays closed.
+		return RestoreReviewerResult{}, nil
+	}
 	return e.restorePersistedChatReviewerLocked(ctx, worker, review, reviewRunsForReview(runs, review.ID))
 }
 
