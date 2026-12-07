@@ -6655,9 +6655,9 @@
 	"lado.runs.reviewSkipMaxPaths": "Chemins concernés d'un petit plan",
 	"lado.runs.reviewSkipMaxPathsOption": "Jusqu'à {{limit}}",
 	"lado.runs.reviewPatterns": "Changements par chemin",
-	"lado.runs.reviewPatternsHint": "Chemins qui marquent un plan comme changeant un schéma de base de données, une API externe ou l'authentification, ou comme supprimant des données.",
+	"lado.runs.reviewPatternsHint": "Chemins qui marquent un plan comme changeant un schéma de base de données, une API externe ou l'authentification, ou comme supprimant des données. L'approbation d'intégration les applique aussi, hors suppression de données, aux fichiers modifiés du head pour lister les fichiers à lire vous-même.",
 	"lado.runs.reviewPatternsEdit": "Modifier",
-	"lado.reviewPatterns.hint": "Un chemin ou motif par ligne, relatif au dossier du projet. Un plan dont un chemin concerné correspond à un motif est revu.",
+	"lado.reviewPatterns.hint": "Un chemin ou motif par ligne, relatif au dossier du projet. Un plan dont un chemin concerné correspond à un motif est revu. L'approbation d'intégration présente les fichiers modifiés du head qui correspondent à un motif comme fichiers à lire vous-même ; les motifs de suppression de données n'y servent pas.",
 	"lado.reviewPatterns.line": "{{kind}}, ligne {{line}} : LADO ne peut pas utiliser ce motif.",
 	"lado.error.rulePlanRole": "Les instructions d'un rôle d'agent de planification s'appliquent toujours : modifiez plutôt leur nom ou leur texte.",
 	"lado.error.planWorkersUnavailable": "Ce démon LADO ne peut pas démarrer d'agents de planification.",
@@ -7545,5 +7545,14 @@
 	"lado.presence.workerToolsServers": "Les workers LADO recevront ces serveurs MCP :",
 	"lado.presence.workerToolsTrimOff": "Le retrait des serveurs MCP et outils inutilisés est désactivé. Les workers LADO reçoivent de nouveau tous les serveurs MCP de vos paramètres, les connecteurs claude.ai, les serveurs MCP des plugins et tous les outils intégrés.",
 	"lado.presence.workerToolsDetail": "Les workers LADO utilisent les outils qu'ils reçoivent sans vous demander. Cela s'applique aux workers qui démarrent ensuite.",
-	"lado.presence.workerToolsConfirm": "Élargir"
+	"lado.presence.workerToolsConfirm": "Élargir",
+	"lado.verify.item.changeKinds": "Fichiers à lire vous-même",
+	"lado.verify.changeKinds.unplanned": "Absents du plan : {{kinds}}",
+	"lado.verify.changeKinds.dbConfirmed": "{{kinds}} — confirmé sous Changements de base",
+	"lado.verify.changeKinds.planned": "{{kinds}} — déclaré dans le plan",
+	"lado.verify.changeKinds.group": "{{kind}} ({{count}})",
+	"lado.verify.changeKinds.more": "et {{count}} de plus",
+	"lado.presence.integration.readFiles": "Fichiers à lire vous-même · {{kind}} ({{count}})",
+	"lado.presence.integration.readFilesMore": "… et {{count}} de plus",
+	"lado.presence.integration.changeKindUnplanned": "Types de changement que les change_kinds du plan ne déclarent pas : {{kinds}}"
 }

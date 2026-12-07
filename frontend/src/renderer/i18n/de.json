@@ -6473,9 +6473,9 @@
 	"lado.runs.reviewSkipMaxPaths": "Betroffene Pfade eines kleinen Plans",
 	"lado.runs.reviewSkipMaxPathsOption": "Bis zu {{limit}}",
 	"lado.runs.reviewPatterns": "Änderungen nach Pfad",
-	"lado.runs.reviewPatternsHint": "Pfade, die einen Plan als Änderung an Datenbankschema, externer API oder Authentifizierung oder als Datenlöschung kennzeichnen.",
+	"lado.runs.reviewPatternsHint": "Pfade, die einen Plan als Änderung an Datenbankschema, externer API oder Authentifizierung oder als Datenlöschung kennzeichnen. Die Integrationsfreigabe legt sie, außer Datenlöschung, auch an die geänderten Dateien des Heads an, um die selbst zu lesenden Dateien aufzulisten.",
 	"lado.runs.reviewPatternsEdit": "Bearbeiten",
-	"lado.reviewPatterns.hint": "Ein Pfad oder Muster pro Zeile, relativ zum Projektordner. Ein Plan, dessen betroffene Pfade ein Muster trifft, wird geprüft.",
+	"lado.reviewPatterns.hint": "Ein Pfad oder Muster pro Zeile, relativ zum Projektordner. Ein Plan, dessen betroffene Pfade ein Muster trifft, wird geprüft. Die Integrationsfreigabe zeigt die geänderten Dateien des Heads, die ein Muster trifft, als selbst zu lesende Dateien; Muster für Datenlöschung werden dort nicht genutzt.",
 	"lado.reviewPatterns.line": "{{kind}}, Zeile {{line}}: LADO kann dieses Muster nicht verwenden.",
 	"lado.error.rulePlanRole": "Die Anweisungen einer Plan-Worker-Rolle gelten immer: Bearbeite stattdessen Namen oder Text.",
 	"lado.error.planWorkersUnavailable": "Dieser LADO-Daemon kann keine Plan-Worker starten.",
@@ -7329,5 +7329,14 @@
 	"lado.presence.workerToolsServers": "LADO-Worker erhalten diese MCP-Server:",
 	"lado.presence.workerToolsTrimOff": "Das Weglassen ungenutzter MCP-Server und Werkzeuge wird ausgeschaltet. LADO-Worker erhalten wieder alle MCP-Server aus deinen Einstellungen, claude.ai-Connectors, Plugin-MCP-Server und alle integrierten Werkzeuge.",
 	"lado.presence.workerToolsDetail": "LADO-Worker nutzen die Werkzeuge, die sie erhalten, ohne Rückfrage. Das gilt für Worker, die danach starten.",
-	"lado.presence.workerToolsConfirm": "Erweitern"
+	"lado.presence.workerToolsConfirm": "Erweitern",
+	"lado.verify.item.changeKinds": "Selbst zu lesende Dateien",
+	"lado.verify.changeKinds.unplanned": "Nicht im Plan: {{kinds}}",
+	"lado.verify.changeKinds.dbConfirmed": "{{kinds}} — bestätigt unter Datenbankänderungen",
+	"lado.verify.changeKinds.planned": "{{kinds}} — im Plan angegeben",
+	"lado.verify.changeKinds.group": "{{kind}} ({{count}})",
+	"lado.verify.changeKinds.more": "und {{count}} weitere",
+	"lado.presence.integration.readFiles": "Selbst zu lesende Dateien · {{kind}} ({{count}})",
+	"lado.presence.integration.readFilesMore": "… und {{count}} weitere",
+	"lado.presence.integration.changeKindUnplanned": "Änderungsarten, die die change_kinds des Plans nicht nennen: {{kinds}}"
 }

@@ -6453,9 +6453,9 @@
 	"lado.runs.reviewSkipMaxPaths": "Affected paths of a small plan",
 	"lado.runs.reviewSkipMaxPathsOption": "Up to {{limit}}",
 	"lado.runs.reviewPatterns": "Changes by path",
-	"lado.runs.reviewPatternsHint": "Paths that mark a plan as changing a database schema, an external API or authentication, or as deleting data.",
+	"lado.runs.reviewPatternsHint": "Paths that mark a plan as changing a database schema, an external API or authentication, or as deleting data. The integration approval also matches them, data deletion aside, against the head's changed files to list the files to read yourself.",
 	"lado.runs.reviewPatternsEdit": "Edit",
-	"lado.reviewPatterns.hint": "One path or pattern per line, relative to the project's folder. A plan whose affected paths a pattern matches is reviewed.",
+	"lado.reviewPatterns.hint": "One path or pattern per line, relative to the project's folder. A plan whose affected paths a pattern matches is reviewed. The integration approval lists the head's changed files a pattern matches as files to read yourself; data deletion patterns are not used there.",
 	"lado.reviewPatterns.line": "{{kind}}, line {{line}}: LADO cannot use this pattern.",
 	"lado.error.rulePlanRole": "A plan worker role's instructions always apply to plan workers: edit their name or text instead.",
 	"lado.error.planWorkersUnavailable": "This LADO daemon cannot start plan workers.",
@@ -7309,5 +7309,14 @@
 	"lado.presence.workerToolsServers": "LADO workers will get these MCP servers:",
 	"lado.presence.workerToolsTrimOff": "This turns off leaving out unused MCP servers and tools. LADO workers get every MCP server in your settings, claude.ai connectors, plugin MCP servers and every built-in tool again.",
 	"lado.presence.workerToolsDetail": "LADO workers use the tools they get without asking you. It applies to workers that start afterwards.",
-	"lado.presence.workerToolsConfirm": "Widen"
+	"lado.presence.workerToolsConfirm": "Widen",
+	"lado.verify.item.changeKinds": "Files to read yourself",
+	"lado.verify.changeKinds.unplanned": "Not in the plan: {{kinds}}",
+	"lado.verify.changeKinds.dbConfirmed": "{{kinds}} — confirmed under Database changes",
+	"lado.verify.changeKinds.planned": "{{kinds}} — declared in the plan",
+	"lado.verify.changeKinds.group": "{{kind}} ({{count}})",
+	"lado.verify.changeKinds.more": "and {{count}} more",
+	"lado.presence.integration.readFiles": "Files to read yourself · {{kind}} ({{count}})",
+	"lado.presence.integration.readFilesMore": "… and {{count}} more",
+	"lado.presence.integration.changeKindUnplanned": "Change kinds the plan's change_kinds does not declare: {{kinds}}"
 }
