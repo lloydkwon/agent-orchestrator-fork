@@ -441,6 +441,9 @@ func (s *Service) evaluate(ctx context.Context, in headInputs, opts verifyOption
 	// LADO fork (#62): is the head an upstream sync? commit_messages then
 	// judges only the commits of ours.
 	upstream, upstreamErr := s.upstreamOfBranch(ctx, in, branch, opts.fetchBase)
+	// #96: the paths item's changed paths, kept for the change_kinds item;
+	// none when the item could not read them.
+	var changedPaths []string
 
 	steps := []struct {
 		kind     domain.LadoVerifyKind
@@ -489,8 +492,9 @@ func (s *Service) evaluate(ctx context.Context, in headInputs, opts verifyOption
 			if err != nil {
 				return domain.LadoVerifyItem{}, err
 			}
+			changedPaths = PrefixPaths(in.prefix, changed)
 			return EvaluatePaths(PathsInput{
-				Changed:     PrefixPaths(in.prefix, changed),
+				Changed:     changedPaths,
 				Affected:    in.plan.AffectedPaths,
 				Protected:   in.validators.protected,
 				ProtectedOn: in.validators.protectedOn,
@@ -537,6 +541,11 @@ func (s *Service) evaluate(ctx context.Context, in headInputs, opts verifyOption
 	// #97: the optional db_changes item follows, only in a repository whose
 	// database change settings are on.
 	if item, ok := s.dbChangesItem(ctx, in, branch); ok {
+		ev.items = append(ev.items, item)
+	}
+	// #96: the optional change_kinds item comes last, after db_changes,
+	// whose db_change_unplanned it does not ask about again.
+	if item, ok := s.changeKindsItem(ctx, in, changedPaths, ev.items); ok {
 		ev.items = append(ev.items, item)
 	}
 	return ev

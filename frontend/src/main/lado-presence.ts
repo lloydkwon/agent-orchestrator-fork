@@ -197,6 +197,9 @@ const DB_RETRYABLE_RUN_STATES: readonly unknown[] = ["awaiting_human", "failed",
 const MAX_DB_FILES_SHOWN = 20;
 const MAX_DB_EXCERPT_FILES = 5;
 const MAX_DB_EXCERPT_LINES = 3;
+// How many of a change kind's files to read yourself the integration's
+// confirmation names, as the phone's summary does (#96); the record keeps 50.
+const MAX_CHANGE_KIND_FILES_SHOWN = 5;
 // A project's or task's binding: it follows the wider scope, or forces the item.
 const SCOPED_BINDING_STATES: readonly unknown[] = ["inherit", "force_on", "force_off"];
 const SETUP_TOOLS = ["claude-code", "codex"] as const;
@@ -212,8 +215,12 @@ const SETUP_KINDS = [
 ] as const;
 
 type Failure = LadoPresenceFailure;
-// The dialogs' words, and the setup kinds as the renderer names them.
-type PresenceMessageKey = Extract<TrayMessageKey, `lado.presence.${string}` | `lado.setup.kind.${string}` | `lado.protection.part.${string}`>;
+// The dialogs' words, and the setup kinds, protection parts and change kinds
+// as the renderer names them.
+type PresenceMessageKey = Extract<
+	TrayMessageKey,
+	`lado.presence.${string}` | `lado.setup.kind.${string}` | `lado.protection.part.${string}` | `lado.changeKind.${string}`
+>;
 type Translate = (key: PresenceMessageKey, vars?: Record<string, string | number>) => string;
 type DaemonAnswer = { ok: true; body: unknown } | { ok: false; failure: Failure };
 type PlanSubject = {
@@ -295,6 +302,9 @@ type DbFileRef = { path: string; blobSha: string; phase: LadoPresenceDbChangePha
 // The first lines of each SQL file an integration's confirmation quotes, by
 // pull request and blob.
 type DbExcerpts = Map<string, string[]>;
+// One change kind of a head's change_kinds item (#96), from its
+// details.kinds: the first paths that match and how many match in all.
+type ChangeKindFiles = { kind: string; files: string[]; count: number };
 // One repository's production database change settings as the daemon has
 // them, from LadoDBChangeRepoSettingsResponse.
 type DbRepoSettings = {
@@ -2371,7 +2381,8 @@ function integrationsDetail(
 }
 
 // The head, how many of its items passed, the SQL files the approval signs
-// with their phase and first lines, and one line for each to confirm.
+// with their phase and first lines, the files to read yourself by change
+// kind, and one line for each to confirm.
 function headLines(t: Translate, verified: VerifiedSubject, excerpts: DbExcerpts): string[] {
 	const counted = verified.items.filter((item) => item.outcome !== "info");
 	return [
@@ -2381,8 +2392,45 @@ function headLines(t: Translate, verified: VerifiedSubject, excerpts: DbExcerpts
 			total: counted.length,
 		}),
 		...dbFileLines(t, verified, excerpts),
+		...changeKindFileLines(t, verified),
 		...verified.items.filter((item) => item.outcome === "confirm").map((item) => confirmLine(t, item)),
 	];
+}
+
+// The files to read yourself a head's change_kinds item names (#96), the
+// phone's summary's lines: for each kind a heading with how many paths match,
+// up to five of them indented, and how many more the record counts, which
+// may exceed the paths it lists.
+function changeKindFileLines(t: Translate, verified: VerifiedSubject): string[] {
+	const item = verified.items.find((one) => one.kind === "change_kinds");
+	if (!item) return [];
+	return changeKindFiles(item.details.kinds).flatMap(({ kind, files, count }) => {
+		const shown = files.slice(0, MAX_CHANGE_KIND_FILES_SHOWN);
+		return [
+			t("lado.presence.integration.readFiles", { kind: changeKindName(t, kind), count }),
+			...shown.map((path) => `    ${excerpt(path, MAX_EXAMPLE_CHARS)}`),
+			...(count > shown.length ? [t("lado.presence.integration.readFilesMore", { count: count - shown.length })] : []),
+		];
+	});
+}
+
+// The kinds of a change_kinds item's details.kinds in its order; a count
+// below the paths listed counts those.
+function changeKindFiles(value: unknown): ChangeKindFiles[] {
+	return recordList(value).flatMap((entry) => {
+		const { kind, count } = entry;
+		if (typeof kind !== "string" || kind === "") return [];
+		const files = stringList(entry.files).filter((path) => path !== "");
+		const total = typeof count === "number" && Number.isInteger(count) && count >= files.length ? count : files.length;
+		return [{ kind, files, count: total }];
+	});
+}
+
+// A change kind as the renderer names it (lado.changeKind.*); a kind from a
+// newer daemon reads as the daemon names it.
+function changeKindName(t: Translate, kind: string): string {
+	const key = CHANGE_KIND_KEYS.get(kind);
+	return key ? t(key) : excerpt(kind, MAX_EXAMPLE_CHARS);
 }
 
 // The SQL files a head's db_changes item names (#97), each with its phase and
@@ -2553,6 +2601,14 @@ function confirmLine(t: Translate, item: VerifyItem): string {
 		}
 		case "db_change_unplanned":
 			return t("lado.presence.integration.dbUnplanned");
+		case "change_kind_unplanned": {
+			// The change kinds the head touches that the plan's change_kinds
+			// does not declare (#96); db_schema the db_changes item already
+			// asks about is not among them. Every kind is named, "—" for none,
+			// as the phone's summary names them (ladophone/summary.go).
+			const kinds = stringList(details.unplanned).map((kind) => changeKindName(t, kind));
+			return t("lado.presence.integration.changeKindUnplanned", { kinds: kinds.join(", ") || "—" });
+		}
 		default:
 			// A code from a newer daemon still names what is acknowledged.
 			return t("lado.presence.integration.otherCode", { code: excerpt(item.code, MAX_EXAMPLE_CHARS) });
@@ -2576,6 +2632,14 @@ const PROTECTION_PARTS: Partial<Record<string, PresenceMessageKey>> = {
 	skipped_pipeline: "lado.protection.part.skippedPipeline",
 	integration_status: "lado.protection.part.integrationStatus",
 };
+
+// The change kinds a change_kinds item names (domain.LadoChangeKinds but
+// data_deletion, which no path shows), by the words the app shows them with.
+const CHANGE_KIND_KEYS: ReadonlyMap<string, PresenceMessageKey> = new Map<string, PresenceMessageKey>([
+	["db_schema", "lado.changeKind.db_schema"],
+	["external_api", "lado.changeKind.external_api"],
+	["auth", "lado.changeKind.auth"],
+]);
 
 // A part from a newer daemon reads as the daemon names it.
 function protectionPart(t: Translate, part: string): string {

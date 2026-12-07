@@ -6774,9 +6774,9 @@
 	"lado.runs.reviewSkipMaxPaths": "Affected paths of a small plan",
 	"lado.runs.reviewSkipMaxPathsOption": "Up to {{limit}}",
 	"lado.runs.reviewPatterns": "Changes by path",
-	"lado.runs.reviewPatternsHint": "Paths that mark a plan as changing a database schema, an external API or authentication, or as deleting data.",
+	"lado.runs.reviewPatternsHint": "Пути, по которым план считается изменением схемы базы данных, внешнего API или аутентификации либо удалением данных. При одобрении интеграции эти шаблоны, кроме удаления данных, также применяются к изменённым файлам head, чтобы перечислить файлы, которые нужно прочитать самому.",
 	"lado.runs.reviewPatternsEdit": "Edit",
-	"lado.reviewPatterns.hint": "One path or pattern per line, relative to the project's folder. A plan whose affected paths a pattern matches is reviewed.",
+	"lado.reviewPatterns.hint": "Один путь или шаблон на строку, относительно папки проекта. План, затронутые пути которого совпадают с шаблоном, проверяется. При одобрении интеграции изменённые файлы head, совпавшие с шаблоном, показываются как файлы, которые нужно прочитать самому; шаблоны удаления данных там не используются.",
 	"lado.reviewPatterns.line": "{{kind}}, line {{line}}: LADO cannot use this pattern.",
 	"lado.error.rulePlanRole": "A plan worker role's instructions always apply to plan workers: edit their name or text instead.",
 	"lado.error.planWorkersUnavailable": "This LADO daemon cannot start plan workers.",
@@ -7840,5 +7840,14 @@
 	"lado.knowledge.garden.count.restore_one": "{{count}} restored",
 	"lado.knowledge.garden.count.restore_few": "{{count}} restored",
 	"lado.knowledge.garden.count.restore_many": "{{count}} restored",
-	"lado.knowledge.garden.count.restore_other": "{{count}} restored"
+	"lado.knowledge.garden.count.restore_other": "{{count}} restored",
+	"lado.verify.item.changeKinds": "Файлы, которые нужно прочитать самому",
+	"lado.verify.changeKinds.unplanned": "Нет в плане: {{kinds}}",
+	"lado.verify.changeKinds.dbConfirmed": "{{kinds}} — подтверждается в пункте «Database changes»",
+	"lado.verify.changeKinds.planned": "{{kinds}} — заявлено в плане",
+	"lado.verify.changeKinds.group": "{{kind}} ({{count}})",
+	"lado.verify.changeKinds.more": "и ещё {{count}}",
+	"lado.presence.integration.readFiles": "Файлы, которые нужно прочитать самому · {{kind}} ({{count}})",
+	"lado.presence.integration.readFilesMore": "… и ещё {{count}}",
+	"lado.presence.integration.changeKindUnplanned": "Виды изменений, которых нет в change_kinds плана: {{kinds}}"
 }

@@ -9965,6 +9965,16 @@ export interface components {
             /** @enum {string} */
             status: "supported" | "degraded" | "unsupported" | "unverified";
         };
+        LadoChangeKindFilesResponse: {
+            /** @description How many changed paths match, which may exceed the paths listed. */
+            count: number;
+            /** @description The first 50 matching paths in byte order, from the project root as the paths item reads them. */
+            files: string[];
+            /** @enum {string} */
+            kind: "db_schema" | "external_api" | "auth";
+            /** @description The plan's change_kinds names the kind. A kind that is neither planned nor in unplanned is db_schema the db_changes item already asks to confirm. */
+            planned: boolean;
+        };
         LadoChatRetentionCompactResponse: {
             /** @description It can be asked for now. */
             available: boolean;
@@ -12817,6 +12827,8 @@ export interface components {
             files?: components["schemas"]["LadoDBChangeFileRefBody"][];
             /** @description review: the reviewer harness. */
             harness?: string;
+            /** @description change_kinds: each change kind whose plan review patterns match a changed path of the head, in the order db_schema, external_api, auth, with the matching paths. */
+            kinds?: components["schemas"]["LadoChangeKindFilesResponse"][];
             /** @description protection: what the base branch's rules lack. GitHub: pull_request, required_status_checks:lado/integration (or required_status_checks:lado/integration:any_source when the rules take the check from one app only, which LADO's status cannot satisfy), non_fast_forward, deletion. GitLab: protected_branch, push_access (someone may push), force_push, pipeline_must_succeed (Pipelines must succeed is off), skipped_pipeline (skipped pipelines count as successful), integration_status (LADO cannot post its status: the token is below Developer, lacks the api scope, or LADO's last post failed). */
             missing?: string[];
             /** @description db_changes: for db_change_applied_modified, the applied files the head changes or deletes; LADO never runs them again. */
@@ -12862,6 +12874,8 @@ export interface components {
             runId?: string;
             /** @description commands: each check command's newest run on the head. */
             runs?: components["schemas"]["LadoVerifyCommandRunResponse"][];
+            /** @description change_kinds: the kinds that make the item confirm change_kind_unplanned, in the same order: matched, not in the plan's change_kinds, and db_schema only when the record's db_changes item is not db_change_unplanned. */
+            unplanned?: string[];
             /** @description commit_messages: present when the head takes in upstream releases; commits then holds only the commits of ours. Kept while the item is not_required. */
             upstream?: components["schemas"]["LadoUpstreamSyncResponse"];
             /** @description review: that run's verdict, approved or changes_requested. */
@@ -12869,16 +12883,16 @@ export interface components {
         };
         LadoVerifyItemResponse: {
             /**
-             * @description Omitted for a plain pass. not_required: the item does not apply to the execution; verifying: LADO could not compute the item yet; none_reported: the rules name no check, the head has none and its repository runs no CI LADO can see; ci_not_reported: the rules name no check and the head has none, but its repository runs CI (CI configuration files at the head or the host's CI runs of it, details.ciConfig and details.ciRuns), so the developer confirms the head goes in without CI results; ci_not_started: the head has no check and a CI run of it ended failing, as GitHub's startup_failure; worktree_dirty: the worktree is at the head but has uncommitted changes or untracked files before the head's first check command, so the commands wait (details.dirty lists them); worktree_changed: the worktree changed since LADO's last check command on the head; head_unavailable: the head is not in the local repository and LADO could not fetch it; base_deleted: the local base branch that existed at dispatch is gone; base_advanced: the remote base branch moved past the head's merge base without touching its files; base_overlap: it moved with a change to files the head changed or the plan names, so the head must take in the base; pr_repo_not_in_workspace: the PR is open in a repository that is none of the workspace's child repositories, so LADO cannot verify it; base_not_default: the PR's repository is not the issue's and the PR's target or the dispatch's base branch is not that repository's default branch; no_db_changes: the head adds or changes no SQL file the database change settings name; db_change_secrets_missing: a secret the settings name has no stored value, so no SQL could run; db_change_applied_modified: the head changes or deletes a SQL file LADO applied, which LADO never runs again (details.modified lists them); db_change_unplanned: the head has SQL files and the plan's change_kinds lacks db_schema.
+             * @description Omitted for a plain pass. not_required: the item does not apply to the execution; verifying: LADO could not compute the item yet; none_reported: the rules name no check, the head has none and its repository runs no CI LADO can see; ci_not_reported: the rules name no check and the head has none, but its repository runs CI (CI configuration files at the head or the host's CI runs of it, details.ciConfig and details.ciRuns), so the developer confirms the head goes in without CI results; ci_not_started: the head has no check and a CI run of it ended failing, as GitHub's startup_failure; worktree_dirty: the worktree is at the head but has uncommitted changes or untracked files before the head's first check command, so the commands wait (details.dirty lists them); worktree_changed: the worktree changed since LADO's last check command on the head; head_unavailable: the head is not in the local repository and LADO could not fetch it; base_deleted: the local base branch that existed at dispatch is gone; base_advanced: the remote base branch moved past the head's merge base without touching its files; base_overlap: it moved with a change to files the head changed or the plan names, so the head must take in the base; pr_repo_not_in_workspace: the PR is open in a repository that is none of the workspace's child repositories, so LADO cannot verify it; base_not_default: the PR's repository is not the issue's and the PR's target or the dispatch's base branch is not that repository's default branch; no_db_changes: the head adds or changes no SQL file the database change settings name; db_change_secrets_missing: a secret the settings name has no stored value, so no SQL could run; db_change_applied_modified: the head changes or deletes a SQL file LADO applied, which LADO never runs again (details.modified lists them); db_change_unplanned: the head has SQL files and the plan's change_kinds lacks db_schema; change_kind_unplanned: the head changes paths of a change kind the plan's change_kinds lacks (details.unplanned names them).
              * @enum {string}
              */
-            code?: "not_required" | "verifying" | "checks_pending" | "checks_failed" | "ci_not_started" | "none_reported" | "ci_not_reported" | "commands_running" | "worktree_not_at_head" | "worktree_dirty" | "worktree_changed" | "commands_failed" | "command_timed_out" | "worktree_missing" | "no_tests" | "none_configured" | "head_unavailable" | "commit_messages_failed" | "commit_messages_unclear" | "protected_path" | "outside_plan" | "base_moved" | "base_deleted" | "reflog_off" | "already_on_base" | "no_local_branch" | "base_advanced" | "base_overlap" | "pr_repo_not_in_workspace" | "base_not_default" | "unprotected" | "protection_unknown" | "unprotected_gitlab" | "review_pending" | "changes_requested" | "review_inconclusive" | "no_db_changes" | "db_change_secrets_missing" | "db_change_applied_modified" | "db_change_unplanned";
+            code?: "not_required" | "verifying" | "checks_pending" | "checks_failed" | "ci_not_started" | "none_reported" | "ci_not_reported" | "commands_running" | "worktree_not_at_head" | "worktree_dirty" | "worktree_changed" | "commands_failed" | "command_timed_out" | "worktree_missing" | "no_tests" | "none_configured" | "head_unavailable" | "commit_messages_failed" | "commit_messages_unclear" | "protected_path" | "outside_plan" | "base_moved" | "base_deleted" | "reflog_off" | "already_on_base" | "no_local_branch" | "base_advanced" | "base_overlap" | "pr_repo_not_in_workspace" | "base_not_default" | "unprotected" | "protection_unknown" | "unprotected_gitlab" | "review_pending" | "changes_requested" | "review_inconclusive" | "no_db_changes" | "db_change_secrets_missing" | "db_change_applied_modified" | "db_change_unplanned" | "change_kind_unplanned";
             details: components["schemas"]["LadoVerifyItemDetailsResponse"];
             /**
-             * @description db_changes is optional: only a head in a repository whose production database change settings are on has it, after evidence.
+             * @description db_changes is optional: only a head in a repository whose production database change settings are on has it, after evidence. change_kinds is optional too: only a head that changes a path the plan review patterns of db_schema, external_api or auth match has it, last.
              * @enum {string}
              */
-            kind: "required_checks" | "commands" | "commit_messages" | "paths" | "base_branch" | "protection" | "review" | "evidence" | "db_changes";
+            kind: "required_checks" | "commands" | "commit_messages" | "paths" | "base_branch" | "protection" | "review" | "evidence" | "db_changes" | "change_kinds";
             /**
              * @description info never decides; evidence is always info.
              * @enum {string}

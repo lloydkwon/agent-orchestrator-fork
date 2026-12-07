@@ -42,8 +42,15 @@ const (
 // the hash it had before.
 const LadoVerifyDBChanges LadoVerifyKind = "db_changes"
 
+// LadoVerifyChangeKinds is the optional item of a head that changes a path
+// the plan review patterns tie to a change kind (#96): the files a person
+// reads, by kind. It comes after db_changes, and a record without it keeps
+// the items and the hash it had before.
+const LadoVerifyChangeKinds LadoVerifyKind = "change_kinds"
+
 // LadoVerifyKinds returns the verification items every record has, in record
-// order. An optional item (LadoVerifyDBChanges) follows them.
+// order. The optional items follow them: db_changes (LadoVerifyDBChanges),
+// then change_kinds (LadoVerifyChangeKinds).
 func LadoVerifyKinds() []LadoVerifyKind {
 	return []LadoVerifyKind{
 		LadoVerifyRequiredChecks, LadoVerifyCommands, LadoVerifyCommitMessages, LadoVerifyPaths,
@@ -166,6 +173,11 @@ const (
 	LadoCodeDBChangeSecretsMissing  = "db_change_secrets_missing"  // fail
 	LadoCodeDBChangeAppliedModified = "db_change_applied_modified" // confirm
 	LadoCodeDBChangeUnplanned       = "db_change_unplanned"        // confirm
+
+	// change_kinds (#96). change_kind_unplanned: the head changes a path of
+	// a change kind the plan's change_kinds lacks, other than a db_schema
+	// the db_changes item already asks about (db_change_unplanned).
+	LadoCodeChangeKindUnplanned = "change_kind_unplanned" // confirm
 )
 
 // LadoVerifyItem is one item of a verification record. Details is the JSON
@@ -182,7 +194,7 @@ type LadoVerifyItem struct {
 // confirming item without a code, and details of another kind. Lists in the
 // details encode as [] when nil.
 func NewLadoVerifyItem(kind LadoVerifyKind, outcome LadoVerifyOutcome, code string, details any) (LadoVerifyItem, error) {
-	if !slices.Contains(LadoVerifyKinds(), kind) && kind != LadoVerifyDBChanges {
+	if !slices.Contains(LadoVerifyKinds(), kind) && kind != LadoVerifyDBChanges && kind != LadoVerifyChangeKinds {
 		return LadoVerifyItem{}, fmt.Errorf("unknown verification item %q", kind)
 	}
 	switch outcome {
@@ -254,6 +266,15 @@ func normalizeLadoVerifyDetails(details any) (LadoVerifyKind, any) {
 	case LadoDBChangesDetails:
 		d.Files, d.Modified = ladoOrEmpty(d.Files), ladoOrEmpty(d.Modified)
 		return LadoVerifyDBChanges, d
+	case LadoChangeKindsDetails:
+		// Copy the kinds: the caller's slice stays as it was.
+		kinds := make([]LadoChangeKindFiles, len(d.Kinds))
+		for i, kind := range d.Kinds {
+			kind.Files = ladoOrEmpty(kind.Files)
+			kinds[i] = kind
+		}
+		d.Kinds, d.Unplanned = kinds, ladoOrEmpty(d.Unplanned)
+		return LadoVerifyChangeKinds, d
 	default:
 		return "", nil
 	}
@@ -560,10 +581,34 @@ func (d LadoDBChangesDetails) phase(phase LadoDBChangePhase) []LadoDBChangeFileR
 	return files
 }
 
+// LadoChangeKindFilesMax is how many paths of one change kind a change_kinds
+// item keeps; Count holds how many matched.
+const LadoChangeKindFilesMax = 50
+
+// LadoChangeKindFiles are the changed paths of one change kind (#96): the
+// first LadoChangeKindFilesMax in byte order, how many matched in all, and
+// whether the plan's change_kinds declares the kind.
+type LadoChangeKindFiles struct {
+	Kind    string   `json:"kind"`
+	Files   []string `json:"files"`
+	Count   int      `json:"count"`
+	Planned bool     `json:"planned"`
+}
+
+// LadoChangeKindsDetails are the details of change_kinds (#96): the kinds a
+// changed path matches, in LadoChangeKinds order, and the kinds that make the
+// item confirm, in the same order. A db_schema the db_changes item asks about
+// is in Kinds, not planned, and not in Unplanned.
+type LadoChangeKindsDetails struct {
+	Kinds     []LadoChangeKindFiles `json:"kinds"`
+	Unplanned []string              `json:"unplanned"`
+}
+
 // LadoVerification is what LADO verified about one head of an execution's PR
 // (docs/LJY-PRD/TDD.md §8). It is evidence about that head, like a check
 // run: a new head needs a new record. Items follow LadoVerifyKinds, then the
-// optional db_changes item (LadoVerifyDBChanges).
+// optional db_changes item (LadoVerifyDBChanges), then the optional
+// change_kinds item (LadoVerifyChangeKinds).
 type LadoVerification struct {
 	ExecutionSessionID SessionID
 	HeadSHA            string
@@ -654,19 +699,32 @@ func (v LadoVerification) SHA256() (string, error) {
 // DBChanges returns the details of the record's db_changes item, false when
 // it has none, as a record of a repository without database change settings.
 func (v LadoVerification) DBChanges() (LadoDBChangesDetails, bool, error) {
+	return ladoItemDetails[LadoDBChangesDetails](v, LadoVerifyDBChanges)
+}
+
+// ChangeKinds returns the details of the record's change_kinds item, false
+// when it has none, as a head that changes no path of a change kind.
+func (v LadoVerification) ChangeKinds() (LadoChangeKindsDetails, bool, error) {
+	return ladoItemDetails[LadoChangeKindsDetails](v, LadoVerifyChangeKinds)
+}
+
+// ladoItemDetails reads the details of the record's first item of kind,
+// false when it has none.
+func ladoItemDetails[T any](v LadoVerification, kind LadoVerifyKind) (T, bool, error) {
+	var details T
 	for _, item := range v.Items {
-		if item.Kind != LadoVerifyDBChanges {
+		if item.Kind != kind {
 			continue
 		}
-		var details LadoDBChangesDetails
 		if len(item.Details) > 0 {
 			if err := json.Unmarshal(item.Details, &details); err != nil {
-				return LadoDBChangesDetails{}, false, fmt.Errorf("read the db_changes details: %w", err)
+				var zero T
+				return zero, false, fmt.Errorf("read the %s details: %w", kind, err)
 			}
 		}
 		return details, true, nil
 	}
-	return LadoDBChangesDetails{}, false, nil
+	return details, false, nil
 }
 
 // ConfirmCodes returns the codes of the items that need confirming, sorted

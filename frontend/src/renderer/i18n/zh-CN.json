@@ -6455,9 +6455,9 @@
 	"lado.runs.reviewSkipMaxPaths": "小计划的受影响路径",
 	"lado.runs.reviewSkipMaxPathsOption": "最多 {{limit}} 个",
 	"lado.runs.reviewPatterns": "按路径判定的变更",
-	"lado.runs.reviewPatternsHint": "将计划视为更改数据库架构、外部 API 或身份验证，或删除数据的路径。",
+	"lado.runs.reviewPatternsHint": "将计划视为更改数据库架构、外部 API 或身份验证，或删除数据的路径。集成批准时也会用这些模式（数据删除除外）匹配 head 的变更文件，找出需要亲自阅读的文件。",
 	"lado.runs.reviewPatternsEdit": "编辑",
-	"lado.reviewPatterns.hint": "每行一个路径或模式，相对于项目文件夹。受影响路径匹配某个模式的计划会被审查。",
+	"lado.reviewPatterns.hint": "每行一个路径或模式，相对于项目文件夹。受影响路径匹配某个模式的计划会被审查。集成批准时，head 变更的文件中匹配模式的会作为需要亲自阅读的文件列出；数据删除模式不在此使用。",
 	"lado.reviewPatterns.line": "{{kind}} 第 {{line}} 行：LADO 无法使用此模式。",
 	"lado.error.rulePlanRole": "计划工作者角色的指示始终适用：请改为编辑其名称或内容。",
 	"lado.error.planWorkersUnavailable": "此 LADO 守护进程无法启动计划工作者。",
@@ -7401,5 +7401,14 @@
 	"lado.error.chatRetentionBusy": "清理或计算已在运行。请等待其结束或将其停止。",
 	"lado.error.chatRetentionStopping": "守护进程正在启动或结束。请稍后重试。",
 	"lado.error.chatRetentionCompactTooLarge": "数据库中的数据过多，无法缩小文件。请先清理。",
-	"lado.error.chatRetentionCompactDiskLow": "磁盘可用空间不足，无法缩小数据库文件。"
+	"lado.error.chatRetentionCompactDiskLow": "磁盘可用空间不足，无法缩小数据库文件。",
+	"lado.verify.item.changeKinds": "需要亲自阅读的文件",
+	"lado.verify.changeKinds.unplanned": "计划中没有的类型：{{kinds}}",
+	"lado.verify.changeKinds.dbConfirmed": "{{kinds}} — 在“数据库变更”项中确认",
+	"lado.verify.changeKinds.planned": "{{kinds}} — 已在计划中声明",
+	"lado.verify.changeKinds.group": "{{kind}} ({{count}})",
+	"lado.verify.changeKinds.more": "另有 {{count}} 个",
+	"lado.presence.integration.readFiles": "需要亲自阅读的文件 · {{kind}} ({{count}})",
+	"lado.presence.integration.readFilesMore": "… 另有 {{count}} 个",
+	"lado.presence.integration.changeKindUnplanned": "计划的 change_kinds 中没有的变更类型：{{kinds}}"
 }

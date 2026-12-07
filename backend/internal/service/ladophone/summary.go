@@ -30,6 +30,9 @@ const (
 	maxExampleChars = 120
 	// maxDBFilesShown SQL files a head lists.
 	maxDBFilesShown = 20
+	// maxReadFilesShown paths of each change kind a head lists (#96), as
+	// the desktop's confirmation does.
+	maxReadFilesShown = 5
 )
 
 // unsafeText is the desktop's UNSAFE_TEXT: control characters, and the
@@ -181,7 +184,8 @@ func integrationSummary(view ladoqueue.ExecutionView, prs []domain.LadoExecution
 }
 
 // headLines are a head's lines: the head, how many of its items passed, the
-// SQL files it names and one line for each item to confirm.
+// SQL files it names, the files a person reads by change kind (#96) and one
+// line for each item to confirm.
 func headLines(v domain.LadoVerification) []string {
 	passed, total := 0, 0
 	for _, item := range v.Items {
@@ -195,6 +199,7 @@ func headLines(v domain.LadoVerification) []string {
 	}
 	lines := []string{"head: " + short(strings.ToLower(v.HeadSHA), 12), fmt.Sprintf("검증 항목 %d개 중 %d개 통과", total, passed)}
 	lines = append(lines, dbFileLines(v)...)
+	lines = append(lines, readFileLines(v)...)
 	for _, item := range v.Items {
 		if item.Outcome == domain.LadoVerifyConfirm {
 			lines = append(lines, confirmLines(item, v.ProtectionError)...)
@@ -224,6 +229,28 @@ func dbFileLines(v domain.LadoVerification) []string {
 	}
 	if len(files) > maxDBFilesShown {
 		lines = append(lines, fmt.Sprintf("… 외 SQL 파일 %d개", len(files)-maxDBFilesShown))
+	}
+	return lines
+}
+
+// readFileLines are the files a person reads (#96): for each change kind of
+// the head's change_kinds item a heading with how many paths matched, up to
+// maxReadFilesShown of them indented, and how many more there are.
+func readFileLines(v domain.LadoVerification) []string {
+	d, ok, err := v.ChangeKinds()
+	if !ok || err != nil {
+		return nil
+	}
+	var lines []string
+	for _, kind := range d.Kinds {
+		lines = append(lines, fmt.Sprintf("사람이 직접 읽을 파일 · %s (%d)", changeKindWord(kind.Kind), kind.Count))
+		shown := kind.Files[:min(len(kind.Files), maxReadFilesShown)]
+		for _, p := range shown {
+			lines = append(lines, "    "+excerpt(p, maxExampleChars))
+		}
+		if kind.Count > len(shown) {
+			lines = append(lines, fmt.Sprintf("… 외 %d개", kind.Count-len(shown)))
+		}
 	}
 	return lines
 }
@@ -401,6 +428,32 @@ var confirmLineFor = map[string]func(item domain.LadoVerifyItem, protectionError
 	domain.LadoCodeDBChangeUnplanned: func(domain.LadoVerifyItem, string) []string {
 		return lineOf("SQL 파일을 더하지만 계획의 change_kinds에 db_schema가 없습니다.")
 	},
+	domain.LadoCodeChangeKindUnplanned: func(item domain.LadoVerifyItem, _ string) []string {
+		d := details[domain.LadoChangeKindsDetails](item)
+		words := make([]string, 0, len(d.Unplanned))
+		for _, kind := range d.Unplanned {
+			words = append(words, changeKindWord(kind))
+		}
+		return lineOf("계획의 change_kinds에 없는 변경 종류: " + orDash(strings.Join(words, ", ")))
+	},
+}
+
+// changeKindWords are the change kinds a change_kinds item names, as the
+// desktop names them (lado.changeKind.*, its CHANGE_KIND_KEYS):
+// domain.LadoChangeKinds but data_deletion, which no path shows.
+var changeKindWords = map[string]string{
+	domain.LadoChangeDBSchema:    "DB 스키마",
+	domain.LadoChangeExternalAPI: "외부 API",
+	domain.LadoChangeAuth:        "인증",
+}
+
+// changeKindWord words one change kind; a kind from a newer daemon reads as
+// the daemon names it.
+func changeKindWord(kind string) string {
+	if word, ok := changeKindWords[kind]; ok {
+		return word
+	}
+	return excerpt(kind, maxExampleChars)
 }
 
 // protectionParts word what a base branch's rules lack, as the desktop
