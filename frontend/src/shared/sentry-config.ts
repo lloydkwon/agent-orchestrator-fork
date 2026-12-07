@@ -17,7 +17,7 @@ export const DEFAULT_ELECTRON_SENTRY_DSN = "";
 // these keys instead. Each has a low daily rate limit in Sentry, so events over
 // it are dropped at ingestion without spending the org quota.
 //
-// LADO fork: blank for the same reason as the defaults above (#92); upstream
+// LADO fork: blank for the same reason as the defaults above (v0.15.10 sync); upstream
 // v0.15.10 shipped its nightly project keys here.
 export const NIGHTLY_DAEMON_SENTRY_DSN = "";
 

@@ -28,7 +28,7 @@ describe("daemon Sentry handoff", () => {
 	});
 
 	it("sends a published nightly to the limited nightly key and leaves other channels on the default", () => {
-		// LADO fork: the fork ships no DSN, nightly or default (#92).
+		// LADO fork: the fork ships no DSN, nightly or default (v0.15.10 sync).
 		for (const dsn of [NIGHTLY_DAEMON_SENTRY_DSN, DEFAULT_DAEMON_SENTRY_DSN, NIGHTLY_ELECTRON_SENTRY_DSN, DEFAULT_ELECTRON_SENTRY_DSN]) expect(dsn).toBe("");
 		expect(daemonSentryDsn(undefined, "0.15.10-nightly.202612022056", false)).toBe(NIGHTLY_DAEMON_SENTRY_DSN);
 		expect(daemonSentryDsn(undefined, "0.15.9", false)).toBe(DEFAULT_DAEMON_SENTRY_DSN);

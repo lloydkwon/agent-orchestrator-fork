@@ -1,6 +1,6 @@
 package sessionmanager
 
-// LADO fork (#92): a restore on a picked model or effort (upstream 9403) asks
+// LADO fork (v0.15.10 sync): a restore on a picked model or effort (upstream 9403) asks
 // LADO's gate as an agent switch does, so an execution is not relaunched on
 // another model; a restore without picks asks only the restore gate, as
 // before; an ordinary session restores on its picks.

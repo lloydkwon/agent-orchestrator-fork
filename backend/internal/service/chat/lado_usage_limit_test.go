@@ -1,6 +1,6 @@
 package chat_test
 
-// LADO fork (#92): LADO's watch resumes its executions after a usage limit, so
+// LADO fork (v0.15.10 sync): LADO's watch resumes its executions after a usage limit, so
 // AO's own auto-resume refuses them; ordinary sessions and plan workers resume
 // as upstream resumes them, and a failed read of the gate keeps the consent.
 
@@ -75,7 +75,7 @@ func TestLadoExecutionRefusesUsageLimitAutoResume(t *testing.T) {
 	}
 }
 
-// Consent armed on a LADO execution before #92 stops at the next scan: no
+// Consent armed on a LADO execution before the v0.15.10 sync stops at the next scan: no
 // retry turn, and the consent is turned off with the reason.
 func TestLadoExecutionArmedBeforeTheGateIsNotResumedTwice(t *testing.T) {
 	h := newHarness(t)

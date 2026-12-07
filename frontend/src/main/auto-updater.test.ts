@@ -4698,7 +4698,7 @@ describe("channel downgrade safety", () => {
     expect(h.writeUpdateSettings).not.toHaveBeenCalled();
   });
 
-  // LADO fork (#92): the fork's install is a stable build whose
+  // LADO fork (v0.15.10 sync): the fork's install is a stable build whose
   // update-settings.json already says enabled: false; the test above keeps an
   // existing file on a nightly install only.
   it("keeps an existing enabled: false file on a stable install", async () => {

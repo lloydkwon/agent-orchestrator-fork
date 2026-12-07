@@ -127,7 +127,7 @@ linters:
       - path-except: internal/((service/[\w.-]+|session_manager)/|(httpd(/apierr|/apispec|/controllers|/envelope|/requestscope)?|daemon(/supervisor)?|lifecycle|lifecyclelog|autoreview|review|reviewgateway)/[\w.-]+$)
         linters: [forbidigo]
         text: "use internal/errors Errorf"
-      # LADO fork (#92): LADO's own files and folders (named lado*) keep the
+      # LADO fork (v0.15.10 sync): LADO's own files and folders (named lado*) keep the
       # standard errors package and fmt.Errorf. Only the two stack rules above
       # are lifted there, both of whose messages name internal/errors: the stacks
       # feed upstream's error reports, which the fork does not send

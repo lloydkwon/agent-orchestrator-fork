@@ -220,7 +220,7 @@ func (g *Gate) ReadOnlySession(ctx context.Context, target domain.SessionID) boo
 
 // ResumesUsageLimit reports whether LADO's watch, not AO's own auto-resume,
 // resumes a session after a usage limit: an execution other than a plan
-// worker, which the watch does not look after (#92). The Chat service then
+// worker, which the watch does not look after (v0.15.10 sync). The Chat service then
 // refuses AO's auto-resume, so a limit is never resumed twice. A read error
 // is returned as it is, so the caller can tell a failed read from a refusal.
 func (g *Gate) ResumesUsageLimit(ctx context.Context, target domain.SessionID) (bool, error) {

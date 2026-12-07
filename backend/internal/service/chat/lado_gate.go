@@ -32,7 +32,7 @@ func (s *Service) ladoReadOnly(ctx context.Context, id domain.SessionID) bool {
 }
 
 // refuseLadoAutoResume refuses AO's usage-limit auto-resume for a LADO
-// execution, which LADO's watch resumes once the limit lifts (#92): two
+// execution, which LADO's watch resumes once the limit lifts (v0.15.10 sync): two
 // resumers could resume the same stop twice. The refusal wraps
 // ErrUsageLimitAutoResumeInvalid, so the API answers 4xx and the resume loop
 // turns the consent off. A failed read of the gate is returned unwrapped: the

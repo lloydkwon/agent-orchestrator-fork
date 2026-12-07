@@ -10,7 +10,7 @@ import (
 )
 
 // LADO's watch resumes an execution after a usage limit; a plan worker, an
-// ordinary session and an orchestrator keep AO's own auto-resume (#92).
+// ordinary session and an orchestrator keep AO's own auto-resume (v0.15.10 sync).
 func TestResumesUsageLimitOnlyForExecutions(t *testing.T) {
 	ctx := context.Background()
 	gate := executionGate(nil, nil)

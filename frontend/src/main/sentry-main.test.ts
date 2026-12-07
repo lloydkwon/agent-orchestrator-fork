@@ -29,7 +29,7 @@ const sdk = vi.hoisted(() => ({
 	childProcessIntegration: vi.fn(() => ({ name: "ChildProcess" })),
 }));
 // LADO fork: the fork ships no Electron DSN (docs/LJY-PRD/TDD.md §11), so these
-// tests give the default and nightly ones (#92) to see what a build with a DSN
+// tests give the default and nightly ones (v0.15.10 sync) to see what a build with a DSN
 // does.
 vi.mock("../shared/sentry-config", async (original) => ({
 	...(await original<typeof import("../shared/sentry-config")>()),

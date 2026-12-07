@@ -395,7 +395,7 @@ func (s *Service) resumeUsageLimitedTurn(ctx context.Context, store usageLimitSt
 		record, err = s.requireChatSession(ctx, source.HandledBySessionID)
 	}
 	if err == nil {
-		// LADO fork: consent armed before #92 on a LADO execution stops here.
+		// LADO fork: consent armed before the v0.15.10 sync on a LADO execution stops here.
 		err = s.refuseLadoAutoResume(ctx, source.HandledBySessionID)
 	}
 	if err == nil && source.UsageLimit != nil && source.UsageLimit.ResetsAt != nil && source.UsageLimit.ResetsAt.After(s.now()) {

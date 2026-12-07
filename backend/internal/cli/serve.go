@@ -34,7 +34,7 @@ const defaultServeReadyTimeout = 2 * time.Minute
 // the daemons it starts. Keep it equal to DEFAULT_POSTHOG_PROJECT_KEY in
 // frontend/src/shared/posthog-config.ts (serve_test.go checks this).
 //
-// LADO fork (#92): blank, as the app's key is: the fork sends upstream's
+// LADO fork (v0.15.10 sync): blank, as the app's key is: the fork sends upstream's
 // projects nothing (docs/LJY-PRD/TDD.md §11). Upstream v0.15.10 shipped its
 // project key here.
 const servePostHogKey = ""
@@ -724,7 +724,7 @@ func serveEnv(base []string, port int, optedOut bool, version string) []string {
 		// An opt-out beats an inherited AO_TELEMETRY_REMOTE.
 		env["AO_TELEMETRY_REMOTE"] = "off"
 	}
-	// LADO fork (#92): every build defaults to off, release builds too, as
+	// LADO fork (v0.15.10 sync): every build defaults to off, release builds too, as
 	// the app's telemetryOverrides do (frontend/src/main.ts); the fork ships
 	// no PostHog key. A user's explicit AO_TELEMETRY_REMOTE still wins.
 	// Upstream defaulted release builds to posthog.
