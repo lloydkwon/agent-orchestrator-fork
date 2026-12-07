@@ -1,7 +1,7 @@
 package daemon
 
 // LADO fork: wiring of the chat retention (issue #110,
-// docs/LJY-PRD/adr/0014-chat-retention.md): the clean of raw provider events
+// docs/LJY-PRD/adr/0016-chat-retention.md): the clean of raw provider events
 // and old activity output, and making the database file smaller at a start.
 
 import (

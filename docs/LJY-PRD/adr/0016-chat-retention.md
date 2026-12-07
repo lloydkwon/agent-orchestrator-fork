@@ -1,7 +1,7 @@
-# LADO 14. Raw provider events and old activity output are kept for a period, not forever
+# LADO 16. Raw provider events and old activity output are kept for a period, not forever
 
 Date: 2026-12-01
-Status: Accepted. Decided in issue #110, plan revision 1, approved 2026-12-01. Design in TDD §5.10.
+Status: Accepted. Decided in issue #110 of the LJY981008 fork, plan revision 1, approved 2026-12-01; brought into this fork by agent-orchestrator-fork#93 (`git cherry-pick -x` of `a9d71ede2`, numbered 0016 here because 0014 and 0015 were taken). Design in TDD §5.9.
 
 ## Context
 

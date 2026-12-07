@@ -4,7 +4,7 @@ package domain
 // provider events and the output of finished activities (issue #110). The
 // messages, the activities' summaries and details, and the turns stay. The
 // rules live here once, for the store that cleans and for the service that
-// counts; docs/LJY-PRD/adr/0014-chat-retention.md says why they are safe.
+// counts; docs/LJY-PRD/adr/0016-chat-retention.md says why they are safe.
 
 import (
 	"errors"

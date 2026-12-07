@@ -10,7 +10,7 @@ import (
 // this package's tests by measured time, and every migration test opens a
 // whole database (knowledge note sqlite-race-shard-shift).
 
-// ladoChatRetentionTables are 0022's tables with their columns in order.
+// ladoChatRetentionTables are 0031's tables with their columns in order.
 var ladoChatRetentionTables = []struct {
 	name    string
 	columns []string
@@ -20,11 +20,11 @@ var ladoChatRetentionTables = []struct {
 		"events_deleted", "events_cleared", "outputs_cleared", "freed_bytes", "db_bytes_before", "db_bytes_after"}},
 }
 
-// 0022 creates the two tables with their defaults and checks, and without a
-// trigger or a foreign key.
-func TestLadoMigrate0022ChatRetentionTables(t *testing.T) {
+// 0031 creates the two tables with their defaults and checks, and without a
+// trigger of its own or a foreign key.
+func TestLadoMigrate0031ChatRetentionTables(t *testing.T) {
 	db := openLadoDatabase(t, 1)
-	if got, want := appliedVersion(t, db, ladoVersionTable), latestLadoMigration(t); got != want || got < 22 {
+	if got, want := appliedVersion(t, db, ladoVersionTable), latestLadoMigration(t); got != want || got < 31 {
 		t.Fatalf("%s = %d, want %d", ladoVersionTable, got, want)
 	}
 	for _, table := range ladoChatRetentionTables {
@@ -34,7 +34,9 @@ func TestLadoMigrate0022ChatRetentionTables(t *testing.T) {
 		if got := countRows(t, db, `SELECT COUNT(*) FROM pragma_foreign_key_list('`+table.name+`')`); got != 0 {
 			t.Errorf("%s has %d foreign keys, want none", table.name, got)
 		}
-		if got := countRows(t, db, `SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND tbl_name = '`+table.name+`'`); got != 0 {
+		// Upstream's timestamp repair puts its own ao_timestamp_* triggers on
+		// every table with a TIMESTAMP column, LADO's too.
+		if got := countRows(t, db, `SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND tbl_name = '`+table.name+`' AND name NOT LIKE 'ao\_timestamp\_%' ESCAPE '\'`); got != 0 {
 			t.Errorf("%s has %d triggers, want none", table.name, got)
 		}
 		if got := countRows(t, db, `SELECT COUNT(*) FROM `+table.name); got != 0 {
@@ -81,41 +83,41 @@ func TestLadoMigrate0022ChatRetentionTables(t *testing.T) {
 	}
 }
 
-// Down from 0022 drops only its tables and keeps 0021's rows; going up again
+// Down from 0031 drops only its tables and keeps 0030's rows; going up again
 // brings them back empty.
-func TestLadoMigrate0022StepsKeep0021(t *testing.T) {
+func TestLadoMigrate0031StepsKeep0030(t *testing.T) {
 	ctx := context.Background()
 	db := openLadoDatabase(t, 1)
-	mustExec(t, db, `INSERT INTO lado_stage_agents (project_id, stage, harness, model, updated_at)
-		VALUES ('p', 'execution', 'claude-code', 'opus', CURRENT_TIMESTAMP)`)
+	mustExec(t, db, `INSERT INTO lado_watch_settings (project_id, compact_window, await_minutes, orchestrator_compact_window, updated_at)
+		VALUES ('p', 400000, 0, 600000, CURRENT_TIMESTAMP)`)
 	mustExec(t, db, `INSERT INTO lado_chat_retention (id, enabled, updated_at) VALUES (1, 1, CURRENT_TIMESTAMP)`)
 	mustExec(t, db, `INSERT INTO lado_chat_retention_runs (kind, started_by, outcome, started_at, finished_at)
 		VALUES ('run', 'auto', 'completed', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`)
 
 	provider := ladoMigrationProvider(t, db)
-	if _, err := provider.DownTo(ctx, 22); err != nil {
-		t.Fatalf("down to 0022: %v", err)
+	if _, err := provider.DownTo(ctx, 31); err != nil {
+		t.Fatalf("down to 0031: %v", err)
 	}
 	if _, err := provider.Down(ctx); err != nil {
-		t.Fatalf("down from 0022: %v", err)
+		t.Fatalf("down from 0031: %v", err)
 	}
-	if got := appliedVersion(t, db, ladoVersionTable); got != 21 {
-		t.Fatalf("%s after the down migration = %d, want 21", ladoVersionTable, got)
+	if got := appliedVersion(t, db, ladoVersionTable); got != 30 {
+		t.Fatalf("%s after the down migration = %d, want 30", ladoVersionTable, got)
 	}
 	for _, table := range ladoChatRetentionTables {
 		if tableExists(t, db, table.name) {
-			t.Fatalf("%s survived the 0022 down migration", table.name)
+			t.Fatalf("%s survived the 0031 down migration", table.name)
 		}
 	}
-	if got := countRows(t, db, `SELECT COUNT(*) FROM lado_stage_agents WHERE project_id = 'p'`); got != 1 {
-		t.Fatalf("0021 rows after the down migration = %d, want 1", got)
+	if got := countRows(t, db, `SELECT COUNT(*) FROM lado_watch_settings WHERE project_id = 'p' AND orchestrator_compact_window = 600000`); got != 1 {
+		t.Fatalf("0030 rows after the down migration = %d, want 1", got)
 	}
 
 	if _, err := provider.UpByOne(ctx); err != nil {
-		t.Fatalf("up to 0022: %v", err)
+		t.Fatalf("up to 0031: %v", err)
 	}
-	if got := appliedVersion(t, db, ladoVersionTable); got != 22 {
-		t.Fatalf("%s after the up migration = %d, want 22", ladoVersionTable, got)
+	if got := appliedVersion(t, db, ladoVersionTable); got != 31 {
+		t.Fatalf("%s after the up migration = %d, want 31", ladoVersionTable, got)
 	}
 	for _, table := range ladoChatRetentionTables {
 		if got := tableColumns(t, db, table.name); !slices.Equal(got, table.columns) {
