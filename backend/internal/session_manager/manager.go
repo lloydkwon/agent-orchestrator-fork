@@ -910,7 +910,7 @@ func (m *Manager) restoreReviewer(ctx context.Context, id domain.SessionID) erro
 	if reviewer == nil {
 		return nil
 	}
-	return reviewer.RestoreReviewer(ctx, id)
+	return ladoRestoreReviewerWithWorker(ctx, reviewer, id) // LADO fork (#101): a LADO worker's reviewer closed after its verdict stays closed.
 }
 
 // PreviewLifecycle is the narrow teardown hook consumed by Session Manager.

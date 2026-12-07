@@ -941,6 +941,7 @@ func (s *Service) SubmitMany(ctx context.Context, workerID domain.SessionID, rev
 		return nil, errors.Errorf("%w: no submittable review runs in submission", ErrInvalid)
 	}
 	s.notifyReviewDone(ctx, runs)
+	s.engine.LadoRetireReviewerAfterVerdict(ctx, workerID) // LADO fork (#101): a LADO worker's reviewer closes after its verdict.
 	return runs, nil
 }
 
