@@ -603,7 +603,7 @@ func (m *Manager) resumeChatController(
 	m.applyImportedConfigEnv(ctx, rec, env)
 	mcpServers, err := m.chatMCPServers(ctx, rec, rec.Harness, env)
 	if err != nil {
-		return RestoreResult{}, relaunchFailed("tool servers", fmt.Errorf("%s %s: %w", operation, rec.ID, err))
+		return RestoreResult{}, relaunchFailed("tool servers", errors.Errorf("%s %s: %w", operation, rec.ID, err))
 	}
 
 	historyMode := ports.ChatHistoryImport

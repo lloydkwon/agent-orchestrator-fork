@@ -1131,7 +1131,7 @@ func (s *Service) restoreOrchestratorWhoseRuntimeDied(ctx context.Context, proje
 		// 죽은 뒤 프로젝트의 에이전트를 바꿨으면 새 설정으로 새로 만든다.
 		return domain.Session{}, false, nil
 	}
-	res, err := s.manager.RestoreWithMode(ctx, newest.ID)
+	res, err := s.manager.RestoreWithSettings(ctx, newest.ID, sessionmanager.RestoreSettings{})
 	if err != nil {
 		rec, found, getErr := s.store.GetSession(ctx, newest.ID)
 		if getErr != nil || !found || rec.IsTerminated {
