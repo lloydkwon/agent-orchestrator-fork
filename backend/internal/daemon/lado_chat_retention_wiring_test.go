@@ -29,7 +29,25 @@ func newWiredLadoChatRetention(t *testing.T) (config.Config, *sqlite.Store, *lad
 	t.Helper()
 	cfg := config.Config{DataDir: t.TempDir(), RunFilePath: filepath.Join(t.TempDir(), "running.json")}
 	store := sqlitetest.MustOpenAt(t, cfg.DataDir)
+	asDatabaseBeforeIncremental(t, cfg.DataDir)
 	return cfg, store, wireLadoChatRetention(cfg, store, slog.New(slog.DiscardHandler))
+}
+
+// asDatabaseBeforeIncremental turns the test database back to auto_vacuum NONE
+// (agent-orchestrator-fork#93). Upstream's migration 20261028124744441 makes a
+// new database incremental; these tests read auto_vacuum to see whether a
+// compaction ran, so they start from a file of before it.
+func asDatabaseBeforeIncremental(t *testing.T, dataDir string) {
+	t.Helper()
+	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "ao.db")+"?_pragma=busy_timeout(5000)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = raw.Close() }()
+	// One statement, so the pragma and VACUUM share a connection.
+	if _, err := raw.Exec(`PRAGMA auto_vacuum = NONE; VACUUM`); err != nil {
+		t.Fatalf("auto_vacuum NONE: %v", err)
+	}
 }
 
 // TestLadoCompactAtStartup: the start makes the file smaller once when asked,

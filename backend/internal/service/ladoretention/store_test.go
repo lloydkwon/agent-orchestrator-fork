@@ -181,6 +181,12 @@ func TestRealCompactionAndClean(t *testing.T) {
 		cancel()
 		f.Wait()
 	}()
+	// LADO fork (agent-orchestrator-fork#93): upstream's migration
+	// 20261028124744441 makes a new database incremental; a file from before
+	// it is NONE, as made here, so auto_vacuum tells whether a compaction ran.
+	if _, err := f.raw.Exec(`PRAGMA auto_vacuum = NONE; VACUUM`); err != nil {
+		t.Fatal(err)
+	}
 	before := f.fingerprint(t)
 	if _, err := f.RequestCompact(ctx, true); err != nil {
 		t.Fatal(err)

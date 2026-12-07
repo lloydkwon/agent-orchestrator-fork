@@ -87,6 +87,10 @@ func (f *retentionFixture) turnOrder(t *testing.T) []string {
 func TestCompactLadoDBThenIncrementalVacuum(t *testing.T) {
 	f := newRetentionFixture(t)
 	ctx := context.Background()
+	// LADO fork: upstream's migration 20261028124744441 makes every database
+	// incremental (agent-orchestrator-fork#93); a file from before it was NONE,
+	// as made here. One statement, so the pragma and VACUUM share a connection.
+	f.exec(t, `PRAGMA auto_vacuum = NONE; VACUUM`)
 	// Turns whose rowids have gaps and do not follow their ids.
 	for _, id := range []string{"z", "a", "m", "b", "y"} {
 		f.turn(t, id, "completed", id, f.now.AddDate(0, 0, -1))
@@ -169,6 +173,45 @@ func TestCompactLadoDBThenIncrementalVacuum(t *testing.T) {
 	// A second compaction of an incremental file works too.
 	if result, err := f.s.CompactLadoDB(ctx, data); err != nil || !result.Vacuumed {
 		t.Fatalf("second compact = %+v, %v", result, err)
+	}
+	var check string
+	if err := f.raw.QueryRow(`PRAGMA integrity_check`).Scan(&check); err != nil || check != "ok" {
+		t.Fatalf("integrity check = %q, %v", check, err)
+	}
+}
+
+// LADO fork (agent-orchestrator-fork#93): a database of this fork is
+// incremental from upstream's migration on, so a clean and an incremental
+// vacuum give the space back without a compaction, and a compaction, through
+// upstream's timestamp wrapper of the writer connection, still packs it.
+func TestIncrementalDatabaseShrinksWithoutACompaction(t *testing.T) {
+	f := newRetentionFixture(t)
+	ctx := context.Background()
+	if got := f.dbSize(t).AutoVacuum; got != domain.LadoAutoVacuumIncremental {
+		t.Fatalf("auto_vacuum of a new database = %d, want incremental", got)
+	}
+	f.fill(t, 600)
+	full := f.fileSize(t)
+	f.clean(t, f.s.LadoRetentionEventBatch, f.boundary(t, 14))
+	for f.dbSize(t).FreelistCount > 0 {
+		pages, err := f.s.IncrementalVacuumLadoDB(ctx, 2000)
+		if err != nil || pages == 0 {
+			t.Fatalf("incremental vacuum = %d, %v", pages, err)
+		}
+	}
+	if got := f.fileSize(t); got >= full/2 {
+		t.Fatalf("file after the clean = %d bytes, was %d", got, full)
+	}
+
+	f.fill(t, 300)
+	f.exec(t, `DELETE FROM conversation_provider_events WHERE id % 2 = 0`)
+	before := f.dbSize(t)
+	result, err := f.s.CompactLadoDB(ctx, t.TempDir())
+	if err != nil || !result.Vacuumed || result.Before != before {
+		t.Fatalf("compact = %+v, %v; before %+v", result, err, before)
+	}
+	if size := f.dbSize(t); size.FreelistCount != 0 || size.AutoVacuum != domain.LadoAutoVacuumIncremental || size.PageCount > before.PageCount {
+		t.Fatalf("size after the compaction = %+v, was %+v", size, before)
 	}
 	var check string
 	if err := f.raw.QueryRow(`PRAGMA integrity_check`).Scan(&check); err != nil || check != "ok" {
