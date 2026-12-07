@@ -149,6 +149,9 @@ func TestLadoRetentionKeepsProviderCycles(t *testing.T) {
 	}
 }
 
+// retainedUsageLimit is the provider's text for the limit, as it sends it.
+const retainedUsageLimit = "You've hit your usage limit. Try again later."
+
 // A turn that hit the usage limit, with the developer's consent to resume it,
 // is the last turn sent to the provider, so a clean keeps its events and
 // output, however long the limit lasted. Older turns are cleaned, and the
@@ -170,7 +173,7 @@ func TestLadoRetentionKeepsAUsageLimitAutoResume(t *testing.T) {
 	conv.emit(turnEvents("acp-host:l:", source.ProviderTurnID, false)...)
 	conv.emit(ports.ChatEvent{
 		Kind: ports.ChatEventTurnCompleted, ProviderEventID: "acp-host:l:end", ProviderTurnID: source.ProviderTurnID,
-		TurnState: domain.TurnStateFailed, Err: errors.New("You've hit your usage limit. Try again later."), UsageLimitResetsAt: reset,
+		TurnState: domain.TurnStateFailed, Err: errors.New(retainedUsageLimit), UsageLimitResetsAt: reset,
 	})
 	failed, _ := turnByID(failedTurnSnapshot(t, c.harness, source.ID), source.ID)
 	if failed.UsageLimit == nil || failed.UsageLimit.ResetsAt == nil || !failed.UsageLimit.ResetsAt.Equal(reset) {
