@@ -1819,6 +1819,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/lado/chat-retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get how long raw provider events and activity output are kept, the database's size, the running job, the last count and the last results */
+        get: operations["getLadoChatRetention"];
+        /** Change the automatic clean or the periods; turning it on, or shortening a period while it is on, needs confirm */
+        put: operations["updateLadoChatRetention"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/chat-retention/clean": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a clean of what is older than the periods, with confirm: it deletes old raw provider events and empties old activity output for good. 409 while a clean or count the developer started runs */
+        post: operations["cleanLadoChatRetention"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/chat-retention/compact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask, with confirm, for the database file to be made smaller once when the daemon next starts; 409 when it holds too much data or the disk has too little free space */
+        post: operations["requestLadoChatRetentionCompact"];
+        /** Take back the request to make the database file smaller; nothing happens without one */
+        delete: operations["cancelLadoChatRetentionCompact"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/chat-retention/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start counting what a clean would free; it writes nothing and ends after 10 minutes at the latest. 409 while a clean or count the developer started runs */
+        post: operations["countLadoChatRetention"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lado/chat-retention/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop the running clean or count; what it did stays. Nothing happens while none runs */
+        post: operations["stopLadoChatRetention"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/lado/claude-chrome": {
         parameters: {
             query?: never;
@@ -8137,6 +8224,10 @@ export interface components {
             updateAvailable: boolean;
             version?: string;
         };
+        ConfirmLadoChatRetentionRequest: {
+            /** @description The developer confirmed it; anything but true is refused. */
+            confirm: boolean;
+        };
         ConfirmLadoRelayRequest: {
             /** @description The sha256 (lowercase hex) of the instruction's UTF-8 bytes as the window showed it. */
             instructionSha256: string;
@@ -9731,6 +9822,162 @@ export interface components {
             class: "prompt" | "permission_mode";
             /** @enum {string} */
             status: "supported" | "degraded" | "unsupported" | "unverified";
+        };
+        LadoChatRetentionCompactResponse: {
+            /** @description It can be asked for now. */
+            available: boolean;
+            /** @description The free space of the data folder's disk; 0 when it could not be read. */
+            freeDiskBytes: number;
+            /** Format: int64 */
+            maxLiveBytes: number;
+            /** @description The free space it needs: twice the data and 1 GiB. */
+            needDiskBytes: number;
+            /**
+             * @description Why not: too_large: more than maxLiveBytes are left, so clean first; disk_low: the disk has less than needDiskBytes free; disk_unknown: the free space could not be read. Omitted when available.
+             * @enum {string}
+             */
+            reason?: "too_large" | "disk_low" | "disk_unknown";
+            /**
+             * Format: date-time
+             * @description When the developer asked for the file to be made smaller at the next start; omitted while nothing is asked.
+             */
+            requestedAt?: null | string;
+            /** @description How long it may hold up the start; then it stops and the daemon starts with the file as it was. */
+            timeoutSeconds: number;
+        };
+        LadoChatRetentionDatabaseResponse: {
+            /**
+             * Format: int64
+             * @description The free part, which new data uses again.
+             */
+            freeBytes: number;
+            /**
+             * Format: int64
+             * @description The part that holds data.
+             */
+            liveBytes: number;
+            /** @description A clean gives what it frees back to the disk. False until the file was made smaller once. */
+            shrinksItself: boolean;
+            /**
+             * Format: int64
+             * @description The size of the database file.
+             */
+            totalBytes: number;
+        };
+        LadoChatRetentionEstimateResponse: {
+            /**
+             * Format: int64
+             * @description The details of the old activities, which a clean keeps; not part of totalBytes.
+             */
+            detailBytes: number;
+            /** Format: int64 */
+            eventBytes: number;
+            /** Format: int64 */
+            eventRows: number;
+            /**
+             * Format: date-time
+             * @description When the count ended; omitted while it runs.
+             */
+            finishedAt?: null | string;
+            /**
+             * @description Anything but completed found only a part. limited: the count reached its 10 minutes.
+             * @enum {string}
+             */
+            outcome: "running" | "completed" | "limited" | "stopped" | "failed";
+            /** Format: int64 */
+            outputBytes: number;
+            /** Format: int64 */
+            outputRows: number;
+            /** @description The periods changed or a clean ran since. */
+            stale: boolean;
+            /** Format: date-time */
+            startedAt: string;
+            /**
+             * Format: int64
+             * @description eventBytes and outputBytes.
+             */
+            totalBytes: number;
+        };
+        LadoChatRetentionJobResponse: {
+            /** @description How many conversations it goes through; 0 until it knows. */
+            conversations: number;
+            conversationsDone: number;
+            /** Format: int64 */
+            eventsCleared: number;
+            /**
+             * Format: int64
+             * @description What a clean changed so far; 0 for a count.
+             */
+            eventsDeleted: number;
+            /** Format: int64 */
+            freedBytes: number;
+            /** @enum {string} */
+            kind: "clean" | "count";
+            /** Format: int64 */
+            outputsCleared: number;
+            /** Format: date-time */
+            startedAt: string;
+            /**
+             * @description auto: the automatic clean, which gives way to the developer's job.
+             * @enum {string}
+             */
+            startedBy: "auto" | "manual";
+            /** @description It was told to stop and ends soon. */
+            stopping: boolean;
+        };
+        LadoChatRetentionResponse: {
+            compact: components["schemas"]["LadoChatRetentionCompactResponse"];
+            database: components["schemas"]["LadoChatRetentionDatabaseResponse"];
+            /** @description The automatic clean runs; off by default. The developer can start a clean by hand either way. */
+            enabled: boolean;
+            /** @description What a clean could free: what the running count found so far, else the last count's since the daemon's start. */
+            estimate?: components["schemas"]["LadoChatRetentionEstimateResponse"];
+            /** @description How many days raw provider events are kept. */
+            eventDays: number;
+            /** @description The running job; omitted while none runs. Read again until it is gone. */
+            job?: components["schemas"]["LadoChatRetentionJobResponse"];
+            /** @description The last clean's result; omitted without one, and while a clean that replaced it runs. */
+            lastClean?: components["schemas"]["LadoChatRetentionRunResponse"];
+            /** @description The result of the last time the database file was made smaller; omitted without one. */
+            lastCompact?: components["schemas"]["LadoChatRetentionRunResponse"];
+            /** @description The longest period. */
+            maxDays: number;
+            /** @description The shortest period. */
+            minDays: number;
+            /** @description How many days the output of finished activities is kept. */
+            outputDays: number;
+            /**
+             * Format: date-time
+             * @description When the settings were last changed; omitted while they are the defaults.
+             */
+            updatedAt?: null | string;
+        };
+        LadoChatRetentionRunResponse: {
+            /** Format: int64 */
+            dbBytesAfter: number;
+            /** Format: int64 */
+            dbBytesBefore: number;
+            /** Format: int64 */
+            eventsCleared: number;
+            /** Format: int64 */
+            eventsDeleted: number;
+            /** Format: date-time */
+            finishedAt: string;
+            /** Format: int64 */
+            freedBytes: number;
+            /**
+             * @description limited: an automatic clean reached its size or time limit and the next one goes on; refused: reason says why; failed: reason holds the error; interrupted: the daemon ended in the middle.
+             * @enum {string}
+             */
+            outcome: "completed" | "limited" | "stopped" | "timed_out" | "refused" | "failed" | "interrupted";
+            /** Format: int64 */
+            outputsCleared: number;
+            /** @description too_large or disk_low when refused, and an error text when failed. */
+            reason?: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** @enum {string} */
+            startedBy: "auto" | "manual" | "startup";
         };
         LadoCheckCommandBody: {
             /** @description One line, run with sh -c (cmd /d /s /c on Windows) in the execution's worktree, outside any agent sandbox. */
@@ -14614,6 +14861,13 @@ export interface components {
         };
         UpdateHarnessDefaultRequest: {
             disabledModels: null | string[];
+        };
+        UpdateLadoChatRetentionRequest: {
+            /** @description The developer confirmed that chat history will be deleted for good. Turning the automatic clean on needs it, and so does a shorter period while it is on. */
+            confirm?: boolean;
+            enabled?: boolean;
+            eventDays?: number;
+            outputDays?: number;
         };
         UpdateLadoClaudeChromeRequest: {
             chatSessions: boolean;
@@ -21230,6 +21484,356 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getLadoChatRetention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoChatRetentionResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    updateLadoChatRetention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLadoChatRetentionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoChatRetentionResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    cleanLadoChatRetention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmLadoChatRetentionRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoChatRetentionResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    requestLadoChatRetentionCompact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmLadoChatRetentionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoChatRetentionResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    cancelLadoChatRetentionCompact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoChatRetentionResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    countLadoChatRetention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoChatRetentionResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    stopLadoChatRetention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LadoChatRetentionResponse"];
                 };
             };
             /** @description Internal Server Error */
