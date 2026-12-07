@@ -6677,9 +6677,9 @@
 	"lado.runs.reviewSkipMaxPaths": "Caminhos afetados de um plano pequeno",
 	"lado.runs.reviewSkipMaxPathsOption": "Até {{limit}}",
 	"lado.runs.reviewPatterns": "Mudanças por caminho",
-	"lado.runs.reviewPatternsHint": "Caminhos que marcam um plano como mudança de esquema de banco de dados, API externa ou autenticação, ou como exclusão de dados.",
+	"lado.runs.reviewPatternsHint": "Caminhos que marcam um plano como mudança de esquema de banco de dados, API externa ou autenticação, ou como exclusão de dados. A aprovação de integração também os aplica, exceto exclusão de dados, aos arquivos alterados do head para listar os arquivos para ler você mesmo.",
 	"lado.runs.reviewPatternsEdit": "Editar",
-	"lado.reviewPatterns.hint": "Um caminho ou padrão por linha, relativo à pasta do projeto. Um plano cujos caminhos afetados casam com um padrão é revisado.",
+	"lado.reviewPatterns.hint": "Um caminho ou padrão por linha, relativo à pasta do projeto. Um plano cujos caminhos afetados casam com um padrão é revisado. A aprovação de integração mostra os arquivos alterados do head que casam com um padrão como arquivos para ler você mesmo; os padrões de exclusão de dados não são usados ali.",
 	"lado.reviewPatterns.line": "{{kind}}, linha {{line}}: o LADO não pode usar este padrão.",
 	"lado.error.rulePlanRole": "As instruções de um papel de worker de plano sempre valem: edite o nome ou o texto.",
 	"lado.error.planWorkersUnavailable": "Este daemon do LADO não consegue iniciar workers de plano.",
@@ -7657,5 +7657,14 @@
 	"lado.error.chatRetentionBusy": "Uma limpeza ou um cálculo já está em andamento. Aguarde ou pare.",
 	"lado.error.chatRetentionStopping": "O daemon está iniciando ou terminando. Tente mais tarde.",
 	"lado.error.chatRetentionCompactTooLarge": "O banco de dados contém dados demais para reduzir o arquivo. Limpe primeiro.",
-	"lado.error.chatRetentionCompactDiskLow": "O disco tem pouco espaço livre para reduzir o arquivo do banco de dados."
+	"lado.error.chatRetentionCompactDiskLow": "O disco tem pouco espaço livre para reduzir o arquivo do banco de dados.",
+	"lado.verify.item.changeKinds": "Arquivos para ler você mesmo",
+	"lado.verify.changeKinds.unplanned": "Fora do plano: {{kinds}}",
+	"lado.verify.changeKinds.dbConfirmed": "{{kinds}} — confirmado em Mudanças de banco",
+	"lado.verify.changeKinds.planned": "{{kinds}} — declarado no plano",
+	"lado.verify.changeKinds.group": "{{kind}} ({{count}})",
+	"lado.verify.changeKinds.more": "e mais {{count}}",
+	"lado.presence.integration.readFiles": "Arquivos para ler você mesmo · {{kind}} ({{count}})",
+	"lado.presence.integration.readFilesMore": "… e mais {{count}}",
+	"lado.presence.integration.changeKindUnplanned": "Tipos de mudança que os change_kinds do plano não declaram: {{kinds}}"
 }

@@ -32,7 +32,7 @@ import {
 	type LadoVerifyKind,
 	type LadoVerifyOutcome,
 } from "../../lib/lado";
-import { LADO_PROTECTION_ANY_SOURCE, ladoErrorText, ladoProtectionPartText, ladoReasonText } from "../../lib/lado-errors";
+import { LADO_PROTECTION_ANY_SOURCE, ladoChangeKindLabel, ladoErrorText, ladoProtectionPartText, ladoReasonText } from "../../lib/lado-errors";
 import { cn } from "../../lib/utils";
 import { formatDuration } from "../SessionMemoryPanel";
 import { Button } from "../ui/button";
@@ -345,6 +345,7 @@ const kindKeys: Record<LadoVerifyKind, MessageKey> = {
 	review: "lado.verify.item.review",
 	evidence: "lado.verify.item.evidence",
 	db_changes: "lado.verify.item.dbChanges",
+	change_kinds: "lado.verify.item.changeKinds",
 };
 
 // A pass is ready, a wait is LADO's verification in progress, a failure is
@@ -408,6 +409,7 @@ function VerifyItemRow({
 			{item.kind === "commit_messages" && item.details.upstream ? <UpstreamSync upstream={item.details.upstream} head={verification.headSha} /> : null}
 			{item.kind === "base_branch" && item.code === "base_overlap" ? <OverlapFiles item={item} /> : null}
 			{item.kind === "commands" && item.code === "worktree_dirty" ? <DirtyFiles item={item} /> : null}
+			{item.kind === "change_kinds" ? <ChangeKindFiles item={item} /> : null}
 			{runs.length > 0 ? <CommandRuns projectId={projectId} sessionId={execution.sessionId} runs={runs} canRun={canRun} /> : null}
 			{item.kind === "evidence" && verification.evidence.length > 0 ? (
 				<EvidenceList execution={execution} verification={verification} />
@@ -522,6 +524,58 @@ function DirtyFiles({ item }: { item: LadoVerifyItem }) {
 			{rest > 0 ? <li>{t("lado.verify.commands.dirtyMore", { count: rest })}</li> : null}
 		</ul>
 	);
+}
+
+/**
+ * LADO fork (#96): the head's changed files that a change kind's plan review
+ * patterns match, the files a person reads before approving. Per kind: its
+ * name and how many files match, the files the record kept, then how many
+ * more there are.
+ */
+function ChangeKindFiles({ item }: { item: LadoVerifyItem }) {
+	const { t } = useTranslation();
+	const kinds = item.details.kinds ?? [];
+	if (kinds.length === 0) return null;
+	return (
+		<div className="flex min-w-0 flex-col gap-0.5 pl-3.5 text-xs text-muted-foreground" data-testid="lado-verify-change-kinds">
+			{kinds.map((entry) => {
+				const rest = Math.max(0, entry.count - entry.files.length);
+				return (
+					<div key={entry.kind} className="flex min-w-0 flex-col" data-testid="lado-verify-change-kind" data-kind={entry.kind}>
+						<p className="truncate">{t("lado.verify.changeKinds.group", { kind: ladoChangeKindLabel(t, entry.kind), count: entry.count })}</p>
+						<ul className="flex min-w-0 flex-col pl-3">
+							{entry.files.map((file) => (
+								<li key={file} className="truncate font-mono" title={file}>
+									{file}
+								</li>
+							))}
+							{rest > 0 ? <li>{t("lado.verify.changeKinds.more", { count: rest })}</li> : null}
+						</ul>
+					</div>
+				);
+			})}
+		</div>
+	);
+}
+
+/**
+ * The change_kinds item's line (#96): the kinds the plan does not declare,
+ * then db_schema that the db_changes item already asks about, then the kinds
+ * the plan declares; each sentence only when it names a kind.
+ */
+function changeKindsDetail(t: TFunction, details: LadoVerifyItemDetails): string {
+	const kinds = details.kinds ?? [];
+	const unplanned = details.unplanned ?? [];
+	const names = (picked: readonly string[]) => picked.map((kind) => ladoChangeKindLabel(t, kind)).join(", ");
+	const sentences = [
+		{ key: "lado.verify.changeKinds.unplanned", kinds: names(unplanned) },
+		{ key: "lado.verify.changeKinds.dbConfirmed", kinds: names(kinds.filter((entry) => !entry.planned && !unplanned.includes(entry.kind)).map((entry) => entry.kind)) },
+		{ key: "lado.verify.changeKinds.planned", kinds: names(kinds.filter((entry) => entry.planned).map((entry) => entry.kind)) },
+	] as const;
+	return sentences
+		.filter((sentence) => sentence.kinds !== "")
+		.map((sentence) => t(sentence.key, { kinds: sentence.kinds }))
+		.join(" · ");
 }
 
 /** Up to three names, then how many more of the total. */
@@ -708,6 +762,10 @@ function itemDetail(t: TFunction, item: LadoVerifyItem, verification: LadoVerifi
 				? t("lado.verify.db.filesAfterDeploy", { count: files.length, after: afterDeploy })
 				: t("lado.verify.db.files", { count: files.length });
 		}
+		// The files a person reads (#96); a wait names its reason.
+		case "change_kinds":
+			if (code && code !== "change_kind_unplanned") return fallback;
+			return changeKindsDetail(t, details);
 	}
 	return fallback;
 }

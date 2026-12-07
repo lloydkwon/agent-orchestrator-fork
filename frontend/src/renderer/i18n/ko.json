@@ -6495,9 +6495,9 @@
 	"lado.runs.reviewSkipMaxPaths": "작은 계획의 영향 경로",
 	"lado.runs.reviewSkipMaxPathsOption": "{{limit}}개 이하",
 	"lado.runs.reviewPatterns": "경로로 찾는 변경",
-	"lado.runs.reviewPatternsHint": "계획이 DB 스키마·외부 API·인증을 바꾸거나 데이터를 지운다고 보는 경로입니다.",
+	"lado.runs.reviewPatternsHint": "계획이 DB 스키마·외부 API·인증을 바꾸거나 데이터를 지운다고 보는 경로입니다. 통합 승인에서도 이 패턴(데이터 삭제 제외)을 head의 변경 파일에 대어 사람이 직접 읽을 파일을 찾습니다.",
 	"lado.runs.reviewPatternsEdit": "편집",
-	"lado.reviewPatterns.hint": "한 줄에 경로나 패턴 하나씩, 프로젝트 폴더 기준으로 적습니다. 영향 경로가 패턴에 맞는 계획은 검수합니다.",
+	"lado.reviewPatterns.hint": "한 줄에 경로나 패턴 하나씩, 프로젝트 폴더 기준으로 적습니다. 영향 경로가 패턴에 맞는 계획은 검수합니다. 통합 승인에서는 head가 바꾼 파일 중 패턴에 맞는 것을 사람이 직접 읽을 파일로 보입니다. 데이터 삭제 패턴은 거기에 쓰지 않습니다.",
 	"lado.reviewPatterns.line": "{{kind}}, {{line}}번째 줄: LADO 가 이 패턴을 쓸 수 없습니다.",
 	"lado.error.rulePlanRole": "계획 워커 역할 지시문은 늘 계획 워커에 쓰입니다. 이름이나 내용을 고치세요.",
 	"lado.error.planWorkersUnavailable": "이 LADO 데몬은 계획 워커를 띄울 수 없습니다.",
@@ -7441,5 +7441,14 @@
 	"lado.error.chatRetentionBusy": "정리나 계산이 이미 돌고 있습니다. 끝나기를 기다리거나 중지하세요.",
 	"lado.error.chatRetentionStopping": "데몬이 시작하거나 끝나는 중입니다. 잠시 뒤 다시 시도하세요.",
 	"lado.error.chatRetentionCompactTooLarge": "DB 에 데이터가 너무 많아 파일을 줄일 수 없습니다. 먼저 정리하세요.",
-	"lado.error.chatRetentionCompactDiskLow": "디스크 여유 공간이 모자라 DB 파일을 줄일 수 없습니다."
+	"lado.error.chatRetentionCompactDiskLow": "디스크 여유 공간이 모자라 DB 파일을 줄일 수 없습니다.",
+	"lado.verify.item.changeKinds": "사람이 직접 읽을 파일",
+	"lado.verify.changeKinds.unplanned": "계획에 없는 종류: {{kinds}}",
+	"lado.verify.changeKinds.dbConfirmed": "{{kinds}} — «DB 변경» 항목에서 확인",
+	"lado.verify.changeKinds.planned": "{{kinds}} — 계획에 선언됨",
+	"lado.verify.changeKinds.group": "{{kind}} ({{count}})",
+	"lado.verify.changeKinds.more": "외 {{count}}개",
+	"lado.presence.integration.readFiles": "사람이 직접 읽을 파일 · {{kind}} ({{count}})",
+	"lado.presence.integration.readFilesMore": "… 외 {{count}}개",
+	"lado.presence.integration.changeKindUnplanned": "계획의 change_kinds에 없는 변경 종류: {{kinds}}"
 }

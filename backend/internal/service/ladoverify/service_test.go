@@ -944,6 +944,11 @@ type verifyStore struct {
 	// approvals, outside the lock (gitlab_status_test.go).
 	sourceBranches  map[string]string
 	onApprovalsRead func(session domain.SessionID, prURL, head string)
+	// reviewPatterns are the plan review patterns of the dispatch settings,
+	// none by default so the records of other tests keep their items (D10
+	// of #96), and dispatchErr fails their read (changekinds_test.go).
+	reviewPatterns map[string][]string
+	dispatchErr    error
 }
 
 // setSourceBranch gives the PR at url its source branch.

@@ -392,11 +392,20 @@ const LadoPlanReviewMaxPaths = 20
 // the developer sets others: migrations and SQL for the database schema, API
 // specifications and routes for external APIs, and authentication code.
 // Deleting data shows in no path, so only the plan declares it.
+//
+// Two readers share them: the plan review reads them against a plan's
+// affected_paths (DecideLadoPlanReview), and the integration's verification
+// reads them, data_deletion aside, against a head's changed paths to list the
+// files a person reads (the change_kinds item, #96). The token globs name a
+// token file ("*token.*", "*token_*", "*_tokens*") rather than any name with
+// "token" in it, so design tokens (tokens.css, design-tokens.ts) and token
+// counts (format-token-count.ts) are not authentication; a token-store.ts or
+// tokens.go is not either, until the developer adds a pattern for it.
 func DefaultLadoPlanReviewPatterns() map[string][]string {
 	return map[string][]string{
 		LadoChangeDBSchema:     {"**/migrations*/**", "**/*.sql", "**/schema.prisma"},
 		LadoChangeExternalAPI:  {"**/openapi*", "**/apispec/**", "**/*.proto", "**/routes/**"},
-		LadoChangeAuth:         {"**/auth/**", "**/*auth*", "**/*credential*", "**/*token*"},
+		LadoChangeAuth:         {"**/auth/**", "**/*auth*", "**/*credential*", "**/*token.*", "**/*token_*", "**/*_tokens*"},
 		LadoChangeDataDeletion: {},
 	}
 }
