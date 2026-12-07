@@ -29,6 +29,12 @@ func (m *Manager) StartAccountTransition(
 	accountID string,
 	policy domain.SessionInterfaceTransitionPolicy,
 ) (domain.SessionInterfaceTransition, error) {
+	// LADO fork: an execution stays on its account; LADO's watch resumes it
+	// after a usage limit (lado_gate.go). Every move, by hand or on a limit,
+	// starts here.
+	if err := m.authorizeLadoExecutionChange(ctx, id); err != nil {
+		return domain.SessionInterfaceTransition{}, err
+	}
 	if !policy.Valid() {
 		return domain.SessionInterfaceTransition{}, errors.Errorf("transition policy %q is invalid", policy)
 	}

@@ -80,6 +80,10 @@ func (s *Service) SetTurnAutoResume(ctx context.Context, id domain.SessionID, tu
 		}
 		return err
 	}
+	// LADO fork: LADO's watch resumes its executions (lado_gate.go).
+	if err := s.refuseLadoAutoResume(ctx, id); err != nil {
+		return err
+	}
 	if err := validateUsageLimitSession(record); err != nil {
 		return err
 	}
@@ -389,6 +393,10 @@ func (s *Service) resumeUsageLimitedTurn(ctx context.Context, store usageLimitSt
 			return nil
 		}
 		record, err = s.requireChatSession(ctx, source.HandledBySessionID)
+	}
+	if err == nil {
+		// LADO fork: consent armed before #92 on a LADO execution stops here.
+		err = s.refuseLadoAutoResume(ctx, source.HandledBySessionID)
 	}
 	if err == nil && source.UsageLimit != nil && source.UsageLimit.ResetsAt != nil && source.UsageLimit.ResetsAt.After(s.now()) {
 		if early, err = s.resetEarly(ctx, store, &source, record.Harness); err == nil && !early {

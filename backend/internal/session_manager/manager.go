@@ -3786,6 +3786,13 @@ func (m *Manager) RestoreWithSettings(ctx context.Context, id domain.SessionID, 
 	if err := m.authorizeLadoRestore(ctx, id); err != nil {
 		return RestoreResult{}, err
 	}
+	// LADO fork: a picked model or effort changes how an execution starts, as
+	// an agent switch does (lado_gate.go).
+	if strings.TrimSpace(picks.Model) != "" || strings.TrimSpace(picks.Effort) != "" {
+		if err := m.authorizeLadoExecutionChange(ctx, id); err != nil {
+			return RestoreResult{}, err
+		}
+	}
 	if err := m.beginAgentOperation(ctx, id, agentOperationRestore); err != nil {
 		if errors.Is(err, errAgentOperationInProgress) {
 			err = ErrOperationInProgress

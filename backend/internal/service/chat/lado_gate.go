@@ -10,6 +10,7 @@ import (
 	"context"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
@@ -28,6 +29,30 @@ func (s *Service) ladoReadOnly(ctx context.Context, id domain.SessionID) bool {
 		ReadOnlySession(context.Context, domain.SessionID) bool
 	})
 	return ok && id != "" && gate.ReadOnlySession(ctx, id)
+}
+
+// refuseLadoAutoResume refuses AO's usage-limit auto-resume for a LADO
+// execution, which LADO's watch resumes once the limit lifts (#92): two
+// resumers could resume the same stop twice. The refusal wraps
+// ErrUsageLimitAutoResumeInvalid, so the API answers 4xx and the resume loop
+// turns the consent off. A failed read of the gate is returned unwrapped: the
+// loop keeps the consent and tries again, and the API answers 5xx. The gate
+// answers through an optional method, as for ladoReadOnly.
+func (s *Service) refuseLadoAutoResume(ctx context.Context, id domain.SessionID) error {
+	gate, ok := s.workGate.(interface {
+		ResumesUsageLimit(context.Context, domain.SessionID) (bool, error)
+	})
+	if !ok || id == "" {
+		return nil
+	}
+	lado, err := gate.ResumesUsageLimit(ctx, id)
+	if err != nil {
+		return err
+	}
+	if lado {
+		return errors.Errorf("%w: LADO resumes this session after the limit lifts", ErrUsageLimitAutoResumeInvalid)
+	}
+	return nil
 }
 
 func (s *Service) authorizeLadoMessage(ctx context.Context, id domain.SessionID, msg ports.ChatUserMessage) error {
