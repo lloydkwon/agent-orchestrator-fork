@@ -315,3 +315,66 @@ func TestChangeKindsWaitForTheChangedPaths(t *testing.T) {
 		t.Fatalf("record without changed paths has a change_kinds item: %v", verifyKinds(record))
 	}
 }
+
+// #96 D8: the default authentication globs, as the integration reads them
+// with MatchPath, name token files and not design tokens or token counts.
+// The paths are this repository's files; the same table runs against the
+// plan review's matcher in domain/lado_plan_worker_test.go
+// (TestDefaultLadoPlanReviewPatternsNameTokenFiles).
+func TestChangeKindsDefaultPatterns(t *testing.T) {
+	patterns := domain.DefaultLadoPlanReviewPatterns()
+	auth := patterns[domain.LadoChangeAuth]
+	matched := []string{
+		"backend/internal/adapters/agent/authprobe/token_identity.go",
+		"backend/internal/adapters/agent/authprobe/token_identity_test.go",
+		"backend/internal/daemon/lado_tokens.go",
+		"backend/internal/daemon/lado_tokens_test.go",
+		"backend/internal/httpd/auth.go",
+		"frontend/src/main/browser-runtime-token.test.ts",
+		"frontend/src/main/browser-runtime-token.ts",
+	}
+	unmatched := []string{
+		"frontend/src/styles/tokens.css",
+		"frontend/src/docs/src/styles/tokens.css",
+		"frontend/src/renderer/lib/design-tokens.ts",
+		"frontend/src/renderer/lib/theme-tokens.ts",
+		"frontend/src/renderer/lib/theme-tokens.test.ts",
+		"frontend/src/renderer/lib/format-token-count.ts",
+		"frontend/src/renderer/lib/format-token-count.test.ts",
+		"packages/mobile/lib/tokens.ts",
+		"packages/mobile/lib/tokens.test.ts",
+		"frontend/src/main/test-fixtures/browser-runtime-token-worker.mjs",
+	}
+	matches := func(p string) bool {
+		return slices.ContainsFunc(auth, func(pattern string) bool { return MatchPath(pattern, p) })
+	}
+	for _, p := range matched {
+		if !matches(p) {
+			t.Errorf("auth patterns %q miss %s", auth, p)
+		}
+	}
+	for _, p := range unmatched {
+		if matches(p) {
+			t.Errorf("auth patterns %q match %s", auth, p)
+		}
+	}
+
+	// A head of all of them lists the token files under auth alone.
+	item, ok, err := EvaluateChangeKinds(ChangeKindsInput{Changed: append(slices.Clone(unmatched), matched...), Patterns: patterns})
+	if err != nil || !ok {
+		t.Fatalf("EvaluateChangeKinds = %v, %v; want an item", ok, err)
+	}
+	var details domain.LadoChangeKindsDetails
+	if err := json.Unmarshal(item.Details, &details); err != nil {
+		t.Fatal(err)
+	}
+	want := []domain.LadoChangeKindFiles{{Kind: domain.LadoChangeAuth, Files: matched, Count: len(matched)}}
+	if !reflect.DeepEqual(details.Kinds, want) {
+		t.Fatalf("kinds = %+v, want %+v", details.Kinds, want)
+	}
+
+	// Design tokens alone leave no item.
+	if _, ok, err := EvaluateChangeKinds(ChangeKindsInput{Changed: unmatched, Patterns: patterns}); ok || err != nil {
+		t.Fatalf("design and count token files made an item (%v)", err)
+	}
+}

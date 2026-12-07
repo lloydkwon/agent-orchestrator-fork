@@ -135,6 +135,46 @@ func globMatch(pattern, name string) bool {
 	return match(strings.Split(pattern, "/"), strings.Split(name, "/"))
 }
 
+// #96 (D8): the default authentication globs name token files, not every
+// name with "token" in it. The paths are this repository's files; the same
+// table runs against ladoverify.MatchPath in
+// service/ladoverify/changekinds_test.go (TestChangeKindsDefaultPatterns).
+func TestDefaultLadoPlanReviewPatternsNameTokenFiles(t *testing.T) {
+	auth := domain.DefaultLadoPlanReviewPatterns()[domain.LadoChangeAuth]
+	matches := func(p string) bool {
+		return slices.ContainsFunc(auth, func(pattern string) bool { return globMatch(pattern, p) })
+	}
+	for _, p := range []string{
+		"frontend/src/main/browser-runtime-token.ts",
+		"frontend/src/main/browser-runtime-token.test.ts",
+		"backend/internal/adapters/agent/authprobe/token_identity.go",
+		"backend/internal/adapters/agent/authprobe/token_identity_test.go",
+		"backend/internal/daemon/lado_tokens.go",
+		"backend/internal/daemon/lado_tokens_test.go",
+		"backend/internal/httpd/auth.go",
+	} {
+		if !matches(p) {
+			t.Errorf("auth patterns %q miss %s", auth, p)
+		}
+	}
+	for _, p := range []string{
+		"frontend/src/styles/tokens.css",
+		"frontend/src/docs/src/styles/tokens.css",
+		"frontend/src/renderer/lib/design-tokens.ts",
+		"frontend/src/renderer/lib/theme-tokens.ts",
+		"frontend/src/renderer/lib/theme-tokens.test.ts",
+		"frontend/src/renderer/lib/format-token-count.ts",
+		"frontend/src/renderer/lib/format-token-count.test.ts",
+		"packages/mobile/lib/tokens.ts",
+		"packages/mobile/lib/tokens.test.ts",
+		"frontend/src/main/test-fixtures/browser-runtime-token-worker.mjs",
+	} {
+		if matches(p) {
+			t.Errorf("auth patterns %q match %s", auth, p)
+		}
+	}
+}
+
 func TestDecideLadoPlanReview(t *testing.T) {
 	settings := domain.DefaultLadoPlanReviewSettings()
 	small := domain.LadoPlan{AffectedPaths: []string{"frontend/src/a.ts", "frontend/src/b.ts", "docs/x.md"}}
