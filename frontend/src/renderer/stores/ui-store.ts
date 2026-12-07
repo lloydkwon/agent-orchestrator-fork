@@ -37,6 +37,7 @@ export type GlobalSettingsSection =
 	| "localSetup"
 	| "runs"
 	| "teams"
+	| "chatHistory"
 	| "billing"
 	| "remoteHosts"
 	| "coder"
@@ -272,6 +273,8 @@ export type UiState = {
 	renderMath: boolean;
 	/** Show each project's repository owner avatar in the sidebar instead of a folder. Default on. */
 	projectAvatars: boolean;
+	/** LADO fork: fold the chat messages before the last /clear. Default off. */
+	foldClearedChat: boolean;
 	restartingProjectIds: ReadonlySet<string>;
 	// Projects whose initial orchestrator spawn (after import/clone) is still
 	// running in the background. The board renders a progress banner and gates
@@ -351,6 +354,7 @@ export type UiState = {
 	setNavigationGestures: (enabled: boolean) => void;
 	setRenderMath: (enabled: boolean) => void;
 	setProjectAvatars: (enabled: boolean) => void;
+	setFoldClearedChat: (enabled: boolean) => void;
 	/** True while the restart-to-update confirmation is open. */
 	updateInstallPromptOpen: boolean;
 	openUpdateInstallPrompt: () => void;
@@ -450,6 +454,7 @@ const retiredNewSidebarDesignStorageKey = "ao.newSidebarDesign";
 // The retired Side chats switch. Side chats are always on; a stored "false" is
 // ignored and cleared at startup.
 const retiredSideChatsStorageKey = "ao.sideChats";
+const foldClearedChatStorageKey = "ao.foldClearedChat";
 function getLocalStorage() {
 	if (typeof window === "undefined" || !window.localStorage) return null;
 	return window.localStorage;
@@ -487,6 +492,10 @@ function initialProjectAvatars() {
 
 function initialChatSendKeyMode(): ChatSendKeyMode {
 	return getLocalStorage()?.getItem(chatSendKeyModeStorageKey) === "mod-enter" ? "mod-enter" : "enter";
+}
+
+function initialFoldClearedChat() {
+	return getLocalStorage()?.getItem(foldClearedChatStorageKey) === "true";
 }
 
 function syncDeveloperModeToUpdater(enabled: boolean): void {
@@ -590,6 +599,7 @@ export const useUiStore = create<UiState>((set, get) => ({
 	navigationGestures: getLocalStorage()?.getItem(navigationGesturesStorageKey) !== "false",
 	renderMath: getLocalStorage()?.getItem(renderMathStorageKey) === "true",
 	projectAvatars: initialProjectAvatars(),
+	foldClearedChat: initialFoldClearedChat(),
 	restartingProjectIds: new Set<string>(),
 	provisioningProjectIds: new Set<string>(),
 	firstRunOnboardingOpen: false,
@@ -749,6 +759,10 @@ export const useUiStore = create<UiState>((set, get) => ({
 	setChatSendKeyMode: (chatSendKeyMode) => {
 		getLocalStorage()?.setItem(chatSendKeyModeStorageKey, chatSendKeyMode);
 		set({ chatSendKeyMode });
+	},
+	setFoldClearedChat: (foldClearedChat) => {
+		getLocalStorage()?.setItem(foldClearedChatStorageKey, String(foldClearedChat));
+		set({ foldClearedChat });
 	},
 	updateInstallPromptOpen: false,
 	openUpdateInstallPrompt: () => set({ updateInstallPromptOpen: true }),

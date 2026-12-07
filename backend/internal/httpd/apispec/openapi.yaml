@@ -4638,6 +4638,255 @@ paths:
         or show what that reaches with dryRun
       tags:
       - lado
+  /api/v1/lado/chat-retention:
+    get:
+      operationId: getLadoChatRetention
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LadoChatRetentionResponse'
+          description: OK
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Get how long raw provider events and activity output are kept, the
+        database's size, the running job, the last count and the last results
+      tags:
+      - lado
+    put:
+      operationId: updateLadoChatRetention
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateLadoChatRetentionRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LadoChatRetentionResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Change the automatic clean or the periods; turning it on, or shortening
+        a period while it is on, needs confirm
+      tags:
+      - lado
+  /api/v1/lado/chat-retention/clean:
+    post:
+      operationId: cleanLadoChatRetention
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmLadoChatRetentionRequest'
+        required: true
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LadoChatRetentionResponse'
+          description: Accepted
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: 'Start a clean of what is older than the periods, with confirm: it
+        deletes old raw provider events and empties old activity output for good.
+        409 while a clean or count the developer started runs'
+      tags:
+      - lado
+  /api/v1/lado/chat-retention/compact:
+    delete:
+      operationId: cancelLadoChatRetentionCompact
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LadoChatRetentionResponse'
+          description: OK
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Take back the request to make the database file smaller; nothing happens
+        without one
+      tags:
+      - lado
+    post:
+      operationId: requestLadoChatRetentionCompact
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmLadoChatRetentionRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LadoChatRetentionResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Ask, with confirm, for the database file to be made smaller once when
+        the daemon next starts; 409 when it holds too much data or the disk has too
+        little free space
+      tags:
+      - lado
+  /api/v1/lado/chat-retention/count:
+    post:
+      operationId: countLadoChatRetention
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LadoChatRetentionResponse'
+          description: Accepted
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: Start counting what a clean would free; it writes nothing and ends
+        after 10 minutes at the latest. 409 while a clean or count the developer started
+        runs
+      tags:
+      - lado
+  /api/v1/lado/chat-retention/stop:
+    post:
+      operationId: stopLadoChatRetention
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LadoChatRetentionResponse'
+          description: OK
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Stop the running clean or count; what it did stays. Nothing happens
+        while none runs
+      tags:
+      - lado
   /api/v1/lado/claude-chrome:
     get:
       operationId: getLadoClaudeChrome
@@ -25129,6 +25378,14 @@ components:
       - daemon
       - imageDirectory
       type: object
+    ConfirmLadoChatRetentionRequest:
+      properties:
+        confirm:
+          description: The developer confirmed it; anything but true is refused.
+          type: boolean
+      required:
+      - confirm
+      type: object
     ConfirmLadoRelayRequest:
       properties:
         instructionSha256:
@@ -29171,6 +29428,296 @@ components:
       required:
       - class
       - status
+      type: object
+    LadoChatRetentionCompactResponse:
+      properties:
+        available:
+          description: It can be asked for now.
+          type: boolean
+        freeDiskBytes:
+          description: The free space of the data folder's disk; 0 when it could not
+            be read.
+          minimum: 0
+          type: integer
+        maxLiveBytes:
+          format: int64
+          type: integer
+        needDiskBytes:
+          description: 'The free space it needs: twice the data and 1 GiB.'
+          minimum: 0
+          type: integer
+        reason:
+          description: 'Why not: too_large: more than maxLiveBytes are left, so clean
+            first; disk_low: the disk has less than needDiskBytes free; disk_unknown:
+            the free space could not be read. Omitted when available.'
+          enum:
+          - too_large
+          - disk_low
+          - disk_unknown
+          type: string
+        requestedAt:
+          description: When the developer asked for the file to be made smaller at
+            the next start; omitted while nothing is asked.
+          format: date-time
+          type:
+          - "null"
+          - string
+        timeoutSeconds:
+          description: How long it may hold up the start; then it stops and the daemon
+            starts with the file as it was.
+          type: integer
+      required:
+      - available
+      - maxLiveBytes
+      - freeDiskBytes
+      - needDiskBytes
+      - timeoutSeconds
+      type: object
+    LadoChatRetentionDatabaseResponse:
+      properties:
+        freeBytes:
+          description: The free part, which new data uses again.
+          format: int64
+          type: integer
+        liveBytes:
+          description: The part that holds data.
+          format: int64
+          type: integer
+        shrinksItself:
+          description: 'A clean gives what it frees back to the disk: auto_vacuum
+            is incremental. False for a file from before that until it was made smaller
+            once.'
+          type: boolean
+        totalBytes:
+          description: The size of the database file.
+          format: int64
+          type: integer
+      required:
+      - totalBytes
+      - liveBytes
+      - freeBytes
+      - shrinksItself
+      type: object
+    LadoChatRetentionEstimateResponse:
+      properties:
+        detailBytes:
+          description: The details of the old activities, which a clean keeps; not
+            part of totalBytes.
+          format: int64
+          type: integer
+        eventBytes:
+          format: int64
+          type: integer
+        eventRows:
+          format: int64
+          type: integer
+        finishedAt:
+          description: When the count ended; omitted while it runs.
+          format: date-time
+          type:
+          - "null"
+          - string
+        outcome:
+          description: 'Anything but completed found only a part. limited: the count
+            reached its 10 minutes.'
+          enum:
+          - running
+          - completed
+          - limited
+          - stopped
+          - failed
+          type: string
+        outputBytes:
+          format: int64
+          type: integer
+        outputRows:
+          format: int64
+          type: integer
+        stale:
+          description: The periods changed or a clean ran since.
+          type: boolean
+        startedAt:
+          format: date-time
+          type: string
+        totalBytes:
+          description: eventBytes and outputBytes.
+          format: int64
+          type: integer
+      required:
+      - eventRows
+      - eventBytes
+      - outputRows
+      - outputBytes
+      - totalBytes
+      - detailBytes
+      - outcome
+      - startedAt
+      - stale
+      type: object
+    LadoChatRetentionJobResponse:
+      properties:
+        conversations:
+          description: How many conversations it goes through; 0 until it knows.
+          type: integer
+        conversationsDone:
+          type: integer
+        eventsCleared:
+          format: int64
+          type: integer
+        eventsDeleted:
+          description: What a clean changed so far; 0 for a count.
+          format: int64
+          type: integer
+        freedBytes:
+          format: int64
+          type: integer
+        kind:
+          enum:
+          - clean
+          - count
+          type: string
+        outputsCleared:
+          format: int64
+          type: integer
+        startedAt:
+          format: date-time
+          type: string
+        startedBy:
+          description: 'auto: the automatic clean, which gives way to the developer''s
+            job.'
+          enum:
+          - auto
+          - manual
+          type: string
+        stopping:
+          description: It was told to stop and ends soon.
+          type: boolean
+      required:
+      - kind
+      - startedBy
+      - startedAt
+      - stopping
+      - conversations
+      - conversationsDone
+      - eventsDeleted
+      - eventsCleared
+      - outputsCleared
+      - freedBytes
+      type: object
+    LadoChatRetentionResponse:
+      properties:
+        compact:
+          $ref: '#/components/schemas/LadoChatRetentionCompactResponse'
+        database:
+          $ref: '#/components/schemas/LadoChatRetentionDatabaseResponse'
+        enabled:
+          description: The automatic clean runs; off by default. The developer can
+            start a clean by hand either way.
+          type: boolean
+        estimate:
+          $ref: '#/components/schemas/LadoChatRetentionEstimateResponse'
+          description: 'What a clean could free: what the running count found so far,
+            else the last count''s since the daemon''s start.'
+        eventDays:
+          description: How many days raw provider events are kept.
+          type: integer
+        job:
+          $ref: '#/components/schemas/LadoChatRetentionJobResponse'
+          description: The running job; omitted while none runs. Read again until
+            it is gone.
+        lastClean:
+          $ref: '#/components/schemas/LadoChatRetentionRunResponse'
+          description: The last clean's result; omitted without one, and while a clean
+            that replaced it runs.
+        lastCompact:
+          $ref: '#/components/schemas/LadoChatRetentionRunResponse'
+          description: The result of the last time the database file was made smaller;
+            omitted without one.
+        maxDays:
+          description: The longest period.
+          type: integer
+        minDays:
+          description: The shortest period.
+          type: integer
+        outputDays:
+          description: How many days the output of finished activities is kept.
+          type: integer
+        updatedAt:
+          description: When the settings were last changed; omitted while they are
+            the defaults.
+          format: date-time
+          type:
+          - "null"
+          - string
+      required:
+      - enabled
+      - eventDays
+      - outputDays
+      - minDays
+      - maxDays
+      - database
+      - compact
+      type: object
+    LadoChatRetentionRunResponse:
+      properties:
+        dbBytesAfter:
+          format: int64
+          type: integer
+        dbBytesBefore:
+          format: int64
+          type: integer
+        eventsCleared:
+          format: int64
+          type: integer
+        eventsDeleted:
+          format: int64
+          type: integer
+        finishedAt:
+          format: date-time
+          type: string
+        freedBytes:
+          format: int64
+          type: integer
+        outcome:
+          description: 'limited: an automatic clean reached its size or time limit
+            and the next one goes on; refused: reason says why; failed: reason holds
+            the error; interrupted: the daemon ended in the middle.'
+          enum:
+          - completed
+          - limited
+          - stopped
+          - timed_out
+          - refused
+          - failed
+          - interrupted
+          type: string
+        outputsCleared:
+          format: int64
+          type: integer
+        reason:
+          description: too_large or disk_low when refused, and an error text when
+            failed.
+          type: string
+        startedAt:
+          format: date-time
+          type: string
+        startedBy:
+          enum:
+          - auto
+          - manual
+          - startup
+          type: string
+      required:
+      - startedBy
+      - outcome
+      - startedAt
+      - finishedAt
+      - eventsDeleted
+      - eventsCleared
+      - outputsCleared
+      - freedBytes
+      - dbBytesBefore
+      - dbBytesAfter
       type: object
     LadoCheckCommandBody:
       properties:
@@ -41776,6 +42323,24 @@ components:
           - array
       required:
       - disabledModels
+      type: object
+    UpdateLadoChatRetentionRequest:
+      properties:
+        confirm:
+          description: The developer confirmed that chat history will be deleted for
+            good. Turning the automatic clean on needs it, and so does a shorter period
+            while it is on.
+          type: boolean
+        enabled:
+          type: boolean
+        eventDays:
+          maximum: 365
+          minimum: 7
+          type: integer
+        outputDays:
+          maximum: 365
+          minimum: 7
+          type: integer
       type: object
     UpdateLadoClaudeChromeRequest:
       properties:

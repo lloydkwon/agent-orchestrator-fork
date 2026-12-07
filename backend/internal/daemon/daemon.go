@@ -307,6 +307,16 @@ func Run(buildVersion string) (retErr error) {
 		return fmt.Errorf("open store: %w", err)
 	}
 	defer func() { _ = store.Close() }()
+	// LADO fork: makes the database file smaller when asked, before anything
+	// else uses it (issue #110).
+	ladoChatRetention := wireLadoChatRetention(cfg, store, log)
+	if err := compactLadoDBAtStartup(context.Background(), cfg, ladoChatRetention); err != nil {
+		if errors.Is(err, errLadoCompactStopped) {
+			log.Info("daemon ends before it started", "reason", err)
+			return nil
+		}
+		return err
+	}
 	if _, err := store.RequeueClaimedReports(context.Background()); err != nil {
 		return fmt.Errorf("recover report delivery claims: %w", err)
 	}
@@ -1254,6 +1264,7 @@ func Run(buildVersion string) (retErr error) {
 	// when ctx ends.
 	ladoLogWatch := wireLadoLogWatch(cfg, store, ladoTasks, log)
 	ladoLogWatchDone := ladoLogWatch.Start(ctx)
+	ladoChatRetention.Start(ctx) // LADO fork: cleans old chat events and output while on (issue #110)
 	autoReview := autoreview.New(store, reviewSvc, autoreview.Config{Logger: log})
 	lcStack.autoReviewDone = autoReview.Start(ctx)
 	lcStack.reviewDoneDone = lcStack.LCM.StartReviewDoneSweep(ctx, 0)
@@ -1452,6 +1463,7 @@ func Run(buildVersion string) (retErr error) {
 		LadoPhone:          ladoPhone,
 		LadoNotices:        store,
 		LadoAttention:      lado.attention,
+		LadoChatRetention:  ladoChatRetention,
 		LadoPresence:       newLadoPresence(browserRuntimeToken, os.Getenv(browserruntime.RuntimeTokenStdinEnv) == "1", log),
 		AgentAuth:          agentAuthSvc,
 		GitHub:             newGitHubStatusService(githubpat.New(cfg.DataDir), prReader),
@@ -1828,6 +1840,8 @@ func Run(buildVersion string) (retErr error) {
 	ladoMerges.Wait()
 	// LADO fork: the loop that closes relays nobody confirmed in time.
 	lado.relay.Wait()
+	// LADO fork: the chat history clean; it writes to the store.
+	ladoChatRetention.Wait()
 	// Daemon replacement detaches providers. Desktop exit stops processes
 	// while keeping the sessions and worktrees available for resume.
 	chatStopTimeout := cfg.ShutdownTimeout

@@ -26,7 +26,8 @@ func TestLadoMigrate0030AddsOrchestratorCompactWindow(t *testing.T) {
 	mustExec(t, db, `INSERT INTO lado_watch_settings (project_id, compact_window, await_minutes, updated_at)
 		VALUES ('p', 400000, 0, CURRENT_TIMESTAMP)`)
 
-	if _, err := provider.Up(ctx); err != nil {
+	// Up to 0030 only, so the Down below undoes 0030 and not a later migration.
+	if _, err := provider.UpTo(ctx, 30); err != nil {
 		t.Fatalf("up from 0029: %v", err)
 	}
 	var orchestrator sql.NullInt64
