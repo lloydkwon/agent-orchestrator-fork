@@ -461,6 +461,27 @@ describe("terminalCopyOnSelect flag", () => {
 	});
 });
 
+describe("foldClearedChat flag", () => {
+	beforeEach(() => {
+		vi.resetModules();
+		window.localStorage.clear();
+		useUiStore.setState({ foldClearedChat: false });
+	});
+
+	it("is off until the user turns it on", async () => {
+		expect((await bootStore()).getState().foldClearedChat).toBe(false);
+	});
+
+	it("persists the switch so the choice survives a restart", async () => {
+		useUiStore.getState().setFoldClearedChat(true);
+		expect(useUiStore.getState().foldClearedChat).toBe(true);
+		expect(window.localStorage.getItem("ao.foldClearedChat")).toBe("true");
+		expect((await bootStore()).getState().foldClearedChat).toBe(true);
+		useUiStore.getState().setFoldClearedChat(false);
+		expect(window.localStorage.getItem("ao.foldClearedChat")).toBe("false");
+	});
+});
+
 describe("project UI state across hosts", () => {
 	beforeEach(() => {
 		useUiStore.setState({

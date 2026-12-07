@@ -75,6 +75,9 @@ type LadoController struct {
 	// the developer now and what runs (agent-orchestrator-fork#46). Nil
 	// answers 501.
 	Attention LadoAttentionService
+	// ChatRetention cleans the parts of chats that only pile up
+	// (agent-orchestrator-fork#93). Nil answers 501.
+	ChatRetention LadoChatRetentionService
 }
 
 const (
@@ -142,6 +145,7 @@ func (c *LadoController) Register(r chi.Router) {
 	c.registerPhone(r)
 	c.registerNotices(r)
 	c.registerAttention(r)
+	c.registerChatRetention(r)
 }
 
 func (c *LadoController) getProjectSettings(w http.ResponseWriter, r *http.Request) {
