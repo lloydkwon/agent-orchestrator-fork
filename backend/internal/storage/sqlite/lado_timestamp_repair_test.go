@@ -143,3 +143,63 @@ func TestLadoTimestampRepairKeepsLadoRowsAndTheAuditChain(t *testing.T) {
 		t.Fatalf("repair progress of lado_audit_events: completed %d rejected %d", completed, rejected)
 	}
 }
+
+// LADO fork (agent-orchestrator-fork#93): the chat retention's four TIMESTAMP
+// columns are repaired like every other table's. The store writes them in
+// UTC, and upstream's utcTimes does so again under every generated query, so
+// the repair finds nothing to rewrite there even when the caller passes a time
+// in another zone, and leaves the stored times as they were.
+func TestLadoTimestampRepairFindsNoLegacyChatRetentionTimes(t *testing.T) {
+	db, store := openLadoRepairStore(t)
+	ctx := context.Background()
+	settings := domain.DefaultLadoChatRetention()
+	settings.Enabled = true
+	if _, err := store.SetLadoChatRetention(ctx, settings, ladoRepairEvent(1)); err != nil {
+		t.Fatalf("set chat retention: %v", err)
+	}
+	if err := store.RequestLadoCompact(ctx, ladoRepairEvent(2)); err != nil {
+		t.Fatalf("request compaction: %v", err)
+	}
+	for i, kind := range []domain.LadoRetentionRunKind{domain.LadoRetentionRunClean, domain.LadoRetentionRunCompact} {
+		started := ladoRepairTime.Add(time.Duration(i) * time.Hour)
+		run := domain.LadoRetentionRun{
+			Kind: kind, StartedBy: domain.LadoRetentionStartedManual, Outcome: domain.LadoRetentionCompleted,
+			StartedAt: started, FinishedAt: started.Add(time.Minute),
+		}
+		if err := store.SaveLadoRetentionRun(ctx, run, nil); err != nil {
+			t.Fatalf("save %s run: %v", kind, err)
+		}
+	}
+	counts := ladoLegacyTimestampRows(t, db)
+	for _, column := range []string{
+		"lado_chat_retention.compact_requested_at", "lado_chat_retention.updated_at",
+		"lado_chat_retention_runs.started_at", "lado_chat_retention_runs.finished_at",
+	} {
+		n, ok := counts[column]
+		if !ok {
+			t.Fatalf("the repair does not visit %s (columns %v); this test proves nothing", column, counts)
+		}
+		if n != 0 {
+			t.Errorf("%s: %d rows hold a legacy timestamp the repair would rewrite", column, n)
+		}
+	}
+
+	if _, err := runTimestampRepair(ctx, db, false); err != nil {
+		t.Fatalf("timestamp repair over the chat retention: %v", err)
+	}
+	// A request changes compact_requested_at only; updated_at is the settings'.
+	stored, err := store.LadoChatRetention(ctx)
+	if err != nil {
+		t.Fatalf("read chat retention: %v", err)
+	}
+	if stored.CompactRequestedAt == nil || !stored.CompactRequestedAt.Equal(ladoRepairEvent(2).At) || !stored.UpdatedAt.Equal(ladoRepairEvent(1).At) {
+		t.Fatalf("settings after the repair = %+v", stored)
+	}
+	runs, err := store.LadoRetentionRuns(ctx)
+	if err != nil {
+		t.Fatalf("read runs: %v", err)
+	}
+	if run := runs[domain.LadoRetentionRunCompact]; !run.StartedAt.Equal(ladoRepairTime.Add(time.Hour)) || !run.FinishedAt.Equal(ladoRepairTime.Add(time.Hour+time.Minute)) {
+		t.Fatalf("compaction run after the repair = %+v", run)
+	}
+}
