@@ -47,8 +47,15 @@ describe("exit feedback events with the real SDK", () => {
 		vi.resetModules();
 		vi.clearAllMocks();
 		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
+		// LADO fork: the fork ships no default PostHog key (docs/LJY-PRD/TDD.md
+		// §11) and init returns early without one, so these tests supply a key,
+		// as telemetry.init.test.ts does.
+		vi.stubEnv("VITE_AO_POSTHOG_KEY", "phc_test_key");
 	});
-	afterEach(() => vi.useRealTimers());
+	afterEach(() => {
+		vi.useRealTimers();
+		vi.unstubAllEnvs();
+	});
 
 	it("hands each event to main with a valid ISO timestamp and the usual context, never through the SDK batch", async () => {
 		const { telemetry, sdkRequests, handedOff } = await loadTelemetry();
