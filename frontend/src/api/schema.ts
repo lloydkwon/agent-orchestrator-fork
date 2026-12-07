@@ -9856,7 +9856,7 @@ export interface components {
              * @description The part that holds data.
              */
             liveBytes: number;
-            /** @description A clean gives what it frees back to the disk. False until the file was made smaller once. */
+            /** @description A clean gives what it frees back to the disk: auto_vacuum is incremental. False for a file from before that until it was made smaller once. */
             shrinksItself: boolean;
             /**
              * Format: int64

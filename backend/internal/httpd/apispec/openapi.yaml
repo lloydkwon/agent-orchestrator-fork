@@ -29003,8 +29003,9 @@ components:
           format: int64
           type: integer
         shrinksItself:
-          description: A clean gives what it frees back to the disk. False until the
-            file was made smaller once.
+          description: 'A clean gives what it frees back to the disk: auto_vacuum
+            is incremental. False for a file from before that until it was made smaller
+            once.'
           type: boolean
         totalBytes:
           description: The size of the database file.

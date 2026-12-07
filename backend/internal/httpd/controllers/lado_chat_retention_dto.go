@@ -31,8 +31,11 @@ type LadoChatRetentionDatabaseResponse struct {
 	TotalBytes int64 `json:"totalBytes" description:"The size of the database file."`
 	LiveBytes  int64 `json:"liveBytes" description:"The part that holds data."`
 	FreeBytes  int64 `json:"freeBytes" description:"The free part, which new data uses again."`
-	// ShrinksItself is false until the file was made smaller once.
-	ShrinksItself bool `json:"shrinksItself" description:"A clean gives what it frees back to the disk. False until the file was made smaller once."`
+	// ShrinksItself is whether auto_vacuum is incremental. In this fork it is
+	// from the start: upstream's migration 20261028124744441 makes every
+	// database so (agent-orchestrator-fork#93). A file made before it becomes so
+	// once it was made smaller.
+	ShrinksItself bool `json:"shrinksItself" description:"A clean gives what it frees back to the disk: auto_vacuum is incremental. False for a file from before that until it was made smaller once."`
 }
 
 // LadoChatRetentionCompactResponse says whether the database file can be made
