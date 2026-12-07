@@ -167,6 +167,7 @@ This is the complete list of upstream files LADO edits. Each edit stays a few li
 | `httpd/api.go`, `daemon/daemon.go` | #110 (LJY981008 fork; here #93): `APIDeps.LadoChatRetention` with its comment and the controller's `ChatRetention` in the constructor entry; in the daemon `wireLadoChatRetention` and `compactLadoDBAtStartup` right after `sqlite.Open`, `Start` after the log watch's, `Wait` after the relay loop's and one line in the `APIDeps` literal (§5.9) |
 | `httpd/controllers/conversations.go` | #110 (LJY981008 fork; here #93): `activityDetailPayload` names what the chat retention emptied (`outputPruned`, `terminalInputPruned`, `progressPruned`, `patchOutputPruned`) with three helpers below it |
 | `frontend/src/renderer/components/chat/ChatTimelineItems.tsx`, `ChatWorkspace.tsx`, `types/conversation.ts`, `stores/ui-store.ts`, `components/settings/settingsCatalog.tsx` | #110 (LJY981008 fork; here #93): `PrunedNote` and the fold control on the last `/clear` marker, the fold in the timeline (`lib/chat-clear-fold.ts`, new), the four pruned fields, `foldClearedChat`, and the section `chatHistory` after Runs |
+| `service/review/review.go` | #101: `SubmitMany` asks the review engine, right after `notifyReviewDone`, to close the reviewer of a LADO execution worker once its verdict is recorded (`s.engine.LadoRetireReviewerAfterVerdict`, 1 line). The method, which does nothing on a nil engine (the service's tests build the service without one), and its decision are in the LADO file `review/lado_reviewer_retire.go`: for a worker whose client request id is a LADO execution worker's (single, part, merge, resolve, integration), after a 3 s grace and under the worker's lock, when no pass of its reviewers is queued or running and the newest pass has a verdict, it stops each reviewer the way the run lifecycle force-stops one (`forceStop`: a terminal reviewer's whole process tree, a Chat reviewer's host) and clears its handle. The review rows, their agent session ids and the runs stay as they are, so the next pass relaunches the reviewer and resumes its conversation; a failed stop is logged and keeps the handle |
 
 The separate migration track (§4.1) means no upstream migration test needs an edit.
 
@@ -189,6 +190,8 @@ As built for upstream sync PRs (#62), the rows that name #62 are all its upstrea
 As built for the LADO worker tools (#67), the rows that name #67 are all its upstream edits, counted against `main` at `d4c2757c8`. It adds no migration and no SQL: the setting is a file (§5.6) and the store method writes through the existing presence proof and audit statements.
 
 As built for the LADO worker display (#72), the rows that name #72 are all its upstream edits, counted against `main` at `aa3a22325`. It adds no migration, no SQL and no API field: the worker display's state, cookie and log are files under `<DataDir>/lado/worker-display/`, and the Xvfb's lock and socket are the X server's own under `/tmp`.
+
+As built for closing a LADO worker's reviewer after its verdict (#101), the row that names #101 is its only upstream edit, counted against `main` at `b6cc53daa`. It adds no migration, no SQL and no API field.
 
 ### 1.3 Generated files
 
