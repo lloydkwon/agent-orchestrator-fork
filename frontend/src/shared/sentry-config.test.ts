@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_DAEMON_SENTRY_DSN, NIGHTLY_DAEMON_SENTRY_DSN, daemonSentryDsn, isPublishedSentryBuild, safeSentryExceptionType, sentryEnvironment } from "./sentry-config";
+import { DEFAULT_DAEMON_SENTRY_DSN, DEFAULT_ELECTRON_SENTRY_DSN, NIGHTLY_DAEMON_SENTRY_DSN, NIGHTLY_ELECTRON_SENTRY_DSN, daemonSentryDsn, isPublishedSentryBuild, safeSentryExceptionType, sentryEnvironment } from "./sentry-config";
 
 import { sentryExceptionValue } from "../../../packages/shared/telemetry/sentry-message";
 
@@ -28,7 +28,8 @@ describe("daemon Sentry handoff", () => {
 	});
 
 	it("sends a published nightly to the limited nightly key and leaves other channels on the default", () => {
-		expect(NIGHTLY_DAEMON_SENTRY_DSN).not.toBe(DEFAULT_DAEMON_SENTRY_DSN);
+		// LADO fork: the fork ships no DSN, nightly or default (#92).
+		for (const dsn of [NIGHTLY_DAEMON_SENTRY_DSN, DEFAULT_DAEMON_SENTRY_DSN, NIGHTLY_ELECTRON_SENTRY_DSN, DEFAULT_ELECTRON_SENTRY_DSN]) expect(dsn).toBe("");
 		expect(daemonSentryDsn(undefined, "0.15.10-nightly.202612022056", false)).toBe(NIGHTLY_DAEMON_SENTRY_DSN);
 		expect(daemonSentryDsn(undefined, "0.15.9", false)).toBe(DEFAULT_DAEMON_SENTRY_DSN);
 		expect(daemonSentryDsn(undefined, "0.15.9-rc.1", false)).toBe(DEFAULT_DAEMON_SENTRY_DSN);

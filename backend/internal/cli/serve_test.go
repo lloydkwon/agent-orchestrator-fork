@@ -175,14 +175,18 @@ func TestServeEnvTelemetry(t *testing.T) {
 		version    string
 		wantRemote string
 	}{
-		{name: "release build exports like the app", version: "1.2.3", wantRemote: "posthog"},
+		// LADO fork (#92): a release build defaults to off as the fork's app
+		// does; upstream expected posthog here and in the DO_NOT_TRACK=0 case.
+		{name: "release build does not export, as the fork's app", version: "1.2.3", wantRemote: "off"},
 		{name: "dev build never exports", version: "dev", wantRemote: "off"},
 		{name: "app opt-out", version: "1.2.3", optedOut: true, wantRemote: "off"},
 		{name: "app opt-out beats inherited env", base: []string{"AO_TELEMETRY_REMOTE=posthog"}, version: "1.2.3", optedOut: true, wantRemote: "off"},
 		{name: "DO_NOT_TRACK", base: []string{"DO_NOT_TRACK=1"}, version: "1.2.3", wantRemote: "off"},
 		{name: "DO_NOT_TRACK beats inherited env", base: []string{"DO_NOT_TRACK=1", "AO_TELEMETRY_REMOTE=posthog"}, version: "1.2.3", wantRemote: "off"},
-		{name: "DO_NOT_TRACK=0 is not an opt-out", base: []string{"DO_NOT_TRACK=0"}, version: "1.2.3", wantRemote: "posthog"},
+		{name: "DO_NOT_TRACK=0 is not an opt-out", base: []string{"DO_NOT_TRACK=0", "AO_TELEMETRY_REMOTE=posthog"}, version: "1.2.3", wantRemote: "posthog"},
 		{name: "explicit env wins", base: []string{"AO_TELEMETRY_REMOTE=off"}, version: "1.2.3", wantRemote: "off"},
+		// LADO fork (#92): a user who opts in with their own project still can.
+		{name: "explicit posthog wins on a release build", base: []string{"AO_TELEMETRY_REMOTE=posthog"}, version: "1.2.3", wantRemote: "posthog"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

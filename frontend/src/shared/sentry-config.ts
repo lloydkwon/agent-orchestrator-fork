@@ -16,11 +16,12 @@ export const DEFAULT_ELECTRON_SENTRY_DSN = "";
 // Nightly builds send every non-fatal error (no 1-in-10 install sample) through
 // these keys instead. Each has a low daily rate limit in Sentry, so events over
 // it are dropped at ingestion without spending the org quota.
-export const NIGHTLY_DAEMON_SENTRY_DSN =
-	"https://b6002173da1c022079ef394cd454cbc3@o4511955966361600.ingest.us.sentry.io/4512334276329472";
+//
+// LADO fork: blank for the same reason as the defaults above (#92); upstream
+// v0.15.10 shipped its nightly project keys here.
+export const NIGHTLY_DAEMON_SENTRY_DSN = "";
 
-export const NIGHTLY_ELECTRON_SENTRY_DSN =
-	"https://574e4eb0292a05a96d588c31f0f7102e@o4511955966361600.ingest.us.sentry.io/4512334283931648";
+export const NIGHTLY_ELECTRON_SENTRY_DSN = "";
 
 // Only a published stable (0.14.10), release candidate (0.15.8-rc.1) or nightly
 // (0.14.11-nightly.202611100625) build reports errors. A release candidate

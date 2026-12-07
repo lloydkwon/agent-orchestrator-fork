@@ -33,7 +33,11 @@ const defaultServeReadyTimeout = 2 * time.Minute
 // servePostHogKey is the public PostHog project key the desktop app stamps on
 // the daemons it starts. Keep it equal to DEFAULT_POSTHOG_PROJECT_KEY in
 // frontend/src/shared/posthog-config.ts (serve_test.go checks this).
-const servePostHogKey = "phc_uXAqS8nokL2QLSGBZSEMHTUNVXsFeXu3SrcWG7fjEyVH"
+//
+// LADO fork (#92): blank, as the app's key is: the fork sends upstream's
+// projects nothing (docs/LJY-PRD/TDD.md §11). Upstream v0.15.10 shipped its
+// project key here.
+const servePostHogKey = ""
 
 // serveStatus values are part of the `ao serve --json` contract.
 const (
@@ -716,17 +720,15 @@ func serveEnv(base []string, port int, optedOut bool, version string) []string {
 			env[key] = value
 		}
 	}
-	remote := "posthog"
-	// Unreleased builds never export, matching the app's dev builds, so a dev
-	// loop or CI run does not count as an install.
-	if optedOut || doNotTrack(env["DO_NOT_TRACK"]) || version == "" || version == "dev" {
-		remote = "off"
-	}
 	if optedOut || doNotTrack(env["DO_NOT_TRACK"]) {
 		// An opt-out beats an inherited AO_TELEMETRY_REMOTE.
 		env["AO_TELEMETRY_REMOTE"] = "off"
 	}
-	setDefault("AO_TELEMETRY_REMOTE", remote)
+	// LADO fork (#92): every build defaults to off, release builds too, as
+	// the app's telemetryOverrides do (frontend/src/main.ts); the fork ships
+	// no PostHog key. A user's explicit AO_TELEMETRY_REMOTE still wins.
+	// Upstream defaulted release builds to posthog.
+	setDefault("AO_TELEMETRY_REMOTE", "off")
 	setDefault("AO_TELEMETRY_EVENTS", "on")
 	setDefault("AO_TELEMETRY_POSTHOG_KEY", servePostHogKey)
 	setDefault("AO_TELEMETRY_POSTHOG_HOST", config.DefaultTelemetryPostHogHost)
