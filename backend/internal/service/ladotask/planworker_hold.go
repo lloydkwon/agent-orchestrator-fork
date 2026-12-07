@@ -8,6 +8,8 @@ package ladotask
 // agent. A designer waits with the request's waiting reason
 // (LadoWaitingAccountLimited or LadoWaitingAgentUnavailable) and starts on a
 // later pass; a critic is not started, nor its review recorded, until then.
+// The knowledge gardener (garden.go, #113) waits the same way through
+// launchHold, without a task and so without the task's alert.
 
 import (
 	"context"
@@ -40,29 +42,47 @@ func (s *Service) planWorkerHold(ctx context.Context, task domain.LadoTask, now 
 	if err != nil || !planWorkerAgentSupported(harness) {
 		return ""
 	}
-	if s.deps.AccountLimits != nil {
-		_, limited, err := s.deps.AccountLimits.LaunchAccountLimit(ctx, harness, now)
-		switch {
-		case err != nil:
-			s.deps.Log.Warn("LADO could not read the usage limits of a plan worker's account", "task", task.ID, "agent", harness, "err", err)
-		case limited:
-			return domain.LadoWaitingAccountLimited
-		}
-	}
-	if s.deps.Preflight == nil {
-		return ""
-	}
-	if err := s.deps.Preflight.PreflightLaunch(ctx, harness); err != nil {
-		if ctx.Err() != nil {
-			return ""
-		}
-		s.deps.Log.Warn("LADO holds a plan worker: its agent cannot start", "task", task.ID, "agent", harness, "err", err)
+	waiting, cause := s.launchHold(ctx, harness, now)
+	switch {
+	case cause != nil && waiting == "":
+		s.deps.Log.Warn("LADO could not read the usage limits of a plan worker's account", "task", task.ID, "agent", harness, "err", cause)
+	case waiting == domain.LadoWaitingAgentUnavailable:
+		s.deps.Log.Warn("LADO holds a plan worker: its agent cannot start", "task", task.ID, "agent", harness, "err", cause)
 		if _, _, err := s.deps.Store.AddLadoAlert(context.WithoutCancel(ctx), domain.LadoAlert{
 			TaskID: task.ID, Kind: domain.LadoAlertAgentUnavailable, Level: domain.LadoAlertLevelCrossed, CreatedAt: now,
 		}); err != nil {
 			s.deps.Log.Warn("LADO could not raise an alert", "task", task.ID, "kind", domain.LadoAlertAgentUnavailable, "err", err)
 		}
-		return domain.LadoWaitingAgentUnavailable
 	}
-	return ""
+	return waiting
+}
+
+// launchHold returns why a new read-only session of harness waits at now, ""
+// when it may start: its account is at its usage limit
+// (LadoWaitingAccountLimited) or its agent cannot start
+// (LadoWaitingAgentUnavailable). cause is the preflight's error with the
+// latter, or the limit read's error when it returns "" for that: a limit
+// that cannot be read holds nothing. It raises no alert; the caller decides.
+func (s *Service) launchHold(ctx context.Context, harness domain.AgentHarness, now time.Time) (string, error) {
+	var readErr error
+	if s.deps.AccountLimits != nil {
+		_, limited, err := s.deps.AccountLimits.LaunchAccountLimit(ctx, harness, now)
+		switch {
+		case err != nil:
+			readErr = err
+		case limited:
+			return domain.LadoWaitingAccountLimited, nil
+		}
+	}
+	if s.deps.Preflight == nil {
+		return "", readErr
+	}
+	if err := s.deps.Preflight.PreflightLaunch(ctx, harness); err != nil {
+		if ctx.Err() != nil {
+			// A pass cut short holds nothing.
+			return "", readErr
+		}
+		return domain.LadoWaitingAgentUnavailable, err
+	}
+	return "", readErr
 }

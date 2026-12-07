@@ -37,7 +37,7 @@ A write or an imported note holding a common token or key form (`ghp_`-style Git
 
 ## Out of scope
 
-#34 §0 measurements, merging duplicate or stale notes, handing research notes to the critic (#34 §2), turning off or moving Claude's automatic memory, the AO reviewer's prompt, the index for projects not in LADO mode, and very long paths that Claude Code shortens with a hash.
+#34 §0 measurements, handing research notes to the critic (#34 §2), turning off or moving Claude's automatic memory, the AO reviewer's prompt, the index for projects not in LADO mode, and very long paths that Claude Code shortens with a hash. Archiving, merging and tidying duplicate or stale notes came later, in [adr/0017](0017-knowledge-archive-and-gardener.md).
 
 ## Consequences
 

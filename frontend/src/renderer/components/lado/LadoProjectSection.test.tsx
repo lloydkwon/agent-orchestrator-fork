@@ -108,6 +108,11 @@ describe("LadoProjectSection", () => {
 			notes: [],
 			truncated: false,
 			importable: [],
+			archived: [],
+			garden: {
+				settings: { enabled: true, noteRatio: 80, staleCount: 30, indexOverflow: true, maxChanges: 50, minIntervalHours: 24 },
+				runs: [],
+			},
 		});
 		vi.spyOn(apiClient, "PUT").mockImplementation((async (_path: string, init: { body: Partial<lado.LadoProjectSettings> }) => ({
 			data: { ...off, ...init.body },

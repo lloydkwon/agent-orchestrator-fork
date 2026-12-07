@@ -196,3 +196,40 @@ func TestApplyLadoSetupHomeMarksPlanWorkers(t *testing.T) {
 		}
 	}
 }
+
+// A knowledge gardener's launch is marked as a read-only session and as a
+// gardener, on Claude Code and in the Chat base environment Codex and the
+// Chat driver read; a plan worker drops a gardener mark it inherited, and
+// another session gets neither (#113).
+func TestLadoReadOnlySessionsAreMarked(t *testing.T) {
+	ctx := context.Background()
+	claude := claudeagent.New()
+	st := newFakeStore()
+	st.sessions["garden-1"] = domain.SessionRecord{ID: "garden-1", ProjectID: "mer", ClientRequestID: domain.LadoGardenerClientRequestID("mer", "run-1", 2)}
+	st.sessions["plan-1"] = domain.SessionRecord{ID: "plan-1", ProjectID: "mer", ClientRequestID: domain.LadoPlanWorkerClientRequestID("req-1", domain.LadoPlanRoleDesigner, 1)}
+	st.sessions["s-1"] = domain.SessionRecord{ID: "s-1", ProjectID: "mer", ClientRequestID: "lado:lado-queue-1/1"}
+	st.sessions["fake-1"] = domain.SessionRecord{ID: "fake-1", ProjectID: "mer", ClientRequestID: "lado:garden/mer/run-1"}
+	m := New(Deps{Store: st, Agents: testAgentRegistry{domain.HarnessClaudeCode: claude, domain.HarnessCodex: fakeAgent{}}})
+	m.SetLadoSetupHome(&fakeLadoHome{home: t.TempDir()})
+	want := map[domain.SessionID][2]string{"garden-1": {"1", "1"}, "plan-1": {"1", ""}, "s-1": {"", ""}, "fake-1": {"", ""}}
+	for id, marks := range want {
+		inherited := map[string]string{"PATH": "/bin"}
+		if id == "plan-1" {
+			inherited[domain.LadoKnowledgeGardenerEnv] = "1"
+		}
+		claudeEnv := maps.Clone(inherited)
+		if err := m.applyLadoSetupHome(ctx, claude, id, claudeEnv); err != nil {
+			t.Fatalf("%s: %v", id, err)
+		}
+		chatEnv := maps.Clone(inherited)
+		if _, err := m.chatMCPServers(ctx, st.sessions[id], domain.HarnessCodex, chatEnv); err != nil {
+			t.Fatalf("%s: chat servers: %v", id, err)
+		}
+		for name, env := range map[string]map[string]string{"claude": claudeEnv, "chat": chatEnv} {
+			if env[domain.LadoPlanWorkerEnv] != marks[0] || env[domain.LadoKnowledgeGardenerEnv] != marks[1] {
+				t.Errorf("%s %s: plan worker %q gardener %q, want %q %q", id, name,
+					env[domain.LadoPlanWorkerEnv], env[domain.LadoKnowledgeGardenerEnv], marks[0], marks[1])
+			}
+		}
+	}
+}

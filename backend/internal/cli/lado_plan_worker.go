@@ -44,10 +44,13 @@ var (
 // the command, then a single-quoted delimiter, so the body is never expanded.
 var ladoPlanSubmitHead = regexp.MustCompile(`^(ao lado plan (?:critique )?submit(?: --(?:request [A-Za-z0-9_-]+|draft))+) <<'([A-Za-z_][A-Za-z0-9_]*)'$`)
 
-// ladoKnowledgeWriteHead is the first line of a knowledge note written with a
-// here-document: the command with a slug and an optional base revision, then
-// a single-quoted delimiter.
-var ladoKnowledgeWriteHead = regexp.MustCompile(`^(ao lado knowledge write --note [a-z0-9][a-z0-9-]{0,63}(?: --base [1-9][0-9]{0,8})?) <<'([A-Za-z_][A-Za-z0-9_]*)'$`)
+// ladoKnowledgeWrite is a knowledge note written with a here-document in the
+// grammar domain gives (#113): the command with a slug and an optional base
+// revision, then a single-quoted delimiter, which comes once, last.
+func ladoKnowledgeWrite(command string) bool {
+	ok, _ := domain.LadoKnowledgeCommandMatches(domain.LadoKnowledgeCommandWrite, command)
+	return ok
+}
 
 // ladoPlanSubmitPipe is a submission piped from printf '%s' and one
 // single-quoted literal, in which a quote is written as the four characters
@@ -55,6 +58,8 @@ var ladoKnowledgeWriteHead = regexp.MustCompile(`^(ao lado knowledge write --not
 var ladoPlanSubmitPipe = regexp.MustCompile(`^printf '%s' '[^']*(?:'\\''[^']*)*' \| (ao lado plan (?:critique )?submit(?: --(?:request [A-Za-z0-9_-]+|draft))+)$`)
 
 // ladoPlanWorkerSession reports whether the hook runs for a LADO plan worker.
+// A knowledge gardener is marked as one too (domain.LadoKnowledgeGardenerEnv
+// beside it), and answerLadoPlanWorker gives it the gardener's decision.
 func ladoPlanWorkerSession() bool {
 	return os.Getenv(domain.LadoPlanWorkerEnv) == "1"
 }
@@ -82,7 +87,7 @@ func ladoPlanWorkerToolDecision(payload []byte) bool {
 // command.
 func ladoPlanWorkerCommand(command string) bool {
 	command = strings.TrimSuffix(strings.TrimSpace(command), "\n")
-	if ladoPlanSubmission(command) || ladoQuotedHereDocument(command, ladoKnowledgeWriteHead) {
+	if ladoPlanSubmission(command) || ladoKnowledgeWrite(command) {
 		return true
 	}
 	segments, ok := shellPipeline(command)
@@ -234,24 +239,31 @@ func shellPipeline(command string) ([][]string, bool) {
 // answerLadoPlanWorker answers a plan worker's PreToolUse or PermissionRequest
 // hook with LadoPlanWorkerToolDecision. It reports whether the hook is done:
 // a permission prompt it answered reports no activity, since nothing waits.
+// A knowledge gardener, marked as a plan worker too, gets
+// ladoGardenerToolDecision and its own refusal instead.
 func answerLadoPlanWorker(out io.Writer, event string, payload []byte) (bool, error) {
 	allow := ladoPlanWorkerToolDecision(payload)
+	denyMessage, allowReason := ladoPlanWorkerDenyMessage, "LADO plan worker: read-only call"
+	if ladoGardenerSession() {
+		allow = ladoGardenerToolDecision(payload)
+		denyMessage, allowReason = ladoGardenerDenyMessage, "LADO knowledge gardener: read-only call"
+	}
 	switch event {
 	case "pre-tool-use":
 		var res claudePreToolUseHookOutput
 		res.HookSpecificOutput.HookEventName = "PreToolUse"
 		res.HookSpecificOutput.PermissionDecision = "deny"
-		res.HookSpecificOutput.PermissionDecisionReason = ladoPlanWorkerDenyMessage
+		res.HookSpecificOutput.PermissionDecisionReason = denyMessage
 		if allow {
 			res.HookSpecificOutput.PermissionDecision = "allow"
-			res.HookSpecificOutput.PermissionDecisionReason = "LADO plan worker: read-only call"
+			res.HookSpecificOutput.PermissionDecisionReason = allowReason
 		}
 		return false, json.NewEncoder(out).Encode(res)
 	case "permission-request":
 		var res claudePermissionHookOutput
 		res.HookSpecificOutput.HookEventName = "PermissionRequest"
 		res.HookSpecificOutput.Decision.Behavior = "deny"
-		res.HookSpecificOutput.Decision.Message = ladoPlanWorkerDenyMessage
+		res.HookSpecificOutput.Decision.Message = denyMessage
 		if allow {
 			res.HookSpecificOutput.Decision.Behavior = "allow"
 			res.HookSpecificOutput.Decision.Message = ""

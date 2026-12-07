@@ -90,6 +90,18 @@ type ladoWorkDeps struct {
 	// needs_input notification, 2026-11-27): AO's notification writer.
 	// Without it the watch tells nothing.
 	notifier ladowatch.Notifier
+	// knowledge is the projects' knowledge store (issue #113): the knowledge
+	// gardener's state the plan loop drives and the notes a run's workers
+	// made, which its integration worker merges. Nil runs no gardener and
+	// lists no notes.
+	knowledge ladoKnowledgeWork
+}
+
+// ladoKnowledgeWork is what LADO's tasks and dispatcher use of the knowledge
+// store: *ladoknowledge.Service.
+type ladoKnowledgeWork interface {
+	ladotask.Gardens
+	ladoqueue.Knowledge
 }
 
 // ladoMessageSender is AO's session manager.

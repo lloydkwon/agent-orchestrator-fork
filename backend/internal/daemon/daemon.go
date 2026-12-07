@@ -930,7 +930,7 @@ func Run(buildVersion string) (retErr error) {
 	// tasks track their issues until shutdown (docs/LJY-PRD/TDD.md §5.1).
 	lado := wireLadoWork(ctx, cfg, store, projectSvc, ladoWorkDeps{sender: sessMgr, artifacts: lcStack.ArtifactVersions, sessions: sessionSvc, branches: sessMgr, memory: memoryReader,
 		setup: ladoSetupDeps{folders: ladoFolders, sessions: sessMgr, agents: agents, knowledge: ladoKnowledge}, reviews: reviewSvc, ladoModes: ladoProjects,
-		accounts: agentAccountSvc, preflight: agentSvc, claims: sessionSvc, notifier: notificationWriter}, log)
+		accounts: agentAccountSvc, preflight: agentSvc, claims: sessionSvc, notifier: notificationWriter, knowledge: ladoKnowledge}, log)
 	ladoConnections, ladoTasks, ladoRules, ladoQueue, ladoSetup, ladoVerify := lado.connections, lado.tasks, lado.rules, lado.queue, lado.setup, lado.verify
 	// LADO fork: sessions a reboot stopped start again at the startup health
 	// pass below (lado_startup_restore_wiring.go).

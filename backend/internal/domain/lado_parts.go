@@ -891,8 +891,13 @@ func LadoRunClientRequestID(r LadoRunRequest) string {
 
 // ParseLadoRunClientRequestID reads back an id of an execution, a single
 // worker's (LadoClientRequestID) or a parts run worker's
-// (LadoRunClientRequestID). A plan worker's id is none.
+// (LadoRunClientRequestID). A plan worker's id is none, and so is any id
+// under a gardener's prefix "lado:garden/" (LadoGardenerClientRequestID): a
+// gardener is no execution of a queue entry.
 func ParseLadoRunClientRequestID(s string) (LadoRunRequest, bool) {
+	if strings.HasPrefix(s, ladoGardenClientRequestPrefix) {
+		return LadoRunRequest{}, false
+	}
 	if entry, attempt, ok := ParseLadoClientRequestID(s); ok {
 		return LadoRunRequest{Entry: entry, Attempt: attempt}, true
 	}

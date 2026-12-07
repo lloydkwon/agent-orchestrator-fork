@@ -133,6 +133,7 @@ func TestLadoWorkerToolsCovered(t *testing.T) {
 	}{
 		{"plan designer", HarnessClaudeCode, LadoPlanWorkerClientRequestID("req-1", LadoPlanRoleDesigner, 1), true},
 		{"plan critic", HarnessClaudeCode, LadoPlanWorkerClientRequestID("req-1", LadoPlanRoleCritic, 2), true},
+		{"knowledge gardener", HarnessClaudeCode, LadoGardenerClientRequestID("demo", "run-1", 1), true},
 		{"single execution", HarnessClaudeCode, LadoClientRequestID(entry, 1), true},
 		{"part", HarnessClaudeCode, LadoRunClientRequestID(LadoRunRequest{Entry: entry, Role: LadoRolePart, Part: "core", Attempt: 1}), true},
 		{"merge", HarnessClaudeCode, LadoRunClientRequestID(LadoRunRequest{Entry: entry, Role: LadoRoleMerge, Part: "core", Attempt: 1}), true},
@@ -142,6 +143,7 @@ func TestLadoWorkerToolsCovered(t *testing.T) {
 		{"orchestrator or a person's request", HarnessClaudeCode, "ui-request-1", false},
 		{"prefix without the colon", HarnessClaudeCode, "lado-entry-1/1", false},
 		{"codex plan worker", HarnessCodex, LadoPlanWorkerClientRequestID("req-1", LadoPlanRoleDesigner, 1), false},
+		{"codex knowledge gardener", HarnessCodex, LadoGardenerClientRequestID("demo", "run-1", 1), false},
 		{"codex execution", HarnessCodex, LadoClientRequestID(entry, 1), false},
 		{"no harness", "", LadoClientRequestID(entry, 1), false},
 	} {

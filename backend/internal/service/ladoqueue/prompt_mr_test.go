@@ -101,7 +101,7 @@ func TestWorkerPromptOfAGitHubTaskHasNoMergeRequestOptions(t *testing.T) {
 		"`ao report --needs-input --note \"<branch> pushed; gh unavailable, please open the pull request\"`"}
 	for name, prompt := range map[string]string{
 		"worker":      workerPrompt(task, in, "main", false, nil),
-		"integration": integrationPrompt(task, in, nil, run, []domain.LadoTaskPart{part}, nil),
+		"integration": integrationPrompt(task, in, nil, run, []domain.LadoTaskPart{part}, nil, nil),
 	} {
 		wantAll(t, name, prompt, want, []string{"merge_request.", "glab"})
 	}
@@ -127,14 +127,14 @@ func TestIntegrationPromptTellsHowToOpenTheMergeRequest(t *testing.T) {
 	run := domain.LadoPartRun{Branch: "lado/abc/root", BaseBranch: "develop", HeadSHA: "def"}
 	part := domain.LadoTaskPart{PartID: "a", Title: "A", Steps: []int{1}}
 
-	single := integrationPrompt(task, mrRunInput(mrPlanText), nil, run, []domain.LadoTaskPart{part}, nil)
+	single := integrationPrompt(task, mrRunInput(mrPlanText), nil, run, []domain.LadoTaskPart{part}, nil, nil)
 	wantAll(t, "single-repo integration", single, append([]string{
 		"`git push -o merge_request.create -o merge_request.target=develop -o merge_request.title=\"<title>\" " +
 			"-o merge_request.description=\"Closes #7\" origin HEAD:refs/heads/lado/abc/root`",
 	}, mrGuidance...), []string{"Closes group/proj#7"})
 
 	run.BaseBranch = ""
-	noBase := integrationPrompt(task, mrRunInput(mrPlanText), nil, run, []domain.LadoTaskPart{part}, nil)
+	noBase := integrationPrompt(task, mrRunInput(mrPlanText), nil, run, []domain.LadoTaskPart{part}, nil, nil)
 	wantAll(t, "no-base integration", noBase, []string{"origin HEAD:refs/heads/lado/abc/root`"}, []string{"merge_request.target="})
 
 	run.BaseBranch = "develop"
@@ -142,7 +142,7 @@ func TestIntegrationPromptTellsHowToOpenTheMergeRequest(t *testing.T) {
 		{Relative: "back", BaseBranch: "develop", BaseSHA: "1", HeadSHA: "2"},
 		{Relative: "front", BaseSHA: "3", HeadSHA: "4"},
 	}
-	multi := integrationPrompt(task, mrRunInput(mrMultiRepoPlanText), nil, run, []domain.LadoTaskPart{part}, repos)
+	multi := integrationPrompt(task, mrRunInput(mrMultiRepoPlanText), nil, run, []domain.LadoTaskPart{part}, repos, nil)
 	wantAll(t, "multi-repo integration", multi, append([]string{
 		"`back/` against `develop`, then `front/` against its default branch",
 		"-o merge_request.target=<its base branch>",

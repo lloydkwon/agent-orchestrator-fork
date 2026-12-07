@@ -27,6 +27,17 @@ type LadoKnowledgeService interface {
 	Write(ctx context.Context, in ladoknowledge.WriteInput) (domain.LadoKnowledgeEntry, error)
 	ImportClaudeMemory(ctx context.Context, projectID domain.ProjectID, path string) (ladoknowledge.ImportResult, error)
 	ImportProject(ctx context.Context, projectID, fromID domain.ProjectID) (ladoknowledge.ImportResult, error)
+	// Archiving, merging, confirming and the gardener (issue #113).
+	Archive(ctx context.Context, in ladoknowledge.ArchiveInput) (domain.LadoKnowledgeArchived, error)
+	Restore(ctx context.Context, in ladoknowledge.RestoreInput) (domain.LadoKnowledgeEntry, error)
+	OwnerRestore(ctx context.Context, projectID domain.ProjectID, slug string, revision int) (domain.LadoKnowledgeEntry, error)
+	Confirm(ctx context.Context, in ladoknowledge.ConfirmInput) (domain.LadoKnowledgeEntry, error)
+	Merge(ctx context.Context, in ladoknowledge.MergeInput) (ladoknowledge.MergeResult, error)
+	Archived(ctx context.Context, projectID domain.ProjectID) ([]domain.LadoKnowledgeArchived, error)
+	Garden(ctx context.Context, projectID domain.ProjectID) (ladoknowledge.GardenView, error)
+	SetGardenSettings(ctx context.Context, projectID domain.ProjectID, settings domain.LadoKnowledgeGardenSettings) (domain.LadoKnowledgeGardenSettings, error)
+	RequestGardenRun(ctx context.Context, projectID domain.ProjectID, trigger string) (ladoknowledge.GardenRun, error)
+	FinishGardenRun(ctx context.Context, sessionID domain.SessionID, content []byte) (ladoknowledge.GardenRun, error)
 }
 
 const (
@@ -46,6 +57,7 @@ func (c *LadoController) registerKnowledge(r chi.Router) {
 	r.Post("/lado/projects/{projectId}/knowledge/imports", c.importKnowledge)
 	r.Post("/lado/projects/{projectId}/knowledge/claim", c.claimKnowledge)
 	r.Put("/lado/knowledge/notes/{slug}", c.putKnowledgeNote)
+	c.registerKnowledgeGarden(r)
 }
 
 func (c *LadoController) getKnowledge(w http.ResponseWriter, r *http.Request) {
@@ -88,7 +100,15 @@ func (c *LadoController) knowledgeView(ctx context.Context, id domain.ProjectID)
 	if err != nil {
 		return LadoKnowledgeResponse{}, err
 	}
-	return ladoKnowledgeResponse(idx, importable), nil
+	archived, err := c.Knowledge.Archived(ctx, id)
+	if err != nil {
+		return LadoKnowledgeResponse{}, err
+	}
+	garden, err := c.Knowledge.Garden(ctx, id)
+	if err != nil {
+		return LadoKnowledgeResponse{}, err
+	}
+	return ladoKnowledgeResponse(idx, importable, archived, garden), nil
 }
 
 func (c *LadoController) importKnowledge(w http.ResponseWriter, r *http.Request) {

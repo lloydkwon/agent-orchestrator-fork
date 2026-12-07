@@ -403,64 +403,93 @@ func ladoKnowledgeHeading(k LadoKnowledgeKind) string {
 // ladoKnowledgeLine is "- [[slug]] — title (rev N)". A title from a file
 // edited outside LADO is put on one line and cut.
 func ladoKnowledgeLine(e LadoKnowledgeEntry) string {
-	title := strings.Join(strings.FieldsFunc(e.Title, func(r rune) bool { return unicode.IsControl(r) || unicode.IsSpace(r) }), " ")
-	if r := []rune(title); len(r) > LadoKnowledgeTitleMaxRunes {
-		title = string(r[:LadoKnowledgeTitleMaxRunes]) + "…"
-	}
+	title := ladoKnowledgeOneLine(e.Title)
 	if title == "" {
 		title = e.Slug
 	}
 	return "- [[" + e.Slug + "]] — " + title + " (rev " + strconv.Itoa(e.Revision) + ")"
 }
 
+// ladoKnowledgePromptRank orders notes for a cut index: checked convention
+// and pitfall notes first, then other checked notes, then convention and
+// pitfall notes needing checking, then the rest. A note LADO could not compare
+// (unchecked) counts as checked.
+func ladoKnowledgePromptRank(e LadoKnowledgeEntry) int {
+	rank := 1
+	if e.Kind == LadoKnowledgeConvention || e.Kind == LadoKnowledgePitfall {
+		rank = 0
+	}
+	if e.State == LadoKnowledgeStale {
+		rank += 2
+	}
+	return rank
+}
+
+// ladoKnowledgePromptLine is an index line with its stale mark.
+func ladoKnowledgePromptLine(e LadoKnowledgeEntry) string {
+	line := ladoKnowledgeLine(e)
+	if e.State == LadoKnowledgeStale {
+		line += LadoKnowledgeStaleMark
+	}
+	return line + "\n"
+}
+
 // RenderLadoKnowledgePromptIndex renders the index a session's standing
 // instructions carry: notes grouped by kind, one line each, stale ones
-// marked LadoKnowledgeStaleMark. It stops before
-// LadoKnowledgePromptIndexMaxBytes, says how many notes it left out, and
-// reports whether it did.
+// marked LadoKnowledgeStaleMark. When all of them do not fit in
+// LadoKnowledgePromptIndexMaxBytes it takes notes by priority
+// (ladoKnowledgePromptRank, then the latest update, then slug) until the next
+// one does not fit, renders those the same way, says how many notes it left
+// out, and reports that it did.
 func RenderLadoKnowledgePromptIndex(entries []LadoKnowledgeEntry) (string, bool) {
-	var b strings.Builder
-	left := len(entries)
-	truncated := false
-	for _, g := range ladoKnowledgeGroups(entries) {
-		heading := "### " + ladoKnowledgeHeading(g[0].Kind) + "\n"
-		headed := false
-		for _, e := range g {
-			line := ladoKnowledgeLine(e)
-			if e.State == LadoKnowledgeStale {
-				line += LadoKnowledgeStaleMark
-			}
-			line += "\n"
-			add := len(line)
-			if !headed {
-				add += len(heading)
-				if b.Len() > 0 {
-					add++
-				}
-			}
-			// Keep room for the truncation line.
-			if b.Len()+add > LadoKnowledgePromptIndexMaxBytes-256 {
-				truncated = true
-				break
-			}
-			if !headed {
-				if b.Len() > 0 {
-					b.WriteString("\n")
-				}
-				b.WriteString(heading)
-				headed = true
-			}
-			b.WriteString(line)
-			left--
+	// Keep room for the truncation line.
+	budget := LadoKnowledgePromptIndexMaxBytes - 256
+	ordered := slices.Clone(entries)
+	slices.SortStableFunc(ordered, func(a, b LadoKnowledgeEntry) int {
+		if d := ladoKnowledgePromptRank(a) - ladoKnowledgePromptRank(b); d != 0 {
+			return d
 		}
-		if truncated {
+		if c := b.UpdatedAt.Compare(a.UpdatedAt); c != 0 {
+			return c
+		}
+		return strings.Compare(a.Slug, b.Slug)
+	})
+	headed := map[string]bool{}
+	size := 0
+	var chosen []LadoKnowledgeEntry
+	for _, e := range ordered {
+		add := len(ladoKnowledgePromptLine(e))
+		heading := ladoKnowledgeHeading(e.Kind)
+		if !headed[heading] {
+			add += len("### " + heading + "\n")
+			if size > 0 {
+				// The blank line between groups.
+				add++
+			}
+		}
+		if size+add > budget {
 			break
 		}
+		headed[heading] = true
+		size += add
+		chosen = append(chosen, e)
 	}
-	if truncated {
-		fmt.Fprintf(&b, "\n- … 목차가 %d KiB 를 넘어 노트 %d개를 뺐다. 폴더의 index.md 와 notes/ 에서 전체를 본다.\n", LadoKnowledgePromptIndexMaxBytes>>10, left)
+	var b strings.Builder
+	for _, g := range ladoKnowledgeGroups(chosen) {
+		if b.Len() > 0 {
+			b.WriteString("\n")
+		}
+		b.WriteString("### " + ladoKnowledgeHeading(g[0].Kind) + "\n")
+		for _, e := range g {
+			b.WriteString(ladoKnowledgePromptLine(e))
+		}
 	}
-	return b.String(), truncated
+	left := len(entries) - len(chosen)
+	if left > 0 {
+		fmt.Fprintf(&b, "\n- … 목차가 %d KiB 를 넘어 노트 %d개를 뺐다. 빠진 노트는 주로 확인 필요이거나 오래된 노트다. 폴더의 index.md 와 notes/ 에서 전체를 본다.\n",
+			LadoKnowledgePromptIndexMaxBytes>>10, left)
+	}
+	return b.String(), left > 0
 }
 
 // LadoKnowledgeDiskIndexPreamble heads the index.md LADO keeps in the folder.
@@ -485,4 +514,56 @@ func RenderLadoKnowledgeDiskIndex(entries []LadoKnowledgeEntry) []byte {
 		}
 	}
 	return []byte(b.String())
+}
+
+// LadoKnowledgeArchiveHeading heads the archive section of the folder's
+// index.md.
+const LadoKnowledgeArchiveHeading = "## 보관 (archive)"
+
+// RenderLadoKnowledgeArchiveIndex renders the archive section the folder's
+// index.md ends with: one line per archived note, latest first, with its
+// slug, title, revision, the note that replaces it and its reason on one
+// line. It is empty when nothing is archived.
+func RenderLadoKnowledgeArchiveIndex(archived []LadoKnowledgeArchived) []byte {
+	if len(archived) == 0 {
+		return nil
+	}
+	ordered := slices.Clone(archived)
+	slices.SortStableFunc(ordered, func(a, b LadoKnowledgeArchived) int {
+		if c := b.ArchivedAt.Compare(a.ArchivedAt); c != 0 {
+			return c
+		}
+		if c := strings.Compare(a.Slug, b.Slug); c != 0 {
+			return c
+		}
+		return b.Revision - a.Revision
+	})
+	var b strings.Builder
+	b.WriteString("\n" + LadoKnowledgeArchiveHeading + "\n\n")
+	b.WriteString("> 보관된 노트는 archive/<slug>.r<rev>.md 에 있다. 목차와 노트 수 상한에서 빠진다.\n\n")
+	for _, a := range ordered {
+		b.WriteString("- " + a.Slug)
+		if title := ladoKnowledgeOneLine(a.Title); title != "" {
+			b.WriteString(" — " + title)
+		}
+		b.WriteString(" (rev " + strconv.Itoa(a.Revision) + ")")
+		if a.SupersededBy != "" {
+			b.WriteString(" → [[" + a.SupersededBy + "]]")
+		}
+		if reason := ladoKnowledgeOneLine(a.Reason); reason != "" {
+			b.WriteString(": " + reason)
+		}
+		b.WriteString("\n")
+	}
+	return []byte(b.String())
+}
+
+// ladoKnowledgeOneLine puts text on one line and cuts it at
+// LadoKnowledgeTitleMaxRunes.
+func ladoKnowledgeOneLine(text string) string {
+	text = strings.Join(strings.FieldsFunc(text, func(r rune) bool { return unicode.IsControl(r) || unicode.IsSpace(r) }), " ")
+	if r := []rune(text); len(r) > LadoKnowledgeTitleMaxRunes {
+		text = string(r[:LadoKnowledgeTitleMaxRunes]) + "…"
+	}
+	return text
 }

@@ -36,9 +36,8 @@ func (m *Manager) chatMCPServers(ctx context.Context, rec domain.SessionRecord, 
 	// Chat spawn and resume both build their base environment before this
 	// call, and the Chat driver reads a plan worker's mark from it for its
 	// session options (lado_setup_home.go).
-	if env != nil && domain.IsLadoPlanWorkerClientRequestID(rec.ClientRequestID) {
-		setProtectedEnv(env, domain.LadoPlanWorkerEnv, "1", envKeysCaseInsensitive)
-	}
+	// A knowledge gardener is marked as a read-only session too.
+	markLadoReadOnlyEnv(rec, env)
 	m.markLadoWorkerToolsChatEnv(ctx, rec, harness, env)
 	servers := m.aoMCPServers(ctx, harness, env)
 	if m.ladoWithholdsComputerUse(rec) {
