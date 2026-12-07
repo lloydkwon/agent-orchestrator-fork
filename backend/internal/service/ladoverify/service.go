@@ -109,6 +109,9 @@ type Store interface {
 	ResetLadoIntegrationStatus(ctx context.Context, id string) error
 	RevokeLadoIntegrationApproval(ctx context.Context, id, reason string, at time.Time, audit domain.LadoAuditEvent) (bool, error)
 	LadoProjectSettings(ctx context.Context, projectID domain.ProjectID) (domain.LadoProjectSettings, error)
+	// LadoDispatchSettings holds the plan review patterns the change_kinds
+	// item reads each time it is computed (changekinds.go, #96).
+	LadoDispatchSettings(ctx context.Context) (domain.LadoDispatchSettings, error)
 	// The stage timings and investigation metrics (timings.go).
 	MarkLadoExecutionPRSeen(ctx context.Context, session domain.SessionID, prURL string, at time.Time) error
 	MarkLadoExecutionVerified(ctx context.Context, session domain.SessionID, at time.Time) error

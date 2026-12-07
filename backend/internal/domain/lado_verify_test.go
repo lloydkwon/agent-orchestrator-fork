@@ -511,3 +511,108 @@ func TestLadoVerifyDBChangesItem(t *testing.T) {
 		}
 	}
 }
+
+// The change_kinds item (#96) is optional too: the eight items stay the
+// same, nil lists encode as [], the fields keep the order of the format, and
+// with db_changes the item comes last.
+func TestLadoVerifyChangeKindsItem(t *testing.T) {
+	if got := domain.LadoVerifyKinds(); len(got) != 8 || slices.Contains(got, domain.LadoVerifyChangeKinds) {
+		t.Fatalf("LadoVerifyKinds = %v, want the 8 kinds without change_kinds", got)
+	}
+	if domain.LadoVerifyChangeKinds != "change_kinds" || domain.LadoCodeChangeKindUnplanned != "change_kind_unplanned" || domain.LadoChangeKindFilesMax != 50 {
+		t.Fatal("the #96 kind, code or limit changed; the renderer, the phone and the API name them")
+	}
+	v := fixedLadoVerification(t, fixedLadoVerifyDetails())
+	if _, ok, err := v.ChangeKinds(); ok || err != nil {
+		t.Fatalf("ChangeKinds of a record without the item = %v, %v", ok, err)
+	}
+
+	// Nil lists encode as [], and the caller's slice keeps its nil files.
+	kinds := []domain.LadoChangeKindFiles{{Kind: domain.LadoChangeAuth, Count: 0}}
+	empty, err := domain.NewLadoVerifyItem(domain.LadoVerifyChangeKinds, domain.LadoVerifyPass, "", domain.LadoChangeKindsDetails{Kinds: kinds})
+	if err != nil || string(empty.Details) != `{"kinds":[{"kind":"auth","files":[],"count":0,"planned":false}],"unplanned":[]}` {
+		t.Fatalf("empty change_kinds = %s (%v)", empty.Details, err)
+	}
+	if kinds[0].Files != nil {
+		t.Fatalf("NewLadoVerifyItem changed the caller's files to %v", kinds[0].Files)
+	}
+	if none, err := domain.NewLadoVerifyItem(domain.LadoVerifyChangeKinds, domain.LadoVerifyPass, "", domain.LadoChangeKindsDetails{}); err != nil || string(none.Details) != `{"kinds":[],"unplanned":[]}` {
+		t.Fatalf("change_kinds without kinds = %s (%v)", none.Details, err)
+	}
+
+	details := domain.LadoChangeKindsDetails{
+		Kinds: []domain.LadoChangeKindFiles{{
+			Kind:  domain.LadoChangeExternalAPI,
+			Files: []string{"backend/internal/httpd/apispec/openapi.yaml"},
+			Count: 1,
+		}},
+		Unplanned: []string{domain.LadoChangeExternalAPI},
+	}
+	item, err := domain.NewLadoVerifyItem(domain.LadoVerifyChangeKinds, domain.LadoVerifyConfirm, domain.LadoCodeChangeKindUnplanned, details)
+	if err != nil {
+		t.Fatalf("NewLadoVerifyItem(change_kinds): %v", err)
+	}
+	const wantDetails = `{"kinds":[{"kind":"external_api","files":["backend/internal/httpd/apispec/openapi.yaml"],"count":1,"planned":false}],"unplanned":["external_api"]}`
+	if string(item.Details) != wantDetails {
+		t.Fatalf("details = %s, want %s", item.Details, wantDetails)
+	}
+	dbItem, err := domain.NewLadoVerifyItem(domain.LadoVerifyDBChanges, domain.LadoVerifyPass, domain.LadoCodeNoDBChanges, domain.LadoDBChangesDetails{Repo: "back"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	withItem := v
+	withItem.Items = append(slices.Clone(v.Items), dbItem, item)
+	content, err := withItem.Content()
+	if err != nil {
+		t.Fatalf("Content: %v", err)
+	}
+	wantItem := `{"kind":"db_changes","outcome":"pass","code":"no_db_changes","details":{"repo":"back","files":[],"modified":[],"planned":false}},` +
+		`{"kind":"change_kinds","outcome":"confirm","code":"change_kind_unplanned","details":` + wantDetails + `}]}`
+	if !strings.HasSuffix(string(content), wantItem) {
+		t.Fatalf("Content =\n%s\nwant it to end with\n%s", content, wantItem)
+	}
+	withDB := v
+	withDB.Items = append(slices.Clone(v.Items), dbItem)
+	if ladoVerifySHA(t, withItem) == ladoVerifySHA(t, withDB) {
+		t.Fatal("the change_kinds item left the hash as it was")
+	}
+	// Planned is part of what an approval signs.
+	planned := details
+	planned.Kinds = []domain.LadoChangeKindFiles{details.Kinds[0]}
+	planned.Kinds[0].Planned = true
+	planned.Unplanned = nil
+	passItem, err := domain.NewLadoVerifyItem(domain.LadoVerifyChangeKinds, domain.LadoVerifyPass, "", planned)
+	if err != nil {
+		t.Fatal(err)
+	}
+	withPass := withDB
+	withPass.Items = append(slices.Clone(withDB.Items), passItem)
+	if ladoVerifySHA(t, withPass) == ladoVerifySHA(t, withItem) {
+		t.Fatal("a planned kind kept the record's hash")
+	}
+
+	got, ok, err := withItem.ChangeKinds()
+	if err != nil || !ok || !reflect.DeepEqual(got, details) {
+		t.Fatalf("ChangeKinds = %+v, %v, %v; want %+v", got, ok, err, details)
+	}
+	if codes := withItem.ConfirmCodes(); !slices.Contains(codes, domain.LadoCodeChangeKindUnplanned) {
+		t.Fatalf("ConfirmCodes = %v", codes)
+	}
+	if codes := withPass.ConfirmCodes(); slices.Contains(codes, domain.LadoCodeChangeKindUnplanned) {
+		t.Fatalf("ConfirmCodes of a planned kind = %v", codes)
+	}
+
+	// Details of another kind, and change_kinds details for another kind,
+	// are refused.
+	if _, err := domain.NewLadoVerifyItem(domain.LadoVerifyChangeKinds, domain.LadoVerifyPass, "", domain.LadoDBChangesDetails{}); err == nil {
+		t.Fatal("change_kinds took db_changes details")
+	}
+	if _, err := domain.NewLadoVerifyItem(domain.LadoVerifyDBChanges, domain.LadoVerifyPass, "", details); err == nil {
+		t.Fatal("db_changes took change_kinds details")
+	}
+	// A broken item reads as an error.
+	broken := domain.LadoVerification{Items: []domain.LadoVerifyItem{{Kind: domain.LadoVerifyChangeKinds, Outcome: domain.LadoVerifyPass, Details: []byte(`{"kinds":7}`)}}}
+	if _, _, err := broken.ChangeKinds(); err == nil {
+		t.Fatal("ChangeKinds read broken details")
+	}
+}
