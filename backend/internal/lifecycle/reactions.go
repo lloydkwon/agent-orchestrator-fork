@@ -13,6 +13,7 @@ import (
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/deliverytelemetry"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 	"github.com/aoagents/agent-orchestrator/backend/internal/sessionguard"
 )
@@ -216,11 +217,11 @@ func (m *Manager) applyPRObservation(ctx context.Context, id domain.SessionID, o
 	if !needsInput {
 		reviews, err := m.store.ListPRReviews(ctx, o.URL)
 		if err != nil {
-			return fmt.Errorf("list persisted reviews for %s: %w", o.URL, err)
+			return errors.Errorf("list persisted reviews for %s: %w", o.URL, err)
 		}
 		comments, err := m.store.ListPRComments(ctx, o.URL)
 		if err != nil {
-			return fmt.Errorf("list persisted comments for %s: %w", o.URL, err)
+			return errors.Errorf("list persisted comments for %s: %w", o.URL, err)
 		}
 		// The worker posts with the PR author's account, so its own replies
 		// ("Fixed in abc123") come back as review comments; never inject them.
@@ -235,9 +236,9 @@ func (m *Manager) applyPRObservation(ctx context.Context, id domain.SessionID, o
 			pr, ok, err := m.store.GetPR(ctx, o.URL)
 			switch {
 			case err != nil:
-				ciPolicyErr = fmt.Errorf("load CI injection policy for %s: %w", o.URL, err)
+				ciPolicyErr = errors.Errorf("load CI injection policy for %s: %w", o.URL, err)
 			case !ok:
-				ciPolicyErr = fmt.Errorf("load CI injection policy for %s: PR not found", o.URL)
+				ciPolicyErr = errors.Errorf("load CI injection policy for %s: PR not found", o.URL)
 			case pr.AutoInjectCI:
 				checks := failedPRChecks(o.Checks)
 				if len(checks) > 0 {
@@ -266,7 +267,7 @@ func (m *Manager) applyPRObservation(ctx context.Context, id domain.SessionID, o
 			if lister, ok := m.store.(ReviewRunLister); ok && anyAutoInjectReview(unresolved) {
 				runs, err := lister.ListReviewRunsBySession(ctx, id)
 				if err != nil {
-					reviewRunErr = fmt.Errorf("list review runs for %s: %w", id, err)
+					reviewRunErr = errors.Errorf("list review runs for %s: %w", id, err)
 					skipReviewComments = true
 				} else {
 					replies = loadReviewReplyFilter(runs, o.URL, comments)
@@ -349,9 +350,9 @@ func (m *Manager) applyPRObservation(ctx context.Context, id domain.SessionID, o
 		var err error
 		switch {
 		case prErr != nil:
-			err = fmt.Errorf("load CI injection policy for %s: %w", o.URL, prErr)
+			err = errors.Errorf("load CI injection policy for %s: %w", o.URL, prErr)
 		case !prFound:
-			err = fmt.Errorf("load CI injection policy for %s: PR not found", o.URL)
+			err = errors.Errorf("load CI injection policy for %s: PR not found", o.URL)
 		case !pr.AutoInjectCI:
 			skip = true
 		default:
@@ -539,7 +540,7 @@ func (m *Manager) terminateCompletedSession(ctx context.Context, id domain.Sessi
 	terminator := m.completionTerminator
 	m.mu.Unlock()
 	if terminator == nil {
-		return fmt.Errorf("terminate completed session %s: session terminator is not configured", id)
+		return errors.Errorf("terminate completed session %s: session terminator is not configured", id)
 	}
 	before, live := m.liveBeforeEnd(ctx, id)
 	_, err := terminator.Kill(ctx, id)
@@ -547,7 +548,7 @@ func (m *Manager) terminateCompletedSession(ctx context.Context, id domain.Sessi
 	// session ended (the report is claimed once per termination).
 	m.reportEndIfTerminated(ctx, before, live, err, deliverytelemetry.EndPRMerged)
 	if err != nil {
-		return fmt.Errorf("terminate completed session %s: %w", id, err)
+		return errors.Errorf("terminate completed session %s: %w", id, err)
 	}
 	return nil
 }
@@ -794,7 +795,7 @@ func (m *Manager) scmObservationReadyToMerge(ctx context.Context, o ports.SCMObs
 	prURL := firstSCMNonEmpty(o.PR.URL, o.PR.HTMLURL)
 	comments, err := m.store.ListPRComments(ctx, prURL)
 	if err != nil {
-		return false, fmt.Errorf("list persisted comments for %s: %w", prURL, err)
+		return false, errors.Errorf("list persisted comments for %s: %w", prURL, err)
 	}
 	for _, comment := range comments {
 		if domain.IsActionableReviewComment(comment.Resolved, comment.IsBot, comment.File, comment.Line) {

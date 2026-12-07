@@ -81,7 +81,7 @@ func TestPrepareWorkspaceBuildsTheLadoHomeFirst(t *testing.T) {
 	// A nil hook keeps upstream behavior: the trust goes where the launch
 	// environment points.
 	env := map[string]string{"CLAUDE_CONFIG_DIR": account}
-	if err := m.prepareWorkspace(ctx, claude, "s-1", workspace, "", "", ports.AgentConfig{}, env); err != nil {
+	if err := m.prepareWorkspace(ctx, claude, "s-1", workspace, "", "", ports.AgentConfig{}, env, workspaceRestoreContext{}); err != nil {
 		t.Fatalf("prepareWorkspace without a hook: %v", err)
 	}
 	if env["CLAUDE_CONFIG_DIR"] != account || len(env) != 1 || !trusted(t, account, workspace) {
@@ -90,7 +90,7 @@ func TestPrepareWorkspaceBuildsTheLadoHomeFirst(t *testing.T) {
 
 	m.SetLadoSetupHome(lado)
 	env = map[string]string{"CLAUDE_CONFIG_DIR": account}
-	if err := m.prepareWorkspace(ctx, claude, "s-1", workspace, "", "", ports.AgentConfig{}, env); err != nil {
+	if err := m.prepareWorkspace(ctx, claude, "s-1", workspace, "", "", ports.AgentConfig{}, env, workspaceRestoreContext{}); err != nil {
 		t.Fatalf("prepareWorkspace: %v", err)
 	}
 	if len(lado.calls) != 1 || lado.calls[0].SessionID != "s-1" || lado.calls[0].ProjectID != "mer" || lado.calls[0].ClientRequestID != "lado:lado-queue-1/1" || lado.calls[0].Env["CLAUDE_CONFIG_DIR"] != account {
@@ -104,14 +104,14 @@ func TestPrepareWorkspaceBuildsTheLadoHomeFirst(t *testing.T) {
 	}
 
 	// Other agents never reach the hook.
-	if err := m.prepareWorkspace(ctx, fakeAgent{}, "s-1", workspace, "", "", ports.AgentConfig{}, map[string]string{}); err != nil || len(lado.calls) != 1 {
+	if err := m.prepareWorkspace(ctx, fakeAgent{}, "s-1", workspace, "", "", ports.AgentConfig{}, map[string]string{}, workspaceRestoreContext{}); err != nil || len(lado.calls) != 1 {
 		t.Fatalf("prepareWorkspace for Codex = %v with %d hook calls, want no call", err, len(lado.calls))
 	}
 
 	// A hook error fails the launch before anything is installed.
 	other := t.TempDir()
 	lado.before, lado.err = nil, errors.New("LADO_SETUP_HOME_FAILED")
-	if err := m.prepareWorkspace(ctx, claude, "s-1", other, "", "", ports.AgentConfig{}, map[string]string{"CLAUDE_CONFIG_DIR": account}); !errors.Is(err, lado.err) {
+	if err := m.prepareWorkspace(ctx, claude, "s-1", other, "", "", ports.AgentConfig{}, map[string]string{"CLAUDE_CONFIG_DIR": account}, workspaceRestoreContext{}); !errors.Is(err, lado.err) {
 		t.Fatalf("prepareWorkspace with a failing hook = %v, want its error", err)
 	}
 	if entries, err := os.ReadDir(other); err != nil || len(entries) != 0 {

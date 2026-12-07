@@ -2,7 +2,6 @@ package review
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"net/url"
 	"strconv"
@@ -10,6 +9,7 @@ import (
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
@@ -84,19 +84,19 @@ func (s *Service) gitlabReviewRef(ctx context.Context, run domain.ReviewRun) (po
 func gitlabRefFromURL(raw string) (ports.SCMPRRef, error) {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || u.Host == "" {
-		return ports.SCMPRRef{}, fmt.Errorf("invalid merge request URL")
+		return ports.SCMPRRef{}, errors.Errorf("invalid merge request URL")
 	}
 	project, rest, ok := strings.Cut(strings.Trim(u.Path, "/"), "/-/merge_requests/")
 	if !ok {
-		return ports.SCMPRRef{}, fmt.Errorf("not a merge request URL")
+		return ports.SCMPRRef{}, errors.Errorf("not a merge request URL")
 	}
 	number, err := strconv.Atoi(strings.SplitN(rest, "/", 2)[0])
 	if err != nil || number <= 0 {
-		return ports.SCMPRRef{}, fmt.Errorf("invalid merge request number")
+		return ports.SCMPRRef{}, errors.Errorf("invalid merge request number")
 	}
 	owner, name, ok := strings.Cut(project, "/")
 	if !ok || owner == "" || name == "" {
-		return ports.SCMPRRef{}, fmt.Errorf("invalid merge request project")
+		return ports.SCMPRRef{}, errors.Errorf("invalid merge request project")
 	}
 	return ports.SCMPRRef{
 		Repo:   ports.SCMRepo{Provider: "gitlab", Host: u.Host, Owner: owner, Name: name, Repo: project},

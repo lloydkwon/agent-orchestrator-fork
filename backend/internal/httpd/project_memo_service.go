@@ -5,10 +5,10 @@ package httpd
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apierr"
 	"github.com/aoagents/agent-orchestrator/backend/internal/projectmemo"
 	projectsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/project"
@@ -93,6 +93,6 @@ func projectMemoError(err error) error {
 	case errors.Is(err, projectmemo.ErrNotFound):
 		return apierr.NotFound("PROJECT_MEMO_NOT_FOUND", "No such memo revision")
 	default:
-		return fmt.Errorf("project memo: %w", err)
+		return errors.Errorf("project memo: %w", err)
 	}
 }

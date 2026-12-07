@@ -268,6 +268,26 @@ func (g *Gate) ReadOnlySession(ctx context.Context, target domain.SessionID) boo
 	return err == nil && found && domain.IsLadoReadOnlyClientRequestID(rec.ClientRequestID)
 }
 
+// ResumesUsageLimit reports whether LADO's watch, not AO's own auto-resume,
+// resumes a session after a usage limit: an execution other than a plan
+// worker, which the watch does not look after (v0.15.10 sync). The Chat service then
+// refuses AO's auto-resume, so a limit is never resumed twice. A read error
+// is returned as it is, so the caller can tell a failed read from a refusal.
+func (g *Gate) ResumesUsageLimit(ctx context.Context, target domain.SessionID) (bool, error) {
+	rec, found, err := g.sessions.GetSession(ctx, target)
+	if err != nil {
+		return false, fmt.Errorf("LADO gate: read session %s: %w", target, err)
+	}
+	if !found || rec.ClientRequestID == "" || domain.IsLadoPlanWorkerClientRequestID(rec.ClientRequestID) {
+		return false, nil
+	}
+	_, execution, err := g.policies.LadoEntryPolicyByClientRequest(ctx, rec.ClientRequestID)
+	if err != nil {
+		return false, fmt.Errorf("LADO gate: session %s: %w", target, err)
+	}
+	return execution, nil
+}
+
 // ClampTurnSettings lowers the approval of an execution's next turns to its
 // ceiling when it asks for more. An empty approval keeps the conversation's
 // starting mode, which is the snapshot's own.

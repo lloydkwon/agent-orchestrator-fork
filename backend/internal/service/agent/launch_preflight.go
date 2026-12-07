@@ -11,12 +11,11 @@ package agent
 import (
 	"bytes"
 	"context"
-	"errors"
-	"fmt"
 	"strings"
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 	aoprocess "github.com/aoagents/agent-orchestrator/backend/internal/process"
 )
@@ -53,7 +52,7 @@ var runLaunchVersion = func(ctx context.Context, path string) error {
 			text = text[:200]
 		}
 		if text != "" {
-			return fmt.Errorf("%w: %s", err, text)
+			return errors.Errorf("%w: %s", err, text)
 		}
 		return err
 	}
@@ -70,15 +69,15 @@ var runLaunchVersion = func(ctx context.Context, path string) error {
 func (s *Service) PreflightLaunch(ctx context.Context, harness domain.AgentHarness) error {
 	id := string(harness)
 	if _, ok := s.agent(id); !ok {
-		return fmt.Errorf("agent %s: %w", id, ports.ErrAgentBinaryNotFound)
+		return errors.Errorf("agent %s: %w", id, ports.ErrAgentBinaryNotFound)
 	}
 	s.invalidateLaunchInstall(id)
 	snapshot, err := s.EnsureAgentReadiness(ctx, id, domain.AgentReadinessPurposeLaunch)
 	if err != nil {
-		return fmt.Errorf("check %s before a launch: %w", id, err)
+		return errors.Errorf("check %s before a launch: %w", id, err)
 	}
 	if snapshot.Installation.State == domain.AgentInstallationNotInstalled {
-		return fmt.Errorf("%s is not installed: %w", id, ports.ErrAgentBinaryNotFound)
+		return errors.Errorf("%s is not installed: %w", id, ports.ErrAgentBinaryNotFound)
 	}
 	if !versionProbedHarnesses[harness] {
 		return nil
@@ -86,9 +85,9 @@ func (s *Service) PreflightLaunch(ctx context.Context, harness domain.AgentHarne
 	path, err := s.ResolveAgentBinary(ctx, id)
 	if err != nil {
 		if errors.Is(err, ports.ErrAgentBinaryNotFound) {
-			return fmt.Errorf("%s is not installed: %w", id, err)
+			return errors.Errorf("%s is not installed: %w", id, err)
 		}
-		return fmt.Errorf("resolve %s before a launch: %w", id, err)
+		return errors.Errorf("resolve %s before a launch: %w", id, err)
 	}
 	if err := runLaunchVersion(ctx, path); err != nil {
 		if ctx.Err() != nil {
@@ -96,7 +95,7 @@ func (s *Service) PreflightLaunch(ctx context.Context, harness domain.AgentHarne
 		}
 		// The next check resolves the executable again.
 		s.invalidateLaunchInstall(id)
-		return fmt.Errorf("%s at %s does not run: %w: %w", id, path, ports.ErrAgentBinaryNotFound, err)
+		return errors.Errorf("%s at %s does not run: %w: %w", id, path, ports.ErrAgentBinaryNotFound, err)
 	}
 	return nil
 }

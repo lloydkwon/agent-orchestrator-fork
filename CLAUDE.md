@@ -14,12 +14,14 @@ app-data location. The read exceptions are an explicit user-initiated import
 from a validated Chrome, Firefox, or Safari profile: read known source files
 without modifying them and keep snapshots and results under `~/.ao`; and chat
 import reading Conductor's `com.conductor.app/conductor.db` with SQLite
-`mode=ro`, never writing or checkpointing it. The write exceptions are
-Chrome mode's native-messaging host manifest, which Chrome
+`mode=ro`, never writing or checkpointing it. One
+write exception is Chrome mode's native-messaging host manifest, which Chrome
 only reads from its own `NativeMessagingHosts` directory: written only by an
 explicit `ao browser chrome setup`, removed by `remove`, pointing at a wrapper
-under `~/.ao` and holding no AO state; and (LADO fork) the opt-in Start at
-login setting. It
+under `~/.ao` and holding no AO state. Likewise `ao service install` writes
+one launchd/systemd user service file (removed by `ao service uninstall`)
+holding only the `ao serve --foreground` command line and environment.
+(LADO fork) The opt-in Start at login setting is the third write exception. It
 registers the OS login item: Electron's login item API on Windows and macOS,
 and one `agent-orchestrator.desktop` entry in the XDG autostart directory on
 Linux (`~/.config/autostart` unless `XDG_CONFIG_HOME` is set). Turning it off

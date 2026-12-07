@@ -3,11 +3,10 @@ package chat
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 	"github.com/aoagents/agent-orchestrator/backend/internal/projectmemo"
 )
@@ -69,7 +68,7 @@ func (s *Service) ClearContext(ctx context.Context, id domain.SessionID) (ClearC
 	if projectID, ok := s.clearMemoProject(source); ok {
 		before, err := s.store.ConversationForSession(ctx, id)
 		if err != nil {
-			return ClearContextResult{}, fmt.Errorf("load conversation before clear: %w", err)
+			return ClearContextResult{}, errors.Errorf("load conversation before clear: %w", err)
 		}
 		if before.LatestSequence > 0 {
 			if err := source.beginMemoHold(ctx); err != nil {
@@ -94,7 +93,7 @@ func (s *Service) ClearContext(ctx context.Context, id domain.SessionID) (ClearC
 	sourceBranchID := source.conversation.ActiveBranchID
 	sourceBranch, err := s.store.ConversationBranch(ctx, source.conversation.ID, sourceBranchID)
 	if err != nil {
-		return ClearContextResult{}, fmt.Errorf("load active conversation branch: %w", err)
+		return ClearContextResult{}, errors.Errorf("load active conversation branch: %w", err)
 	}
 	if held {
 		err = source.beginMemoBranchHandoff(memoStep.abandonedProviderTurnID)
@@ -114,7 +113,7 @@ func (s *Service) ClearContext(ctx context.Context, id domain.SessionID) (ClearC
 	// so this sequence is exactly where the old context ends.
 	current, err := s.store.ConversationForSession(ctx, id)
 	if err != nil {
-		return ClearContextResult{}, fmt.Errorf("load conversation before clear: %w", err)
+		return ClearContextResult{}, errors.Errorf("load conversation before clear: %w", err)
 	}
 	if current.ID != source.conversation.ID || current.ActiveBranchID != sourceBranchID {
 		return ClearContextResult{}, ErrControllerHandoff
@@ -166,7 +165,7 @@ func (s *Service) ClearContext(ctx context.Context, id domain.SessionID) (ClearC
 		return ClearContextResult{}, cause
 	}
 	if err := source.closeForBranchHandoff(operationCtx); err != nil {
-		closeErr := fmt.Errorf("close source writer before clear: %w", err)
+		closeErr := errors.Errorf("close source writer before clear: %w", err)
 		if source.State() == ports.ChatControllerStopped {
 			return restore(closeErr)
 		}
@@ -192,7 +191,7 @@ func (s *Service) ClearContext(ctx context.Context, id domain.SessionID) (ClearC
 		MCPServers: cfg.MCPServers, ProviderScopeID: providerScopeID, ProviderIDsScoped: true,
 	})
 	if err != nil {
-		return restore(classify(fmt.Errorf("start cleared conversation: %w", err)))
+		return restore(classify(errors.Errorf("start cleared conversation: %w", err)))
 	}
 	providerConversationID := ""
 	if provider != nil {
@@ -217,7 +216,7 @@ func (s *Service) ClearContext(ctx context.Context, id domain.SessionID) (ClearC
 	}
 	if err := s.store.CreateAndActivateConversationBranch(operationCtx, id, branch, generation, now); err != nil {
 		_ = cleanupUnpublishedConversation(provider, true)
-		return restore(fmt.Errorf("activate cleared conversation: %w", err))
+		return restore(errors.Errorf("activate cleared conversation: %w", err))
 	}
 	// The boundary row is a courtesy for the reader. The agent has already
 	// forgotten, so a failed write must not undo the clear.
@@ -252,7 +251,7 @@ func (s *Service) recordClearBoundary(
 		"reason": ContextResetUserClearReason,
 	})
 	if err != nil {
-		return fmt.Errorf("encode clear boundary: %w", err)
+		return errors.Errorf("encode clear boundary: %w", err)
 	}
 	return s.store.UpsertActivity(ctx, conversationID, "", domain.ConversationActivity{
 		ID:             s.newID(),
