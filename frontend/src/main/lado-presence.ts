@@ -2604,9 +2604,10 @@ function confirmLine(t: Translate, item: VerifyItem): string {
 		case "change_kind_unplanned": {
 			// The change kinds the head touches that the plan's change_kinds
 			// does not declare (#96); db_schema the db_changes item already
-			// asks about is not among them.
+			// asks about is not among them. Every kind is named, "—" for none,
+			// as the phone's summary names them (ladophone/summary.go).
 			const kinds = stringList(details.unplanned).map((kind) => changeKindName(t, kind));
-			return t("lado.presence.integration.changeKindUnplanned", { kinds: examples(kinds, kinds.length) });
+			return t("lado.presence.integration.changeKindUnplanned", { kinds: kinds.join(", ") || "—" });
 		}
 		default:
 			// A code from a newer daemon still names what is acknowledged.

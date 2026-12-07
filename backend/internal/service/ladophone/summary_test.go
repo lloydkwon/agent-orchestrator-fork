@@ -189,6 +189,12 @@ func TestConfirmLinesAsTheDesktopWordsThem(t *testing.T) {
 			[]string{"계획의 change_kinds에 없는 변경 종류: 인증"}},
 		{item(domain.LadoVerifyChangeKinds, domain.LadoCodeChangeKindUnplanned, domain.LadoChangeKindsDetails{Unplanned: []string{domain.LadoChangeExternalAPI, domain.LadoChangeAuth, "new_kind\u202e"}}), "",
 			[]string{"계획의 change_kinds에 없는 변경 종류: 외부 API, 인증, new_kind"}},
+		// #96 integration: every kind is named and none reads "—", as
+		// lado-presence.test.ts expects of the desktop.
+		{item(domain.LadoVerifyChangeKinds, domain.LadoCodeChangeKindUnplanned, domain.LadoChangeKindsDetails{Unplanned: []string{domain.LadoChangeDBSchema, domain.LadoChangeExternalAPI, domain.LadoChangeAuth, "new_kind"}}), "",
+			[]string{"계획의 change_kinds에 없는 변경 종류: DB 스키마, 외부 API, 인증, new_kind"}},
+		{item(domain.LadoVerifyChangeKinds, domain.LadoCodeChangeKindUnplanned, domain.LadoChangeKindsDetails{}), "",
+			[]string{"계획의 change_kinds에 없는 변경 종류: —"}},
 	} {
 		if got := confirmLines(c.item, c.protErr); !slices.Equal(got, c.want) {
 			t.Errorf("%s:\n got %q\nwant %q", c.item.Code, got, c.want)

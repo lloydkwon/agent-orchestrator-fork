@@ -438,13 +438,13 @@ var confirmLineFor = map[string]func(item domain.LadoVerifyItem, protectionError
 	},
 }
 
-// changeKindWords are the change kinds as the desktop names them
-// (lado.changeKind.*).
+// changeKindWords are the change kinds a change_kinds item names, as the
+// desktop names them (lado.changeKind.*, its CHANGE_KIND_KEYS):
+// domain.LadoChangeKinds but data_deletion, which no path shows.
 var changeKindWords = map[string]string{
-	domain.LadoChangeDBSchema:     "DB 스키마",
-	domain.LadoChangeExternalAPI:  "외부 API",
-	domain.LadoChangeAuth:         "인증",
-	domain.LadoChangeDataDeletion: "데이터 삭제",
+	domain.LadoChangeDBSchema:    "DB 스키마",
+	domain.LadoChangeExternalAPI: "외부 API",
+	domain.LadoChangeAuth:        "인증",
 }
 
 // changeKindWord words one change kind; a kind from a newer daemon reads as

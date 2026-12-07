@@ -2256,6 +2256,24 @@ describe("approving an integration", () => {
 		expect(JSON.parse(String(calls[2]!.init.body)).acknowledge).toEqual(codes);
 	});
 
+	// The phone's TestConfirmLinesAsTheDesktopWordsThem words the same codes
+	// with the same characters: every kind named, "—" for none.
+	it.each([
+		{ unplanned: ["db_schema", "external_api", "auth", "new_kind"], line: "계획의 change_kinds에 없는 변경 종류: DB 스키마, 외부 API, 인증, new_kind" },
+		{ unplanned: [], line: "계획의 change_kinds에 없는 변경 종류: —" },
+	])("names every change kind the plan does not declare, as the phone does: $unplanned (#96)", async ({ unplanned, line }) => {
+		const items: VerifyItem[] = [
+			{ kind: "change_kinds", outcome: "confirm", code: "change_kind_unplanned", details: { kinds: [], unplanned } },
+		];
+		const codes = ["change_kind_unplanned"];
+		const { approveIntegration, dialog } = setup(
+			{ locale: () => "ko" },
+			{ integrationPreview: () => json(200, integrationPreview({ items, confirm: codes })) },
+		);
+		await approveIntegration({ sessionId: "demo-7" });
+		expect(dialogOptions(dialog).detail?.split("\n\n")[0]?.split("\n").at(-1)).toBe(line);
+	});
+
 	it("lists db_schema the db_changes item asks about without asking again, and no more line when every path shows (#96)", async () => {
 		const items: VerifyItem[] = [
 			{ kind: "required_checks", outcome: "pass", details: { required: ["ci"], rulesetRead: true, checks: [] } },
