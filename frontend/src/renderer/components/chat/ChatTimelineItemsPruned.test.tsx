@@ -27,7 +27,8 @@ describe("activity text removed by chat retention", () => {
 	it("keeps a command row and says its output and keystrokes were removed", async () => {
 		show({ detail: { command: "npm run build", outputPruned: true, terminalInputPruned: true } });
 		expect(screen.queryByText(OUTPUT)).not.toBeInTheDocument();
-		await userEvent.click(screen.getByRole("button", { name: /Ran command/ }));
+		// 이 포크(원본 동기화 뒤)는 명령 행을 명령의 뜻으로 이름 붙인다(activity-step.ts).
+		await userEvent.click(screen.getByRole("button", { name: /Built project/ }));
 		expect(screen.getByText("npm run build")).toBeInTheDocument();
 		expect(screen.getByText(OUTPUT)).toBeInTheDocument();
 		expect(screen.getByText(TYPED)).toBeInTheDocument();
@@ -35,7 +36,8 @@ describe("activity text removed by chat retention", () => {
 
 	it("opens a command that has nothing but the removal left", async () => {
 		show({ detail: { outputPruned: true } });
-		await userEvent.click(screen.getByRole("button", { name: /Ran command/ }));
+		// 명령 줄이 없으면 요약 글이 행 이름이다.
+		await userEvent.click(screen.getByRole("button", { name: /what happened/ }));
 		expect(screen.getByText(OUTPUT)).toBeInTheDocument();
 		expect(screen.queryByText(TYPED)).not.toBeInTheDocument();
 	});
