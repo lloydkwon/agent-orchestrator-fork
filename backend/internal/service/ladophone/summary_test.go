@@ -1,6 +1,7 @@
 package ladophone
 
 import (
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -184,6 +185,16 @@ func TestConfirmLinesAsTheDesktopWordsThem(t *testing.T) {
 		{item(domain.LadoVerifyDBChanges, domain.LadoCodeDBChangeAppliedModified, domain.LadoDBChangesDetails{Modified: []domain.LadoDBChangeModified{{Path: "db/1.sql"}}}), "",
 			[]string{"LADO가 이미 적용한 SQL 파일을 바꾸거나 지움 (1). LADO는 다시 실행하지 않습니다: db/1.sql"}},
 		{item(domain.LadoVerifyDBChanges, domain.LadoCodeDBChangeUnplanned, nil), "", []string{"SQL 파일을 더하지만 계획의 change_kinds에 db_schema가 없습니다."}},
+		{item(domain.LadoVerifyChangeKinds, domain.LadoCodeChangeKindUnplanned, domain.LadoChangeKindsDetails{Unplanned: []string{domain.LadoChangeAuth}}), "",
+			[]string{"계획의 change_kinds에 없는 변경 종류: 인증"}},
+		{item(domain.LadoVerifyChangeKinds, domain.LadoCodeChangeKindUnplanned, domain.LadoChangeKindsDetails{Unplanned: []string{domain.LadoChangeExternalAPI, domain.LadoChangeAuth, "new_kind\u202e"}}), "",
+			[]string{"계획의 change_kinds에 없는 변경 종류: 외부 API, 인증, new_kind"}},
+		// #96 integration: every kind is named and none reads "—", as
+		// lado-presence.test.ts expects of the desktop.
+		{item(domain.LadoVerifyChangeKinds, domain.LadoCodeChangeKindUnplanned, domain.LadoChangeKindsDetails{Unplanned: []string{domain.LadoChangeDBSchema, domain.LadoChangeExternalAPI, domain.LadoChangeAuth, "new_kind"}}), "",
+			[]string{"계획의 change_kinds에 없는 변경 종류: DB 스키마, 외부 API, 인증, new_kind"}},
+		{item(domain.LadoVerifyChangeKinds, domain.LadoCodeChangeKindUnplanned, domain.LadoChangeKindsDetails{}), "",
+			[]string{"계획의 change_kinds에 없는 변경 종류: —"}},
 	} {
 		if got := confirmLines(c.item, c.protErr); !slices.Equal(got, c.want) {
 			t.Errorf("%s:\n got %q\nwant %q", c.item.Code, got, c.want)
@@ -296,5 +307,55 @@ func TestIntegrationSummaryLines(t *testing.T) {
 	wantManyNext := "승인하면 LADO가 각 PR을 병합할 수 있는지 확인하고, 병합 전 SQL을 경로 순서로 적용한 뒤 lado/integration을 게시하고 적힌 순서대로 직접 병합합니다. 파일 하나라도 실패하면 병합하지 않습니다. 배포 뒤 SQL은 병합 뒤 앱에서 적용할 때까지 기다립니다."
 	if many.Title != "이 작업의 PR 2개 통합을 승인할까요?" || !slices.Equal(many.Lines, wantMany) || many.Next != wantManyNext {
 		t.Fatalf("two PRs:\n%q\n%q\n%q", many.Title, many.Lines, many.Next)
+	}
+}
+
+// #96: the files a person reads, as the desktop's confirmation lists them:
+// a heading for each change kind with how many paths matched, up to five
+// paths indented, "… 외 N개" with N the count less the paths shown (a kind
+// of more than LadoChangeKindFilesMax paths too), and one line for the kinds
+// the plan does not declare. A db_schema the db_changes item asks about is
+// listed and not confirmed again.
+func TestIntegrationSummaryReadFiles(t *testing.T) {
+	paths := func(prefix string, n int) []string {
+		var out []string
+		for i := 1; i <= n; i++ {
+			out = append(out, fmt.Sprintf("%s%02d.go", prefix, i))
+		}
+		return out
+	}
+	kinds := mustItem(t, domain.LadoVerifyChangeKinds, domain.LadoVerifyConfirm, domain.LadoCodeChangeKindUnplanned, domain.LadoChangeKindsDetails{
+		Kinds: []domain.LadoChangeKindFiles{
+			{Kind: domain.LadoChangeDBSchema, Files: []string{"db/1.sql"}, Count: 1},
+			{Kind: domain.LadoChangeExternalAPI, Files: paths("api/routes/r", domain.LadoChangeKindFilesMax), Count: 73, Planned: true},
+			{Kind: domain.LadoChangeAuth, Files: paths("src/auth/\u202ef", 7), Count: 7},
+		},
+		Unplanned: []string{domain.LadoChangeAuth},
+	})
+	pr := domain.LadoExecutionPR{URL: testPRURL, Number: 7, HeadSHA: testHead, TargetBranch: "main"}
+	view := ladoqueue.ExecutionView{Execution: domain.LadoExecution{SessionID: "s", PR: pr}, Task: domain.LadoTask{Issue: domain.LadoObservedIssue{Title: "버그"}}}
+	sum := integrationSummary(view, []domain.LadoExecutionTrackedPR{{PR: pr}}, []ladoverify.ApprovePRResult{verifiedRecord(t, "s", testPRURL, testHead, kinds)})
+	want := []string{
+		"작업: 버그", "head: cccccccccccc", "검증 항목 1개 중 0개 통과",
+		"사람이 직접 읽을 파일 · DB 스키마 (1)", "    db/1.sql",
+		"사람이 직접 읽을 파일 · 외부 API (73)",
+		"    api/routes/r01.go", "    api/routes/r02.go", "    api/routes/r03.go", "    api/routes/r04.go", "    api/routes/r05.go",
+		"… 외 68개",
+		"사람이 직접 읽을 파일 · 인증 (7)",
+		"    src/auth/ f01.go", "    src/auth/ f02.go", "    src/auth/ f03.go", "    src/auth/ f04.go", "    src/auth/ f05.go",
+		"… 외 2개",
+		"계획의 change_kinds에 없는 변경 종류: 인증",
+	}
+	if !slices.Equal(sum.Lines, want) {
+		t.Fatalf("lines =\n%q\nwant\n%q", sum.Lines, want)
+	}
+
+	// A record without the item has no such lines.
+	plain := integrationSummary(view, []domain.LadoExecutionTrackedPR{{PR: pr}}, []ladoverify.ApprovePRResult{
+		verifiedRecord(t, "s", testPRURL, testHead, mustItem(t, domain.LadoVerifyPaths, domain.LadoVerifyPass, "", nil))})
+	for _, line := range plain.Lines {
+		if strings.Contains(line, "사람이 직접 읽을 파일") || strings.Contains(line, "change_kinds") {
+			t.Fatalf("record without change_kinds has %q", line)
+		}
 	}
 }

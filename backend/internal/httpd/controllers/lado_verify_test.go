@@ -958,3 +958,76 @@ func TestLadoAPI_ProtectedPathsChangeNeedsPresence(t *testing.T) {
 		t.Fatalf("protected paths = version %d %v, want version 2 with the new globs", version, got)
 	}
 }
+
+// #96: the change_kinds item after db_changes reads as the domain wrote it:
+// details.kinds with each kind's files, count and planned (false too), and
+// details.unplanned without the db_schema db_changes asks about. A pass
+// item's empty unplanned is omitted.
+func TestLadoAPI_VerificationChangeKindsDetails(t *testing.T) {
+	record := ladoVerifyRecord(t, "mer-1", "https://github.com/acme/demo/pull/7", ladoVerifyHead, presenceNow)
+	apiFiles := make([]string, domain.LadoChangeKindFilesMax)
+	for i := range apiFiles {
+		apiFiles[i] = fmt.Sprintf("backend/internal/httpd/routes/r%02d.go", i)
+	}
+	record.Items = append(record.Items,
+		mustLadoItem(t, domain.LadoVerifyDBChanges, domain.LadoVerifyConfirm, domain.LadoCodeDBChangeUnplanned, domain.LadoDBChangesDetails{}),
+		mustLadoItem(t, domain.LadoVerifyChangeKinds, domain.LadoVerifyConfirm, domain.LadoCodeChangeKindUnplanned, domain.LadoChangeKindsDetails{
+			Kinds: []domain.LadoChangeKindFiles{
+				{Kind: domain.LadoChangeDBSchema, Files: []string{"db/migrations/0001_init.sql"}, Count: 1},
+				{Kind: domain.LadoChangeExternalAPI, Files: apiFiles, Count: 73, Planned: true},
+				{Kind: domain.LadoChangeAuth, Files: []string{"backend/internal/httpd/auth.go"}, Count: 1},
+			},
+			Unplanned: []string{domain.LadoChangeAuth},
+		}))
+	sum := ladoRecordSHA(t, record)
+	svc := &fakeLadoVerifyService{result: ladoverify.ApproveResult{Verification: record, SHA256: sum, Confirm: record.ConfirmCodes()}}
+	srv := newLadoTestServer(t, httpd.APIDeps{LadoVerify: svc})
+
+	body, status, _ := doRequest(t, srv, "POST", "/api/v1/lado/executions/mer-1/integration-approve", ladoApproveBody("", true))
+	if status != http.StatusOK {
+		t.Fatalf("dry run = %d %s", status, body)
+	}
+	if !strings.Contains(string(body), `{"kind":"db_schema","files":["db/migrations/0001_init.sql"],"count":1,"planned":false}`) {
+		t.Fatalf("body %s does not send db_schema with planned false", body)
+	}
+	resp := decodeLadoJSON[controllers.LadoIntegrationApproveResponse](t, body)
+	items := resp.Verification.Items
+	if len(items) != 10 || items[8].Kind != "db_changes" {
+		t.Fatalf("items = %d (%+v), want the eight, db_changes and change_kinds", len(items), items)
+	}
+	got := items[9]
+	if got.Kind != "change_kinds" || got.Outcome != "confirm" || got.Code != "change_kind_unplanned" {
+		t.Fatalf("change_kinds item = %+v", got)
+	}
+	wantDetails := controllers.LadoVerifyItemDetailsResponse{
+		Kinds: []controllers.LadoChangeKindFilesResponse{
+			{Kind: "db_schema", Files: []string{"db/migrations/0001_init.sql"}, Count: 1},
+			{Kind: "external_api", Files: apiFiles, Count: 73, Planned: true},
+			{Kind: "auth", Files: []string{"backend/internal/httpd/auth.go"}, Count: 1},
+		},
+		Unplanned: []string{"auth"},
+	}
+	if !reflect.DeepEqual(got.Details, wantDetails) {
+		t.Fatalf("details = %+v\nwant %+v", got.Details, wantDetails)
+	}
+	codes := strings.Join(resp.Confirm, ",")
+	if !strings.Contains(codes, "change_kind_unplanned") || !strings.Contains(codes, "db_change_unplanned") {
+		t.Fatalf("confirm = %v, want both codes", resp.Confirm)
+	}
+
+	// A pass item: its kinds read back, its empty unplanned is left out.
+	pass := ladoVerifyRecord(t, "mer-1", "https://github.com/acme/demo/pull/7", ladoVerifyHead, presenceNow)
+	pass.Items = append(pass.Items, mustLadoItem(t, domain.LadoVerifyChangeKinds, domain.LadoVerifyPass, "", domain.LadoChangeKindsDetails{
+		Kinds: []domain.LadoChangeKindFiles{{Kind: domain.LadoChangeExternalAPI, Files: []string{"api/openapi.yaml"}, Count: 1, Planned: true}},
+	}))
+	svc.result = ladoverify.ApproveResult{Verification: pass, SHA256: ladoRecordSHA(t, pass), Confirm: pass.ConfirmCodes()}
+	body, status, _ = doRequest(t, srv, "POST", "/api/v1/lado/executions/mer-1/integration-approve", ladoApproveBody("", true))
+	if status != http.StatusOK || strings.Contains(string(body), `"unplanned"`) {
+		t.Fatalf("pass dry run = %d %s; want no unplanned", status, body)
+	}
+	last := decodeLadoJSON[controllers.LadoIntegrationApproveResponse](t, body).Verification.Items[8]
+	if last.Kind != "change_kinds" || last.Code != "" ||
+		!reflect.DeepEqual(last.Details.Kinds, []controllers.LadoChangeKindFilesResponse{{Kind: "external_api", Files: []string{"api/openapi.yaml"}, Count: 1, Planned: true}}) {
+		t.Fatalf("pass change_kinds item = %+v", last)
+	}
+}

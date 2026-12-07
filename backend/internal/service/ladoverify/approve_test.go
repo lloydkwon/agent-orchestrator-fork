@@ -661,6 +661,25 @@ func (s *verifyStore) LadoProjectSettings(_ context.Context, projectID domain.Pr
 	return domain.LadoProjectSettings{ProjectID: projectID, LadoMode: s.ladoModes[projectID], MergeDeploys: s.mergeDeploys[projectID]}, nil
 }
 
+func (s *verifyStore) LadoDispatchSettings(context.Context) (domain.LadoDispatchSettings, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.dispatchErr != nil {
+		return domain.LadoDispatchSettings{}, s.dispatchErr
+	}
+	settings := domain.DefaultLadoDispatchSettings()
+	settings.PlanReview.Patterns = s.reviewPatterns
+	return settings, nil
+}
+
+// setReviewPatterns sets the plan review patterns and the error of their
+// read.
+func (s *verifyStore) setReviewPatterns(patterns map[string][]string, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.reviewPatterns, s.dispatchErr = patterns, err
+}
+
 func (s *verifyStore) setLadoMode(projectID domain.ProjectID, on bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

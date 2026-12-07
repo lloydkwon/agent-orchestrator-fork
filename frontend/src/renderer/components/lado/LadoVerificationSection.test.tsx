@@ -1294,3 +1294,121 @@ test("every locale names the db_changes item and its codes", () => {
 	}
 	expect((appCatalogs.ko as Record<string, string>)["lado.verify.item.dbChanges"]).toBe("DB 변경");
 });
+
+// LADO fork (#96): the files a person reads. The change_kinds item comes last,
+// only for a head whose changed paths a change kind's plan review patterns
+// match; each kind is declared in the plan, not in it, or db_schema that the
+// db_changes item already asks to confirm.
+type ChangeKindFiles = NonNullable<lado.LadoVerifyItemDetails["kinds"]>[number];
+
+const kindFiles = (kind: ChangeKindFiles["kind"], files: string[], fields: Partial<ChangeKindFiles> = {}): ChangeKindFiles => ({
+	kind,
+	files,
+	count: files.length,
+	planned: false,
+	...fields,
+});
+
+const changeKindsItem = (fields: Partial<Item> = {}): Item => ({
+	kind: "change_kinds",
+	outcome: "pass",
+	details: { kinds: [], unplanned: [] },
+	...fields,
+});
+
+const withChangeKinds = (...extra: Item[]) => execution({ verification: verification({ items: [...items(), ...extra] }) });
+
+test("lists the files to read per change kind last, and has no such row without them", () => {
+	renderSection(
+		withChangeKinds(
+			changeKindsItem({
+				outcome: "confirm",
+				code: "change_kind_unplanned",
+				details: {
+					kinds: [
+						kindFiles("external_api", ["backend/internal/httpd/apispec/openapi.yaml"], { planned: true }),
+						kindFiles("auth", ["backend/internal/httpd/auth.go", "frontend/src/main/browser-runtime-token.ts"], { count: 7 }),
+					],
+					unplanned: ["auth"],
+				},
+			}),
+		),
+	);
+
+	expect(rows().map((candidate) => candidate.dataset.kind).slice(-2)).toEqual(["evidence", "change_kinds"]);
+	const kinds = row("change_kinds");
+	expect(kinds).toHaveTextContent("Files to read yourself");
+	expect(kinds).toHaveTextContent("Not in the plan: Authentication · External API — declared in the plan");
+	expect(kinds.dataset.outcome).toBe("confirm");
+	const groups = within(kinds).getAllByTestId("lado-verify-change-kind");
+	expect(groups.map((group) => group.dataset.kind)).toEqual(["external_api", "auth"]);
+	expect(groups[0]).toHaveTextContent("External API (1)");
+	expect(within(groups[0]!).getByText("backend/internal/httpd/apispec/openapi.yaml")).toHaveAttribute("title", "backend/internal/httpd/apispec/openapi.yaml");
+	expect(within(groups[0]!).queryByText(/more/)).toBeNull();
+	expect(groups[1]).toHaveTextContent("Authentication (7)");
+	expect(within(groups[1]!).getAllByRole("listitem").map((entry) => entry.textContent)).toEqual([
+		"backend/internal/httpd/auth.go",
+		"frontend/src/main/browser-runtime-token.ts",
+		"and 5 more",
+	]);
+	cleanup();
+
+	renderSection();
+	expect(rows()).toHaveLength(8);
+	expect(screen.queryByText("Files to read yourself")).toBeNull();
+	expect(screen.queryByTestId("lado-verify-change-kinds")).toBeNull();
+});
+
+test("says db_schema is confirmed under Database changes, never declared in the plan, beside the kinds the plan declares", () => {
+	const unplannedSQL = dbItem({ outcome: "confirm", code: "db_change_unplanned", details: { ...dbItem().details, planned: false } });
+	const dbOnly = changeKindsItem({ details: { kinds: [kindFiles("db_schema", ["scripts/migrations/001_add.sql"])], unplanned: [] } });
+	vi.mocked(dbChanges.fetchLadoExecutionDBChanges).mockResolvedValue(dbView());
+	renderSection(withChangeKinds(unplannedSQL, dbOnly));
+
+	expect(rows().map((candidate) => candidate.dataset.kind).slice(-3)).toEqual(["evidence", "db_changes", "change_kinds"]);
+	expect(row("change_kinds").dataset.outcome).toBe("pass");
+	expect(row("change_kinds")).toHaveTextContent("Database schema — confirmed under Database changes");
+	expect(row("change_kinds")).not.toHaveTextContent("declared in the plan");
+	expect(row("change_kinds")).not.toHaveTextContent("Not in the plan");
+	cleanup();
+
+	const mixed = changeKindsItem({
+		details: {
+			kinds: [kindFiles("db_schema", ["scripts/migrations/001_add.sql"]), kindFiles("external_api", ["api/openapi.yaml"], { planned: true })],
+			unplanned: [],
+		},
+	});
+	renderSection(withChangeKinds(unplannedSQL, mixed));
+	expect(row("change_kinds")).toHaveTextContent("Database schema — confirmed under Database changes · External API — declared in the plan");
+});
+
+test("names why the change_kinds item waits, without a file list", () => {
+	renderSection(withChangeKinds(changeKindsItem({ outcome: "wait", code: "verifying", details: {} })));
+	expect(row("change_kinds")).toHaveTextContent("LADO is verifying the pull request's head");
+	expect(within(row("change_kinds")).queryByTestId("lado-verify-change-kinds")).toBeNull();
+});
+
+test("every locale words the files to read and the change kinds the plan does not declare", () => {
+	const keys = [
+		"lado.verify.item.changeKinds",
+		"lado.verify.changeKinds.unplanned",
+		"lado.verify.changeKinds.dbConfirmed",
+		"lado.verify.changeKinds.planned",
+		"lado.verify.changeKinds.group",
+		"lado.verify.changeKinds.more",
+		"lado.presence.integration.readFiles",
+		"lado.presence.integration.readFilesMore",
+		"lado.presence.integration.changeKindUnplanned",
+	];
+	for (const [locale, catalog] of Object.entries(appCatalogs)) {
+		const messages = catalog as Record<string, string>;
+		for (const key of keys) {
+			expect(messages[key], `${locale} ${key}`).toBeTruthy();
+		}
+	}
+	const ko = appCatalogs.ko as Record<string, string>;
+	expect(ko["lado.verify.item.changeKinds"]).toBe("사람이 직접 읽을 파일");
+	expect(ko["lado.presence.integration.readFiles"]).toBe("사람이 직접 읽을 파일 · {{kind}} ({{count}})");
+	expect(ko["lado.presence.integration.readFilesMore"]).toBe("… 외 {{count}}개");
+	expect(ko["lado.presence.integration.changeKindUnplanned"]).toBe("계획의 change_kinds에 없는 변경 종류: {{kinds}}");
+});
