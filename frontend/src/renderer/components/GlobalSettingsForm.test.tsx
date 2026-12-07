@@ -36,6 +36,9 @@ vi.mock("./settings/LocalSetupSection", () => ({
 vi.mock("./settings/RunsSection", () => ({
 	RunsSection: () => <div data-testid="runs-section" />,
 }));
+vi.mock("./lado/LadoChatRetentionSection", () => ({
+	LadoChatRetentionSection: () => <div data-testid="chat-history-section" />,
+}));
 
 // The real section reads the cloud gate and /me; here it only marks where the
 // General page places it.

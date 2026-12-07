@@ -1052,3 +1052,21 @@ describe("LADO phone approval errors", () => {
 		);
 	});
 });
+
+describe("LADO chat retention errors (issue #110)", () => {
+	it("words every refusal in each language with the range it names", () => {
+		const daemon = "The daemon's English text";
+		for (const locale of APP_LOCALES) {
+			const t = createFullAppI18n(locale).t;
+			for (const code of ["INVALID", "CONFIRM_REQUIRED", "BUSY", "STOPPING", "COMPACT_TOO_LARGE", "COMPACT_DISK_LOW", "LOAD_FAILED", "SAVE_FAILED"]) {
+				const text = ladoErrorText(t, new LadoApiError(daemon, `LADO_CHAT_RETENTION_${code}`, { minDays: 7, maxDays: 365 }));
+				expect(text, `${locale} ${code}`).not.toBe(daemon);
+				expect(text, `${locale} ${code}`).not.toMatch(/^lado\.|{{|}}/);
+			}
+		}
+		const ko = createFullAppI18n("ko").t;
+		expect(ladoErrorText(ko, new LadoApiError(daemon, "LADO_CHAT_RETENTION_INVALID", { minDays: 7, maxDays: 365 }))).toBe(
+			"보관 기간은 7일에서 365일 사이여야 합니다.",
+		);
+	});
+});

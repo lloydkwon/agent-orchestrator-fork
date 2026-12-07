@@ -349,7 +349,7 @@ git commit --amend -m "fix: <한국어 제목>" -m "(cherry picked from commit <
 ## 7. LADO 코드의 자리
 
 - LADO 코드는 `lado` 로 시작하는 파일·패키지에 둔다. 자리는 [TDD.md §1.1](TDD.md#11-where-new-code-goes) 표다.
-- LADO 마이그레이션은 `backend/internal/storage/sqlite/migrations_lado/` 에만 둔다(지금 `0001`~`0030`). 원본 마이그레이션 폴더 `backend/internal/storage/sqlite/migrations/` 에는 우리 파일을 넣지 않는다. 원본은 v0.15.8 에서 이 폴더의 새 파일 이름을 시각 꼴(`20261126154409684_session_role_agent.sql`)로 쓰고 있어, 우리 번호를 넣으면 동기화 때 순서와 이름이 꼬인다.
+- LADO 마이그레이션은 `backend/internal/storage/sqlite/migrations_lado/` 에만 둔다(지금 `0001`~`0031`). 원본 마이그레이션 폴더 `backend/internal/storage/sqlite/migrations/` 에는 우리 파일을 넣지 않는다. 원본은 v0.15.8 에서 이 폴더의 새 파일 이름을 시각 꼴(`20261126154409684_session_role_agent.sql`)로 쓰고 있어, 우리 번호를 넣으면 동기화 때 순서와 이름이 꼬인다.
 - 원본 파일을 고칠 때는 LADO 코드를 부르는 몇 줄의 훅만 넣고, [TDD.md §1.2](TDD.md#12-hook-lines-in-shared-files) 표에 적는다. 동기화의 충돌은 대개 이 줄에서 나므로, 표를 보며 이 줄을 지킨다.
 
 ## 8. LJY981008 포크에서 옮겨 오기
@@ -362,11 +362,12 @@ git commit --amend -m "fix: <한국어 제목>" -m "(cherry picked from commit <
   | 그쪽 | 우리 |
   |---|---|
   | `migrations_lado/0021_lado_stage_agents.sql`(main) | `migrations_lado/0021_lado_issue_plans.sql` |
-  | `migrations_lado/0022_lado_chat_retention.sql`(열린 PR #112) | `migrations_lado/0022_lado_run_directly.sql` |
-  | `docs/LJY-PRD/adr/0014-chat-retention.md`(열린 PR #112) | `docs/LJY-PRD/adr/0014-phone-passkey-approvals.md` |
+  | 채팅 기록 보관 기간 마이그레이션 `0022`(그쪽 PR #112) | `migrations_lado/0022_lado_run_directly.sql`. #93 이 그쪽 것을 `migrations_lado/0031_lado_chat_retention.sql` 로 옮겼다 |
+  | 채팅 기록 보관 기간 ADR `0014`(그쪽 PR #112) | `docs/LJY-PRD/adr/0014-phone-passkey-approvals.md`. #93 이 그쪽 것을 `docs/LJY-PRD/adr/0016-chat-retention.md` 로 옮겼다 |
 
 - 번호를 바꿀 때는 파일 이름과 함께 그 번호를 가리키는 시험·문서(TDD 등)도 고친다.
 - 옮긴 PR 의 설명에 그쪽 PR 링크와 커밋 SHA 를 적는다.
+- 옮긴 기록: 2026-12-07 #93 이 그쪽 PR #112(채팅 기록 보관 기간, 커밋 `a9d71ede2`)를 옮겼다. 충돌은 22파일이었고, 그쪽이 원본을 합치지 않아 옛 원본 채팅 코드 위에서 만든 부분(활동 행, 타임라인 접기)은 이 포크의 원본 동기화 뒤 구조로 다시 얹었다.
 
 ## 9. 보호 경로
 

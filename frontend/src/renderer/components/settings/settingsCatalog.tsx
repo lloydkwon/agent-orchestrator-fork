@@ -1,8 +1,9 @@
 import { BrowserIcon, type AppIcon } from "../icons";
-import { Activity, Bot, CircleHelp, CreditCard, FolderCog, Gauge, Keyboard, MousePointerClick, RefreshCw, ScrollText, Server, Settings2, Smartphone, Users } from "@/components/app-icons";
+import { Activity, Bot, CircleHelp, CreditCard, FolderCog, Gauge, History, Keyboard, MousePointerClick, RefreshCw, ScrollText, Server, Settings2, Smartphone, Users } from "@/components/app-icons";
 import { lazy, type ReactNode } from "react";
 import type { TFunction } from "i18next";
 import type { GlobalSettingsSection, HarnessDiagnosticsRequest } from "../../stores/ui-store";
+import { LadoChatRetentionSection } from "../lado/LadoChatRetentionSection";
 import { BillingSection } from "./BillingSection";
 import { BrowserChromeSection } from "./BrowserChromeSection";
 import { BrowserDownloadsSection } from "./BrowserDownloadsSection";
@@ -134,6 +135,13 @@ const globalSettingsCatalog: SettingsCatalogItem[] = [
 		icon: Gauge,
 		label: (t) => t("lado.runs.title"),
 		render: (_t, titleHidden) => <RunsSection titleHidden={titleHidden} />,
+	},
+	{
+		// LADO fork: how long chat history is kept, and the database file (issue #110).
+		id: "chatHistory",
+		icon: History,
+		label: (t) => t("lado.chatRetention.title"),
+		render: (_t, titleHidden) => <LadoChatRetentionSection titleHidden={titleHidden} />,
 	},
 	{
 		id: "billing",

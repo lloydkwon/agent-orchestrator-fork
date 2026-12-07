@@ -1933,6 +1933,13 @@ func activityDetailPayload(activity domain.ConversationActivity) map[string]any 
 		} else {
 			delete(detail, "outputTruncated")
 		}
+	} else if activity.CommandOutputTruncated && !hasDetailOutput(detail) {
+		// Emptied by the chat retention cleanup. An aggregate the provider reported
+		// still stands, so there is nothing missing to announce beside it.
+		if detail == nil {
+			detail = map[string]any{}
+		}
+		detail["outputPruned"] = true
 	}
 	if activity.StreamedText != "" {
 		if detail == nil {
@@ -1943,8 +1950,42 @@ func activityDetailPayload(activity domain.ConversationActivity) map[string]any 
 		if activity.StreamedTextTruncated {
 			detail[truncatedKey] = true
 		}
+	} else if prunedKey := streamedTextPrunedKey(activity.Kind); prunedKey != "" && activity.StreamedTextTruncated && !isNestedAgentDetail(detail) {
+		if detail == nil {
+			detail = map[string]any{}
+		}
+		detail[prunedKey] = true
 	}
 	return detail
+}
+
+// hasDetailOutput reports whether the stored payload carries its own output. Older
+// ACP rows hold a structured value there rather than a string.
+func hasDetailOutput(detail map[string]any) bool {
+	output, present := detail["output"]
+	return present && output != nil && output != ""
+}
+
+// isNestedAgentDetail reports a nested agent's response. Its text is conversation
+// prose that lives only in the streamed column, so retention never empties it.
+func isNestedAgentDetail(detail map[string]any) bool {
+	nested, _ := detail["nestedAgent"].(bool)
+	return nested
+}
+
+// streamedTextPrunedKey names the flag a client reads when the chat retention
+// cleanup emptied this kind's streamed text, or "" for a kind it never empties.
+//
+// The cleanup leaves the column empty with its truncated flag set, a pair no
+// provider stream produces: truncation only happens to text that was stored.
+func streamedTextPrunedKey(kind domain.ActivityKind) string {
+	switch kind {
+	case domain.ActivityKindCommand, domain.ActivityKindMCPTool, domain.ActivityKindFileChange:
+		key, _ := streamedTextKeys(kind)
+		return key + "Pruned"
+	default:
+		return ""
+	}
 }
 
 // streamedTextKeys names the accumulated provider prose for the kind of activity it
