@@ -79,7 +79,7 @@ function issueNumber(issueRef: string): string {
 
 type NotifyDeps = {
 	fetchRelay: (relayId: string) => Promise<LadoRelayDetail>;
-	show: (notification: { id: string; title: string; body?: string; type?: string }) => Promise<void> | void;
+	show: (notification: { id: string; title: string; body?: string; type?: string }) => Promise<unknown> | void;
 	now: () => number;
 };
 

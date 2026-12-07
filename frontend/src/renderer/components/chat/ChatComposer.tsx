@@ -1987,8 +1987,10 @@ export const ChatComposer = memo(function ChatComposer({
 			let mutationFinished = false;
 			setSubmitting(true);
 			try {
+				// LADO fork: /clear is a context command like /compact, so its errors
+				// carry the /compact codes (the fork sends no usage telemetry).
 				if (clearing) {
-					setSendError("The agent's context is already being cleared.");
+					setSendError({ message: "The agent's context is already being cleared.", code: "COMPACT_UNAVAILABLE" });
 					return;
 				}
 				const cleared = await onClear();
@@ -2001,7 +2003,7 @@ export const ChatComposer = memo(function ChatComposer({
 				setHighlighted(0);
 			} catch (error) {
 				// The daemon says why: a running turn, or a controller that is not ready.
-				setSendError(apiErrorMessage(error, "The agent's context could not be cleared. Try again."));
+				setSendError({ message: apiErrorMessage(error, "The agent's context could not be cleared. Try again."), code: "COMPACT_FAILED" });
 			} finally {
 				if (draftScope && mutationToken && !mutationFinished) {
 					cancelChatComposerMutation(draftScope, mutationToken);
