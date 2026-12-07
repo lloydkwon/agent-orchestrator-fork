@@ -29172,6 +29172,34 @@ components:
       - class
       - status
       type: object
+    LadoChangeKindFilesResponse:
+      properties:
+        count:
+          description: How many changed paths match, which may exceed the paths listed.
+          type: integer
+        files:
+          description: The first 50 matching paths in byte order, from the project
+            root as the paths item reads them.
+          items:
+            type: string
+          type: array
+        kind:
+          enum:
+          - db_schema
+          - external_api
+          - auth
+          type: string
+        planned:
+          description: The plan's change_kinds names the kind. A kind that is neither
+            planned nor in unplanned is db_schema the db_changes item already asks
+            to confirm.
+          type: boolean
+      required:
+      - kind
+      - files
+      - count
+      - planned
+      type: object
     LadoCheckCommandBody:
       properties:
         command:
@@ -35861,6 +35889,13 @@ components:
         harness:
           description: 'review: the reviewer harness.'
           type: string
+        kinds:
+          description: 'change_kinds: each change kind whose plan review patterns
+            match a changed path of the head, in the order db_schema, external_api,
+            auth, with the matching paths.'
+          items:
+            $ref: '#/components/schemas/LadoChangeKindFilesResponse'
+          type: array
         missing:
           description: 'protection: what the base branch''s rules lack. GitHub: pull_request,
             required_status_checks:lado/integration (or required_status_checks:lado/integration:any_source
@@ -35963,6 +35998,13 @@ components:
           items:
             $ref: '#/components/schemas/LadoVerifyCommandRunResponse'
           type: array
+        unplanned:
+          description: 'change_kinds: the kinds that make the item confirm change_kind_unplanned,
+            in the same order: matched, not in the plan''s change_kinds, and db_schema
+            only when the record''s db_changes item is not db_change_unplanned.'
+          items:
+            type: string
+          type: array
         upstream:
           $ref: '#/components/schemas/LadoUpstreamSyncResponse'
           description: 'commit_messages: present when the head takes in upstream releases;
@@ -35999,7 +36041,9 @@ components:
             a secret the settings name has no stored value, so no SQL could run; db_change_applied_modified:
             the head changes or deletes a SQL file LADO applied, which LADO never
             runs again (details.modified lists them); db_change_unplanned: the head
-            has SQL files and the plan''s change_kinds lacks db_schema.'
+            has SQL files and the plan''s change_kinds lacks db_schema; change_kind_unplanned:
+            the head changes paths of a change kind the plan''s change_kinds lacks
+            (details.unplanned names them).'
           enum:
           - not_required
           - verifying
@@ -36041,12 +36085,15 @@ components:
           - db_change_secrets_missing
           - db_change_applied_modified
           - db_change_unplanned
+          - change_kind_unplanned
           type: string
         details:
           $ref: '#/components/schemas/LadoVerifyItemDetailsResponse'
         kind:
           description: 'db_changes is optional: only a head in a repository whose
-            production database change settings are on has it, after evidence.'
+            production database change settings are on has it, after evidence. change_kinds
+            is optional too: only a head that changes a path the plan review patterns
+            of db_schema, external_api or auth match has it, last.'
           enum:
           - required_checks
           - commands
@@ -36057,6 +36104,7 @@ components:
           - review
           - evidence
           - db_changes
+          - change_kinds
           type: string
         outcome:
           description: info never decides; evidence is always info.

@@ -6473,9 +6473,9 @@
 	"lado.runs.reviewSkipMaxPaths": "小さな計画の影響パス",
 	"lado.runs.reviewSkipMaxPathsOption": "{{limit}} 個まで",
 	"lado.runs.reviewPatterns": "パスで判定する変更",
-	"lado.runs.reviewPatternsHint": "計画がデータベーススキーマ、外部 API、認証を変える、またはデータを削除するとみなすパスです。",
+	"lado.runs.reviewPatternsHint": "計画がデータベーススキーマ、外部 API、認証を変える、またはデータを削除するとみなすパスです。統合承認でも、データ削除を除くこのパターンを head の変更ファイルに当てて、自分で読むファイルを探します。",
 	"lado.runs.reviewPatternsEdit": "編集",
-	"lado.reviewPatterns.hint": "1 行に 1 つのパスかパターンを、プロジェクトフォルダーからの相対で書きます。影響パスがパターンに合う計画はレビューされます。",
+	"lado.reviewPatterns.hint": "1 行に 1 つのパスかパターンを、プロジェクトフォルダーからの相対で書きます。影響パスがパターンに合う計画はレビューされます。統合承認では、head が変更したファイルのうちパターンに合うものを自分で読むファイルとして示します。データ削除のパターンはそこでは使いません。",
 	"lado.reviewPatterns.line": "{{kind}} の {{line}} 行目: このパターンは使えません。",
 	"lado.error.rulePlanRole": "計画ワーカーの役割の指示は常に使われます。名前か本文を編集してください。",
 	"lado.error.planWorkersUnavailable": "この LADO デーモンは計画ワーカーを起動できません。",
@@ -7329,5 +7329,14 @@
 	"lado.presence.workerToolsServers": "LADO ワーカーが次の MCP サーバーを受け取ります:",
 	"lado.presence.workerToolsTrimOff": "使わない MCP とツールを外す設定をオフにします。LADO ワーカーは、ユーザー設定のすべての MCP サーバー、claude.ai コネクタ、プラグインの MCP、すべての組み込みツールを再び受け取ります。",
 	"lado.presence.workerToolsDetail": "LADO ワーカーは受け取ったツールを確認なしで使います。その後に開始するワーカーから適用されます。",
-	"lado.presence.workerToolsConfirm": "広げる"
+	"lado.presence.workerToolsConfirm": "広げる",
+	"lado.verify.item.changeKinds": "自分で読むファイル",
+	"lado.verify.changeKinds.unplanned": "計画にない種類: {{kinds}}",
+	"lado.verify.changeKinds.dbConfirmed": "{{kinds}} — 「データベース変更」項目で確認",
+	"lado.verify.changeKinds.planned": "{{kinds}} — 計画で宣言済み",
+	"lado.verify.changeKinds.group": "{{kind}} ({{count}})",
+	"lado.verify.changeKinds.more": "ほか {{count}} 件",
+	"lado.presence.integration.readFiles": "自分で読むファイル · {{kind}} ({{count}})",
+	"lado.presence.integration.readFilesMore": "… ほか {{count}} 件",
+	"lado.presence.integration.changeKindUnplanned": "計画の change_kinds にない変更の種類: {{kinds}}"
 }

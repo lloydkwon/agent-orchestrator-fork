@@ -6655,9 +6655,9 @@
 	"lado.runs.reviewSkipMaxPaths": "Rutas afectadas de un plan pequeño",
 	"lado.runs.reviewSkipMaxPathsOption": "Hasta {{limit}}",
 	"lado.runs.reviewPatterns": "Cambios por ruta",
-	"lado.runs.reviewPatternsHint": "Rutas que marcan un plan como cambio de esquema de base de datos, API externa o autenticación, o como eliminación de datos.",
+	"lado.runs.reviewPatternsHint": "Rutas que marcan un plan como cambio de esquema de base de datos, API externa o autenticación, o como eliminación de datos. La aprobación de integración también las compara, salvo la eliminación de datos, con los archivos cambiados del head para listar los archivos para leer tú mismo.",
 	"lado.runs.reviewPatternsEdit": "Editar",
-	"lado.reviewPatterns.hint": "Una ruta o patrón por línea, relativo a la carpeta del proyecto. Se revisa un plan cuyas rutas afectadas coinciden con un patrón.",
+	"lado.reviewPatterns.hint": "Una ruta o patrón por línea, relativo a la carpeta del proyecto. Se revisa un plan cuyas rutas afectadas coinciden con un patrón. La aprobación de integración muestra los archivos cambiados del head que coinciden con un patrón como archivos para leer tú mismo; ahí no se usan los patrones de eliminación de datos.",
 	"lado.reviewPatterns.line": "{{kind}}, línea {{line}}: LADO no puede usar este patrón.",
 	"lado.error.rulePlanRole": "Las instrucciones de un rol de trabajador de planes siempre se aplican: edita su nombre o su texto.",
 	"lado.error.planWorkersUnavailable": "Este daemon de LADO no puede iniciar trabajadores de planes.",
@@ -7545,5 +7545,14 @@
 	"lado.presence.workerToolsServers": "Los workers de LADO recibirán estos servidores MCP:",
 	"lado.presence.workerToolsTrimOff": "Se desactiva quitar servidores MCP y herramientas que no se usan. Los workers de LADO vuelven a recibir todos los servidores MCP de tu configuración, los conectores de claude.ai, los servidores MCP de plugins y todas las herramientas integradas.",
 	"lado.presence.workerToolsDetail": "Los workers de LADO usan las herramientas que reciben sin preguntarte. Se aplica a los workers que empiezan después.",
-	"lado.presence.workerToolsConfirm": "Ampliar"
+	"lado.presence.workerToolsConfirm": "Ampliar",
+	"lado.verify.item.changeKinds": "Archivos para leer tú mismo",
+	"lado.verify.changeKinds.unplanned": "No están en el plan: {{kinds}}",
+	"lado.verify.changeKinds.dbConfirmed": "{{kinds}} — se confirma en Cambios de base de datos",
+	"lado.verify.changeKinds.planned": "{{kinds}} — declarado en el plan",
+	"lado.verify.changeKinds.group": "{{kind}} ({{count}})",
+	"lado.verify.changeKinds.more": "y {{count}} más",
+	"lado.presence.integration.readFiles": "Archivos para leer tú mismo · {{kind}} ({{count}})",
+	"lado.presence.integration.readFilesMore": "… y {{count}} más",
+	"lado.presence.integration.changeKindUnplanned": "Tipos de cambio que los change_kinds del plan no declaran: {{kinds}}"
 }
