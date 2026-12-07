@@ -199,6 +199,14 @@ const KEYS = [
 	"lado.presence.integration.nextDbChanges",
 	"lado.presence.integration.nextDbChangesMany",
 	"lado.presence.integration.nextAfterDeploy",
+	// LADO fork: the files to read yourself of the integration approval, by
+	// change kind, and the kinds the plan does not declare (#96).
+	"lado.presence.integration.readFiles",
+	"lado.presence.integration.readFilesMore",
+	"lado.presence.integration.changeKindUnplanned",
+	"lado.changeKind.db_schema",
+	"lado.changeKind.external_api",
+	"lado.changeKind.auth",
 	// LADO fork: turning phone approval on and enrolling a phone's passkey
 	// (docs/LJY-PRD/adr/0014-phone-passkey-approvals.md).
 	"lado.presence.phone.enableTitle",
