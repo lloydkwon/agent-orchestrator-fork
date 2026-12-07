@@ -5036,7 +5036,8 @@ export function Timeline({
 		});
 		return () => cancelAnimationFrame(frame);
 	}, [annotationTarget, groups, clearBoundaryId, clearFolded, hasOlder, loadingOlder, onLoadOlder, virtualized, virtualizer, virtualRows, activityDisclosureOverrides, showFindWindowAt, openSubagent, openSubagentId, subagentPanel?.container]);
-	// A page loaded while folded would land out of sight, so paging waits for the fold.
+	// A page loaded while folded would land out of sight, so paging waits for the fold:
+	// the button, the upward scroll and wheel, and the fill all read this.
 	const showLoadOlder = Boolean(hasOlder && !clearFolded);
 	useEffect(() => {
 		const node = scroller.current;
@@ -5569,8 +5570,9 @@ export function Timeline({
 	// pages, so keep loading them until the chat fills the view or runs out. Once
 	// per page: a page that failed or added nothing is not asked for again here;
 	// an upward wheel at the top and the button above the first turn still ask.
-	const olderPages = useRef({ hasOlder, loadingOlder, onLoadOlder });
-	olderPages.current = { hasOlder, loadingOlder, onLoadOlder };
+	// LADO fork: folded, a page lands out of sight and fills nothing (showLoadOlder).
+	const olderPages = useRef({ hasOlder: showLoadOlder, loadingOlder, onLoadOlder });
+	olderPages.current = { hasOlder: showLoadOlder, loadingOlder, onLoadOlder };
 	// The oldest loaded row: an older page moves it, live rows and turns do not.
 	const oldestRow = `${groups[0]?.key ?? ""}:${groups[0]?.items[0]?.id ?? ""}`;
 	const oldestRowRef = useRef(oldestRow);
@@ -5587,7 +5589,7 @@ export function Timeline({
 		fillRequestedFor.current = oldestRowRef.current;
 		onLoadOlder();
 	}, []);
-	useEffect(() => loadOlderToFill(), [loadOlderToFill, oldestRow, hasOlder, loadingOlder]);
+	useEffect(() => loadOlderToFill(), [loadOlderToFill, oldestRow, showLoadOlder, loadingOlder]);
 
 	useEffect(() => {
 		syncScrollLayout();
@@ -5670,7 +5672,7 @@ export function Timeline({
 		// and retries a page that failed.
 		// A scroll that only clamps to the end after content shrank (a reload dropping
 		// the oldest rows) is not the reader moving up, and must not load a page above them.
-		if (movedUp && distance > 2 && !isOwnScroll(top) && top < node.clientHeight && hasOlder && !loadingOlder) onLoadOlder?.();
+		if (movedUp && distance > 2 && !isOwnScroll(top) && top < node.clientHeight && showLoadOlder && !loadingOlder) onLoadOlder?.();
 		if (initialLayoutDone.current && !pendingReading.current) {
 			const row = pinnedRef.current ? undefined : virtualizer.getVirtualItemForOffset(top);
 			rememberReadingPosition(uiSessionId, row ? { key: row.key, offset: row.start - top } : undefined);
@@ -5682,7 +5684,7 @@ export function Timeline({
 	// to load older history by: ask for it here.
 	function loadOlderAtTop(target: EventTarget) {
 		const node = scroller.current;
-		if (!node || !hasOlder || loadingOlder || !onLoadOlder || node.scrollTop > 1) return;
+		if (!node || !showLoadOlder || loadingOlder || !onLoadOlder || node.scrollTop > 1) return;
 		// A nested scroller (a code block) that can still move up takes the input.
 		for (let element = target instanceof Element ? target : null; element && element !== node; element = element.parentElement) {
 			if (element.scrollTop > 0) return;

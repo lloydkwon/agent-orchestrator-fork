@@ -1,7 +1,7 @@
-import { act, render as rtlRender, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useUiStore } from "../../stores/ui-store";
 import { TooltipProvider } from "../ui/tooltip";
 import { ChatWorkspace } from "./ChatWorkspace";
@@ -117,6 +117,80 @@ describe("folding the chat before /clear", () => {
 		expect(screen.queryByRole("button", { name: "Load earlier messages" })).not.toBeInTheDocument();
 		await userEvent.click(showButton()!);
 		expect(screen.getByRole("button", { name: "Load earlier messages" })).toBeInTheDocument();
+	});
+
+	// A page loaded while folded lands in the folded part, so the view never grows and
+	// every upward scroll, wheel or fill asked for one more: the whole history piled up
+	// in the renderer without a loading row.
+	describe("does not page older history in on its own while folded", () => {
+		const folded = () => snapshot([cleared(2), said(3, "Only chat.")]);
+		const layout = (log: HTMLElement, scrollTop: number) => {
+			Object.defineProperty(log, "scrollHeight", { configurable: true, value: 4000 });
+			Object.defineProperty(log, "clientHeight", { configurable: true, value: 800 });
+			Object.defineProperty(log, "scrollTop", { configurable: true, writable: true, value: scrollTop });
+		};
+		const scrollUpNearTheTop = (log: HTMLElement) => {
+			layout(log, 3200);
+			fireEvent.scroll(log);
+			log.scrollTop = 600;
+			fireEvent.scroll(log);
+		};
+
+		it("on an upward scroll within a screen of the top", async () => {
+			useUiStore.setState({ foldClearedChat: true });
+			const onLoadOlder = vi.fn();
+			rtlRender(ui({ snapshot: folded(), hasOlder: true, onLoadOlder }));
+			scrollUpNearTheTop(screen.getByRole("log"));
+			expect(onLoadOlder).not.toHaveBeenCalled();
+
+			await userEvent.click(showButton()!);
+			scrollUpNearTheTop(screen.getByRole("log"));
+			expect(onLoadOlder).toHaveBeenCalledTimes(1);
+		});
+
+		it("on an upward wheel or key at the top", async () => {
+			useUiStore.setState({ foldClearedChat: true });
+			const onLoadOlder = vi.fn();
+			rtlRender(ui({ snapshot: folded(), hasOlder: true, onLoadOlder }));
+			const log = screen.getByRole("log");
+			layout(log, 0);
+			fireEvent.wheel(log, { deltaY: -120 });
+			fireEvent.keyDown(log, { key: "PageUp" });
+			expect(onLoadOlder).not.toHaveBeenCalled();
+
+			await userEvent.click(showButton()!);
+			layout(log, 0);
+			fireEvent.wheel(log, { deltaY: -120 });
+			expect(onLoadOlder).toHaveBeenCalledTimes(1);
+		});
+
+		describe("to fill a view it does not fill", () => {
+			let restore: () => void;
+			beforeEach(() => {
+				const client = Object.getOwnPropertyDescriptor(Element.prototype, "clientHeight")!.get!;
+				const scroll = Object.getOwnPropertyDescriptor(Element.prototype, "scrollHeight")!.get!;
+				const spies = [
+					vi.spyOn(Element.prototype, "clientHeight", "get").mockImplementation(function (this: Element) {
+						return this.getAttribute("role") === "log" ? 800 : client.call(this);
+					}),
+					vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(function (this: Element) {
+						return this.getAttribute("role") === "log" ? 600 : scroll.call(this);
+					}),
+				];
+				restore = () => spies.forEach((spy) => spy.mockRestore());
+			});
+			afterEach(() => restore());
+
+			it("and fills it once the fold is open", async () => {
+				useUiStore.setState({ foldClearedChat: true });
+				const onLoadOlder = vi.fn();
+				rtlRender(ui({ snapshot: folded(), hasOlder: true, onLoadOlder }));
+				expect(onLoadOlder).not.toHaveBeenCalled();
+
+				await userEvent.click(showButton()!);
+				await waitFor(() => expect(onLoadOlder).toHaveBeenCalledTimes(1));
+			});
+		});
 	});
 
 	it("opens the fold for an annotation that quotes a folded message", async () => {
