@@ -531,7 +531,7 @@ export function GeneralSettingsSection({
 				</SettingsRow>
 				<DaemonRestartRow />
 				{developerMode && <DiagnosticsRow />}
-				<CliLinkSettings enabled={developerMode} />
+				<CliLinkSettings />
 				<CliShadowSettingsRow />
 				{developerMode && <SplitPanesRow />}
 				{developerMode && <PRViewRow />}
