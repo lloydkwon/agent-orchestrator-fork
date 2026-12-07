@@ -131,6 +131,7 @@ git config --get-regexp '^remote\.inc\.'
 6. **우리 CI 와 LADO 연결 줄을 지킨다.**
    - `.github/workflows/go.yml` 의 필수 검사 `build-test` 작업과, `ci.yml`·`cli-e2e.yml`·`frontend.yml`·`go.yml` 의 `LADO fork` 수정을 지킨다(TDD §1.2 의 `.github/workflows/*` 행).
    - 원본 파일 안의 LADO 연결 줄(훅)을 지킨다. 목록은 [TDD.md §1.2](TDD.md#12-hook-lines-in-shared-files) 표다. 충돌은 대개 이 줄에서 난다.
+   - `CLAUDE.md` 의 첫 줄 `@AGENTS.md` 와 그 뒤 빈 줄(#95)을 지킨다. Claude Code 는 저장소에 `CLAUDE.md` 가 있으면 `AGENTS.md` 를 읽지 않아서, 이 가져오기 줄이 있어야 세션이 시작할 때 `AGENTS.md` 를 받는다. 원본 `CLAUDE.md` 에는 이 줄이 없고 «Read and follow `AGENTS.md`» 링크 문장만 있다. 원본이 `CLAUDE.md` 를 바꿔도 이 줄은 맨 위에 남기고, 합친 뒤 `test "$(head -n 1 CLAUDE.md)" = "@AGENTS.md"` 로 확인한다.
    - 원본이 새로 더한 워크플로는 §5 의 규칙을 따른다.
    - **워크플로 파일은 원본 판 위에 우리 수정을 얹는다. 원본 작업은 지우지 않고, 돌리지 않을 작업은 `if:` 의 원본 조건 앞에 `false && ` 를 붙여 끈다.** 원본 조건 글이 남아 있어 다음 동기화의 충돌이 작다. 지우지 않는 까닭은 원본의 `config` 차선 시험이 워크플로 글을 읽기 때문이다. `scripts/ci-lanes.test.mjs` 는 `ci.yml`·`frontend.yml` 에 차선마다 `'<차선>')` 글이 있는지, `scripts/ci-sharding.test.mjs` 는 `go.yml` 의 `backend-core`·`storage-race` 와 `frontend.yml` 의 `vitest` 덩어리(조각 수, `timeout-minutes`, Test 단계)를 본다. 작업을 지우면 이 시험이 실패해 `ci-ok` 가 늘 빨갛다.
    - v0.15.8 부터 원본의 `go.yml`·`cli-e2e.yml`·`frontend.yml`·`mobile.yml` 은 `on: workflow_call` 만 가진 재사용 워크플로이고, 새 `ci.yml` 이 `scripts/ci-lanes.mjs` 로 차선을 골라 이들을 부른 뒤 `ci-ok` 가 결과를 모은다. 원본 `go.yml` 에는 `build-test` 가 없다. 재사용 워크플로 안의 작업은 검사 이름이 `go / build-test` 가 되어 필수 검사 `build-test` 와 맞지 않으므로, 이 포크는 네 파일을 이렇게 맞춘다.
