@@ -69,13 +69,13 @@ func TestIntegrationPromptKeepsTheWorkerOnTheIntegrationBranch(t *testing.T) {
 	}
 
 	for name, task := range map[string]domain.LadoTask{"github": github, "gitlab": gitlabTask(t)} {
-		single := integrationPrompt(task, mrRunInput(mrPlanText), nil, run, []domain.LadoTaskPart{part}, nil)
+		single := integrationPrompt(task, mrRunInput(mrPlanText), nil, run, []domain.LadoTaskPart{part}, nil, nil)
 		wantAll(t, name+" single-repo", single, append([]string{
 			"Commit, push and open the pull request from the branch `ao/sess-9/root` only.",
 			"LADO tracks only a pull request opened from `ao/sess-9/root`",
 		}, branchRules...), []string{"git branch --show-current", "In each repository, commit"})
 
-		multi := integrationPrompt(task, mrRunInput(mrMultiRepoPlanText), nil, run, []domain.LadoTaskPart{part}, repos)
+		multi := integrationPrompt(task, mrRunInput(mrMultiRepoPlanText), nil, run, []domain.LadoTaskPart{part}, repos, nil)
 		wantAll(t, name+" multi-repo", multi, append([]string{
 			"In each repository, commit, push and open the pull request from the branch `ao/sess-9/root` only.",
 			"LADO tracks only a pull request opened from `ao/sess-9/root`",

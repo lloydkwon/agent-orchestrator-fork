@@ -102,13 +102,36 @@ type freshCache struct {
 	blobs map[string]string
 }
 
-// states compares each note's sources with the project's base ref, which
-// is origin/<default branch> (origin/HEAD when the project resolves it
-// automatically) or, without it, HEAD. One git ls-tree reads every source;
-// the result is kept per project and base tip. ok is false when nothing was
-// compared: then every note stays unchecked, as it does in a workspace
-// project, on a git failure and past freshnessTimeout.
+// states compares each note's sources with the project's base ref (see
+// freshness) and returns each note's state.
 func (s *Service) states(ctx context.Context, p domain.ProjectRecord, notes map[string][]domain.LadoKnowledgeSource) (map[string]domain.LadoKnowledgeState, bool) {
+	fresh, ok := s.freshness(ctx, p, notes)
+	if !ok {
+		return nil, false
+	}
+	out := make(map[string]domain.LadoKnowledgeState, len(fresh))
+	for slug, f := range fresh {
+		out[slug] = f.State
+	}
+	return out, true
+}
+
+// noteFreshness is how one note's sources compare with the base ref: its
+// state, and for a stale note the sources whose blob the base ref changed
+// and those the base ref does not hold, each sorted.
+type noteFreshness struct {
+	State   domain.LadoKnowledgeState
+	Changed []string
+	Missing []string
+}
+
+// freshness compares each note's sources with the project's base ref,
+// which is origin/<default branch> (origin/HEAD when the project resolves
+// it automatically) or, without it, HEAD. One git ls-tree reads every
+// source; the result is kept per project and base tip. ok is false when
+// nothing was compared: then every note stays unchecked, as it does in a
+// workspace project, on a git failure and past freshnessTimeout.
+func (s *Service) freshness(ctx context.Context, p domain.ProjectRecord, notes map[string][]domain.LadoKnowledgeSource) (map[string]noteFreshness, bool) {
 	var paths []string
 	for _, sources := range notes {
 		if checkable(sources) {
@@ -124,31 +147,39 @@ func (s *Service) states(ctx context.Context, p domain.ProjectRecord, notes map[
 	paths = slices.Compact(paths)
 	ctx, cancel := context.WithTimeout(ctx, freshnessTimeout)
 	defer cancel()
-	blobs, err := s.baseBlobs(ctx, p, paths)
+	_, blobs, err := s.baseBlobs(ctx, p, paths)
 	if err != nil {
 		s.log.Debug("LADO could not compare knowledge with the base branch", "project", p.ID, "err", err)
 		return nil, false
 	}
-	out := make(map[string]domain.LadoKnowledgeState, len(notes))
+	out := make(map[string]noteFreshness, len(notes))
 	for slug, sources := range notes {
-		state := domain.LadoKnowledgeUnchecked
+		f := noteFreshness{State: domain.LadoKnowledgeUnchecked}
 		if checkable(sources) {
-			state = domain.LadoKnowledgeFresh
+			f.State = domain.LadoKnowledgeFresh
 			for _, src := range sources {
-				if blobs[src.Path] != src.Blob {
-					state = domain.LadoKnowledgeStale
-					break
+				blob, ok := blobs[src.Path]
+				switch {
+				case !ok:
+					f.Missing = append(f.Missing, src.Path)
+				case blob != src.Blob:
+					f.Changed = append(f.Changed, src.Path)
 				}
 			}
+			if len(f.Changed)+len(f.Missing) > 0 {
+				f.State = domain.LadoKnowledgeStale
+				slices.Sort(f.Changed)
+				slices.Sort(f.Missing)
+			}
 		}
-		out[slug] = state
+		out[slug] = f
 	}
 	return out, true
 }
 
-// baseBlobs returns the blob each path has at the project's base ref; a
-// path the tree does not hold is missing from the map.
-func (s *Service) baseBlobs(ctx context.Context, p domain.ProjectRecord, paths []string) (map[string]string, error) {
+// baseBlobs returns the project's base ref's commit and the blob each path
+// has there; a path the tree does not hold is missing from the map.
+func (s *Service) baseBlobs(ctx context.Context, p domain.ProjectRecord, paths []string) (string, map[string]string, error) {
 	ref := "origin/HEAD"
 	if branch := p.Config.WorktreeBaseBranch(); branch != "" {
 		ref = "origin/" + branch
@@ -162,23 +193,23 @@ func (s *Service) baseBlobs(ctx context.Context, p domain.ProjectRecord, paths [
 			break
 		}
 		if ctx.Err() != nil {
-			return nil, ctx.Err()
+			return "", nil, ctx.Err()
 		}
 	}
 	if tip == "" {
-		return nil, err
+		return "", nil, err
 	}
 	projectID := domain.ProjectID(p.ID)
 	s.cacheMu.Lock()
 	c, ok := s.cache[projectID]
 	s.cacheMu.Unlock()
 	if ok && c.tip == tip && !slices.ContainsFunc(paths, func(path string) bool { return !c.paths[path] }) {
-		return c.blobs, nil
+		return tip, c.blobs, nil
 	}
 	args := append([]string{"ls-tree", "-r", "-z", "--full-tree", tip, "--"}, paths...)
 	out, err := s.git.Run(ctx, p.Path, args...)
 	if err != nil {
-		return nil, err
+		return "", nil, err
 	}
 	blobs := map[string]string{}
 	for _, rec := range bytes.Split(out, []byte{0}) {
@@ -199,5 +230,5 @@ func (s *Service) baseBlobs(ctx context.Context, p domain.ProjectRecord, paths [
 	}
 	s.cache[projectID] = freshCache{tip: tip, paths: looked, blobs: blobs}
 	s.cacheMu.Unlock()
-	return blobs, nil
+	return tip, blobs, nil
 }

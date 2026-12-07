@@ -166,6 +166,16 @@ type Branches interface {
 	ResolveDefaultBranch(ctx context.Context, repoPath, configuredBranch string) (ports.WorkspaceDefaultBranch, error)
 }
 
+// Knowledge lists the project knowledge notes a run's workers made, for its
+// integration worker to fold into the notes on their areas (#113).
+// *ladoknowledge.Service implements it.
+type Knowledge interface {
+	// NotesCreatedByRun returns the notes still in the project's folder whose
+	// first revision a session of entry wrote: any attempt of any part, merge
+	// or resolve worker. A note those sessions only updated is not one.
+	NotesCreatedByRun(ctx context.Context, projectID domain.ProjectID, entry domain.LadoQueueEntryID) ([]domain.LadoKnowledgeEntry, error)
+}
+
 // Deps wires a Service.
 type Deps struct {
 	Store    Store
@@ -195,6 +205,9 @@ type Deps struct {
 	// Sender tells a running resolve worker about a new conflict; without it
 	// the worker is not told.
 	Sender Sender
+	// Knowledge lists the notes a run's workers made for its integration
+	// worker's prompt; without it the prompt has no knowledge paragraph.
+	Knowledge Knowledge
 	// FreeDisk returns the free bytes of the file system that holds a path;
 	// nil never holds work for disk. DataDir is AO's data folder, whose file
 	// system it reads with each project's.

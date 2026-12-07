@@ -154,7 +154,14 @@ func (s *Service) admitDesigner(ctx context.Context, task domain.LadoTask, req d
 // orchestrator's (docs/LJY-PRD/TDD.md §5.1), in its configured agent, or the
 // agent of the project's newest live orchestrator.
 func (s *Service) planAgent(ctx context.Context, task domain.LadoTask) (domain.AgentHarness, ports.AgentConfig, error) {
-	project, err := s.project(ctx, task.ProjectID)
+	return s.projectAgent(ctx, task.ProjectID)
+}
+
+// projectAgent is planAgent for a project: what a read-only LADO session of
+// the project runs with. The knowledge gardener (garden.go, #113) runs the
+// same agent, model and effort as the project's plan workers.
+func (s *Service) projectAgent(ctx context.Context, projectID domain.ProjectID) (domain.AgentHarness, ports.AgentConfig, error) {
+	project, err := s.project(ctx, projectID)
 	if err != nil {
 		return "", ports.AgentConfig{}, err
 	}

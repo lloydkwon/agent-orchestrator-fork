@@ -77,6 +77,12 @@ type LadoKnowledgeResponse struct {
 	// Importable are the other knowledge folders with notes, archived
 	// projects' and orphaned folders included.
 	Importable []LadoKnowledgeImportableResponse `json:"importable"`
+	// Archived are the archived notes, latest first; none for a folder of
+	// another repository.
+	Archived []LadoKnowledgeArchivedResponse `json:"archived"`
+	// Garden is the project's knowledge gardener: its settings, the active
+	// run, the last finished runs and the latest report.
+	Garden LadoKnowledgeGardenResponse `json:"garden"`
 }
 
 // WriteLadoKnowledgeNoteRequest writes a note for a session. The note goes to
@@ -132,8 +138,12 @@ func ladoKnowledgeNoteResponse(e domain.LadoKnowledgeEntry) LadoKnowledgeNoteRes
 	}
 }
 
-func ladoKnowledgeResponse(idx ladoknowledge.Index, importable []ladoknowledge.Importable) LadoKnowledgeResponse {
+func ladoKnowledgeResponse(idx ladoknowledge.Index, importable []ladoknowledge.Importable,
+	archived []domain.LadoKnowledgeArchived, garden ladoknowledge.GardenView,
+) LadoKnowledgeResponse {
 	resp := LadoKnowledgeResponse{
+		Archived:   ladoKnowledgeArchivedList(archived),
+		Garden:     ladoKnowledgeGardenResponse(garden),
 		ProjectID:  string(idx.ProjectID),
 		Dir:        idx.Dir,
 		Foreign:    idx.Foreign,

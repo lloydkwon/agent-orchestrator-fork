@@ -208,3 +208,130 @@ func TestRenderLadoKnowledgeDiskIndex(t *testing.T) {
 		t.Fatalf("empty index:\n%s", empty)
 	}
 }
+
+func TestRenderLadoKnowledgePromptIndexPriority(t *testing.T) {
+	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	long := strings.Repeat("긴 제목 ", 10)
+	var entries []domain.LadoKnowledgeEntry
+	add := func(prefix string, kind domain.LadoKnowledgeKind, state domain.LadoKnowledgeState, n int) {
+		for i := range n {
+			entries = append(entries, domain.LadoKnowledgeEntry{
+				Slug: fmt.Sprintf("%s-%03d", prefix, i), Title: long, Kind: kind, Revision: 1, State: state,
+				UpdatedAt: day.Add(time.Duration(i) * time.Hour),
+			})
+		}
+	}
+	// Stale map notes come first by kind and slug, so the old renderer
+	// would have filled the index with them.
+	add("a-stale-map", domain.LadoKnowledgeMap, domain.LadoKnowledgeStale, 150)
+	add("b-stale-conv", domain.LadoKnowledgeConvention, domain.LadoKnowledgeStale, 20)
+	add("c-research", domain.LadoKnowledgeResearch, domain.LadoKnowledgeFresh, 30)
+	add("d-unchecked", domain.LadoKnowledgeDecision, domain.LadoKnowledgeUnchecked, 10)
+	add("e-pitfall", domain.LadoKnowledgePitfall, domain.LadoKnowledgeFresh, 20)
+	add("f-convention", domain.LadoKnowledgeConvention, domain.LadoKnowledgeFresh, 20)
+
+	got, truncated := domain.RenderLadoKnowledgePromptIndex(entries)
+	if !truncated || len(got) > domain.LadoKnowledgePromptIndexMaxBytes {
+		t.Fatalf("truncated = %v, %d bytes", truncated, len(got))
+	}
+	shown := map[string]bool{}
+	for _, line := range strings.Split(got, "\n") {
+		if slug, ok := strings.CutPrefix(line, "- [["); ok {
+			shown[slug[:strings.Index(slug, "]]")]] = true
+		}
+	}
+	for _, e := range entries {
+		rankHigh := !strings.Contains(e.Slug, "stale")
+		if rankHigh && !shown[e.Slug] {
+			t.Errorf("checked note %s left out", e.Slug)
+		}
+	}
+	// Stale convention notes go before stale map notes.
+	for i := range 20 {
+		if !shown[fmt.Sprintf("b-stale-conv-%03d", i)] {
+			t.Errorf("stale convention %d left out", i)
+		}
+	}
+	stale := 0
+	for slug := range shown {
+		if strings.HasPrefix(slug, "a-stale-map") {
+			stale++
+		}
+	}
+	if stale == 0 || stale == 150 {
+		t.Fatalf("%d stale map notes shown, want some", stale)
+	}
+	// Within a rank the latest come first: the shown stale map notes are
+	// the newest ones.
+	for i := 150 - stale; i < 150; i++ {
+		if !shown[fmt.Sprintf("a-stale-map-%03d", i)] {
+			t.Errorf("newer stale map note %d left out", i)
+		}
+	}
+	left := len(entries) - len(shown)
+	if !strings.Contains(got, fmt.Sprintf("노트 %d개를 뺐다. 빠진 노트는 주로 확인 필요이거나 오래된 노트다.", left)) {
+		t.Fatalf("truncation line for %d left out:\n%s", left, got[len(got)-400:])
+	}
+	// The chosen notes are still drawn grouped by kind, then slug.
+	if strings.Index(got, "### 코드 지도 (map)") > strings.Index(got, "### 결정 (decision)") ||
+		strings.Index(got, "- [[e-pitfall-000]]") > strings.Index(got, "- [[e-pitfall-001]]") {
+		t.Fatalf("groups out of order:\n%s", got[:400])
+	}
+	if !strings.Contains(got, "- [[a-stale-map-149]] — "+strings.TrimSpace(long)+" (rev 1)"+domain.LadoKnowledgeStaleMark+"\n") {
+		t.Fatal("stale mark missing")
+	}
+}
+
+func TestRenderLadoKnowledgePromptIndexFillsTheCap(t *testing.T) {
+	// The size the renderer counts is the size it draws, with all kinds.
+	for n := 50; n <= 300; n += 25 {
+		var entries []domain.LadoKnowledgeEntry
+		for i := range n {
+			entries = append(entries, domain.LadoKnowledgeEntry{
+				Slug: fmt.Sprintf("n-%03d", i), Title: strings.Repeat("제목", i%17+1),
+				Kind: domain.LadoKnowledgeKinds[i%len(domain.LadoKnowledgeKinds)], Revision: i + 1,
+				State: []domain.LadoKnowledgeState{domain.LadoKnowledgeFresh, domain.LadoKnowledgeStale, domain.LadoKnowledgeUnchecked}[i%3],
+			})
+		}
+		got, truncated := domain.RenderLadoKnowledgePromptIndex(entries)
+		if len(got) > domain.LadoKnowledgePromptIndexMaxBytes {
+			t.Fatalf("%d notes: %d bytes", n, len(got))
+		}
+		shown := strings.Count(got, "- [[")
+		if truncated != (shown < n) {
+			t.Fatalf("%d notes: truncated %v with %d shown", n, truncated, shown)
+		}
+		if truncated {
+			body := got[:strings.LastIndex(got, "\n- … ")]
+			if len(body) > domain.LadoKnowledgePromptIndexMaxBytes-256 || len(body) < domain.LadoKnowledgePromptIndexMaxBytes-256-400 {
+				t.Fatalf("%d notes: body %d bytes", n, len(body))
+			}
+		}
+	}
+}
+
+func TestRenderLadoKnowledgeArchiveIndex(t *testing.T) {
+	if got := domain.RenderLadoKnowledgeArchiveIndex(nil); len(got) != 0 {
+		t.Fatalf("empty archive = %q", got)
+	}
+	at := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	got := string(domain.RenderLadoKnowledgeArchiveIndex([]domain.LadoKnowledgeArchived{
+		{Slug: "old", Title: "옛 노트", Revision: 3, ArchivedAt: at, Reason: "근거 파일이\n사라졌다."},
+		{Slug: "part-map", Title: "파트 지도", Revision: 2, ArchivedAt: at.Add(time.Hour), Reason: "영역 노트로 합쳤다", SupersededBy: "area-map"},
+		{Slug: "bare", Revision: 1, ArchivedAt: at.Add(-time.Hour), Reason: strings.Repeat("가", 500)},
+	}))
+	if !strings.HasPrefix(got, "\n"+domain.LadoKnowledgeArchiveHeading+"\n\n") {
+		t.Fatalf("heading:\n%s", got)
+	}
+	first := strings.Index(got, "- part-map — 파트 지도 (rev 2) → [[area-map]]: 영역 노트로 합쳤다\n")
+	second := strings.Index(got, "- old — 옛 노트 (rev 3): 근거 파일이 사라졌다.\n")
+	third := strings.Index(got, "- bare (rev 1): "+strings.Repeat("가", domain.LadoKnowledgeTitleMaxRunes)+"…\n")
+	if first < 0 || second < first || third < second {
+		t.Fatalf("archive lines (%d %d %d):\n%s", first, second, third, got)
+	}
+	// It goes after the disk index as its last section.
+	disk := string(domain.RenderLadoKnowledgeDiskIndex(knowledgeEntries())) + got
+	if strings.Count(disk, "\n## ") != 4 || !strings.HasSuffix(disk, "가…\n") {
+		t.Fatalf("disk index with archive:\n%s", disk)
+	}
+}
