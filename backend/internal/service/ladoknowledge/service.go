@@ -7,6 +7,12 @@
 //	.lado/notes.json    slug → {revision, sha256, author, updated}; the revision
 //	                    a note has, whatever its front matter shows
 //	.lado/owner.json    the project that first wrote: its path and root commit
+//	archive/<slug>.r<revision>.md
+//	                    archived notes (issue #113), out of the index and the
+//	                    note cap; .lado/archive.json records why and by what
+//	                    note they were replaced
+//	.lado/garden.json   the knowledge gardener's settings and runs, and
+//	.lado/garden/       its reports (garden.go)
 //
 // Agents write through the daemon only (Write), which serializes each
 // project's changes, checks the base revision and renders the front matter.
@@ -43,6 +49,18 @@ const (
 	AuditClaimed      = "knowledge.claimed"
 	AuditNoteWritten  = "knowledge.note_written"
 	AuditImported     = "knowledge.imported"
+	// Issue #113: archiving, restoring, merging and confirming.
+	AuditArchived      = "knowledge.archived"
+	AuditRestored      = "knowledge.restored"
+	AuditMerged        = "knowledge.merged"
+	AuditConfirmed     = "knowledge.confirmed"
+	AuditArchivePurged = "knowledge.archive_purged"
+	// Issue #113: the knowledge gardener (garden.go).
+	AuditGardenRequested = "knowledge.garden_requested"
+	AuditGardenStarted   = "knowledge.garden_started"
+	AuditGardenFailed    = "knowledge.garden_failed"
+	AuditGardenFinished  = "knowledge.garden_finished"
+	AuditGardenSettings  = "knowledge.garden_settings"
 )
 
 // Error codes the service returns as apierr errors.
@@ -59,6 +77,10 @@ const (
 	CodeNotLadoProject  = "LADO_KNOWLEDGE_NOT_LADO_PROJECT"  // 409
 	CodeReadOnly        = "LADO_KNOWLEDGE_READ_ONLY"         // 409: plan critic sessions
 	CodeForeign         = "LADO_KNOWLEDGE_FOREIGN"           // 409, details.ownerPath
+	CodeUncheckable     = "LADO_KNOWLEDGE_UNCHECKABLE"       // 409: confirm where LADO cannot compare with the base ref
+	CodeInvalidGarden   = "LADO_KNOWLEDGE_INVALID_GARDEN"    // 400: gardener settings, trigger or report
+	CodeGardenLimit     = "LADO_KNOWLEDGE_GARDEN_LIMIT"      // 409: a gardener run's change cap, details.maxChanges
+	CodeGardenClosed    = "LADO_KNOWLEDGE_GARDEN_CLOSED"     // 409: a change or report from a gardener whose run is not active
 	CodeFailed          = "LADO_KNOWLEDGE_FAILED"            // 500
 )
 
@@ -155,12 +177,17 @@ func (s *Service) lock(projectID domain.ProjectID) func() {
 // folder is one project's knowledge folder.
 type folder string
 
-func (f folder) notesDir() string                    { return filepath.Join(string(f), "notes") }
-func (f folder) notePath(slug string) string         { return filepath.Join(f.notesDir(), slug+".md") }
-func (f folder) indexPath() string                   { return filepath.Join(string(f), "index.md") }
-func (f folder) metaDir() string                     { return filepath.Join(string(f), ".lado") }
-func (f folder) recordsPath() string                 { return filepath.Join(f.metaDir(), "notes.json") }
-func (f folder) ownerPath() string                   { return filepath.Join(f.metaDir(), "owner.json") }
+func (f folder) notesDir() string            { return filepath.Join(string(f), "notes") }
+func (f folder) notePath(slug string) string { return filepath.Join(f.notesDir(), slug+".md") }
+func (f folder) indexPath() string           { return filepath.Join(string(f), "index.md") }
+func (f folder) metaDir() string             { return filepath.Join(string(f), ".lado") }
+func (f folder) recordsPath() string         { return filepath.Join(f.metaDir(), "notes.json") }
+func (f folder) ownerPath() string           { return filepath.Join(f.metaDir(), "owner.json") }
+func (f folder) archiveDir() string          { return filepath.Join(string(f), "archive") }
+func (f folder) archiveLogPath() string      { return filepath.Join(f.metaDir(), "archive.json") }
+func (f folder) archivePath(slug string, revision int) string {
+	return filepath.Join(f.archiveDir(), domain.LadoKnowledgeArchiveFile(slug, revision))
+}
 func (s *Service) folder(id domain.ProjectID) folder { return folder(s.Dir(id)) }
 
 // ensure creates the folder's directories, private to the user.
@@ -175,12 +202,15 @@ func (f folder) ensure() error {
 
 // noteRecord is what LADO keeps about one note: the revision it has, the
 // sha256 of the file LADO last wrote or took, who made that revision and
-// when.
+// when, and the session that created the note (a write or merge without a
+// base; empty for notes from outside, imports and restores), which
+// NotesCreatedByRun reads.
 type noteRecord struct {
-	Revision int       `json:"revision"`
-	SHA256   string    `json:"sha256"`
-	Author   string    `json:"author"`
-	Updated  time.Time `json:"updated"`
+	Revision  int       `json:"revision"`
+	SHA256    string    `json:"sha256"`
+	Author    string    `json:"author"`
+	Updated   time.Time `json:"updated"`
+	CreatedBy string    `json:"createdBy,omitempty"`
 }
 
 // Owner is the project a knowledge folder belongs to.
@@ -191,9 +221,15 @@ type Owner struct {
 	ClaimedAt  time.Time        `json:"claimedAt"`
 }
 
-// readJSON reads a file LADO wrote. A missing file is ok=false.
+// readJSON reads a file LADO wrote, at most 1 MiB. A missing file is
+// ok=false.
 func readJSON(path string, v any) (bool, error) {
-	data, err := readRegular(path, 1<<20)
+	return readJSONLimit(path, v, 1<<20)
+}
+
+// readJSONLimit is readJSON with another size limit.
+func readJSONLimit(path string, v any, limit int64) (bool, error) {
+	data, err := readRegular(path, limit)
 	if errors.Is(err, fs.ErrNotExist) {
 		return false, nil
 	}
@@ -277,6 +313,9 @@ type snapshot struct {
 	// <slug>.md that is a link or a folder, is too large or fails to read.
 	// Their records stay, and writes and imports leave them alone.
 	unreadable map[string]string
+	// archive is the folder's archive log once a change has read it
+	// (loadArchive); nil until then.
+	archive *archiveLog
 }
 
 // count is how many notes the folder holds, readable or not.
@@ -344,7 +383,7 @@ func (s *Service) syncLocked(projectID domain.ProjectID, f folder) (snapshot, []
 			continue
 		}
 		from := rec.Revision
-		rec = noteRecord{Revision: rec.Revision + 1, SHA256: sum, Author: domain.LadoKnowledgeAuthorExternal, Updated: now}
+		rec = noteRecord{Revision: rec.Revision + 1, SHA256: sum, Author: domain.LadoKnowledgeAuthorExternal, Updated: now, CreatedBy: rec.CreatedBy}
 		if info, err := e.Info(); err == nil {
 			rec.Updated = info.ModTime().UTC()
 		}
@@ -376,12 +415,20 @@ func (s *Service) syncLocked(projectID domain.ProjectID, f folder) (snapshot, []
 	return snap, events, nil
 }
 
-// saveLocked writes the records and renders index.md.
+// saveLocked writes the records and renders index.md, which ends with the
+// archive section (domain.RenderLadoKnowledgeArchiveIndex). An archive log
+// LADO cannot read leaves that section out.
 func (s *Service) saveLocked(f folder, snap snapshot) error {
 	if err := writeJSON(f.recordsPath(), snap.records); err != nil {
 		return fmt.Errorf("save knowledge records: %w", err)
 	}
-	if err := writeAtomic(f.indexPath(), domain.RenderLadoKnowledgeDiskIndex(snap.entries())); err != nil {
+	index := domain.RenderLadoKnowledgeDiskIndex(snap.entries())
+	if log, err := snap.loadArchive(f); err != nil {
+		s.log.Warn("LADO leaves the archive out of the knowledge index", "dir", string(f), "err", err)
+	} else {
+		index = append(index, domain.RenderLadoKnowledgeArchiveIndex(log.Notes)...)
+	}
+	if err := writeAtomic(f.indexPath(), index); err != nil {
 		return fmt.Errorf("render knowledge index: %w", err)
 	}
 	return nil

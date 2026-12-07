@@ -364,8 +364,9 @@ func (p PromptSource) OrchestratorSection(ctx context.Context, projectID domain.
 // prompt of the rule snapshot of the queue entry its client request id
 // names. Every rebuild of the worker's instructions reads it from that stored
 // snapshot, never from the rules as they are now. A plan worker gets what
-// LADO asks of its role and the role's instructions as the rules are now. It
-// is "" for any other session and for a snapshot without rules text.
+// LADO asks of its role and the role's instructions as the rules are now, and
+// a knowledge gardener its instructions (plan_text_garden.go). It is "" for
+// any other session and for a snapshot without rules text.
 func (p PromptSource) WorkerSection(ctx context.Context, sessionID domain.SessionID) (string, error) {
 	rec, found, err := p.Sessions.GetSession(ctx, sessionID)
 	if err != nil {
@@ -376,6 +377,9 @@ func (p PromptSource) WorkerSection(ctx context.Context, sessionID domain.Sessio
 	}
 	if req, role, _, ok := domain.ParseLadoPlanWorkerClientRequestID(rec.ClientRequestID); ok {
 		return p.planWorkerSection(ctx, req, role)
+	}
+	if project, run, _, ok := domain.ParseLadoGardenerClientRequestID(rec.ClientRequestID); ok {
+		return gardenerSection(project, run), nil
 	}
 	policy, ok, err := p.Policies.LadoEntryPolicyByClientRequest(ctx, rec.ClientRequestID)
 	if err != nil {

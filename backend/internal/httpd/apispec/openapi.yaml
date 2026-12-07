@@ -5819,6 +5819,107 @@ paths:
         again, its attempts started over; needs no presence proof
       tags:
       - lado
+  /api/v1/lado/knowledge/garden/report:
+    post:
+      operationId: submitLadoKnowledgeGardenReport
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitLadoKnowledgeGardenReportRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LadoKnowledgeGardenRunResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: End a knowledge gardener session's run with its report; the counts
+        are the changes LADO recorded and each note's reason comes from the report
+      tags:
+      - lado
+  /api/v1/lado/knowledge/merges:
+    post:
+      operationId: mergeLadoKnowledgeNotes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MergeLadoKnowledgeNotesRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LadoKnowledgeMergeResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: 'Merge knowledge notes for a running session in one step: write the
+        into note and archive every from note, superseded by it; one from note at
+        another revision leaves every file as it was'
+      tags:
+      - lado
   /api/v1/lado/knowledge/notes/{slug}:
     put:
       operationId: writeLadoKnowledgeNote
@@ -5877,6 +5978,191 @@ paths:
           description: Not Implemented
       summary: Write a knowledge note for a running session of a LADO mode project
         into that session's project; an update sends the revision it read as baseRevision
+      tags:
+      - lado
+  /api/v1/lado/knowledge/notes/{slug}/archive:
+    post:
+      operationId: archiveLadoKnowledgeNote
+      parameters:
+      - description: 'The note''s slug: 1 to 64 of a-z, 0-9 and ''-'', starting with
+          a letter or digit. It is the file name notes/<slug>.md.'
+        in: path
+        name: slug
+        required: true
+        schema:
+          description: 'The note''s slug: 1 to 64 of a-z, 0-9 and ''-'', starting
+            with a letter or digit. It is the file name notes/<slug>.md.'
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArchiveLadoKnowledgeNoteRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LadoKnowledgeArchivedResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: 'Archive a knowledge note for a running session of a LADO mode project:
+        the note leaves notes/, the index and the note count and its content stays
+        in the folder''s archive with the reason and the note that replaces it; baseRevision
+        is the revision the session read'
+      tags:
+      - lado
+  /api/v1/lado/knowledge/notes/{slug}/confirm:
+    post:
+      operationId: confirmLadoKnowledgeNote
+      parameters:
+      - description: 'The note''s slug: 1 to 64 of a-z, 0-9 and ''-'', starting with
+          a letter or digit. It is the file name notes/<slug>.md.'
+        in: path
+        name: slug
+        required: true
+        schema:
+          description: 'The note''s slug: 1 to 64 of a-z, 0-9 and ''-'', starting
+            with a letter or digit. It is the file name notes/<slug>.md.'
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LadoKnowledgeRevisionRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LadoKnowledgeNoteResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: 'Confirm a knowledge note for a running session: its next revision
+        records each source''s blob at the base branch, so the note is fresh again;
+        a source the base branch lacks is refused, and a project LADO cannot compare
+        is LADO_KNOWLEDGE_UNCHECKABLE'
+      tags:
+      - lado
+  /api/v1/lado/knowledge/notes/{slug}/restore:
+    post:
+      operationId: restoreLadoKnowledgeNote
+      parameters:
+      - description: 'The note''s slug: 1 to 64 of a-z, 0-9 and ''-'', starting with
+          a letter or digit. It is the file name notes/<slug>.md.'
+        in: path
+        name: slug
+        required: true
+        schema:
+          description: 'The note''s slug: 1 to 64 of a-z, 0-9 and ''-'', starting
+            with a letter or digit. It is the file name notes/<slug>.md.'
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LadoKnowledgeRevisionRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LadoKnowledgeNoteResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Bring an archived knowledge note back for a running session as the
+        revision after the archived one; baseRevision is the revision it was archived
+        at, and a slug notes/ holds is refused
       tags:
       - lado
   /api/v1/lado/notices/{noticeId}:
@@ -6879,6 +7165,73 @@ paths:
         and the other knowledge folders it can import from'
       tags:
       - lado
+  /api/v1/lado/projects/{projectId}/knowledge/archive/{slug}/restore:
+    post:
+      operationId: restoreLadoKnowledgeArchive
+      parameters:
+      - description: Project whose LADO settings are read or changed.
+        in: path
+        name: projectId
+        required: true
+        schema:
+          description: Project whose LADO settings are read or changed.
+          type: string
+      - description: 'The note''s slug: 1 to 64 of a-z, 0-9 and ''-'', starting with
+          a letter or digit. It is the file name notes/<slug>.md.'
+        in: path
+        name: slug
+        required: true
+        schema:
+          description: 'The note''s slug: 1 to 64 of a-z, 0-9 and ''-'', starting
+            with a letter or digit. It is the file name notes/<slug>.md.'
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RestoreLadoKnowledgeArchiveRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LadoKnowledgeNoteResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Bring an archived knowledge note back for the owner as the revision
+        after the archived one; a slug notes/ holds is refused
+      tags:
+      - lado
   /api/v1/lado/projects/{projectId}/knowledge/claim:
     post:
       operationId: claimLadoProjectKnowledge
@@ -6917,6 +7270,118 @@ paths:
           description: Not Implemented
       summary: Make the project the owner of its knowledge folder when the folder
         came from another repository, and get the folder again
+      tags:
+      - lado
+  /api/v1/lado/projects/{projectId}/knowledge/garden:
+    put:
+      operationId: updateLadoKnowledgeGarden
+      parameters:
+      - description: Project whose LADO settings are read or changed.
+        in: path
+        name: projectId
+        required: true
+        schema:
+          description: Project whose LADO settings are read or changed.
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateLadoKnowledgeGardenRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LadoKnowledgeGardenSettingsResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: 'Replace a project''s knowledge gardener settings: on or off, the note
+        ratio, stale count and index overflow that start a run, the changes one run
+        may make and the hours between runs'
+      tags:
+      - lado
+  /api/v1/lado/projects/{projectId}/knowledge/garden/runs:
+    post:
+      operationId: requestLadoKnowledgeGardenRun
+      parameters:
+      - description: Project whose LADO settings are read or changed.
+        in: path
+        name: projectId
+        required: true
+        schema:
+          description: Project whose LADO settings are read or changed.
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LadoKnowledgeGardenRunResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Request a knowledge gardener run of a project now; an active run is
+        returned as it is, and with nothing to tidy the run ends at once as nothing_to_do
+        without a session
       tags:
       - lado
   /api/v1/lado/projects/{projectId}/knowledge/imports:
@@ -22875,6 +23340,22 @@ components:
       required:
       - sha256
       type: object
+    ArchiveLadoKnowledgeNoteRequest:
+      properties:
+        baseRevision:
+          minimum: 1
+          type: integer
+        reason:
+          type: string
+        sessionId:
+          type: string
+        supersededBy:
+          type: string
+      required:
+      - sessionId
+      - baseRevision
+      - reason
+      type: object
     ArtifactFileResponse:
       properties:
         fileFingerprint:
@@ -30779,6 +31260,204 @@ components:
       - state
       - url
       type: object
+    LadoKnowledgeArchivedResponse:
+      properties:
+        archivedAt:
+          format: date-time
+          type: string
+        archivedBy:
+          type: string
+        kind:
+          type: string
+        reason:
+          type: string
+        revision:
+          type: integer
+        slug:
+          type: string
+        supersededBy:
+          type: string
+        title:
+          type: string
+      required:
+      - slug
+      - revision
+      - archivedAt
+      - archivedBy
+      - reason
+      type: object
+    LadoKnowledgeGardenCountsResponse:
+      properties:
+        archive:
+          type: integer
+        confirm:
+          type: integer
+        merge:
+          type: integer
+        restore:
+          type: integer
+        update:
+          type: integer
+      required:
+      - confirm
+      - update
+      - merge
+      - archive
+      - restore
+      type: object
+    LadoKnowledgeGardenReportNoteResponse:
+      properties:
+        action:
+          enum:
+          - confirm
+          - update
+          - merge
+          - archive
+          - restore
+          - keep
+          type: string
+        at:
+          format: date-time
+          type: string
+        into:
+          type: string
+        note:
+          type: string
+        reason:
+          type: string
+      required:
+      - note
+      - action
+      type: object
+    LadoKnowledgeGardenReportResponse:
+      properties:
+        at:
+          format: date-time
+          type: string
+        notes:
+          items:
+            $ref: '#/components/schemas/LadoKnowledgeGardenReportNoteResponse'
+          type: array
+        runId:
+          type: string
+        sessionId:
+          type: string
+        state:
+          enum:
+          - requested
+          - running
+          - done
+          - failed
+          - nothing_to_do
+          type: string
+        summary:
+          type: string
+      required:
+      - runId
+      - state
+      - at
+      - notes
+      type: object
+    LadoKnowledgeGardenResponse:
+      properties:
+        active:
+          $ref: '#/components/schemas/LadoKnowledgeGardenRunResponse'
+        lastReport:
+          $ref: '#/components/schemas/LadoKnowledgeGardenReportResponse'
+        runs:
+          items:
+            $ref: '#/components/schemas/LadoKnowledgeGardenRunResponse'
+          type: array
+        settings:
+          $ref: '#/components/schemas/LadoKnowledgeGardenSettingsResponse'
+      required:
+      - settings
+      - runs
+      type: object
+    LadoKnowledgeGardenRunResponse:
+      properties:
+        attempts:
+          type: integer
+        counts:
+          $ref: '#/components/schemas/LadoKnowledgeGardenCountsResponse'
+        endedAt:
+          format: date-time
+          type: string
+        failureCode:
+          type: string
+        failureDetail:
+          type: string
+        hasReport:
+          type: boolean
+        id:
+          type: string
+        maxChanges:
+          type: integer
+        requestedAt:
+          format: date-time
+          type: string
+        sessionId:
+          type: string
+        startedAt:
+          format: date-time
+          type: string
+        state:
+          enum:
+          - requested
+          - running
+          - done
+          - failed
+          - nothing_to_do
+          type: string
+        trigger:
+          enum:
+          - note_count
+          - stale_count
+          - index_overflow
+          - manual
+          type: string
+        waitingReason:
+          type: string
+      required:
+      - id
+      - trigger
+      - state
+      - requestedAt
+      - maxChanges
+      - attempts
+      - counts
+      - hasReport
+      type: object
+    LadoKnowledgeGardenSettingsResponse:
+      properties:
+        enabled:
+          type: boolean
+        indexOverflow:
+          type: boolean
+        maxChanges:
+          maximum: 200
+          minimum: 10
+          type: integer
+        minIntervalHours:
+          maximum: 168
+          minimum: 1
+          type: integer
+        noteRatio:
+          maximum: 100
+          minimum: 50
+          type: integer
+        staleCount:
+          maximum: 500
+          minimum: 1
+          type: integer
+      required:
+      - enabled
+      - noteRatio
+      - staleCount
+      - indexOverflow
+      - maxChanges
+      - minIntervalHours
+      type: object
     LadoKnowledgeImportResponse:
       properties:
         imported:
@@ -30829,6 +31508,18 @@ components:
       - notes
       - registered
       type: object
+    LadoKnowledgeMergeResponse:
+      properties:
+        archived:
+          items:
+            $ref: '#/components/schemas/LadoKnowledgeArchivedResponse'
+          type: array
+        note:
+          $ref: '#/components/schemas/LadoKnowledgeNoteResponse'
+      required:
+      - note
+      - archived
+      type: object
     LadoKnowledgeNoteResponse:
       properties:
         author:
@@ -30877,10 +31568,16 @@ components:
       type: object
     LadoKnowledgeResponse:
       properties:
+        archived:
+          items:
+            $ref: '#/components/schemas/LadoKnowledgeArchivedResponse'
+          type: array
         dir:
           type: string
         foreign:
           type: boolean
+        garden:
+          $ref: '#/components/schemas/LadoKnowledgeGardenResponse'
         importable:
           items:
             $ref: '#/components/schemas/LadoKnowledgeImportableResponse'
@@ -30902,6 +31599,30 @@ components:
       - notes
       - truncated
       - importable
+      - archived
+      - garden
+      type: object
+    LadoKnowledgeRevisionRefBody:
+      properties:
+        revision:
+          minimum: 1
+          type: integer
+        slug:
+          type: string
+      required:
+      - slug
+      - revision
+      type: object
+    LadoKnowledgeRevisionRequest:
+      properties:
+        baseRevision:
+          minimum: 1
+          type: integer
+        sessionId:
+          type: string
+      required:
+      - sessionId
+      - baseRevision
       type: object
     LadoLinkedProjectResponse:
       properties:
@@ -36575,6 +37296,29 @@ components:
       - pressureRaw
       - pressureSource
       type: object
+    MergeLadoKnowledgeNotesRequest:
+      properties:
+        baseRevision:
+          minimum: 1
+          type: integer
+        content:
+          type: string
+        from:
+          items:
+            $ref: '#/components/schemas/LadoKnowledgeRevisionRefBody'
+          maxItems: 20
+          minItems: 1
+          type: array
+        into:
+          type: string
+        sessionId:
+          type: string
+      required:
+      - sessionId
+      - into
+      - from
+      - content
+      type: object
     MergePRRequest:
       properties:
         allowNoChecks:
@@ -38107,6 +38851,14 @@ components:
       required:
       - path
       - version
+      type: object
+    RestoreLadoKnowledgeArchiveRequest:
+      properties:
+        revision:
+          minimum: 1
+          type: integer
+      required:
+      - revision
       type: object
     RestoreReviewResponse:
       properties:
@@ -41042,6 +41794,16 @@ components:
       - sessionId
       - findings
       type: object
+    SubmitLadoKnowledgeGardenReportRequest:
+      properties:
+        content:
+          type: string
+        sessionId:
+          type: string
+      required:
+      - sessionId
+      - content
+      type: object
     SubmitLadoPlanRequest:
       properties:
         content:
@@ -41683,6 +42445,36 @@ components:
       - maxConcurrent
       - maxRunMinutes
       - holdOnMemoryTight
+      type: object
+    UpdateLadoKnowledgeGardenRequest:
+      properties:
+        enabled:
+          type: boolean
+        indexOverflow:
+          type: boolean
+        maxChanges:
+          maximum: 200
+          minimum: 10
+          type: integer
+        minIntervalHours:
+          maximum: 168
+          minimum: 1
+          type: integer
+        noteRatio:
+          maximum: 100
+          minimum: 50
+          type: integer
+        staleCount:
+          maximum: 500
+          minimum: 1
+          type: integer
+      required:
+      - enabled
+      - noteRatio
+      - staleCount
+      - indexOverflow
+      - maxChanges
+      - minIntervalHours
       type: object
     UpdateLadoLogSourceRequest:
       properties:

@@ -54,6 +54,11 @@ type ladoSessionTarget interface {
 func wireLado(store *sqlite.Store, sessions ladoSessionTarget, chat ladoGateTarget, knowledge ladoKnowledgeIndex, log *slog.Logger) *ladoproject.Service {
 	gate := ladogate.New(store, store, store, store, store)
 	gate.SetPlanWorkers(store)
+	// A knowledge gardener (issue #113) starts only while its run in the
+	// knowledge store starts that attempt; without the store none starts.
+	if gardens, ok := knowledge.(ladogate.Gardens); ok {
+		gate.SetGardens(gardens)
+	}
 	sessions.SetWorkGate(gate)
 	chat.SetWorkGate(gate)
 	sessions.SetLadoPrompt(ladotask.PromptSource{Settings: store, Sessions: store, Policies: store, Rules: store, Knowledge: knowledge, DBChanges: store, Log: log}.Standing)
@@ -157,6 +162,11 @@ func wireLadoWork(ctx context.Context, cfg config.Config, store *sqlite.Store, p
 	if work.artifacts != nil {
 		deps.Artifacts = ladoArtifacts{capturer: work.artifacts, store: store}
 	}
+	// The knowledge gardener's loop (issue #113) runs in the plan loop and
+	// starts its sessions through PlanSessions.
+	if work.knowledge != nil {
+		deps.Gardens = work.knowledge
+	}
 	tasks := ladotask.New(deps)
 	// A project's attention lists read the tasks as the board does, and
 	// every delivery of the notices ends with their status line (#46).
@@ -179,6 +189,11 @@ func wireLadoWork(ctx context.Context, cfg config.Config, store *sqlite.Store, p
 		// workers without spending an attempt (issue #42).
 		AccountLimits: watch.watch,
 		Preflight:     work.preflight,
+	}
+	// The integration worker hears which notes the run's workers made, to
+	// merge them into the area's notes (issue #113).
+	if work.knowledge != nil {
+		queueDeps.Knowledge = work.knowledge
 	}
 	// A running resolve worker hears of a new conflict from the daemon
 	// (issue #53); the remote branches it reads use the system git.

@@ -818,13 +818,29 @@ func (s *Service) startIntegration(ctx context.Context, r *partRun, settings dom
 	}
 	r.run.IntegrationAttempts = attempt
 	req := domain.LadoRunRequest{Entry: r.entry.ID, Role: domain.LadoRoleIntegration, Attempt: attempt}
-	prompt := integrationPrompt(r.task, in, checks, r.run, r.parts, r.repos)
+	prompt := integrationPrompt(r.task, in, checks, r.run, r.parts, r.repos, s.runKnowledge(ctx, r))
 	started, err := s.startRunWorker(ctx, r, req, in, r.run.Branch, r.run.HeadSHA, nil, prompt, settings, nil, "")
 	if started {
 		load.Workers++
 		s.appendAudit(ctx, s.audit("integration.dispatched", r.entry.ID, map[string]any{"task": r.task.ID, "attempt": attempt, "branch": r.run.Branch, "head": r.run.HeadSHA}))
 	}
 	return err
+}
+
+// runKnowledge is the project knowledge notes the run's workers made, for
+// the integration worker's prompt. The paragraph is guidance, so a list LADO
+// cannot read is logged and left out instead of holding the start.
+func (s *Service) runKnowledge(ctx context.Context, r *partRun) []domain.LadoKnowledgeEntry {
+	if s.deps.Knowledge == nil {
+		return nil
+	}
+	notes, err := s.deps.Knowledge.NotesCreatedByRun(ctx, r.task.ProjectID, r.entry.ID)
+	if err != nil {
+		s.deps.Log.Warn("LADO left the run's knowledge notes out of the integration worker's prompt",
+			"task", r.task.ID, "entry", r.entry.ID, "err", err)
+		return nil
+	}
+	return notes
 }
 
 // startRunWorker starts one fresh worker session of a parts run on branch,

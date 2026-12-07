@@ -47,7 +47,7 @@ func TestWorkerPromptsEndWithTheirTasksFinalReport(t *testing.T) {
 		after string
 	}{
 		{"task", workerPrompt(task, in, "main", false, nil), withPR, append(withoutPR, afterPush...), evidenceForm},
-		{"integration", integrationPrompt(task, in, nil, run, []domain.LadoTaskPart{part}, nil), withPR, append(withoutPR, afterPush...), evidenceForm},
+		{"integration", integrationPrompt(task, in, nil, run, []domain.LadoTaskPart{part}, nil, nil), withPR, append(withoutPR, afterPush...), evidenceForm},
 		{"part", partPrompt(task, in, part, []domain.LadoTaskPart{part}, "b/store", nil), withoutPR, append(withPR, afterPush...), "LADO reads that report; your session then ends.\n"},
 		{"merge", mergePrompt(task, in, part, "b/merge", "", part.MergeTipSHA), withoutPR, append(withPR, afterPush...), "LADO then moves the integration branch to your commit.\n"},
 		{"resolve", resolvePrompt(task, in, nil, c, repo, "lado/resolve", "abc", "def"), afterPush, append(withPR, withoutPR...), "LADO then reads the pull request's branch to confirm it.\n"},

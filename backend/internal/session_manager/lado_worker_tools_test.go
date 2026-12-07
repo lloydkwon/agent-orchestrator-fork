@@ -116,6 +116,12 @@ var (
 		name: "execution worker", kind: domain.KindWorker, harness: domain.HarnessClaudeCode,
 		clientRequestID: "lado:lado-queue-1/1", trim: true,
 	}
+	// 지식 정원사(#94, LJY 포크 PR 117)는 계획 워커처럼 읽기 전용 LADO
+	// 워커라 같은 도구 줄이기를 받는다.
+	gardenerCase = workerToolsCase{
+		name: "knowledge gardener", kind: domain.KindWorker, harness: domain.HarnessClaudeCode,
+		clientRequestID: domain.LadoGardenerClientRequestID("mer", "run-1", 1), trim: true,
+	}
 	// 덮지 않는 세션들: 오케스트레이터, 사람이 시작한 세션, Codex 의 LADO 워커,
 	// 그리고 줄이기를 끈 LADO 워커.
 	uncoveredCases = []workerToolsCase{
@@ -181,7 +187,7 @@ func inheritedMarks() map[string]string {
 // from the config its LADO home points at; inherited marks never survive.
 func TestLadoWorkerToolsTrimCoveredTerminalLaunches(t *testing.T) {
 	ctx := context.Background()
-	for _, tc := range []workerToolsCase{planWorkerCase, executionWorkerCase} {
+	for _, tc := range []workerToolsCase{planWorkerCase, gardenerCase, executionWorkerCase} {
 		t.Run(tc.name, func(t *testing.T) {
 			home := t.TempDir()
 			w := newTerminalWorkerTools(t, tc, home, &fakeWorkerTools{settings: domain.DefaultLadoWorkerToolsSettings()})
@@ -300,7 +306,7 @@ func workerToolsResume(t *testing.T, tc workerToolsCase) workerToolsResumed {
 // builds the session options from, carries the marks only. The Chat tool
 // server list stays AO's own.
 func TestLadoWorkerToolsTrimCoveredChatControllers(t *testing.T) {
-	for _, tc := range []workerToolsCase{planWorkerCase, executionWorkerCase} {
+	for _, tc := range []workerToolsCase{planWorkerCase, gardenerCase, executionWorkerCase} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := workerToolsResume(t, tc)
 			if got.base[domain.LadoWorkerToolTrimEnv] != "1" || got.base[domain.LadoWorkerMCPConfigEnv] != got.path {
@@ -331,7 +337,7 @@ func TestLadoWorkerToolsTrimCoveredChatControllers(t *testing.T) {
 // runs it with no controller start, so it must not touch a running worker.
 func TestChatMCPServersOnlyMarksCoveredWorkers(t *testing.T) {
 	ctx := context.Background()
-	for _, tc := range []workerToolsCase{planWorkerCase, executionWorkerCase} {
+	for _, tc := range []workerToolsCase{planWorkerCase, gardenerCase, executionWorkerCase} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := newTerminalWorkerTools(t, tc, t.TempDir(), &fakeWorkerTools{settings: domain.DefaultLadoWorkerToolsSettings()})
 			w.m.executable = func() (string, error) { return "/opt/ao/bin/ao", nil }

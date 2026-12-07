@@ -5,12 +5,14 @@
 // approved with, and one LADO stopped for good is not restored. Client
 // request ids of the form lado:<entry>/<attempt> are the dispatcher's alone,
 // and those of the form lado:plan/<request>/<role>/<attempt> LADO's plan
-// workers', which run read-only (docs/LJY-PRD/TDD.md §5.1).
+// workers', which run read-only (docs/LJY-PRD/TDD.md §5.1), as do LADO's
+// knowledge gardeners, lado:garden/<project>/<run>/<attempt> (#113).
 package ladogate
 
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
@@ -56,6 +58,12 @@ type PlanWorkers interface {
 	LadoPlanCritique(ctx context.Context, id domain.LadoPlanRequestID, attempt int) (domain.LadoPlanCritique, bool, error)
 }
 
+// Gardens reads whether LADO's knowledge gardener loop starts a gardener
+// now: the project's active gardener run is starting that attempt.
+type Gardens interface {
+	GardenSpawnGranted(ctx context.Context, projectID, runID string, attempt int) (bool, error)
+}
+
 // Gate implements ports.WorkGate. Every read error refuses the work.
 type Gate struct {
 	settings   Settings
@@ -64,6 +72,7 @@ type Gate struct {
 	policies   Policies
 	executions Executions
 	plans      PlanWorkers
+	gardens    Gardens
 }
 
 var _ ports.WorkGate = (*Gate)(nil)
@@ -80,13 +89,30 @@ func (g *Gate) SetPlanWorkers(plans PlanWorkers) {
 	g.plans = plans
 }
 
+// SetGardens installs the reads of knowledge gardener runs. The daemon calls
+// it with New; without it no gardener starts.
+func (g *Gate) SetGardens(gardens Gardens) {
+	g.gardens = gardens
+}
+
 // AuthorizeSpawn refuses automations and every new worker in a LADO project
 // but the one LADO's dispatcher starts for the queue entry it holds and the
 // plan workers LADO starts; orchestrators still start there. In every
 // project, and outside them, a LADO client request id needs LADO's grant: the
 // dispatcher takes the session that holds one for its queue entry's worker,
-// and a plan worker's id is granted only while LADO starts that session.
+// and a plan worker's or a knowledge gardener's id is granted only while LADO
+// starts that session.
 func (g *Gate) AuthorizeSpawn(ctx context.Context, cfg ports.SpawnConfig) error {
+	if gardener, granted, err := g.gardenerGranted(ctx, cfg); err != nil {
+		return err
+	} else if gardener {
+		if !granted {
+			return apierr.Conflict("LADO_GARDENER_REQUIRED",
+				"Client request ids that start with lado:garden/ are LADO's: only its knowledge gardener loop starts sessions with them.",
+				map[string]any{"projectId": string(cfg.ProjectID), "clientRequestId": cfg.ClientRequestID})
+		}
+		return nil
+	}
 	if planWorker, granted, err := g.planWorkerGranted(ctx, cfg); err != nil {
 		return err
 	} else if planWorker {
@@ -210,12 +236,36 @@ func (g *Gate) planWorkerGranted(ctx context.Context, cfg ports.SpawnConfig) (bo
 	return true, found && critique.State == domain.LadoCritiqueRunning && critique.SessionID == "", nil
 }
 
+// gardenerGranted reports whether the spawn is a knowledge gardener's, and
+// whether LADO starts it now: its hash fits its client request id, it is a
+// worker of the project its id names, and that project's active gardener run
+// is starting that attempt. Any other id under lado:garden/ counts as a
+// gardener's and is never granted.
+func (g *Gate) gardenerGranted(ctx context.Context, cfg ports.SpawnConfig) (bool, bool, error) {
+	project, run, attempt, ok := domain.ParseLadoGardenerClientRequestID(cfg.ClientRequestID)
+	if !ok {
+		return strings.HasPrefix(cfg.ClientRequestID, ladoGardenerPrefix), false, nil
+	}
+	if g.gardens == nil || cfg.Kind != domain.KindWorker || project != cfg.ProjectID ||
+		cfg.ClientRequestHash != domain.LadoGardenerHash(cfg.ClientRequestID) {
+		return true, false, nil
+	}
+	granted, err := g.gardens.GardenSpawnGranted(ctx, string(project), run, attempt)
+	if err != nil {
+		return true, false, fmt.Errorf("LADO gate: read gardener run %s/%s: %w", project, run, err)
+	}
+	return true, granted, nil
+}
+
+// ladoGardenerPrefix starts every knowledge gardener's client request id.
+const ladoGardenerPrefix = "lado:garden/"
+
 // ReadOnlySession reports whether a session must run read-only: a plan
-// worker. The Chat service then asks the provider for a read-only sandbox,
+// worker or a knowledge gardener. The Chat service then asks the provider for a read-only sandbox,
 // which Codex enforces. A session that cannot be read is not one.
 func (g *Gate) ReadOnlySession(ctx context.Context, target domain.SessionID) bool {
 	rec, found, err := g.sessions.GetSession(ctx, target)
-	return err == nil && found && domain.IsLadoPlanWorkerClientRequestID(rec.ClientRequestID)
+	return err == nil && found && domain.IsLadoReadOnlyClientRequestID(rec.ClientRequestID)
 }
 
 // ClampTurnSettings lowers the approval of an execution's next turns to its
@@ -291,8 +341,8 @@ func (g *Gate) AuthorizeRestore(ctx context.Context, target domain.SessionID) er
 // execution reads whether target is an execution, a session started for a
 // queue entry, and what it keeps from the entry's rule snapshot. The session's
 // client request id finds the entry, so this holds from the spawn on, before
-// the dispatcher links the execution. A plan worker counts as one, with the
-// ceiling auto.
+// the dispatcher links the execution. A plan worker or a knowledge gardener
+// counts as one, with the ceiling auto.
 func (g *Gate) execution(ctx context.Context, target domain.SessionID) (domain.LadoEntryPolicy, bool, error) {
 	rec, found, err := g.sessions.GetSession(ctx, target)
 	if err != nil {
@@ -301,8 +351,8 @@ func (g *Gate) execution(ctx context.Context, target domain.SessionID) (domain.L
 	if !found {
 		return domain.LadoEntryPolicy{}, false, nil
 	}
-	if domain.IsLadoPlanWorkerClientRequestID(rec.ClientRequestID) {
-		// A plan worker runs in auto at most, never bypass, and keeps its
+	if domain.IsLadoReadOnlyClientRequestID(rec.ClientRequestID) {
+		// A plan worker or a gardener runs in auto at most, never bypass, and keeps its
 		// agent and interface, as an execution does.
 		return domain.LadoEntryPolicy{Ceiling: domain.PermissionModeAuto}, true, nil
 	}

@@ -4,7 +4,8 @@
 // the base branch. A folder another repository wrote is not read or written
 // until the developer takes it over. Notes come in from Claude Code's memory
 // of a project path or from another knowledge folder, an archived project's
-// too; the source is only read.
+// too; the source is only read. Archived notes wait in a collapsed group
+// with Restore, and the gardener's settings and runs follow (issue #113).
 import { Check, Copy, X } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -31,6 +32,8 @@ import {
 	settingsDialogHeaderClass,
 } from "../ui/dialog";
 import { Input } from "../ui/input";
+import { LadoKnowledgeArchive } from "./LadoKnowledgeArchive";
+import { LadoKnowledgeGarden } from "./LadoKnowledgeGarden";
 
 const compactButtonClass = "h-8 rounded-[10px] px-4 text-sm";
 
@@ -99,6 +102,8 @@ export function LadoProjectKnowledgeCard({ projectId }: { projectId: string }) {
 					<KnowledgeRows projectId={projectId} knowledge={data} />
 				)}
 			</SettingsSection>
+			{data && !data.foreign ? <LadoKnowledgeArchive projectId={projectId} archived={data.archived} /> : null}
+			{data && !data.foreign ? <LadoKnowledgeGarden projectId={projectId} garden={data.garden} /> : null}
 			{data && !data.foreign ? (
 				<div className="flex w-full flex-col gap-(--size-settings-section-inner-gap)">
 					<SettingsSection title={t("lado.knowledge.importTitle")} grouped testId="lado-knowledge-import">

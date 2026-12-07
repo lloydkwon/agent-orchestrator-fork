@@ -40,6 +40,15 @@ func newLadoKnowledgeCommand(ctx *commandContext) *cobra.Command {
 		Short: "Write to this project's LADO knowledge store",
 	}
 	knowledge.AddCommand(newLadoKnowledgeWriteCommand(ctx))
+	// Archiving, merging, confirming and the gardener's report (#113): the
+	// grammar is domain.LadoKnowledgeCommandUsage's.
+	knowledge.AddCommand(
+		newLadoKnowledgeArchiveCommand(ctx),
+		newLadoKnowledgeMergeCommand(ctx),
+		newLadoKnowledgeRestoreCommand(ctx),
+		newLadoKnowledgeConfirmCommand(ctx),
+		newLadoKnowledgeGardenReportCommand(ctx),
+	)
 	return knowledge
 }
 
