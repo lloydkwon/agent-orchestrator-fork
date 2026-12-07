@@ -2209,6 +2209,84 @@ describe("approving an integration", () => {
 		expect(JSON.parse(String(calls[2]!.init.body)).acknowledge).toEqual(codes);
 	});
 
+	// The phone's summary (backend/internal/service/ladophone/summary_test.go)
+	// words these lines with the same Korean characters.
+	it("lists the files to read yourself by change kind and the kinds the plan does not declare, in Korean (#96)", async () => {
+		const api = Array.from({ length: 50 }, (_, index) => `backend/internal/httpd/routes/r${String(index).padStart(2, "0")}.go`);
+		const auth = ["a/auth.go", "b/auth.go", "c/auth.go", "d/auth.go", "e/auth.go", "f/auth.go", "g/auth.go"];
+		const items: VerifyItem[] = [
+			{ kind: "required_checks", outcome: "pass", details: { required: ["ci"], rulesetRead: true, checks: [] } },
+			{
+				kind: "change_kinds",
+				outcome: "confirm",
+				code: "change_kind_unplanned",
+				details: {
+					// The record keeps 50 paths of a kind and counts them all.
+					kinds: [
+						{ kind: "external_api", files: api, count: 73, planned: true },
+						{ kind: "auth", files: auth, count: 7, planned: false },
+					],
+					unplanned: ["auth"],
+				},
+			},
+		];
+		const codes = ["change_kind_unplanned"];
+		const { approveIntegration, calls, dialog } = setup(
+			{ locale: () => "ko" },
+			{ integrationPreview: () => json(200, integrationPreview({ items, confirm: codes })) },
+		);
+		await approveIntegration({ sessionId: "demo-7" });
+		expect(dialogOptions(dialog).detail?.split("\n\n")[0]?.split("\n")).toEqual([
+			"작업: Fix the flaky login test",
+			"head: 1234567890ab",
+			"검증 항목 2개 중 1개 통과",
+			"사람이 직접 읽을 파일 · 외부 API (73)",
+			...api.slice(0, 5).map((path) => `    ${path}`),
+			// 73 matched, 5 shown: not the 45 more the record lists.
+			"… 외 68개",
+			"사람이 직접 읽을 파일 · 인증 (7)",
+			"    a/auth.go",
+			"    b/auth.go",
+			"    c/auth.go",
+			"    d/auth.go",
+			"    e/auth.go",
+			"… 외 2개",
+			"계획의 change_kinds에 없는 변경 종류: 인증",
+		]);
+		expect(JSON.parse(String(calls[2]!.init.body)).acknowledge).toEqual(codes);
+	});
+
+	it("lists db_schema the db_changes item asks about without asking again, and no more line when every path shows (#96)", async () => {
+		const items: VerifyItem[] = [
+			{ kind: "required_checks", outcome: "pass", details: { required: ["ci"], rulesetRead: true, checks: [] } },
+			{ kind: "db_changes", outcome: "confirm", code: "db_change_unplanned", details: { files: [] } },
+			{
+				kind: "change_kinds",
+				outcome: "pass",
+				details: {
+					kinds: [
+						{ kind: "db_schema", files: ["db/migrations/0001_init.sql"], count: 1, planned: false },
+						{ kind: "external_api", files: ["api/openapi.yaml"], count: 1, planned: true },
+					],
+					unplanned: [],
+				},
+			},
+		];
+		const codes = ["db_change_unplanned"];
+		const { approveIntegration, dialog } = setup({}, { integrationPreview: () => json(200, integrationPreview({ items, confirm: codes })) });
+		await approveIntegration({ sessionId: "demo-7" });
+		expect(dialogOptions(dialog).detail?.split("\n\n")[0]?.split("\n")).toEqual([
+			"Task: Fix the flaky login test",
+			"Head: 1234567890ab",
+			"Passed: 2 of 3 verification items",
+			"Files to read yourself · Database schema (1)",
+			"    db/migrations/0001_init.sql",
+			"Files to read yourself · External API (1)",
+			"    api/openapi.yaml",
+			"Adds SQL files, but the plan's change kinds do not name db_schema.",
+		]);
+	});
+
 	it("does not ask while LADO still verifies the head or a check on it failed", async () => {
 		const items: VerifyItem[] = [
 			{ kind: "required_checks", outcome: "fail", code: "checks_failed", details: { checks: [] } },
