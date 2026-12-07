@@ -20,12 +20,11 @@ package lifecycle
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"log/slog"
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 )
 
 // AllSessionsLister lists every session the store keeps. It stays optional on
@@ -47,7 +46,7 @@ func (m *Manager) EndMergedSessionsAfterRestart(ctx context.Context) error {
 	}
 	sessions, err := lister.ListAllSessions(ctx)
 	if err != nil {
-		return fmt.Errorf("lifecycle: list sessions to end merged ones: %w", err)
+		return errors.Errorf("lifecycle: list sessions to end merged ones: %w", err)
 	}
 	owedCount := 0
 	for _, rec := range sessions {
@@ -77,7 +76,7 @@ func (m *Manager) EndMergedSessionsAfterRestart(ctx context.Context) error {
 func (m *Manager) MergeEndOwed(ctx context.Context, id domain.SessionID) (bool, error) {
 	rec, ok, err := m.store.GetSession(ctx, id)
 	if err != nil {
-		return false, fmt.Errorf("lifecycle: read session %s: %w", id, err)
+		return false, errors.Errorf("lifecycle: read session %s: %w", id, err)
 	}
 	if !ok {
 		return false, nil
@@ -93,7 +92,7 @@ func (m *Manager) mergeEndOwedRecord(ctx context.Context, rec domain.SessionReco
 	}
 	prs, err := m.store.ListPRsBySession(ctx, rec.ID)
 	if err != nil {
-		return false, fmt.Errorf("lifecycle: list PRs of session %s: %w", rec.ID, err)
+		return false, errors.Errorf("lifecycle: list PRs of session %s: %w", rec.ID, err)
 	}
 	closedAt, complete := completedPRSetClosedAt(prs)
 	if !complete || closedAt.IsZero() {

@@ -2,11 +2,11 @@ package sessionmanager
 
 import (
 	"context"
-	"errors"
 	"os"
 	"path/filepath"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 )
 
 // LADO fork (#46): restart proof for a Chat whose active branch came from

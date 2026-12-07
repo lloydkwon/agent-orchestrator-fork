@@ -97,7 +97,7 @@ function issueText(issueRef: string): string {
 
 type NotifyDeps = {
 	fetchAlerts: (projectId: string, taskId: string) => Promise<LadoAlert[]>;
-	show: (notification: { id: string; title: string; body?: string; type?: string }) => Promise<void> | void;
+	show: (notification: { id: string; title: string; body?: string; type?: string }) => Promise<unknown> | void;
 	now: () => number;
 };
 

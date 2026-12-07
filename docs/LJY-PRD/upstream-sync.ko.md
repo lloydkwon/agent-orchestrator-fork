@@ -349,7 +349,7 @@ git commit --amend -m "fix: <한국어 제목>" -m "(cherry picked from commit <
 ## 7. LADO 코드의 자리
 
 - LADO 코드는 `lado` 로 시작하는 파일·패키지에 둔다. 자리는 [TDD.md §1.1](TDD.md#11-where-new-code-goes) 표다.
-- LADO 마이그레이션은 `backend/internal/storage/sqlite/migrations_lado/` 에만 둔다(지금 `0001`~`0029`). 원본 마이그레이션 폴더 `backend/internal/storage/sqlite/migrations/` 에는 우리 파일을 넣지 않는다. 원본은 v0.15.8 에서 이 폴더의 새 파일 이름을 시각 꼴(`20261126154409684_session_role_agent.sql`)로 쓰고 있어, 우리 번호를 넣으면 동기화 때 순서와 이름이 꼬인다.
+- LADO 마이그레이션은 `backend/internal/storage/sqlite/migrations_lado/` 에만 둔다(지금 `0001`~`0031`). 원본 마이그레이션 폴더 `backend/internal/storage/sqlite/migrations/` 에는 우리 파일을 넣지 않는다. 원본은 v0.15.8 에서 이 폴더의 새 파일 이름을 시각 꼴(`20261126154409684_session_role_agent.sql`)로 쓰고 있어, 우리 번호를 넣으면 동기화 때 순서와 이름이 꼬인다.
 - 원본 파일을 고칠 때는 LADO 코드를 부르는 몇 줄의 훅만 넣고, [TDD.md §1.2](TDD.md#12-hook-lines-in-shared-files) 표에 적는다. 동기화의 충돌은 대개 이 줄에서 나므로, 표를 보며 이 줄을 지킨다.
 
 ## 8. LJY981008 포크에서 옮겨 오기
@@ -423,6 +423,7 @@ LADO 의 보호 경로는 `.github/**`, `.gitlab-ci.yml`, `.gitlab/**`, `**/CLAU
 |---|---|---|---|---|---|
 | 2026-12-02 | v0.15.8 (`5e44c43ff`) | #63 | 157개 파일(내용 145, 두 쪽 추가 5, 지움/고침 7), 덩어리 567개 | 82개 더함(186 → 268), LADO 트랙 변화 없음(`0001`~`0029`) | 아래 목록 |
 | 2026-12-03 | v0.15.9 (`b9504148a`) | #80 | 5개 파일(모두 내용 충돌, 백엔드), 덩어리 9개 | 없음(268 그대로), LADO 트랙 변화 없음(`0001`~`0029`) | 아래 목록 |
+| 2026-12-07 | v0.15.10 (`cfeeb1d20`) | #92 | 13개 파일(모두 내용 충돌, `ko.json` 포함), 덩어리 23개 | 2개 더함(268 → 270), LADO 트랙 변화 없음(`0001`~`0030`) | 아래 목록 |
 
 v0.15.8 에서 원본이 코드를 옮기거나 지워 LADO 훅의 자리가 바뀐 것:
 
@@ -455,6 +456,28 @@ v0.15.9 에서 원본 변경에 맞춘 LADO 기능:
 - Sentry 서버 오류 코드(원본 PR 9378): 원본 시험 `TestServerFaultCodesAreSafeForSentry` 가 백엔드 소스에서 서버 오류로 답하는 코드를 모두 찾아 Sentry 스크러버의 `safeErrorCodes` 에 있어야 한다고 본다. LADO 서비스의 코드 49개가 없어 실패했다. 원본 `faultcodes.go` 와 같은 꼴로 포크 파일 `observe/sentryobs/lado_codes.go` 의 `init` 에서 더한다. 새 LADO 서버 오류 코드는 이 파일에 적는다(시험이 빠진 코드를 보여 준다).
 - 원본 #9468(ACP 원격 취소를 «실패» 대신 «중단»으로) 판단: 이제 -32800 으로 끝난 턴은 `Interrupted` 다. LADO 감시의 `ownerStopped()`(`ladowatch/service.go:321-326`)는 `Interrupted` 를 «사람이 멈춤»으로 읽고 네 곳을 막는다. 멈춤 nudge(`ladowatch/watch.go:202-207`), 재시작 재개(`restart.go:68-74`), 사용 한도 재개(`watch.go:106-110`), «주인 대기» 알림(`awaiting.go:47-48`)이다. 그래서 알림이 가는 것은 PR 이 열리기 전의 멈춤 경보뿐이다. acp-go-sdk 는 핸들러가 `context.Canceled` 로 끝나면 이유를 묻지 않고 -32800 을 보내고, 스키마도 이 코드를 종료·자원 부족의 중단에 쓴다고 적는다. 사람이 Stop 을 누르지 않아도 에이전트나 지속 호스트가 끊은 턴이 «사람이 멈춤»으로 읽힐 수 있다. 동기화 PR 은 원본이 깨는 코드만 고치고, 턴 상태만으로는 사람의 Stop 과 원격 종료를 가를 수 없어 이 PR 에서는 바꾸지 않았다. 후속 후보: `ownerStopped` 가 사람의 Stop 만 보게 Stop·interrupt 요청 기록으로 판정한다.
 
+v0.15.10 의 충돌 13개 파일은 두 쪽을 다 남겨 풀었다(`git show --remerge-diff <병합 커밋>`). 원본 비병합 커밋은 59개다.
+
+- `AGENTS.md`·`CLAUDE.md`: `~/.ao` 규칙 문단에 쓰기 예외 셋(Chrome 네이티브 메시징 매니페스트, 원본의 `ao service install` 사용자 서비스 파일, 포크의 로그인 시 시작)을 모두 둔다.
+- `cli/root.go`: 원본 `StartDetached`·`ao serve`·`ao service` 와 포크 `DoctorGitLabHostRESTBase`·`ao board` 를 함께 둔다.
+- `daemon/daemon.go`: 포크의 병합 뒤 세션 끝내기(`EndMergedSessionsAfterRestart`) 뒤에 원본의 시작 단계 측정(`restore.done`)을 둔다.
+- `daemon/lifecycle_wiring.go`: 원본 `PersistChatEffort` 와 포크 LADO 메서드를 함께 둔다.
+- `httpd/controllers/prs.go`·`service/pr/errors.go`: import 만 겹쳤다. 원본 `internal/errors` 와 포크 import 를 함께 둔다.
+- `session_manager/interface_transition.go`·`manager.go`: 포크가 나눈 함수 구조(`nativeHistoryExists`, `stopAgentKeepingSession`)에 원본의 `errors.Errorf` 를 적용했다. `prepareWorkspace` 는 원본의 복원 인자 위에 포크 `applyLadoSetupHome` 을 맨 앞에 둔다.
+- `frontend/forge.config.ts`: 포크 homepage 와 원본 `SESSION_PROTOCOL_MIME_TYPE` 을 함께 둔다(deb·rpm 패키지용).
+- `frontend/src/main.ts`: 포크의 글자 크기 리스너와 원본의 종료 의견 창 리스너를 함께 둔다.
+- `ChatComposer.tsx`: 포크의 `/clear` 메모 결과와 원본의 `SEND_REJECTION_CODES` 를 함께 둔다.
+- `ko.json`: 손으로 풀지 않고 10개 로캘을 키 단위 3방향 합치기로 다시 만들었다(§3). 원본이 지운 키 13개를 따라 지웠고, ko 에서 두 쪽이 다르게 바꾼 `settings.cliLink.*` 8개는 원본 한국어를 골랐다(원본 9023 이 화면 뜻을 바꿨다).
+
+v0.15.10 에서 원본 변경에 맞춘 LADO 기능:
+
+- 계정 이동(원본의 사용량 한도 때 다른 계정으로 옮기기): 손으로 옮기기와 한도 때 옮기기가 모두 `StartAccountTransition` 에서 시작한다. 맨 앞에서 LADO 관문(`authorizeLadoExecutionChange`)을 묻고, LADO 실행(계획 워커 포함)은 `LADO_EXECUTION_FIXED` 로 거절한다. 보통 세션과 오케스트레이터는 원본대로 옮겨진다(`session_manager/agent_account.go`). 거절된 자동 이동은 원본의 `stayOnAccount` 로 그 계정에 남고, 재개가 한도로 거절될 때의 이동(원본 9053)은 `CHAT_USAGE_LIMITED` 로 끝난다.
+- 사용량 한도 자동 재개(원본 `SetTurnAutoResume`·`ResumeUsageLimitedTurns`): LADO 실행의 한도 재개는 ladowatch 만 한다. 확인된 LADO 실행에서 동의를 켜면 `ErrUsageLimitAutoResumeInvalid` 로 거절하고(끄기는 허용), #92 전에 걸린 동의는 재개 때 재시도 턴을 만들지 않고 끈다. LADO 판정을 못 읽으면 감싸지 않은 일시 오류로 끝나 동의가 남는다. 계획 워커는 ladowatch 가 재개하지 않으므로 원본 자동 재개를 그대로 쓴다. 동작 변화: 깨우기 설정이 꺼졌거나 재개 3회에 닿았거나 사람이 멈춘 LADO 워커에도 이제 사람이 자동 재개를 켤 수 없다. 관문의 선택 메서드 `ResumesUsageLimit`(`service/ladogate/gate.go`)를 `service/chat/lado_gate.go` 가 `ReadOnlySession` 과 같은 꼴로 묻는다.
+- 고른 모델·effort 로 다시 띄우기(원본 9403 `RestoreWithSettings`): 고른 값이 있으면 LADO 실행에서 `LADO_EXECUTION_FIXED` 로 거절한다. 고른 값이 없는 복원은 지금처럼 `authorizeLadoRestore` 만 묻는다. 관문이 막는 것은 계정 이동과 고른 값으로 다시 띄우기이고, Chat 턴별 모델·effort 변경은 TDD §6.4 대로 허용한다. 원본이 지운 `RestoreWithMode` 를 부르던 포크의 오케스트레이터 복원(`service/session/service.go`)은 `RestoreWithSettings(…, RestoreSettings{})` 를 부른다.
+- 새 lint 규칙(원본 9644·9801·9802, 표준 `errors` 와 `fmt.Errorf` 금지): `backend/.golangci.yml` 에 `# LADO fork` 제외 규칙 하나를 두어 이름이 `lado` 로 시작하는 파일·폴더에서 `internal/errors` 문구의 지적만 뺀다. 다른 규칙(`exec.Command` 금지 포함)은 그대로다. 이름에 lado 가 없는 포크 파일 12개와 원본 파일 안의 포크 훅 줄 4개는 원본처럼 `internal/errors` 로 옮겼다. 새 LADO 코드의 규칙은 TDD §1.1 에 있다.
+- 텔레메트리 기본값(TDD §11): 원본이 충돌 없이 더한 nightly Sentry DSN 둘(원본 9630)과 `ao serve` 의 PostHog 키(원본 8799)를 비웠다. `serveEnv` 의 `AO_TELEMETRY_REMOTE` 기본값은 출시 판도 `off` 다. 사용자가 명시한 값은 그대로 이긴다.
+- 데스크톱 세 기능(원본 9023 `ao` 명령 링크, 8035 OS 딥링크, 9269 자동 업데이트 기본값): 코드는 바꾸지 않았다. 이 설치본의 조건(옛 앱 상태 표지, 로그인 셸 PATH 의 `~/.local/bin/ao`, 꺼 둔 `update-settings.json`)은 원본 시험이 덮는다. 원본이 nightly 설치본에서만 본 «이미 있는 업데이트 설정은 그대로»는 정식판 설치본 시험 하나를 더했다(`auto-updater.test.ts`). 실제 동작은 설치 뒤 확인으로 본다(PR #92 의 «병합 뒤 할 일»).
+
 ## 확인 기록
 
 2026-12-01 에 다음을 실제로 돌려 확인했다.
@@ -474,3 +497,10 @@ v0.15.9 에서 원본 변경에 맞춘 LADO 기능:
 - 원본 태그: `git log -1 --format=%H refs/remotes/inc/tags/v0.15.9` 가 `b9504148a7f87ec8e3f1ba7284870dfe63bfe406`(원본 PR 9510 의 병합), `git merge-base origin/main refs/remotes/inc/tags/v0.15.9` 가 v0.15.8 `5e44c43ff`.
 - v0.15.9 의 규모: `git diff --name-only origin/main...refs/remotes/inc/tags/v0.15.9` 211개 파일, `git rev-list --count --no-merges origin/main..refs/remotes/inc/tags/v0.15.9` 46개 커밋. 원본 마이그레이션과 `.github/` 는 바뀌지 않았다.
 - 충돌: `git show --remerge-diff <병합 커밋>` 에 5개 파일, `<<<<<<<` 9개(reactions.go 5, 나머지 넷 1개씩). 이슈 #80 본문의 «7덩어리»는 같은 본문 표의 합(9)과 다른 셈 착오다.
+
+2026-12-07 에 v0.15.10 동기화(#92)로 다음을 확인했다.
+
+- 원본 태그: `git log -1 --format=%H refs/remotes/inc/tags/v0.15.10` 이 `cfeeb1d2059b24d75a295456751de4f2af0b0d9d`(원본 PR 9849 의 병합), `git merge-base origin/main refs/remotes/inc/tags/v0.15.10` 이 v0.15.9 `b9504148a`.
+- v0.15.10 의 규모: `git diff --name-only origin/main...refs/remotes/inc/tags/v0.15.10` 979개 파일, `git log --oneline --no-merges b9504148a..refs/remotes/inc/tags/v0.15.10 | wc -l` 59개 커밋. 원본 마이그레이션 2개(`20261128055914527_lifetime_work_session_count.sql`, `20261205090000000_session_state_rollup.sql`)가 더해졌고 `.github/` 는 바뀌지 않았다.
+- 충돌: `git show --remerge-diff <병합 커밋>` 의 `<<<<<<<` 23개(manager.go 7, root.go·CLAUDE.md·interface_transition.go·forge.config.ts 2개씩, 나머지 여덟 파일 1개씩). 다시 합친 diff 의 파일은 14개로, 충돌 13개 파일과 i18n 로캘 파일 하나다.
+- 로컬 시험의 환경 함정 둘: 이 기계에 깔린 `glab` 이 빈 설정에서 gitlab.com 을 부르다 멈춰 `daemon` 의 `TestWireLadoWorkStartsTheVerifier` 가 시간을 넘긴다. 또 `moshi-hook` 이 열린 로컬 포트에 `GET /` 를 보내 `cli` 의 호출 수 시험이 흔들린다. 둘 다 origin/main 에서도 같다. 즉시 실패하는 가짜 `glab` 을 PATH 앞에 두고, `unshare -rn` 네트워크 이름공간 안에서 원래 uid 로 돌려 피했다.

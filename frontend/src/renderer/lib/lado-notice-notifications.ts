@@ -141,7 +141,7 @@ function claimLadoNotice(entry: ShownNotice): boolean {
 
 type NotifyDeps = {
 	fetchNotice: (noticeId: number) => Promise<LadoNotice | null>;
-	show: (notification: { id: string; title: string; body?: string; type?: string }) => Promise<void> | void;
+	show: (notification: { id: string; title: string; body?: string; type?: string }) => Promise<unknown> | void;
 	now: () => number;
 };
 

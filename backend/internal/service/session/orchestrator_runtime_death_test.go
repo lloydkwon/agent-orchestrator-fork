@@ -23,12 +23,12 @@ func (f *runtimeDeathCommander) TerminatedByRuntimeDeath(id domain.SessionID) bo
 	return f.died[id]
 }
 
-func (f *runtimeDeathCommander) RestoreWithMode(ctx context.Context, id domain.SessionID) (sessionmanager.RestoreResult, error) {
+func (f *runtimeDeathCommander) RestoreWithSettings(ctx context.Context, id domain.SessionID, picks sessionmanager.RestoreSettings) (sessionmanager.RestoreResult, error) {
 	f.restored = append(f.restored, id)
 	if f.onRestore != nil {
 		f.onRestore(id)
 	}
-	return f.fakeCommander.RestoreWithMode(ctx, id)
+	return f.fakeCommander.RestoreWithSettings(ctx, id, picks)
 }
 
 // deadOrchestratorFixture 는 터미널 오케스트레이터 하나가 끝난 프로젝트다.

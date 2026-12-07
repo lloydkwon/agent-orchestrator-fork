@@ -16,8 +16,6 @@ package sessionmanager
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"sort"
@@ -26,6 +24,7 @@ import (
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
@@ -185,7 +184,7 @@ func (m *Manager) RefreshPendingInstructions(ctx context.Context) (int, error) {
 		}
 		outcome, err := m.refreshOrchestratorInstructions(ctx, id, queued.generation)
 		if err != nil {
-			errs = append(errs, fmt.Errorf("refresh instructions of %s: %w", id, err))
+			errs = append(errs, errors.Errorf("refresh instructions of %s: %w", id, err))
 		}
 		switch outcome {
 		case InstructionRefreshBusy:
@@ -204,7 +203,7 @@ func (m *Manager) RefreshPendingInstructions(ctx context.Context) (int, error) {
 func (m *Manager) queueProjectOrchestrators(ctx context.Context, projectID domain.ProjectID) error {
 	recs, err := m.store.ListSessions(ctx, projectID)
 	if err != nil {
-		return fmt.Errorf("list orchestrators of %s: %w", projectID, err)
+		return errors.Errorf("list orchestrators of %s: %w", projectID, err)
 	}
 	for _, rec := range recs {
 		if !liveOrchestrator(rec) {
@@ -234,7 +233,7 @@ func (m *Manager) QueueOutdatedInstructions(ctx context.Context, projectIDs []do
 	for _, projectID := range projectIDs {
 		project, ok, err := m.store.GetProject(ctx, string(projectID))
 		if err != nil {
-			errs = append(errs, fmt.Errorf("load project %s: %w", projectID, err))
+			errs = append(errs, errors.Errorf("load project %s: %w", projectID, err))
 			continue
 		}
 		if !ok || !project.ArchivedAt.IsZero() {
@@ -242,7 +241,7 @@ func (m *Manager) QueueOutdatedInstructions(ctx context.Context, projectIDs []do
 		}
 		recs, err := m.store.ListSessions(ctx, projectID)
 		if err != nil {
-			errs = append(errs, fmt.Errorf("list orchestrators of %s: %w", projectID, err))
+			errs = append(errs, errors.Errorf("list orchestrators of %s: %w", projectID, err))
 			continue
 		}
 		for _, rec := range recs {
@@ -252,7 +251,7 @@ func (m *Manager) QueueOutdatedInstructions(ctx context.Context, projectIDs []do
 			}
 			outdated, err := m.instructionsOutdated(ctx, rec)
 			if err != nil {
-				errs = append(errs, fmt.Errorf("compare instructions of %s: %w", rec.ID, err))
+				errs = append(errs, errors.Errorf("compare instructions of %s: %w", rec.ID, err))
 				continue
 			}
 			if outdated {
@@ -292,12 +291,12 @@ func (m *Manager) instructionsOutdated(ctx context.Context, rec domain.SessionRe
 		return false, nil
 	}
 	if err != nil {
-		return false, fmt.Errorf("read the instructions of its launch: %w", err)
+		return false, errors.Errorf("read the instructions of its launch: %w", err)
 	}
 	chat := domain.NormalizeSessionMode(rec.Mode) == domain.SessionModeChat
 	current, err := m.buildSystemPrompt(ctx, rec.Kind, rec.ProjectID, rec.ID, rec.RequestedOutput, chat)
 	if err != nil {
-		return false, fmt.Errorf("build its instructions: %w", err)
+		return false, errors.Errorf("build its instructions: %w", err)
 	}
 	if !chat {
 		// The terminal restore adds a legacy agent switch's handoff the same
@@ -368,7 +367,7 @@ func (m *Manager) refreshChatInstructions(ctx context.Context, rec domain.Sessio
 	if err := m.WakeHibernatedChat(ctx, rec.ID); err != nil {
 		// The session sleeps until a send or a view wakes it, with the new
 		// instructions.
-		return InstructionRefreshNotRunning, fmt.Errorf("resume chat with refreshed instructions: %w", err)
+		return InstructionRefreshNotRunning, errors.Errorf("resume chat with refreshed instructions: %w", err)
 	}
 	return InstructionRefreshDone, nil
 }
@@ -467,7 +466,7 @@ func (m *Manager) refreshTUIInstructions(ctx context.Context, id domain.SessionI
 
 	exited, err := m.stopAgentKeepingSession(ctx, quiet)
 	if err != nil {
-		return InstructionRefreshBusy, fmt.Errorf("stop agent: %w", err)
+		return InstructionRefreshBusy, errors.Errorf("stop agent: %w", err)
 	}
 	// A conversation that never started has nothing to keep.
 	requireNativeHistory := nativeID != ""
