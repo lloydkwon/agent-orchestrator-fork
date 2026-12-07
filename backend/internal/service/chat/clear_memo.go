@@ -3,7 +3,6 @@ package chat
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -11,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 	"github.com/aoagents/agent-orchestrator/backend/internal/projectmemo"
 )
@@ -231,7 +231,7 @@ func (c *Controller) beginMemoHold(ctx context.Context) error {
 	if _, err := c.store.NextQueuedTurn(ctx, c.conversation.ID); err == nil {
 		return ErrTurnRunning
 	} else if !errors.Is(err, domain.ErrNoQueuedTurn) {
-		return fmt.Errorf("check queue before memo hold: %w", err)
+		return errors.Errorf("check queue before memo hold: %w", err)
 	}
 	c.memoHold = true
 	return nil
@@ -354,7 +354,7 @@ func (c *Controller) takeHeldQueue(ctx context.Context) ([]domain.ConversationMe
 	defer c.sendMu.Unlock()
 	rows, err := c.store.ConversationMessages(ctx, c.conversation.ID)
 	if err != nil {
-		return nil, fmt.Errorf("read held messages: %w", err)
+		return nil, errors.Errorf("read held messages: %w", err)
 	}
 	byTurn := make(map[string]domain.ConversationMessage, len(rows))
 	for _, row := range rows {
@@ -369,7 +369,7 @@ func (c *Controller) takeHeldQueue(ctx context.Context) ([]domain.ConversationMe
 			return taken, nil
 		}
 		if err != nil {
-			return taken, fmt.Errorf("read held queue: %w", err)
+			return taken, errors.Errorf("read held queue: %w", err)
 		}
 		message, found := byTurn[queued.TurnID]
 		if !found {
@@ -381,7 +381,7 @@ func (c *Controller) takeHeldQueue(ctx context.Context) ([]domain.ConversationMe
 			}
 		}
 		if err := c.store.CancelQueuedTurnByID(ctx, c.conversation.ID, queued.TurnID, c.now()); err != nil {
-			return taken, fmt.Errorf("move held message %s: %w", queued.TurnID, err)
+			return taken, errors.Errorf("move held message %s: %w", queued.TurnID, err)
 		}
 		taken = append(taken, message)
 	}
@@ -421,7 +421,7 @@ func (c *Controller) acceptCarriedTurns(ctx context.Context, messages []domain.C
 			_, err = c.store.AppendReviewUserMessage(ctx, c.conversation.ID, c.sessionID, c.reviewID, c.generation, record, c.newID(), c.now())
 		}
 		if err != nil {
-			errs = append(errs, fmt.Errorf("carry held message %s: %w", original.ID, err))
+			errs = append(errs, errors.Errorf("carry held message %s: %w", original.ID, err))
 		}
 	}
 	if err := c.drainLocked(ctx, true); err != nil {

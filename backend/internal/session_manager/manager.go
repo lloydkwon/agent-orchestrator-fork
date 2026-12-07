@@ -1154,7 +1154,7 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 	}()
 	// LADO fork: the worker gate decides first (docs/LJY-PRD/TDD.md §6.2).
 	if err := m.authorizeLadoSpawn(ctx, cfg); err != nil {
-		return domain.SessionRecord{}, 0, 0, fmt.Errorf("spawn: %w", err)
+		return domain.SessionRecord{}, 0, 0, errors.Errorf("spawn: %w", err)
 	}
 	if cfg.RequestedOutput == domain.RequestedOutputArtifact && m.artifactDir("") == "" {
 		return domain.SessionRecord{}, 0, 0, errors.Errorf("spawn: %w", ErrArtifactOutputUnavailable)
@@ -5990,7 +5990,7 @@ func (m *Manager) SendWithOptions(ctx context.Context, id domain.SessionID, mess
 	// LADO fork: the worker gate decides before anything reaches the target,
 	// attachments included (docs/LJY-PRD/TDD.md §6.3).
 	if err := m.authorizeLadoSend(ctx, id, message, options); err != nil {
-		return fmt.Errorf("send %s: %w", id, err)
+		return errors.Errorf("send %s: %w", id, err)
 	}
 	if attachment != nil {
 		// Reuses StageAttachments rather than a bespoke writer: it already owns the

@@ -267,7 +267,7 @@ func (m *Manager) applyPRObservation(ctx context.Context, id domain.SessionID, o
 			if lister, ok := m.store.(ReviewRunLister); ok && anyAutoInjectReview(unresolved) {
 				runs, err := lister.ListReviewRunsBySession(ctx, id)
 				if err != nil {
-					reviewRunErr = fmt.Errorf("list review runs for %s: %w", id, err)
+					reviewRunErr = errors.Errorf("list review runs for %s: %w", id, err)
 					skipReviewComments = true
 				} else {
 					replies = loadReviewReplyFilter(runs, o.URL, comments)

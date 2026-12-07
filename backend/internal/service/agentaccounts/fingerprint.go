@@ -8,8 +8,9 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
 	"strings"
+
+	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 )
 
 // fingerprintPrefix marks the hash a fingerprint is.
@@ -28,11 +29,11 @@ func (s *Service) AccountFingerprint(ctx context.Context, accountID string) (str
 	}
 	provider := s.providers[account.Provider]
 	if provider == nil {
-		return "", fmt.Errorf("no %s CLI for account %s", account.Provider, accountID)
+		return "", errors.Errorf("no %s CLI for account %s", account.Provider, accountID)
 	}
 	identity, err := provider.Identity(ctx, account.Home)
 	if err != nil {
-		return "", fmt.Errorf("read who account %s is signed in to: %w", accountID, err)
+		return "", errors.Errorf("read who account %s is signed in to: %w", accountID, err)
 	}
 	email := strings.ToLower(strings.TrimSpace(identity.Email))
 	if (!identity.LoggedIn && !identity.SignedIn) || email == "" {

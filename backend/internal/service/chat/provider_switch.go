@@ -437,7 +437,7 @@ func (s *Service) switchProviderAgent(ctx context.Context, id domain.SessionID, 
 	targetCfg.Permissions = permissions
 	// LADO fork (#63): LADO's parts of the launch are built for the target.
 	if targetCfg, err = s.ladoSwitchTargetLaunch(operationCtx, id, targetCfg); err != nil {
-		return fmt.Errorf("start target provider: %w", restore(err))
+		return errors.Errorf("start target provider: %w", restore(err))
 	}
 	targetCfg.ControllerReady = func(started StartResult) (ControllerCommit, error) {
 		// The target's launch wrote its browser credential to the session, and the
