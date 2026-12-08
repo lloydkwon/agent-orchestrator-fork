@@ -24,11 +24,13 @@ type published struct {
 	Message  string   `json:"message"`
 	Priority int      `json:"priority"`
 	Tags     []string `json:"tags"`
+	Click    string   `json:"click"`
 }
 
 type fakeServer struct {
 	mu   sync.Mutex
 	got  []published
+	raw  []map[string]any
 	hits int
 	srv  *httptest.Server
 	fail bool
@@ -42,8 +44,18 @@ func newFakeServer(t *testing.T) *fakeServer {
 			http.Error(w, "unexpected", http.StatusNotFound)
 			return
 		}
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 		var p published
-		if err := json.NewDecoder(r.Body).Decode(&p); err != nil {
+		var raw map[string]any
+		if err := json.Unmarshal(body, &p); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		if err := json.Unmarshal(body, &raw); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
@@ -55,6 +67,7 @@ func newFakeServer(t *testing.T) *fakeServer {
 			return
 		}
 		f.got = append(f.got, p)
+		f.raw = append(f.raw, raw)
 	}))
 	t.Cleanup(f.srv.Close)
 	return f
@@ -64,6 +77,14 @@ func (f *fakeServer) messages() []published {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]published(nil), f.got...)
+}
+
+// bodies returns each published JSON body as the server decoded it, every
+// field included.
+func (f *fakeServer) bodies() []map[string]any {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]map[string]any(nil), f.raw...)
 }
 
 type fakeAlerts struct {
@@ -239,7 +260,17 @@ func TestLoadConfig(t *testing.T) {
 	if _, ok, err := LoadConfig(dir); !ok || err != nil {
 		t.Fatalf("a loopback http server: ok=%v err=%v", ok, err)
 	}
-	for _, bad := range []string{`{"topic":""}`, `{"topic":"a/b"}`, `{"topic":"t","server":"ftp://x"}`, `{"topic":"t","server":"http://ntfy.example.com"}`, `not json`} {
+	// The page a tap on an approval wait opens (agent-orchestrator-fork#106).
+	write(`{"topic":"t","click":" https://phone.example/approvals "}`)
+	if cfg, ok, err := LoadConfig(dir); !ok || err != nil || cfg.Click != "https://phone.example/approvals" {
+		t.Fatalf("an https click: cfg=%+v ok=%v err=%v", cfg, ok, err)
+	}
+	for _, bad := range []string{
+		`{"topic":""}`, `{"topic":"a/b"}`, `{"topic":"t","server":"ftp://x"}`, `{"topic":"t","server":"http://ntfy.example.com"}`, `not json`,
+		// The phone opens click, so only https goes, not even http on this computer.
+		`{"topic":"t","click":"http://phone.example"}`, `{"topic":"t","click":"http://127.0.0.1:8444"}`,
+		`{"topic":"t","click":"phone.example"}`, `{"topic":"t","click":"https://"}`, `{"topic":"t","click":"javascript:alert(1)"}`,
+	} {
 		write(bad)
 		if _, ok, err := LoadConfig(dir); ok || err == nil {
 			t.Fatalf("%s: ok=%v err=%v, want an error", bad, ok, err)

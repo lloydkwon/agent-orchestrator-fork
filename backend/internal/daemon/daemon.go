@@ -1416,7 +1416,7 @@ func Run(buildVersion string) (retErr error) {
 	if ntfyCfg, ok, err := ntfy.LoadConfig(cfg.DataDir); err != nil {
 		log.Warn("ntfy push is off: its config is wrong", "error", err)
 	} else if ok {
-		go ntfy.New(ntfyCfg, ntfy.Deps{Alerts: store, Tasks: store, Log: log}).Run(ctx, notificationHub)
+		go ntfy.New(ntfyCfg, ntfy.Deps{Alerts: store, Tasks: store, Approvals: store, Log: log}).Run(ctx, notificationHub)
 	}
 	if mobilebridge.KeepAwakeSupported() {
 		ka := mobilebridge.NewKeepAwake(os.Getpid())
