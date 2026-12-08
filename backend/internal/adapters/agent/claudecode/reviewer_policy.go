@@ -70,9 +70,17 @@ var ReviewerDisallowedTools = []string{
 // anything, and models pick either one for apostrophes in review text.
 const reviewerSubmitJSONLiteral = `'[^']*(?:(?:'\\''|'"'"')[^']*)*'`
 
-// Both transports accept only the same two downstream commands.
+// LADO fork (#104): GitLab 리뷰 지시문(review/prompt.go 의 gitLabReviewTexts)은
+// 줄 단위 지적을 --reviews JSON 에만 실을 수 있어 표준 입력 묶음으로 제출한다.
+// 파일 경로·리다이렉트·다른 플래그와의 혼용은 아래 정규식의 끝 고정이 막는다.
+const reviewerSubmitBatchArgs = `--reviews -`
+
+// Both transports accept only the same two downstream commands; the
+// worker-pinned `ao review submit` takes either the single-run flags or the
+// stdin batch.
 const reviewerSubmitCommand = `(?:` + ports.ReviewPostCommandPattern +
-	`|ao review submit --session (?P<session>[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*) ` + ports.ReviewRunArgsPattern + `)`
+	`|ao review submit --session (?P<session>[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*) (?:` +
+	ports.ReviewRunArgsPattern + `|` + reviewerSubmitBatchArgs + `))`
 
 var reviewerSubmitPipe = regexp.MustCompile(`^printf '%s' ` + reviewerSubmitJSONLiteral + ` \| ` + reviewerSubmitCommand + `$`)
 var reviewerSubmitHeredoc = regexp.MustCompile(`^` + reviewerSubmitCommand + ` <<'` + ports.ReviewSubmitHeredocDelimiter + `'\n(?P<body>(?s:.*\n)?)` + ports.ReviewSubmitHeredocDelimiter + `\n?$`)
