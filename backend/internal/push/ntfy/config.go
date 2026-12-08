@@ -4,11 +4,13 @@
 // hook that used to push there rang on every finished turn of every session.
 //
 // Only what needs the owner goes out: a session waiting on its input, a PR
-// ready to merge, and the LADO alerts of a stalled worker, an account at its
-// usage limit, an agent that cannot start and a conflict LADO could not
-// resolve. ntfy.sh is a public server, so a message names only the project,
-// the issue number, the session id and what happened: never a notification's
-// own title or body, a prompt or an agent's reply.
+// ready to merge, a LADO plan revision or PR head waiting for the owner's
+// approval (agent-orchestrator-fork#106), and the LADO alerts of a stalled
+// worker, an account at its usage limit, an agent that cannot start and a
+// conflict LADO could not resolve. ntfy.sh is a public server, so a message
+// names only the project, the issue number, the session id and what
+// happened: never a notification's own title or body, a prompt, an agent's
+// reply, plan text, a PR title or a URL of the issue or the PR.
 package ntfy
 
 import (
@@ -35,6 +37,10 @@ const DefaultServer = "https://ntfy.sh"
 type Config struct {
 	Server string `json:"server"`
 	Topic  string `json:"topic"`
+	// Click is the https page a tap on an approval message opens on the
+	// phone, such as the phone approval screen; empty opens nothing. Other
+	// messages never carry it.
+	Click string `json:"click,omitempty"`
 }
 
 // topicPattern is what ntfy accepts as a topic name.
@@ -67,7 +73,18 @@ func LoadConfig(dataDir string) (Config, bool, error) {
 	if err != nil || u.Host == "" || (u.Scheme != "https" && !plainLocal) {
 		return Config{}, false, fmt.Errorf("%s: server must be an https URL, or http on this computer", ConfigFile)
 	}
+	cfg.Click = strings.TrimSpace(cfg.Click)
+	if cfg.Click != "" && !httpsURL(cfg.Click) {
+		return Config{}, false, fmt.Errorf("%s: click must be an https URL", ConfigFile)
+	}
 	return cfg, true, nil
+}
+
+// httpsURL reports whether s is an absolute https URL with a host: the phone
+// opens it, so a page on this computer or over plain http is no use there.
+func httpsURL(s string) bool {
+	u, err := url.Parse(s)
+	return err == nil && u.Scheme == "https" && u.Host != ""
 }
 
 // loopback reports whether host is this computer: the topic travels in the

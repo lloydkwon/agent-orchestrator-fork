@@ -18,7 +18,8 @@ import (
 // sendTimeout bounds one publish: a slow server must not hold the daemon.
 const sendTimeout = 5 * time.Second
 
-// AlertPollInterval is how often the dispatcher reads new LADO alerts.
+// AlertPollInterval is how often the dispatcher reads new LADO alerts and
+// the approvals that wait.
 const AlertPollInterval = 30 * time.Second
 
 // alertLookback is how far back each poll reads. Each producer stamps its
@@ -50,13 +51,15 @@ type Tasks interface {
 	LadoTask(ctx context.Context, id domain.LadoTaskID) (domain.LadoTask, bool, error)
 }
 
-// Deps wires a Dispatcher. Alerts and Tasks may be nil: then no LADO alert
-// goes out, and messages carry no issue number.
+// Deps wires a Dispatcher. Alerts, Tasks and Approvals may be nil: then no
+// LADO alert goes out, messages carry no issue number, and no approval wait
+// goes out.
 type Deps struct {
-	Alerts Alerts
-	Tasks  Tasks
-	Client *http.Client
-	Log    *slog.Logger
+	Alerts    Alerts
+	Tasks     Tasks
+	Approvals Approvals
+	Client    *http.Client
+	Log       *slog.Logger
 }
 
 // Dispatcher publishes the notifications and alerts that need the owner.
@@ -69,6 +72,10 @@ type Dispatcher struct {
 	// first poll, which only marks where to start.
 	started bool
 	lastID  domain.LadoAlertID
+	// toldApprovals holds the keys of the approval waits already marked or
+	// sent; approvalsStarted is false until a poll read them all.
+	toldApprovals    map[string]bool
+	approvalsStarted bool
 }
 
 // New returns a Dispatcher publishing to cfg.
@@ -79,17 +86,19 @@ func New(cfg Config, deps Deps) *Dispatcher {
 	if deps.Log == nil {
 		deps.Log = slog.Default()
 	}
-	return &Dispatcher{cfg: cfg, deps: deps}
+	return &Dispatcher{cfg: cfg, deps: deps, toldApprovals: map[string]bool{}}
 }
 
-// Run publishes until ctx ends. Alerts raised before it started are not
-// sent: the owner saw them, or they are old news.
+// Run publishes until ctx ends. Alerts raised and approvals waiting before it
+// started are not sent: the owner saw them, or they are old news.
 func (d *Dispatcher) Run(ctx context.Context, sub Subscriber) {
 	events, unsubscribe := sub.Subscribe("")
 	defer unsubscribe()
 	ticker := time.NewTicker(AlertPollInterval)
 	defer ticker.Stop()
-	d.pollAlerts(ctx, time.Now().UTC())
+	now := time.Now().UTC()
+	d.pollAlerts(ctx, now)
+	d.pollApprovals(ctx, now)
 	for {
 		select {
 		case <-ctx.Done():
@@ -101,6 +110,7 @@ func (d *Dispatcher) Run(ctx context.Context, sub Subscriber) {
 			d.handle(ctx, event)
 		case now := <-ticker.C:
 			d.pollAlerts(ctx, now.UTC())
+			d.pollApprovals(ctx, now.UTC())
 		}
 	}
 }
@@ -247,12 +257,14 @@ func headline(mark, project, issue, what string) string {
 	return strings.Join(parts, " ") + " · " + what
 }
 
-// message is one ntfy JSON publish.
+// message is one ntfy JSON publish. Click, the page a tap opens, goes only
+// with an approval wait.
 type message struct {
 	Topic    string `json:"topic"`
 	Title    string `json:"title"`
 	Message  string `json:"message"`
 	Priority int    `json:"priority"`
+	Click    string `json:"click,omitempty"`
 }
 
 // publish sends m once; a failure is logged, not retried.
