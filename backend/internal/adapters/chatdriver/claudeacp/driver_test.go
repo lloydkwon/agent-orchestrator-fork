@@ -443,6 +443,9 @@ func TestReviewerPermissionPolicyAllowsOnlyTheSubmitCommands(t *testing.T) {
 	}
 	post := `printf '%s' '{"event":"COMMENT"}' | gh api --method POST repos/acme/app/pulls/12/reviews --input - --jq '.id'`
 	submit := `printf '%s' 'ok' | ao review submit --session ` + worker + ` --run run-1 --verdict approved --body -`
+	// LADO fork (#104): GitLab 지시문의 묶음 제출(파이프·heredoc)과 그 변형.
+	batch := `printf '%s' '{ "reviews": [ { "runId": "run-1", "verdict": "approved", "body": "it'\''s fine" } ] }' | ao review submit --session ` + worker + ` --reviews -`
+	batchHeredoc := `ao review submit --session ` + worker + " --reviews - <<'AO_REVIEW_EOF'\n{ \"reviews\": [] }\nAO_REVIEW_EOF"
 	tests := []struct {
 		name   string
 		worker string
@@ -452,6 +455,13 @@ func TestReviewerPermissionPolicyAllowsOnlyTheSubmitCommands(t *testing.T) {
 		{"review POST", worker, request(acpsdk.ToolKindExecute, post), "allow"},
 		{"ao review submit for the worker", worker, request(acpsdk.ToolKindExecute, submit), "allow"},
 		{"ao review submit for another worker", "proj-8", request(acpsdk.ToolKindExecute, submit), "reject"},
+		{"batch pipe for the worker", worker, request(acpsdk.ToolKindExecute, batch), "allow"},
+		{"batch heredoc for the worker", worker, request(acpsdk.ToolKindExecute, batchHeredoc), "allow"},
+		{"batch pipe for another worker", "proj-8", request(acpsdk.ToolKindExecute, batch), "reject"},
+		{"batch heredoc for another worker", "proj-8", request(acpsdk.ToolKindExecute, batchHeredoc), "reject"},
+		{"batch from a file path", worker, request(acpsdk.ToolKindExecute, `ao review submit --session `+worker+` --reviews /tmp/r.json`), "reject"},
+		{"batch with a file redirect", worker, request(acpsdk.ToolKindExecute, `ao review submit --session `+worker+` --reviews - < /tmp/r.json`), "reject"},
+		{"batch pipe with a file redirect", worker, request(acpsdk.ToolKindExecute, batch+" < /tmp/r.json"), "reject"},
 		{"launch without a worker", "", request(acpsdk.ToolKindExecute, post), "reject"},
 		{"shell write", worker, request(acpsdk.ToolKindExecute, "touch pwned"), "reject"},
 		{"submit with a chained command", worker, request(acpsdk.ToolKindExecute, post+"; rm -rf ."), "reject"},
