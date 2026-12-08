@@ -351,6 +351,7 @@ git commit --amend -m "fix: <한국어 제목>" -m "(cherry picked from commit <
 - LADO 코드는 `lado` 로 시작하는 파일·패키지에 둔다. 자리는 [TDD.md §1.1](TDD.md#11-where-new-code-goes) 표다.
 - LADO 마이그레이션은 `backend/internal/storage/sqlite/migrations_lado/` 에만 둔다(지금 `0001`~`0031`). 원본 마이그레이션 폴더 `backend/internal/storage/sqlite/migrations/` 에는 우리 파일을 넣지 않는다. 원본은 v0.15.8 에서 이 폴더의 새 파일 이름을 시각 꼴(`20261126154409684_session_role_agent.sql`)로 쓰고 있어, 우리 번호를 넣으면 동기화 때 순서와 이름이 꼬인다.
 - 원본 파일을 고칠 때는 LADO 코드를 부르는 몇 줄의 훅만 넣고, [TDD.md §1.2](TDD.md#12-hook-lines-in-shared-files) 표에 적는다. 동기화의 충돌은 대개 이 줄에서 나므로, 표를 보며 이 줄을 지킨다.
+- 원본 파일 안에서 원본과 다르게 둔 판정: 리뷰어 권한 판정 `backend/internal/adapters/agent/claudecode/reviewer_policy.go` 는 `ao review submit --session <워커> --reviews -` 를 파이프·heredoc 으로 허용한다(#104). 포크의 GitLab 리뷰 지시문(`review/prompt.go` 의 `gitLabReviewTexts`)이 줄 단위 지적을 이 JSON 으로만 실을 수 있어서다. 원본(v0.15.10 까지)은 이 꼴을 막고, 원본 시험 `cli/hooks_test.go` 의 `"ao review submit pipe"`·`"batch heredoc"` 기대값이 `"deny"` 다. 동기화에서 이 파일이 충돌하면 원본 판을 받은 뒤 `--reviews -` 갈래(`reviewerSubmitBatchArgs`)만 다시 얹고, 원본 `hooks_test.go` 의 그 두 기대값만 `"allow"` 로 되돌린다. 그 뒤 `review/prompt_gitlab_test.go` 의 `TestGitLabSubmitCommandsPassTheReviewerPolicy` 와 `TestReviewerSubmitCommandAllowed`, `TestHooks_ReviewerPermissionRequestAnswersInsteadOfBlocking` 이 통과하는지 본다. 고친 원본 시험 파일과 줄 수는 [TDD.md §1.2](TDD.md#12-hook-lines-in-shared-files) 표의 `reviewer_policy.go` 행에 있다.
 
 ## 8. LJY981008 포크에서 옮겨 오기
 
