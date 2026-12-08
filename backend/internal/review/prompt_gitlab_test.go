@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/agent/claudecode"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
@@ -104,4 +105,76 @@ func TestMixedQueuePromptMarksEachGitLabMergeRequest(t *testing.T) {
 	if !strings.Contains(system, "For GitHub pull requests, post your review") || !strings.Contains(system, "For GitLab merge requests, do not post on GitLab yourself") {
 		t.Fatalf("mixed system prompt must cover both providers:\n%s", system)
 	}
+}
+
+// LADO fork (#104): GitLab 지시문이 시키는 제출 명령을 Claude 리뷰어 권한 판정에
+// 그대로 넣는다. 지시문 틀이나 판정 한쪽만 바뀌어 다시 어긋나면 이 시험이 깨진다.
+func TestGitLabSubmitCommandsPassTheReviewerPolicy(t *testing.T) {
+	cases := map[string]struct {
+		spec  LaunchSpec
+		mixed bool
+	}{
+		"gitlab single": {spec: LaunchSpec{WorkerID: "mer-1", PRURL: testGitLabMR1, TargetSHA: "sha1", RunID: "run-1"}},
+		"gitlab queue": {spec: LaunchSpec{
+			WorkerID: "mer-1", PRURL: testGitLabMR2, TargetSHA: "sha2", RunID: "run-2", ReviewIndex: 1,
+			ReviewQueue: []ports.ReviewTask{
+				{RunID: "run-1", PRURL: testGitLabMR1, TargetSHA: "sha1"},
+				{RunID: "run-2", PRURL: testGitLabMR2, TargetSHA: "sha2"},
+			},
+		}},
+		"mixed queue": {mixed: true, spec: LaunchSpec{
+			WorkerID: "mer-1", PRURL: testGitLabMR1, TargetSHA: "sha2", RunID: "run-2", ReviewIndex: 1,
+			ReviewQueue: []ports.ReviewTask{
+				{RunID: "run-1", PRURL: "https://github.com/o/r/pull/1", TargetSHA: "sha1"},
+				{RunID: "run-2", PRURL: testGitLabMR1, TargetSHA: "sha2"},
+			},
+		}},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			prompt, _ := reviewTexts(tc.spec)
+			worker := string(tc.spec.WorkerID)
+
+			submit := onlyPromptLine(t, prompt, "| ao review submit --session ")
+			if !claudecode.ReviewerSubmitCommandAllowed(submit, worker) {
+				t.Fatalf("reviewer policy denies the prompt's submit command:\n%s", submit)
+			}
+			// 리뷰 글의 작은따옴표는 지시문대로 셸 이스케이프해 넣는다.
+			escaped := strings.ReplaceAll(submit, "<your full review markdown>", `it'\''s fine`)
+			if escaped == submit {
+				t.Fatalf("submit command has no review body placeholder:\n%s", submit)
+			}
+			if !claudecode.ReviewerSubmitCommandAllowed(escaped, worker) {
+				t.Fatalf("reviewer policy denies the submit command with an escaped apostrophe:\n%s", escaped)
+			}
+			if claudecode.ReviewerSubmitCommandAllowed(submit, "mer-2") {
+				t.Fatalf("reviewer policy allows the submit command for another worker:\n%s", submit)
+			}
+
+			if !tc.mixed {
+				return
+			}
+			post := onlyPromptLine(t, prompt, "| gh api --method POST")
+			post = strings.ReplaceAll(post, "{owner}/{repo}/pulls/{number}", "acme/app/pulls/12")
+			if !claudecode.ReviewerSubmitCommandAllowed(post, worker) {
+				t.Fatalf("reviewer policy denies the prompt's GitHub review POST:\n%s", post)
+			}
+		})
+	}
+}
+
+// onlyPromptLine returns the one prompt line containing marker, trimmed the
+// way the reviewer runs it.
+func onlyPromptLine(t *testing.T, prompt, marker string) string {
+	t.Helper()
+	var found []string
+	for _, line := range strings.Split(prompt, "\n") {
+		if strings.Contains(line, marker) {
+			found = append(found, strings.TrimSpace(line))
+		}
+	}
+	if len(found) != 1 {
+		t.Fatalf("prompt has %d lines containing %q, want 1:\n%s", len(found), marker, prompt)
+	}
+	return found[0]
 }
