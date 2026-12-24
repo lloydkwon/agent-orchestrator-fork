@@ -8,7 +8,46 @@ package gen
 import (
 	"context"
 	"time"
+
+	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 )
+
+const listIdleLadoAwaitSessions = `-- name: ListIdleLadoAwaitSessions :many
+SELECT DISTINCT n.session_id
+FROM notifications n
+JOIN sessions s ON s.id = n.session_id
+WHERE n.type = 'needs_input'
+  AND n.resolved_at IS NULL
+  AND n.source_key LIKE 'lado-await:%'
+  AND s.is_terminated = 0
+  AND s.activity_state = 'idle'
+`
+
+// LADO fork: the sessions whose open needs_input row the LADO watch raised for a
+// worker idle after asking its owner. The watch resolves that row itself while
+// the worker stays idle, so restart reconciliation leaves these sessions alone.
+func (q *Queries) ListIdleLadoAwaitSessions(ctx context.Context) ([]domain.SessionID, error) {
+	rows, err := q.db.QueryContext(ctx, listIdleLadoAwaitSessions)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []domain.SessionID{}
+	for rows.Next() {
+		var session_id domain.SessionID
+		if err := rows.Scan(&session_id); err != nil {
+			return nil, err
+		}
+		items = append(items, session_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
 
 const listLadoWorkersAwaitingInput = `-- name: ListLadoWorkersAwaitingInput :many
 SELECT e.task_id, e.session_id, e.role, n.created_at
