@@ -135,10 +135,6 @@ const chatHibernateSweepTick = 30 * time.Second
 // for the API (issue #92); a signature that drifts fails the build.
 var _ controllers.LadoAccountLimitService = (*ladowatch.Service)(nil)
 
-// claudeInChromeCheckTick is how often a change to Claude's own Claude in
-// Chrome setting is looked for.
-const claudeInChromeCheckTick = 15 * time.Second
-
 // workspaceCleanupSweepTick paces the terminated-session cleanup reconcile.
 // Its work is retry and bookkeeping, not anything a user waits on.
 const workspaceCleanupSweepTick = 10 * time.Minute
@@ -1012,8 +1008,7 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	sessMgr.SetSkillSharingEnabled(settingsSvc.SkillSharingEnabled)
 	// The design canvas (Developer mode) gives new chat sessions the canvas tools.
 	sessMgr.SetCanvasEnabled(settingsSvc.CanvasEnabled)
-	// Claude in Chrome applies to every Claude Code launch; a change restarts
-	// open Claude chats in the background.
+	// Claude in Chrome applies to every Claude Code launch.
 	claudeInChromeEnabled := func(mode domain.ClaudeInChromeMode, env map[string]string, workDir string) bool {
 		claudecodeagent.New().ApplyClaudeInChrome(env, mode)
 		return claudecodeagent.ClaudeInChromeEnabled(env, workDir)
@@ -1023,19 +1018,9 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 		mode: settingsSvc.ClaudeInChromeMode, enabled: claudeInChromeEnabled,
 		progress: sessMgr.ClaudeInChromeProgress, projects: store.ListProjects, signIn: claudeSignIn,
 	}
-	// Record the choice before any change can be saved, so the first change
-	// is compared with it. Restarts wait for boot reconciliation.
-	sessMgr.RefreshClaudeInChrome(ctx)
-	claudeInChromeReady := make(chan struct{})
-	settingsSvc.SetClaudeInChromeObserver(func() {
-		go func() {
-			select {
-			case <-claudeInChromeReady:
-				sessMgr.RefreshClaudeInChrome(ctx)
-			case <-ctx.Done():
-			}
-		}()
-	})
+	// LADO fork: a change of upstream's choice restarts no session, so neither
+	// upstream's observer nor its 15 s check is wired. LADO's own setting
+	// (lado_chrome_wiring.go) decides last on every start.
 	lifecycleMessenger.Bind(sessionLifecycleMessenger{sessMgr})
 	lcStack.LCM.SetCompletionTerminator(sessMgr)
 	lcStack.LCM.SetArchiveOnMergeEnabled(settingsSvc.ArchiveOnMergeEnabled)
@@ -2011,27 +1996,6 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 					if err := sweep(ctx); err != nil && ctx.Err() == nil {
 						log.Warn("idle Chat hibernation failed", "err", err)
 					}
-				}
-			}
-		}()
-		go func() {
-			defer sentryobs.RecoverBackground()
-			// After boot reconciliation, so reattached providers are not
-			// restarted; then a change to Claude's own setting is picked up.
-			select {
-			case <-done:
-			case <-ctx.Done():
-				return
-			}
-			close(claudeInChromeReady)
-			ticker := time.NewTicker(claudeInChromeCheckTick)
-			defer ticker.Stop()
-			for {
-				sessMgr.RefreshClaudeInChrome(ctx)
-				select {
-				case <-ctx.Done():
-					return
-				case <-ticker.C:
 				}
 			}
 		}()

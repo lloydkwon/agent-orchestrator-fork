@@ -15,12 +15,20 @@ import (
 // Claude in Chrome on, with the Chrome source and no LADO config home.
 func chromeResume(t *testing.T, clientRequestID string) map[string]string {
 	t.Helper()
+	start := chromeResumeStart(t, clientRequestID, map[string]string{domain.LadoClaudeChromeEnv: "1"}, domain.ClaudeInChromeFollow)
+	return start.Env
+}
+
+// chromeResumeStart is chromeResume with the project's env and upstream's own
+// Claude in Chrome choice (#108); it returns the whole Chat start.
+func chromeResumeStart(t *testing.T, clientRequestID string, projectEnv map[string]string, upstream domain.ClaudeInChromeMode) ChatStart {
+	t.Helper()
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	ctx := context.Background()
 	store := sqlitetest.MustOpenAt(t, t.TempDir())
 	if err := store.UpsertProject(ctx, domain.ProjectRecord{
 		ID: "proj", Path: t.TempDir(),
-		Config: domain.ProjectConfig{Env: map[string]string{domain.LadoClaudeChromeEnv: "1"}},
+		Config: domain.ProjectConfig{Env: projectEnv},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -48,6 +56,7 @@ func chromeResume(t *testing.T, clientRequestID string) map[string]string {
 		Lifecycle: &sqliteTransitionLifecycle{store: store},
 		LookPath:  func(string) (string, error) { return "/bin/true", nil },
 	})
+	manager.SetClaudeInChrome(func(context.Context) domain.ClaudeInChromeMode { return upstream }, nil)
 	manager.SetLadoClaudeChrome(ladochrome.New(ladochrome.Options{DataDir: t.TempDir()}))
 	if _, err := manager.ResumeAgentWithMode(ctx, created.ID); err != nil {
 		t.Fatalf("ResumeAgentWithMode: %v", err)
@@ -55,7 +64,7 @@ func chromeResume(t *testing.T, clientRequestID string) map[string]string {
 	if len(launcher.started) != 1 {
 		t.Fatalf("started %d chat controllers, want 1", len(launcher.started))
 	}
-	return launcher.started[0].Env
+	return launcher.started[0]
 }
 
 func TestChatResumeGetsClaudeChromeWithoutASetupHome(t *testing.T) {
@@ -69,6 +78,32 @@ func TestChatResumeGetsClaudeChromeWithoutASetupHome(t *testing.T) {
 func TestClaudeChromeOverridesTheProjectEnvForLadoWorkers(t *testing.T) {
 	if env := chromeResume(t, "lado:lado-queue-1/1"); env[domain.LadoClaudeChromeEnv] != "0" {
 		t.Fatalf("LADO worker %s = %q, want 0", domain.LadoClaudeChromeEnv, env[domain.LadoClaudeChromeEnv])
+	}
+}
+
+// 원본의 Claude in Chrome 선택(#108)이 무엇이든 LADO 의 값이 마지막에 정한다.
+// 차가운 시작의 env 와, 컨트롤러가 실제로 뜰 때 다시 만드는 env 를 다 본다.
+func TestLadoClaudeChromeDecidesOverUpstreamsChoice(t *testing.T) {
+	for _, tc := range []struct {
+		name, clientRequestID string
+		upstream              domain.ClaudeInChromeMode
+		want                  string
+	}{
+		{"upstream on, LADO worker off", "lado:lado-queue-1/1", domain.ClaudeInChromeOn, "0"},
+		{"upstream off, chat on", "", domain.ClaudeInChromeOff, "1"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			start := chromeResumeStart(t, tc.clientRequestID, nil, tc.upstream)
+			controller, err := start.PrepareControllerEnv(context.Background(), start.ExpectedControllerOwner)
+			if err != nil {
+				t.Fatalf("PrepareControllerEnv: %v", err)
+			}
+			for which, env := range map[string]map[string]string{"start": start.Env, "controller": controller} {
+				if env[domain.LadoClaudeChromeEnv] != tc.want {
+					t.Errorf("%s env %s = %q, want %q", which, domain.LadoClaudeChromeEnv, env[domain.LadoClaudeChromeEnv], tc.want)
+				}
+			}
+		})
 	}
 }
 
