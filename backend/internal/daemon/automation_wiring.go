@@ -52,6 +52,10 @@ type automationSessions struct {
 }
 
 func (s automationSessions) SendAutomationPrompt(ctx context.Context, id domain.SessionID, message, clientMessageID, ownerID string) error {
+	// LADO fork: an automation or a webhook never wakes a LADO run's session.
+	if err := s.manager.AuthorizeAutomationSend(ctx, id); err != nil {
+		return err
+	}
 	if ownerID == "" {
 		return s.manager.SendWithClientMessageID(ctx, id, message, clientMessageID)
 	}

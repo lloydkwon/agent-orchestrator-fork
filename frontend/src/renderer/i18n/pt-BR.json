@@ -9946,5 +9946,9 @@
 	"lado.verify.changeKinds.more": "e mais {{count}}",
 	"lado.presence.integration.readFiles": "Arquivos para ler você mesmo · {{kind}} ({{count}})",
 	"lado.presence.integration.readFilesMore": "… e mais {{count}}",
-	"lado.presence.integration.changeKindUnplanned": "Tipos de mudança que os change_kinds do plano não declaram: {{kinds}}"
+	"lado.presence.integration.changeKindUnplanned": "Tipos de mudança que os change_kinds do plano não declaram: {{kinds}}",
+	"lado.error.orchestratorV2Unsupported": "O Orchestrator V2 não está disponível aqui: o LADO só oferece suporte ao Orchestrator V1.",
+	"lado.error.sessionNotMovable": "Esta sessão pertence a um trabalho do LADO neste computador e não pode ser movida para outro. A tarefa, o plano e as regras ficam aqui.",
+	"lado.error.projectAddRepoBlocked": "O modo LADO está ativado, então não é possível adicionar um repositório desta forma: a pasta do projeto seria movida. Conecte-o nas configurações do LADO do projeto.",
+	"lado.error.projectRootMoved": "Não é possível ativar o modo LADO: o Orchestrator moveu este projeto para uma pasta própria. Registre a pasta do repositório como outro projeto e ative o LADO nela."
 }

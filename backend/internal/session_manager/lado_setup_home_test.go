@@ -222,7 +222,7 @@ func TestLadoReadOnlySessionsAreMarked(t *testing.T) {
 			t.Fatalf("%s: %v", id, err)
 		}
 		chatEnv := maps.Clone(inherited)
-		if _, err := m.chatMCPServers(ctx, st.sessions[id], domain.HarnessCodex, chatEnv); err != nil {
+		if _, err := m.chatMCPServers(ctx, st.sessions[id], domain.HarnessCodex, "/work", chatEnv); err != nil {
 			t.Fatalf("%s: chat servers: %v", id, err)
 		}
 		for name, env := range map[string]map[string]string{"claude": claudeEnv, "chat": chatEnv} {

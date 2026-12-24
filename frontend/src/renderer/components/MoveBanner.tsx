@@ -7,6 +7,7 @@ import { useMoveProject, useMoveSession, useMoveTargets } from "../hooks/useMove
 import { clientForSessionHost } from "../lib/host-clients";
 import { LOCAL_HOST } from "../lib/hosts";
 import { cancelWaitingMove, moveKey, showMove, useMoveStore, type MoveState, type MoveTarget } from "../lib/move-runner";
+import { moveErrorText } from "../lib/cloud-move-state";
 import { useUiStore } from "../stores/ui-store";
 import { isOrchestratorSession, sessionIsActive, type WorkspaceSession, type WorkspaceSummary } from "../types/workspace";
 import { SettingsOptionMenu } from "./settings/SettingsOptionMenu";
@@ -14,7 +15,7 @@ import { Button } from "./ui/button";
 import { CloseButton } from "./ui/close-button";
 
 /** Refusals that the same move cannot get past by retrying. */
-const FINAL_REFUSALS = new Set(["TRANSFER_DEFAULT_BRANCH", "TRANSFER_UNSUPPORTED", "SESSION_MOVED"]);
+const FINAL_REFUSALS = new Set(["TRANSFER_DEFAULT_BRANCH", "TRANSFER_UNSUPPORTED", "SESSION_MOVED", "LADO_SESSION_NOT_MOVABLE"]); // LADO fork: the last one
 
 /** What the move is doing now, such as "Copying the work". */
 export function useMoveStepText(move: MoveState | undefined): string {
@@ -80,7 +81,7 @@ export function MoveBanner({ session }: { session: WorkspaceSession }) {
 		);
 	}
 	return (
-		<Row alert icon={alert} title={t("moveSession.failed", { host, message: error?.message ?? "" })} detail={error?.resumedSource ? t("moveSession.resumed") : t("moveSession.notResumed")}>
+		<Row alert icon={alert} title={t("moveSession.failed", { host, message: moveErrorText(error?.code) ?? error?.message ?? "" })} detail={error?.resumedSource ? t("moveSession.resumed") : t("moveSession.notResumed")}>
 			{error?.code && FINAL_REFUSALS.has(error.code) ? null : <Button size="sm" variant="secondary" onClick={() => actions.retry()}>{t("moveSession.retry")}</Button>}
 			{dismiss}
 		</Row>

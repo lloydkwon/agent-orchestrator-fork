@@ -114,6 +114,16 @@ func (m *Manager) AuthorizeProjectTransfer(ctx context.Context, projectID domain
 	return m.workGate.AuthorizeProjectTransfer(ctx, projectID)
 }
 
+// AuthorizeAutomationSend asks the gate before an automation or a webhook sends
+// its prompt to a session. The sends themselves do not ask: they also carry
+// AO's own notices, which a LADO worker must get (daemon/lifecycle_wiring.go).
+func (m *Manager) AuthorizeAutomationSend(ctx context.Context, id domain.SessionID) error {
+	if m.workGate == nil {
+		return nil
+	}
+	return m.workGate.AuthorizeSend(ctx, id, ports.SendOriginAutomation)
+}
+
 func (m *Manager) authorizeLadoSend(ctx context.Context, id domain.SessionID, message string, options ports.MessageDeliveryOptions) error {
 	if m.workGate == nil {
 		return nil

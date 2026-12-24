@@ -77,6 +77,9 @@ func (m *Service) AddRepo(ctx context.Context, id domain.ProjectID, in AddRepoIn
 	if err != nil {
 		return Project{}, err
 	}
+	if err := m.refuseLadoAddRepo(ctx, row); err != nil { // LADO fork: lado_add_repo.go
+		return Project{}, err
+	}
 	repo, err := m.prepareAddedRepo(ctx, row, in, time.Now())
 	if err != nil {
 		return Project{}, err

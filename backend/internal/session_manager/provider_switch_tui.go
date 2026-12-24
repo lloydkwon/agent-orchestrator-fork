@@ -383,6 +383,10 @@ func (m *Manager) PrepareChatEnvForHarness(ctx context.Context, id domain.Sessio
 	launch.tag(env)
 	if agent, ok := m.agents.Agent(harness); ok {
 		m.augmentAgentRuntimeEnv(agent, env)
+		// LADO fork: the switch target runs on its LADO config home (lado_setup_home.go).
+		if err := m.applyLadoSetupHome(ctx, agent, id, env); err != nil {
+			return nil, err
+		}
 	}
 	return env, nil
 }

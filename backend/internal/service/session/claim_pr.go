@@ -266,6 +266,9 @@ func (s *Service) claimCreatedPR(id domain.SessionID, prURL string) {
 	}
 	ctx, cancel := context.WithTimeout(parent, createdPRClaimTimeout)
 	defer cancel()
+	if s.ladoClaimsNoPRs(ctx, id) { // LADO fork: lado_created_pr.go
+		return
+	}
 	// Already on the session: the SCM observer found it by branch, or the
 	// agent claimed it itself. Claiming again would only rewrite its facts.
 	if owned, err := s.store.ListPRsBySession(ctx, id); err == nil && slices.ContainsFunc(owned, func(pr domain.PullRequest) bool { return pr.URL == prURL }) {

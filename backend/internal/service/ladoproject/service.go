@@ -384,6 +384,11 @@ func (s *Service) setMode(ctx context.Context, project domain.ProjectRecord, on 
 		return domain.LadoProjectSettings{}, apierr.Conflict("LADO_TRACKER_INTAKE_ENABLED",
 			"Turn off tracker intake for this project first: LADO projects take issues by import.", nil)
 	}
+	if project.RootManaged {
+		return domain.LadoProjectSettings{}, apierr.Conflict("LADO_PROJECT_ROOT_MOVED",
+			"LADO mode cannot be turned on for this project: its root is a folder Orchestrator owns, where LADO cannot follow its repositories. Register the repository's folder as a project of its own and turn LADO on there.",
+			map[string]any{"path": project.Path})
+	}
 	// Nothing verifies who turned it on, so the event's actor is "api", as
 	// for the cap.
 	event := s.apiEvent(projectID, "project.lado_mode_on", 0, 0)

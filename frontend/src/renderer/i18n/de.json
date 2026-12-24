@@ -9638,5 +9638,9 @@
 	"lado.verify.changeKinds.more": "und {{count}} weitere",
 	"lado.presence.integration.readFiles": "Selbst zu lesende Dateien · {{kind}} ({{count}})",
 	"lado.presence.integration.readFilesMore": "… und {{count}} weitere",
-	"lado.presence.integration.changeKindUnplanned": "Änderungsarten, die die change_kinds des Plans nicht nennen: {{kinds}}"
+	"lado.presence.integration.changeKindUnplanned": "Änderungsarten, die die change_kinds des Plans nicht nennen: {{kinds}}",
+	"lado.error.orchestratorV2Unsupported": "Orchestrator V2 ist hier nicht verfügbar: LADO unterstützt nur Orchestrator V1.",
+	"lado.error.sessionNotMovable": "Diese Sitzung gehört zu einer LADO-Arbeit auf diesem Computer und kann nicht auf einen anderen verschoben werden. Aufgabe, Plan und Regeln bleiben hier.",
+	"lado.error.projectAddRepoBlocked": "Der LADO-Modus ist aktiv, daher kann hier kein Repository hinzugefügt werden: Der Projektordner würde dabei verschoben. Verbinden Sie es in den LADO-Einstellungen des Projekts.",
+	"lado.error.projectRootMoved": "Der LADO-Modus kann nicht aktiviert werden: Orchestrator hat dieses Projekt in einen eigenen Ordner verschoben. Registrieren Sie den Repository-Ordner als separates Projekt und aktivieren Sie LADO dort."
 }

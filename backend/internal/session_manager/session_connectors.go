@@ -47,6 +47,9 @@ func (m *Manager) sessionMCPServers(ctx context.Context, harness domain.AgentHar
 }
 
 func (m *Manager) connectorServers(ctx context.Context, harness domain.AgentHarness, projectID domain.ProjectID, workspace string, env map[string]string) []ports.ChatMCPServerConfig {
+	if ladoTrimsWorkerTools(harness, env) { // LADO fork: lado_worker_tools.go
+		return nil
+	}
 	connectors := m.sessionConnectors(ctx, SessionConnectorsInput{
 		SessionID: env[EnvSessionID], ProjectID: projectID, Harness: harness, Workspace: workspace, Env: env,
 	})

@@ -73,7 +73,8 @@ func (m *Manager) LaunchColdChatSwitch(
 	if err != nil {
 		return errors.Errorf("switch %s: %w", id, err)
 	}
-	systemPrompt, err := m.launchSystemPrompt(ctx, rec, launch, true)
+	// LADO fork: LADO's section is built for the target; the row still names the source.
+	systemPrompt, err := m.launchSystemPrompt(withLadoPromptHarness(ctx, target), rec, launch, true)
 	if err != nil {
 		return errors.Errorf("switch %s: system prompt: %w", id, err)
 	}
@@ -81,6 +82,7 @@ func (m *Manager) LaunchColdChatSwitch(
 	if err != nil {
 		return errors.Errorf("switch %s: workspace roots: %w", id, err)
 	}
+	additionalDirectories = m.ladoChatDirectories(ctx, rec, additionalDirectories) // LADO fork
 	env, err := m.sourceRuntimeEnv(rec, launch, target)
 	if err != nil {
 		return errors.Errorf("switch %s: agent env: %w", id, err)
@@ -93,6 +95,10 @@ func (m *Manager) LaunchColdChatSwitch(
 	if hasAgent {
 		m.augmentAgentRuntimeEnv(agent, env)
 	}
+	mcpServers, err := m.coldSwitchMCPServers(ctx, rec, target, env) // LADO fork: lado_setup_codex.go
+	if err != nil {
+		return errors.Errorf("switch %s: tool servers: %w", id, err)
+	}
 	return start(ctx, ChatStart{
 		SessionID:               rec.ID,
 		ProjectID:               rec.ProjectID,
@@ -104,7 +110,7 @@ func (m *Manager) LaunchColdChatSwitch(
 		Permissions:             sourcePermissions,
 		SystemPrompt:            systemPrompt,
 		AdditionalDirectories:   additionalDirectories,
-		MCPServers:              m.aoMCPServers(ctx, target, env),
+		MCPServers:              mcpServers,
 		ExpectedControllerOwner: rec.ControllerOwner(),
 		PrepareControllerEnv: func(launchCtx context.Context, expected domain.SessionControllerOwner) (map[string]string, error) {
 			_, launchEnv, prepareErr := m.prepareChatControllerEnv(launchCtx, targetRec, launch.env, expected)
@@ -114,6 +120,10 @@ func (m *Manager) LaunchColdChatSwitch(
 			launch.tag(launchEnv)
 			if hasAgent {
 				m.augmentAgentRuntimeEnv(agent, launchEnv)
+				// LADO fork: the target runs on its LADO config home (lado_setup_home.go).
+				if err := m.applyLadoSetupHome(launchCtx, agent, id, launchEnv); err != nil {
+					return nil, err
+				}
 			}
 			return launchEnv, nil
 		},

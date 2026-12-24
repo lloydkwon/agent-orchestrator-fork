@@ -257,7 +257,7 @@ func (m *Manager) launchChatController(ctx context.Context, in chatSpawn) (domai
 			return domain.SessionRecord{}, wrapSpawnStage(id, ErrSpawnPrepare, err)
 		}
 	}
-	mcpServers, err := m.chatMCPServers(ctx, in.record, in.cfg.Harness, env)
+	mcpServers, err := m.chatMCPServers(ctx, in.record, in.cfg.Harness, in.workspace.Path, env)
 	if err != nil {
 		m.rollbackSeedSpawnWorkspace(ctx, in.record, in.workspace, in.workspaceProject, false, in.promptQueued)
 		return domain.SessionRecord{}, wrapSpawnStage(id, ErrSpawnPrepare, err)
@@ -651,10 +651,6 @@ func (m *Manager) resumeChatControllerWithWorkspace(
 		m.augmentAgentRuntimeEnv(agent, env)
 	}
 	m.applyImportedConfigEnv(ctx, rec, env)
-	mcpServers, err := m.chatMCPServers(ctx, rec, rec.Harness, env)
-	if err != nil {
-		return RestoreResult{}, relaunchFailed("tool servers", errors.Errorf("%s %s: %w", operation, rec.ID, err))
-	}
 
 	historyMode := ports.ChatHistoryImport
 	var providerHandoff *domain.ChatProviderHandoff
@@ -670,6 +666,10 @@ func (m *Manager) resumeChatControllerWithWorkspace(
 	rec, launchPath, err := m.importLaunch(ctx, operation, rec, ws.Path, env, preparedImportEnv)
 	if err != nil {
 		return RestoreResult{}, err
+	}
+	mcpServers, err := m.chatMCPServers(ctx, rec, rec.Harness, launchPath, env)
+	if err != nil {
+		return RestoreResult{}, relaunchFailed("tool servers", errors.Errorf("%s %s: %w", operation, rec.ID, err))
 	}
 	if rec.NeedsImportResume() && !reconnectOnly {
 		if rec.Metadata.Model == "" && roleOverride(rec.Kind, project.Config).Harness == rec.Harness {

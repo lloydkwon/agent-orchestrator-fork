@@ -44,6 +44,7 @@ describe("withMoveStateText", () => {
 		expect(withMoveStateText(switching)).toBe(switching);
 		expect(moveErrorText("INTERFACE_TRANSITION_IN_PROGRESS")).toBe("A switch is in progress for this session. Try again when it finishes.");
 		expect(moveErrorText("MOVE_TURNS_QUEUED")).toBe(moveStateText("MOVE_TURNS_QUEUED"));
+		expect(moveErrorText("LADO_SESSION_NOT_MOVABLE")).toContain("LADO work on this computer"); // LADO fork
 		expect(moveErrorText("STEER_IN_PROGRESS")).toBeUndefined();
 	});
 });

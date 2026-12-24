@@ -9946,5 +9946,9 @@
 	"lado.verify.changeKinds.more": "et {{count}} de plus",
 	"lado.presence.integration.readFiles": "Fichiers à lire vous-même · {{kind}} ({{count}})",
 	"lado.presence.integration.readFilesMore": "… et {{count}} de plus",
-	"lado.presence.integration.changeKindUnplanned": "Types de changement que les change_kinds du plan ne déclarent pas : {{kinds}}"
+	"lado.presence.integration.changeKindUnplanned": "Types de changement que les change_kinds du plan ne déclarent pas : {{kinds}}",
+	"lado.error.orchestratorV2Unsupported": "Orchestrator V2 n’est pas disponible ici : LADO ne prend en charge qu’Orchestrator V1.",
+	"lado.error.sessionNotMovable": "Cette session appartient à un travail LADO sur cet ordinateur et ne peut pas être déplacée vers un autre. Sa tâche, son plan et ses règles restent ici.",
+	"lado.error.projectAddRepoBlocked": "Le mode LADO est activé : impossible d’ajouter un dépôt de cette façon, car le dossier du projet serait déplacé. Connectez-le dans les réglages LADO du projet.",
+	"lado.error.projectRootMoved": "Impossible d’activer le mode LADO : Orchestrator a déplacé ce projet dans un dossier qui lui est propre. Enregistrez le dossier du dépôt comme projet distinct et activez-y LADO."
 }

@@ -23,6 +23,8 @@ type Store interface {
 	SetProjectInstructions(ctx context.Context, id string, agentRules, orchestratorRules *string) (domain.ProjectRecord, bool, error)
 	ArchiveProject(ctx context.Context, id string, at time.Time) (bool, error)
 	OwnProjectRoot(ctx context.Context, change domain.OwnedRootChange) error
+	// LADO fork: see lado_add_repo.go.
+	LadoProjectSettings(ctx context.Context, projectID domain.ProjectID) (domain.LadoProjectSettings, error)
 	AddWorkspaceRepo(ctx context.Context, projectID string, repo domain.WorkspaceRepoRecord) error
 	RemoveAddedWorkspaceRepo(ctx context.Context, projectID, name string) (bool, error)
 	UpdateWorkspaceRepoSetup(ctx context.Context, projectID, name string, setup domain.WorkspaceRepoSetup) (bool, error)

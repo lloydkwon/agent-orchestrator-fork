@@ -9638,5 +9638,9 @@
 	"lado.verify.changeKinds.more": "ほか {{count}} 件",
 	"lado.presence.integration.readFiles": "自分で読むファイル · {{kind}} ({{count}})",
 	"lado.presence.integration.readFilesMore": "… ほか {{count}} 件",
-	"lado.presence.integration.changeKindUnplanned": "計画の change_kinds にない変更の種類: {{kinds}}"
+	"lado.presence.integration.changeKindUnplanned": "計画の change_kinds にない変更の種類: {{kinds}}",
+	"lado.error.orchestratorV2Unsupported": "ここではオーケストレーター V2 を使えません。LADO は V1 のみに対応しています。",
+	"lado.error.sessionNotMovable": "このコンピューターで行う LADO 作業のセッションのため、別のコンピューターへは移動できません。タスク、計画、ルールはこのコンピューターにあります。",
+	"lado.error.projectAddRepoBlocked": "LADO モードがオンのため、この方法ではリポジトリを追加できません。プロジェクトのフォルダーが移動してしまうためです。プロジェクトの LADO 設定でリポジトリを接続してください。",
+	"lado.error.projectRootMoved": "LADO モードをオンにできません。このプロジェクトのフォルダーは Orchestrator が管理するフォルダーに移動されています。リポジトリのフォルダーを別のプロジェクトとして登録し、そこで LADO をオンにしてください。"
 }

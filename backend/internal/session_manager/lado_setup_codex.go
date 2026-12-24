@@ -23,23 +23,40 @@ func (m *Manager) SetLadoChatServers(servers LadoChatServers) {
 	m.ladoChatMCP = servers
 }
 
-// chatMCPServers is the tool servers a Chat session on harness gets: AO's
-// own, then for Codex the ones LADO manages, except one named ao, which the
-// adoption's conflict check blocks too. An error fails the launch rather than
-// start the session without its managed servers. It marks a LADO plan
-// worker's base environment too, and a LADO worker's whose MCP servers and
-// tools are trimmed (issue #67, markLadoWorkerToolsChatEnv): only the marks,
-// as a resume or reconnect must not touch a running worker's home or file.
-// A LADO worker on LADO's virtual X display gets AO's server without computer
-// use (issue #72).
-func (m *Manager) chatMCPServers(ctx context.Context, rec domain.SessionRecord, harness domain.AgentHarness, env map[string]string) ([]ports.ChatMCPServerConfig, error) {
-	// Chat spawn and resume both build their base environment before this
-	// call, and the Chat driver reads a plan worker's mark from it for its
-	// session options (lado_setup_home.go).
-	// A knowledge gardener is marked as a read-only session too.
+// chatMCPServers is the tool servers a Chat session on harness gets: AO's own
+// and the user's connectors, then the ones LADO manages (withLadoChatServers).
+// It marks env first: a LADO worker with trimmed tools gets no connectors
+// (session_connectors.go).
+func (m *Manager) chatMCPServers(ctx context.Context, rec domain.SessionRecord, harness domain.AgentHarness, workspace string, env map[string]string) ([]ports.ChatMCPServerConfig, error) {
+	m.markLadoChatEnv(ctx, rec, harness, env)
+	return m.withLadoChatServers(ctx, rec, harness, m.sessionMCPServers(ctx, harness, rec.ProjectID, workspace, env))
+}
+
+// coldSwitchMCPServers is chatMCPServers for the target of a cold provider
+// switch, which upstream starts with AO's own server and no connectors
+// (chat_cold_switch.go).
+func (m *Manager) coldSwitchMCPServers(ctx context.Context, rec domain.SessionRecord, target domain.AgentHarness, env map[string]string) ([]ports.ChatMCPServerConfig, error) {
+	m.markLadoChatEnv(ctx, rec, target, env)
+	return m.withLadoChatServers(ctx, rec, target, m.aoMCPServers(ctx, target, env))
+}
+
+// markLadoChatEnv marks the base environment of a Chat launch: the Chat driver
+// reads a read-only LADO session's mark from it for its session options
+// (lado_setup_home.go), and a LADO worker's whose MCP servers and tools are
+// trimmed (issue #67, markLadoWorkerToolsChatEnv). Only the marks, as a resume
+// or reconnect must not touch a running worker's home or file.
+func (m *Manager) markLadoChatEnv(ctx context.Context, rec domain.SessionRecord, harness domain.AgentHarness, env map[string]string) {
 	markLadoReadOnlyEnv(rec, env)
 	m.markLadoWorkerToolsChatEnv(ctx, rec, harness, env)
-	servers := m.aoMCPServers(ctx, harness, env)
+}
+
+// withLadoChatServers is servers as LADO changes them for a Chat session on
+// harness. A Codex session gets the ones LADO manages too, except one named
+// ao, which the adoption's conflict check blocks too. An error fails the
+// launch rather than start the session without its managed servers. A LADO
+// worker on LADO's virtual X display gets AO's server without computer use
+// (issue #72).
+func (m *Manager) withLadoChatServers(ctx context.Context, rec domain.SessionRecord, harness domain.AgentHarness, servers []ports.ChatMCPServerConfig) ([]ports.ChatMCPServerConfig, error) {
 	if m.ladoWithholdsComputerUse(rec) {
 		// #72: AO's computer use drives the daemon's (the person's) display,
 		// around the worker's own (lado_worker_display.go).

@@ -300,6 +300,7 @@ type sessionLifecycle interface {
 	SetOrchestratorMode(mode func(context.Context) domain.OrchestratorMode)
 	RefreshOrchestratorPrompts(ctx context.Context, projectID domain.ProjectID) error
 	SetSessionConnectors(servers func(context.Context, sessionmanager.SessionConnectorsInput) []ports.ChatMCPServerConfig)
+	AuthorizeAutomationSend(ctx context.Context, id domain.SessionID) error
 	SetComputerUseRemote(target func(context.Context) (hostID, label string))
 	SetComputerUseBinding(bind func(sessionID, target string))
 	SetComputerUseSessionTarget(target func(ctx context.Context, sessionID string) (hostID, label string, ok bool))

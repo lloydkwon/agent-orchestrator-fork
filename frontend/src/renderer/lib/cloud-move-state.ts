@@ -36,6 +36,8 @@ const MOVE_REFUSAL_TEXT = {
 	SESSION_LIMIT_REACHED: "move.planSlotsFull",
 	WINDOW_LIMIT_REACHED: "move.planUsageLimit",
 	WEEKLY_LIMIT_REACHED: "move.planUsageLimit",
+	// (LADO fork) A LADO project's session stays on this computer.
+	LADO_SESSION_NOT_MOVABLE: "lado.error.sessionNotMovable",
 } as const;
 
 /** The translated text for a move-state code, or undefined for any other. */

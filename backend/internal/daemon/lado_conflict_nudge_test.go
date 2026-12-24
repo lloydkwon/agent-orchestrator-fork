@@ -23,8 +23,8 @@ import (
 // LADO fork (#53): AO's merge-conflict nudge reaches a LADO run's pull
 // request worker through the daemon's own path — lifecycle's urgent gate
 // with the real agent registry, the mode-aware messenger bound to the
-// session manager, LADO's worker gate (which lets AO's own daemon sends
-// through) and the Chat relay. A single run's worker and a parts run's
+// session manager and the Chat relay. AO's own notices carry a client message
+// id, so they go out without asking LADO's worker gate (#108). A single run's worker and a parts run's
 // integration worker each get one nudge per conflicting observation, both
 // idle after `ao report --done` and at a claude-code waiting_input prompt,
 // and another once the conflict clears and comes back. An exited or
@@ -32,9 +32,10 @@ import (
 
 // ladoRelayedTurn is one Chat turn the session manager relayed.
 type ladoRelayedTurn struct {
-	id      domain.SessionID
-	text    string
-	options ports.MessageDeliveryOptions
+	id       domain.SessionID
+	text     string
+	clientID string
+	options  ports.MessageDeliveryOptions
 }
 
 // ladoRelayChat is the Chat launcher: it records the relayed turns. Any other
@@ -45,10 +46,10 @@ type ladoRelayChat struct {
 	turns []ladoRelayedTurn
 }
 
-func (c *ladoRelayChat) RelaySessionChatTurn(_ context.Context, id domain.SessionID, text, _ string, options ports.MessageDeliveryOptions) (string, error) {
+func (c *ladoRelayChat) RelaySessionChatTurn(_ context.Context, id domain.SessionID, text, clientID string, options ports.MessageDeliveryOptions) (string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.turns = append(c.turns, ladoRelayedTurn{id: id, text: text, options: options})
+	c.turns = append(c.turns, ladoRelayedTurn{id: id, text: text, clientID: clientID, options: options})
 	return "turn", nil
 }
 
@@ -179,8 +180,8 @@ func seedLadoConflictWorker(t *testing.T, store *sqlite.Store, role string, harn
 		ClientRequestID: requestID, ClientRequestHash: strings.Repeat("e", 64),
 		// As a spawn records it. Since #63 (upstream v0.15.8) the CI switch
 		// also covers the merge-conflict nudge.
-		AutoInjectCI: true,
-		CreatedAt:    at, UpdatedAt: at,
+		AutoInjectCI: true, AutoInjectReview: true,
+		CreatedAt: at, UpdatedAt: at,
 	})
 	if err != nil {
 		t.Fatalf("CreateSession: %v", err)
@@ -315,13 +316,8 @@ func TestLadoRunWorkerGetsAOsMergeConflictNudge(t *testing.T) {
 				if len(turns) != 2 || turns[1].id != worker || !strings.Contains(turns[1].text, "merge conflicts") {
 					t.Fatalf("relayed turns after the conflict came back = %+v, want a second nudge", turns)
 				}
-				for _, origin := range d.gate.asked() {
-					if origin != ports.SendOriginDaemon {
-						t.Fatalf("LADO gate asked for origins %v, want only %q", d.gate.asked(), ports.SendOriginDaemon)
-					}
-				}
-				if got := len(d.gate.asked()); got != 2 {
-					t.Fatalf("LADO gate asked %d times, want once per nudge", got)
+				if got := d.gate.asked(); len(got) != 0 || turns[0].clientID == "" || turns[1].clientID == "" {
+					t.Fatalf("LADO gate asked for %v and the turns are %+v, want AO's own notices to go out by message id", got, turns)
 				}
 				if d.pane.count() != 0 {
 					t.Fatalf("a Chat worker's nudge reached the terminal messenger %d times", d.pane.count())
@@ -339,6 +335,80 @@ func TestLadoRunWorkerGetsAOsMergeConflictNudge(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// AO's notices about a run's pull request reach its worker, each under a client
+// message id and without LADO's gate refusing it (#108).
+func TestLadoRunWorkerGetsAOsPullRequestNotices(t *testing.T) {
+	const prURL = "https://gitlab.com/acme/demo/-/merge_requests/9"
+	head := strings.Repeat("b", 40)
+	pr := ports.SCMPRObservation{URL: prURL, Number: 9, HeadSHA: head}
+	observe := func(obs ports.SCMObservation) func(*testing.T, *sqlite.Store, ladoConflictDaemon, domain.SessionID, time.Time) {
+		return func(t *testing.T, _ *sqlite.Store, d ladoConflictDaemon, worker domain.SessionID, _ time.Time) {
+			obs.Fetched, obs.PR = true, pr
+			if err := d.lcm.ApplySCMObservation(context.Background(), worker, obs); err != nil {
+				t.Fatalf("ApplySCMObservation: %v", err)
+			}
+		}
+	}
+	cases := []struct {
+		name    string
+		deliver func(*testing.T, *sqlite.Store, ladoConflictDaemon, domain.SessionID, time.Time)
+		want    string
+	}{
+		{"CI failure", observe(ports.SCMObservation{CI: ports.SCMCIObservation{
+			Summary:      string(domain.CIFailing),
+			FailedChecks: []ports.SCMCheckObservation{{Name: "build", Status: string(domain.PRCheckFailed)}},
+		}}), "build"},
+		{"merge conflict", observe(ports.SCMObservation{Mergeability: ports.SCMMergeabilityObservation{
+			State: string(domain.MergeConflicting), Conflict: true,
+		}}), "merge conflicts"},
+		{"review comment", func(t *testing.T, store *sqlite.Store, d ladoConflictDaemon, worker domain.SessionID, at time.Time) {
+			thread := domain.PullRequestReviewThread{ThreadID: "thread-1", Path: "a.go", Line: 3, UpdatedAt: at}
+			comment := domain.PullRequestComment{ThreadID: "thread-1", ID: "c1", Author: "alice", File: "a.go", Line: 3, Body: "nil check", CreatedAt: at, AutoInjectReview: true}
+			if err := store.WriteSCMObservation(context.Background(), domain.PullRequest{URL: prURL, SessionID: worker, Number: 9, UpdatedAt: at},
+				nil, nil, []domain.PullRequestReviewThread{thread}, []domain.PullRequestComment{comment}, ports.ReviewWriteReplace); err != nil {
+				t.Fatalf("write the review comment: %v", err)
+			}
+			observe(ports.SCMObservation{Review: ports.SCMReviewObservation{Threads: []ports.SCMReviewThreadObservation{{
+				ID: "thread-1", Path: "a.go", Line: 3,
+				Comments: []ports.SCMReviewCommentObservation{{ID: "c1", Author: "alice", Body: "nil check"}},
+			}}}})(t, store, d, worker, at)
+		}, "nil check"},
+		{"AO review done", func(t *testing.T, store *sqlite.Store, d ladoConflictDaemon, worker domain.SessionID, at time.Time) {
+			ctx := context.Background()
+			if err := store.UpsertReview(ctx, domain.Review{ID: "review-1", SessionID: worker, ProjectID: "mer", Harness: domain.ReviewerCodex, PRURL: prURL, CreatedAt: at, UpdatedAt: at}); err != nil {
+				t.Fatalf("UpsertReview: %v", err)
+			}
+			if err := store.InsertReviewRun(ctx, domain.ReviewRun{
+				ID: "run-1", ReviewID: "review-1", SessionID: worker, RequesterSessionID: worker, Harness: domain.ReviewerCodex, PRURL: prURL, TargetSHA: head,
+				TriggerSource: domain.ReviewTriggerAgent, Status: domain.ReviewRunRunning, AutoInjectReview: true, CreatedAt: at,
+			}); err != nil {
+				t.Fatalf("InsertReviewRun: %v", err)
+			}
+			if ok, err := store.TransitionReviewRun(ctx, "run-1", []domain.ReviewRunStatus{domain.ReviewRunRunning}, domain.ReviewRunFailed, domain.ReviewRunPatch{EndedAt: &at}); !ok || err != nil {
+				t.Fatalf("TransitionReviewRun = %v, %v", ok, err)
+			}
+			if err := d.lcm.DeliverReviewDoneNotices(ctx, worker); err != nil {
+				t.Fatalf("DeliverReviewDoneNotices: %v", err)
+			}
+		}, "AO review"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			store := sqlitetest.MustOpen(t)
+			at := time.Now().UTC().Truncate(time.Second)
+			worker := seedLadoConflictWorker(t, store, "single", domain.HarnessClaudeCode, domain.ActivityIdle, at)
+			writeLadoConflictPR(t, store, worker, at)
+			d := newLadoConflictDaemon(t, store)
+
+			tc.deliver(t, store, d, worker, at)
+			turns := d.chat.relayed()
+			if len(turns) != 1 || turns[0].id != worker || !strings.Contains(turns[0].text, tc.want) || turns[0].clientID == "" {
+				t.Fatalf("relayed turns = %+v, want one notice with a client message id that names %q", turns, tc.want)
+			}
+		})
 	}
 }
 

@@ -83,7 +83,8 @@ func turnOffLadoMode(t *testing.T, d *daemon, projectID string) {
 
 // TestNewProjectLadoModeOnRealDaemon checks, on the built daemon, what
 // seedProject undoes: a newly registered project starts in LADO mode with
-// newProjectMaxConcurrent executions at once (#3). Turning the mode off still
+// newProjectMaxConcurrent executions at once (#3) and starts no worker without
+// a task (#108). Turning the mode off still
 // needs the desktop app's presence proof, so the harness's way of turning it
 // off opens nothing a request without the app's key could use (#20).
 func TestNewProjectLadoModeOnRealDaemon(t *testing.T) {
@@ -107,6 +108,15 @@ func TestNewProjectLadoModeOnRealDaemon(t *testing.T) {
 	d.mustCall("GET", path, http.StatusOK, nil, &settings)
 	if !settings.LadoMode {
 		t.Fatalf("a refused change turned LADO mode off: %+v", settings)
+	}
+
+	// A Cloud session that starts work on this computer (upstream #11369), the
+	// CLI and a phone all come through this route, so its refusal covers them.
+	status, refused = d.callExpectingError("POST", "/sessions", map[string]any{
+		"projectId": project, "kind": "worker", "prompt": "start without a task", "clientRequestId": "cloud-child-1",
+	})
+	if status != http.StatusConflict || refused.Code != "LADO_TASK_REQUIRED" {
+		t.Fatalf("starting a worker in LADO mode = %d %+v, want 409 LADO_TASK_REQUIRED", status, refused)
 	}
 
 	turnOffLadoMode(t, d, project)

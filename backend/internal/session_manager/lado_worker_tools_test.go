@@ -228,6 +228,51 @@ func TestLadoWorkerToolsTrimCoveredTerminalLaunches(t *testing.T) {
 	}
 }
 
+// linearConnector is one of the user's connectors, which upstream gives every
+// session outside the allowed servers file (#108).
+func linearConnector(context.Context, SessionConnectorsInput) []ports.ChatMCPServerConfig {
+	return []ports.ChatMCPServerConfig{{Name: "linear", Type: "http", URL: "http://127.0.0.1:1/linear", Headers: map[string]string{"Authorization": "Bearer t-1"}}}
+}
+
+// The user's connectors reach every session but a LADO worker whose tools are
+// trimmed, in a terminal and in Chat.
+func TestLadoWorkerToolsTrimLeavesOutConnectors(t *testing.T) {
+	ctx := context.Background()
+	covered := []workerToolsCase{planWorkerCase, gardenerCase, executionWorkerCase}
+	for _, tc := range slices.Concat(covered, uncoveredCases) {
+		t.Run(tc.name, func(t *testing.T) {
+			settings := domain.DefaultLadoWorkerToolsSettings()
+			settings.Trim = tc.trim
+			w := newTerminalWorkerTools(t, tc, t.TempDir(), &fakeWorkerTools{settings: settings})
+			w.m.executable = func() (string, error) { return "/opt/ao/bin/ao", nil }
+			w.m.SetSessionConnectors(linearConnector)
+			want := !slices.Contains(covered, tc)
+
+			env := inheritedMarks()
+			env[EnvSessionID] = string(w.id)
+			if err := w.m.prepareWorkspace(ctx, w.agentFor(tc.harness), w.id, t.TempDir(), "", "", ports.AgentConfig{}, env, workspaceRestoreContext{}); err != nil {
+				t.Fatalf("prepareWorkspace: %v", err)
+			}
+			agent := &connectorArgsAgent{recordingAgent: &recordingAgent{}}
+			argv := w.m.terminalConnectors(ctx, agent, tc.harness, w.id, "mer", "/work", []string{"agent", "go"}, env)
+			if got := slices.Contains(argv, "--tools"); got != want || (len(agent.servers) == 1) != want {
+				t.Fatalf("terminal argv %v with servers %v, want connectors %v", argv, serverNames(agent.servers), want)
+			}
+
+			rec := domain.SessionRecord{ID: w.id, ProjectID: "mer", Kind: tc.kind, Harness: tc.harness, ClientRequestID: tc.clientRequestID}
+			env = inheritedMarks()
+			env[EnvSessionID] = string(w.id)
+			servers, err := w.m.chatMCPServers(ctx, rec, tc.harness, "/work", env)
+			if err != nil {
+				t.Fatalf("chatMCPServers: %v", err)
+			}
+			if got := slices.Contains(serverNames(servers), "linear"); got != want {
+				t.Fatalf("Chat servers %v, want connectors %v", serverNames(servers), want)
+			}
+		})
+	}
+}
+
 // workerToolsResume resumes one Claude Code Chat session of tc with the
 // worker tools source, a LADO home, and a launcher that keeps the base
 // environment StartChat got before the controller's replaced it.
@@ -287,6 +332,7 @@ func workerToolsResume(t *testing.T, tc workerToolsCase) workerToolsResumed {
 	home := &fakeLadoHome{home: t.TempDir()}
 	manager.SetLadoSetupHome(home)
 	manager.SetLadoWorkerTools(&fakeWorkerTools{settings: domain.DefaultLadoWorkerToolsSettings()})
+	manager.SetSessionConnectors(linearConnector)
 	if _, err := manager.ResumeAgentWithMode(ctx, created.ID); err != nil {
 		t.Fatalf("ResumeAgentWithMode: %v", err)
 	}
@@ -341,9 +387,10 @@ func TestChatMCPServersOnlyMarksCoveredWorkers(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			w := newTerminalWorkerTools(t, tc, t.TempDir(), &fakeWorkerTools{settings: domain.DefaultLadoWorkerToolsSettings()})
 			w.m.executable = func() (string, error) { return "/opt/ao/bin/ao", nil }
+			w.m.SetSessionConnectors(linearConnector)
 			rec := domain.SessionRecord{ID: w.id, ProjectID: "mer", Kind: tc.kind, Harness: tc.harness, ClientRequestID: tc.clientRequestID}
-			env := map[string]string{"PATH": "/bin", domain.LadoWorkerMCPConfigEnv: "/elsewhere/lado-mcp.json"}
-			servers, err := w.m.chatMCPServers(ctx, rec, tc.harness, env)
+			env := map[string]string{"PATH": "/bin", EnvSessionID: string(w.id), domain.LadoWorkerMCPConfigEnv: "/elsewhere/lado-mcp.json"}
+			servers, err := w.m.chatMCPServers(ctx, rec, tc.harness, "/work", env)
 			if err != nil {
 				t.Fatalf("chatMCPServers: %v", err)
 			}
@@ -409,11 +456,11 @@ func TestLadoWorkerToolsLeaveOtherSessionsAlone(t *testing.T) {
 
 			rec := domain.SessionRecord{ID: w.id, ProjectID: "mer", Kind: tc.kind, Harness: tc.harness, ClientRequestID: tc.clientRequestID}
 			wantEnv, gotEnv = inheritedMarks(), inheritedMarks()
-			wantServers, err := baseline.m.chatMCPServers(ctx, rec, tc.harness, wantEnv)
+			wantServers, err := baseline.m.chatMCPServers(ctx, rec, tc.harness, "/work", wantEnv)
 			if err != nil {
 				t.Fatalf("baseline chatMCPServers: %v", err)
 			}
-			gotServers, err := w.m.chatMCPServers(ctx, rec, tc.harness, gotEnv)
+			gotServers, err := w.m.chatMCPServers(ctx, rec, tc.harness, "/work", gotEnv)
 			if err != nil {
 				t.Fatalf("chatMCPServers: %v", err)
 			}
