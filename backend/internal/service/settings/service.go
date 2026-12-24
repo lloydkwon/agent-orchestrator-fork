@@ -155,13 +155,10 @@ func (s *Service) SetOrchestratorModeChanged(changed func(context.Context, domai
 	s.modeChanged.Store(&changed)
 }
 
-// OrchestratorMode is the saved mode, V1 when it cannot be read.
-func (s *Service) OrchestratorMode(ctx context.Context) domain.OrchestratorMode {
-	snapshot, err := s.store.GetAppSettings(ctx)
-	if err != nil {
-		return domain.OrchestratorModeV1
-	}
-	return snapshot.OrchestratorMode.WithDefault()
+// OrchestratorMode is always V1 in the LADO fork, whatever is saved
+// (lado_orchestrator_mode.go).
+func (s *Service) OrchestratorMode(context.Context) domain.OrchestratorMode {
+	return ladoOrchestratorMode
 }
 
 // errCuaDriverMissing refuses turning computer use on without Cua Driver.
@@ -191,6 +188,7 @@ func (s *Service) Get(ctx context.Context) (Snapshot, error) {
 	gen := s.claudeInChromeReadGen()
 	snapshot, err := s.store.GetAppSettings(ctx)
 	snapshot.ChatHibernationEnabled = s.chatHibernation.Load()
+	snapshot.OrchestratorMode = ladoOrchestratorMode
 	if err == nil {
 		s.cacheVersionRefresh(snapshot.VersionRefresh)
 		s.publishClaudeInChrome(gen, snapshot.ClaudeInChrome, false)
@@ -457,6 +455,9 @@ var ErrInvalidOrchestratorMode = errors.New("orchestrator mode must be v1 or v2"
 func (s *Service) SetOrchestratorMode(ctx context.Context, mode domain.OrchestratorMode) (Snapshot, error) {
 	if !mode.Valid() {
 		return Snapshot{}, ErrInvalidOrchestratorMode
+	}
+	if mode != ladoOrchestratorMode {
+		return Snapshot{}, errLadoOrchestratorV2
 	}
 	store, ok := s.store.(OrchestratorModeStore)
 	if !ok {

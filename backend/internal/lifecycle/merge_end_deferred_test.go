@@ -71,6 +71,7 @@ func (s prListSignalingStore) ListPRsBySession(ctx context.Context, id domain.Se
 // launch "launch-1" (a terminal) or controller "gen-1" (a Chat).
 func workingOnMerge(st *fakeStore, mode domain.SessionMode, prs ...domain.PullRequest) domain.SessionID {
 	rec := working("mer-1")
+	rec.ClientRequestID = "lado:lado-queue-1/1"
 	rec.TerminateOnPRMerge = true
 	rec.Mode = mode
 	if mode == domain.SessionModeChat {

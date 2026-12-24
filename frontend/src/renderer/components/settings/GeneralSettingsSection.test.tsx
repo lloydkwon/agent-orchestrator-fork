@@ -185,3 +185,14 @@ describe("Archive on merge switch", () => {
 		expect(updateArchiveOnMergeMock).toHaveBeenCalledWith(false);
 	});
 });
+
+describe("Orchestrator V2 in the LADO fork", () => {
+	it("offers no switch even in Developer Mode on a daemon that reports the setting", () => {
+		settingsMock.mockReturnValue(settings({ orchestratorMode: "v1" }));
+		useUiStore.setState({ developerMode: true });
+		renderSection();
+		expect(screen.getByRole("switch", { name: "Orchestrator attribution (beta)" })).toBeInTheDocument();
+		expect(screen.queryByRole("switch", { name: "Orchestrator V2" })).not.toBeInTheDocument();
+		useUiStore.setState({ developerMode: false });
+	});
+});

@@ -7733,7 +7733,9 @@ func normalizeWorkspacePath(p string) string {
 
 // resolveTerminateOnPRMerge resolves whether a newly created session should auto-terminate
 // when its PR merges. Orchestrator and bot home sessions always resolve to false;
-// worker sessions resolve in order: explicit per-session > project default > global default > true.
+// worker sessions resolve in order: explicit per-session > project default > global default > true,
+// or false for a session LADO starts (LADO fork): a run over several repositories, a part and a
+// plan worker outlive one merged PR (#64); lado_queue_store.go turns the others on.
 func resolveTerminateOnPRMerge(cfg ports.SpawnConfig, projectConfig domain.ProjectConfig, defaultPolicy *bool) bool {
 	if cfg.Kind == domain.KindOrchestrator || cfg.Kind == domain.KindBot {
 		return false
@@ -7759,7 +7761,7 @@ func resolveTerminateOnPRMerge(cfg ports.SpawnConfig, projectConfig domain.Proje
 			return v
 		}
 	}
-	return true
+	return !domain.IsLadoWorkerClientRequestID(cfg.ClientRequestID)
 }
 
 func seedRecordWithDefault(cfg ports.SpawnConfig, projectConfig domain.ProjectConfig, defaultPolicy *bool, now time.Time) domain.SessionRecord {
