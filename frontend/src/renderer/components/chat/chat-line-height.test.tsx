@@ -4,6 +4,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "../ui/tooltip";
+import { CHAT_BUBBLE_SHAPE } from "./chatBubble";
 import { ChatMarkdown } from "./ChatMarkdown";
 import { ActivityRow } from "./ChatTimelineItems";
 
@@ -51,7 +52,7 @@ function timelineLineHeights(element: Element | null): string[] {
 		.map(({ body }) => LINE_HEIGHT.exec(body)?.[1].trim() ?? "");
 }
 
-const inTimeline = (ui: ReactElement) => render(<div className="cursor-chat-timeline">{ui}</div>);
+const inTimeline = (ui: ReactElement) => render(<TooltipProvider><div className="cursor-chat-timeline">{ui}</div></TooltipProvider>);
 
 describe("chat timeline line height", () => {
 	it("keeps the value in one variable on the timeline, and every timeline rule reads it", () => {
@@ -96,27 +97,23 @@ describe("chat timeline line height", () => {
 	});
 
 	it("leaves a tool's result box with its own line height", () => {
-		render(
-			<TooltipProvider>
-				<div className="cursor-chat-timeline">
-					<ActivityRow activity={{
-						kind: "activity", id: "search", sequence: 1, revision: 1, createdAt: "2026-11-04T00:00:00Z",
-						activityKind: "mcp_tool", status: "completed", summary: "Search files",
-						detail: { result: { matches: 2 } },
-					}} />
-				</div>
-			</TooltipProvider>,
+		inTimeline(
+			<ActivityRow activity={{
+				kind: "activity", id: "search", sequence: 1, revision: 1, createdAt: "2026-11-04T00:00:00Z",
+				activityKind: "mcp_tool", status: "completed", summary: "Search files",
+				detail: { result: { matches: 2 } },
+			}} />,
 		);
 		fireEvent.click(screen.getByRole("button", { name: /Search files/ }));
 
 		const result = document.querySelector("pre > code");
 		expect(result).toHaveTextContent('"matches": 2');
 		expect(timelineLineHeights(result)).toEqual([]);
-		expect(result).toHaveClass("leading-[1.55]");
+		expect(result).toHaveClass("leading-normal");
 	});
 
 	it("leaves an answer outside the timeline at its own line height", () => {
-		const { container } = render(<ChatMarkdown text={"Elsewhere\n\n```ts\nconst x = 1;\n```"} />);
+		const { container } = render(<TooltipProvider><ChatMarkdown text={"Elsewhere\n\n```ts\nconst x = 1;\n```"} /></TooltipProvider>);
 
 		expect(timelineLineHeights(container.querySelector(".chat-md"))).toEqual([]);
 		expect(timelineLineHeights(container.querySelector("pre > code"))).toEqual([]);
@@ -129,7 +126,8 @@ describe("chat timeline line height", () => {
 		expect(workerUpdates).toMatch(/leading-\[calc\(var\(--chat-readable-font-size\)\*var\(--chat-line-height\)\)\]/);
 	});
 
-	it("gives a steered message's bubble the variable, its old value outside the timeline", () => {
-		expect(read("./ChatTimelineItems.tsx")).toMatch(/"break-words text-sm leading-\[var\(--chat-line-height,1\.55\)\] w-fit/);
+	it("gives every message drawn in the bubble shape, a steer included, the variable", () => {
+		inTimeline(<div className={CHAT_BUBBLE_SHAPE}>Steer</div>);
+		expect(timelineLineHeights(screen.getByText("Steer"))).toEqual([VARIABLE]);
 	});
 });

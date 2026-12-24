@@ -101,7 +101,13 @@ func (m *Manager) InterfaceTransitionStatus(
 	}
 	target := oppositeSessionMode(rec.Mode)
 	status := InterfaceTransitionStatus{TargetMode: target}
-	if rec.IsTerminated {
+	if rec.Kind == domain.KindBot && m.isBotSession(rec) {
+		status.ReasonCode = "BOT_CHAT_ONLY"
+		status.Reason = "A bot's home session runs in Chat only. Its workers can switch to Terminal UI."
+	} else if rec.Kind == domain.KindSubagent {
+		status.ReasonCode = "SUBAGENT_CHAT_ONLY"
+		status.Reason = "A subagent runs in Chat only."
+	} else if rec.IsTerminated {
 		status.ReasonCode = "SESSION_TERMINATED"
 		status.Reason = "Terminated sessions must be restored before switching interfaces."
 	} else if interfaceWorkspaceUnavailable(rec) {
@@ -190,10 +196,6 @@ func (m *Manager) StartInterfaceTransition(
 	if !historyPolicy.Valid() {
 		return domain.SessionInterfaceTransition{}, errors.Errorf("transition history policy %q is invalid", historyPolicy)
 	}
-	store, ok := m.store.(interfaceTransitionStore)
-	if !ok {
-		return domain.SessionInterfaceTransition{}, ErrInterfaceHandoffUnsupported
-	}
 	rec, found, err := m.store.GetSession(ctx, id)
 	if err != nil {
 		return domain.SessionInterfaceTransition{}, err
@@ -201,8 +203,22 @@ func (m *Manager) StartInterfaceTransition(
 	if !found {
 		return domain.SessionInterfaceTransition{}, ErrNotFound
 	}
+	// A bot's workers switch like any session; its home session stays a chat.
+	if rec.Kind == domain.KindBot && m.isBotSession(rec) {
+		return domain.SessionInterfaceTransition{}, ErrBotChatOnly
+	}
+	if rec.Kind == domain.KindSubagent {
+		return domain.SessionInterfaceTransition{}, errors.Errorf("%w: a subagent runs in Chat only", ErrSubagentInvalid)
+	}
+	store, ok := m.store.(interfaceTransitionStore)
+	if !ok {
+		return domain.SessionInterfaceTransition{}, ErrInterfaceHandoffUnsupported
+	}
 	if rec.IsTerminated {
 		return domain.SessionInterfaceTransition{}, ErrTerminated
+	}
+	if err := m.refuseMoved(ctx, id); err != nil {
+		return domain.SessionInterfaceTransition{}, err
 	}
 	source := domain.NormalizeSessionMode(rec.Mode)
 	if target == source {
@@ -301,7 +317,16 @@ func (m *Manager) launchInterfaceTransition(ctx context.Context, transition doma
 		// This is the acceptance boundary visible to the caller. The transition
 		// must not return while a Chat completion can still promote queued work;
 		// target preflight and provider cancellation happen asynchronously later.
-		if err := handoff.ArmChatHandoff(ctx, transition.SessionID, transition.Policy); err != nil {
+		err := m.waitForResumeToEnd(ctx, transition.SessionID)
+		if err == nil {
+			if store, ok := m.store.(interfaceTransitionStore); ok {
+				if current, found, getErr := store.GetActiveSessionInterfaceTransition(ctx, transition.SessionID); getErr == nil && (!found || current.ID != transition.ID) {
+					return nil
+				}
+			}
+			err = handoff.ArmChatHandoff(ctx, transition.SessionID, transition.Policy)
+		}
+		if err != nil {
 			finishErr := m.finishInterfaceTransition(transition.ID,
 				domain.SessionInterfaceTransitionFailed, "SOURCE_FENCE_FAILED", err.Error())
 			if finishErr != nil {
@@ -602,12 +627,11 @@ func (m *Manager) runInterfaceTransition(
 	}
 	if bridge, ok := m.agents.Agent(rec.Harness); ok && transition.NativeConversationID != "" && !transition.AccountMove() {
 		if storageBridge, supported := bridge.(ports.AgentInterfaceHandoffStorageBridge); supported {
-			project, projectErr := m.loadProject(ctx, rec.ProjectID)
-			if projectErr != nil {
-				fail("HANDOFF_STORAGE_BRIDGE_FAILED", projectErr)
+			env, envErr := m.SessionRuntimeEnv(ctx, rec)
+			if envErr != nil {
+				fail("HANDOFF_STORAGE_BRIDGE_FAILED", envErr)
 				return
 			}
-			env := m.runtimeEnvForHarness(rec.ID, rec.ProjectID, rec.IssueID, project.Config.Env, rec.Harness)
 			m.augmentAgentRuntimeEnv(bridge, env)
 			m.applyImportedConfigEnv(ctx, rec, env)
 			if bridgeErr := storageBridge.PrepareInterfaceHandoffStorage(ctx, ports.SessionRef{
@@ -1063,11 +1087,10 @@ func (m *Manager) nativeHistoryExists(
 	if !ok {
 		return true, nil
 	}
-	project, err := m.loadProject(ctx, rec.ProjectID)
+	env, err := m.SessionRuntimeEnv(ctx, rec)
 	if err != nil {
 		return false, err
 	}
-	env := m.runtimeEnvForHarness(rec.ID, rec.ProjectID, rec.IssueID, project.Config.Env, rec.Harness)
 	m.applyImportedConfigEnv(ctx, rec, env)
 	exists, err := probe.NativeConversationExists(ctx, ports.SessionRef{
 		ID:            string(rec.ID),
@@ -1090,25 +1113,39 @@ func (m *Manager) preflightInterfaceTarget(
 ) error {
 	if transition.TargetMode == domain.SessionModeChat {
 		if m.chat == nil {
-			return ports.ErrChatUnsupported
+			return errors.WithStack(ports.ErrChatUnsupported)
 		}
-		project, err := m.loadProject(ctx, rec.ProjectID)
+		project, err := m.loadSessionProject(ctx, rec)
+		if err != nil {
+			return err
+		}
+		launch, err := m.launchSourceFor(ctx, rec, project)
 		if err != nil {
 			return err
 		}
 		permissions := effectiveAgentConfig(rec.Harness, rec.Kind, project.Config).Permissions
+		if _, err := m.loadHarnessEndpointEnv(rec.Harness, launch.env, envKeysCaseInsensitive); err != nil {
+			return err
+		}
 		return m.chat.PreflightChat(ctx, rec.Harness, permissions)
 	}
 	agent, ok := m.agents.Agent(rec.Harness)
 	if !ok {
 		return ErrUnknownHarness
 	}
-	project, err := m.loadProject(ctx, rec.ProjectID)
+	project, err := m.loadSessionProject(ctx, rec)
+	if err != nil {
+		return err
+	}
+	launch, err := m.launchSourceFor(ctx, rec, project)
 	if err != nil {
 		return err
 	}
 	config := restoredAgentConfig(rec, project.Config)
-	env := m.runtimeEnvForHarness(rec.ID, rec.ProjectID, rec.IssueID, project.Config.Env, rec.Harness)
+	env, err := m.sourceRuntimeEnv(rec, launch, rec.Harness)
+	if err != nil {
+		return err
+	}
 	pinRuntimePermissionEnv(env, config.Permissions)
 	m.augmentAgentRuntimeEnv(agent, env)
 	m.applyImportedConfigEnv(ctx, rec, env)
@@ -1132,7 +1169,7 @@ func (m *Manager) preflightLaunchAuth(ctx context.Context, agent ports.Agent, re
 		return nil
 	}
 	if status == ports.AgentAuthStatusUnauthorized {
-		return ports.ErrAgentAuthRequired
+		return errors.WithStack(ports.ErrAgentAuthRequired)
 	}
 	return nil
 }
@@ -1147,7 +1184,11 @@ func (m *Manager) preflightTerminalLaunch(
 	nativeConversationID string,
 	env map[string]string,
 ) error {
-	systemPrompt, err := m.buildSystemPrompt(ctx, rec.Kind, rec.ProjectID, rec.ID, rec.RequestedOutput, false)
+	launch, err := m.launchSourceFor(ctx, rec, project)
+	if err != nil {
+		return err
+	}
+	systemPrompt, err := m.launchSystemPrompt(ctx, rec, launch, false)
 	if err != nil {
 		return err
 	}
@@ -1484,7 +1525,7 @@ func (m *Manager) startTransitionTarget(
 	fresh, requireNativeHistory bool,
 	historyPolicy domain.SessionInterfaceTransitionHistoryPolicy,
 ) error {
-	ctx, cancel := context.WithTimeout(ctx, interfaceTransitionStepLimit)
+	ctx, cancel := context.WithTimeout(ctx, ports.ChatStartLimit)
 	defer cancel()
 	rec, ok, err := m.store.GetSession(ctx, id)
 	if err != nil {
@@ -1493,7 +1534,12 @@ func (m *Manager) startTransitionTarget(
 	if !ok {
 		return ErrNotFound
 	}
-	project, err := m.loadProject(ctx, rec.ProjectID)
+	if domain.NormalizeSessionMode(rec.Mode) != domain.SessionModeChat {
+		var cancelStep context.CancelFunc
+		ctx, cancelStep = context.WithTimeout(ctx, interfaceTransitionStepLimit)
+		defer cancelStep()
+	}
+	project, err := m.loadSessionProject(ctx, rec)
 	if err != nil {
 		return err
 	}
@@ -1597,7 +1643,7 @@ func (m *Manager) rollbackInterfaceTransition(
 		(modeChanged || transition.SourceMode != domain.SessionModeChat ||
 			!m.chatHoldsProviderConversation(ctx, transition.SessionID))
 	if err := m.startTransitionTarget(
-		ctx,
+		context.WithoutCancel(ctx),
 		transition.SessionID,
 		fresh,
 		false,
@@ -1667,7 +1713,7 @@ func (m *Manager) moveInterfaceTransitionWithNativeID(
 ) error {
 	store, ok := m.store.(interfaceTransitionStore)
 	if !ok {
-		return ports.ErrChatUnsupported
+		return errors.WithStack(ports.ErrChatUnsupported)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -1721,7 +1767,7 @@ func (m *Manager) deliverTransitionMessages(
 	defer m.transitionDeliveryAttemptMu.Unlock()
 	store, ok := m.store.(interfaceTransitionStore)
 	if !ok {
-		return ports.ErrChatUnsupported
+		return errors.WithStack(ports.ErrChatUnsupported)
 	}
 	ctx, cancel := context.WithTimeout(ctx, interfaceTransitionStepLimit)
 	defer cancel()

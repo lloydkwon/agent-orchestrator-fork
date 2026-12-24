@@ -106,11 +106,11 @@ func TestReportStoreKeepsStandaloneSessionReports(t *testing.T) {
 	if err != nil || len(pending) != 1 || pending[0].ID != "rpt_p1" {
 		t.Fatalf("pending reports = %+v, %v; want only the project report", pending, err)
 	}
-	claimed, err := s.ClaimPendingReportBatch(ctx, "ao", "token", now)
+	claimed, err := s.ClaimPendingReportBatch(ctx, domain.ReportLane{ProjectID: "ao"}, "token", now)
 	if err != nil || len(claimed) != 1 || claimed[0].ID != "rpt_p1" {
 		t.Fatalf("claimed project batch = %+v, %v", claimed, err)
 	}
-	if acked, err := s.AcknowledgeReportBatch(ctx, "ao", "token", now); err != nil || acked != 1 {
+	if acked, err := s.AcknowledgeReportBatch(ctx, "ao", "token", now, ""); err != nil || acked != 1 {
 		t.Fatalf("acknowledged %d, %v; want 1", acked, err)
 	}
 	for _, rec := range standaloneReports {

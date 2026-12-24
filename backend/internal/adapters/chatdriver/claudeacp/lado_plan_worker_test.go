@@ -2,6 +2,7 @@ package claudeacp
 
 import (
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -39,7 +40,8 @@ func TestClaudeSessionMetaGivesPlanWorkersTheirToolLists(t *testing.T) {
 		t.Fatal("a plan worker without standing instructions got no tool lists")
 	}
 	other := claudeSessionMeta(acpdriver.LaunchConfig{SystemPrompt: "Work.", Env: map[string]string{}})
-	if _, ok := other["claudeCode"].(map[string]any)["options"]; ok || other["systemPrompt"] == nil {
+	otherOptions, _ := other["claudeCode"].(map[string]any)["options"].(map[string]any)
+	if _, ok := otherOptions["disallowedTools"]; ok || !reflect.DeepEqual(otherOptions["allowedTools"], []string{"mcp__ao__subagent_start"}) || other["systemPrompt"] == nil {
 		t.Fatalf("another session's meta = %v", other)
 	}
 }

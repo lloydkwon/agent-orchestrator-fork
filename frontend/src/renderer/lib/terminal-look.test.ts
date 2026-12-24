@@ -47,6 +47,7 @@ describe("terminal-look theme", () => {
 		const root = document.documentElement;
 		beforeEach(() => installThemeStylesheet());
 		afterEach(() => {
+			root.style.removeProperty("--ao-opaque-center");
 			delete root.dataset.styleTheme;
 			delete root.dataset.theme;
 		});
@@ -72,6 +73,21 @@ describe("terminal-look theme", () => {
 			const theme = buildTerminalThemes()[mode];
 			expect(theme.black).toBe(theme.background);
 			expect(theme.cursorAccent).toBe(theme.background);
+		});
+
+		it("follows the plate opaque dark Interface v2 moves, but keeps ghostty's own black", () => {
+			root.style.setProperty("--ao-opaque-center", "#101317");
+			root.dataset.theme = "dark";
+			root.dataset.styleTheme = "github";
+			expect(buildTerminalThemes().dark).toMatchObject({ background: "#101317", black: "#101317", cursorAccent: "#101317" });
+			root.dataset.styleTheme = "terminal-look";
+			expect(buildTerminalThemes().dark).toMatchObject({ black: LOOK.dark.ansi[0], cursorAccent: LOOK.dark.cursorAccent });
+		});
+
+		it("keeps ghostty's background on the plate in opaque dark Interface v2", () => {
+			const css = readFileSync(resolve(__dirname, "../styles.css"), "utf8");
+			const rule = css.match(/html\[data-new-desktop-ui\]\[data-style-theme="terminal-look"\][^{]*\{([^}]*)\}/)?.[1] ?? "";
+			expect(rule).toContain("--ao-opaque-center: var(--background);");
 		});
 	});
 });

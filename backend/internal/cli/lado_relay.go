@@ -149,7 +149,7 @@ func newLadoRelayCommand(ctx *commandContext) *cobra.Command {
 	cmd.Flags().StringVar(&message, "message", "", "The instruction; best the developer's own words. Without it or --message-file, read from stdin")
 	cmd.Flags().StringVar(&messageFile, "message-file", "", "Read the instruction from this file, or from stdin with -")
 	cmd.Flags().BoolVar(&outsidePlan, "outside-plan", false, "Mark the instruction as adding a step or a path the approved plan does not have")
-	cmd.Flags().BoolVar(&asJSON, "json", false, "Print the relay as JSON")
+	ctx.bindJSON(cmd, &asJSON)
 	return cmd
 }
 

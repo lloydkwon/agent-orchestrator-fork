@@ -1,7 +1,6 @@
 // LADO fork: pick open issues of the project's repositories to work on as
 // tasks (docs/LJY-PRD/TDD.md §5.1). In a workspace the issues come grouped by
 // repository. Importing writes nothing to the tracker.
-import { X } from "lucide-react";
 import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useImportLadoTasks, useLadoProjectIssues, useLadoRepositories } from "../../hooks/useLado";
@@ -71,21 +70,10 @@ export function LadoImportIssuesDialog({
 	const failures = issues.data?.failures ?? [];
 	// Repository headings help only where an issue number alone is ambiguous.
 	const grouped = (repositories.data?.length ?? 0) > 1;
-	const compactButtonClass = "h-8 rounded-[10px] px-4 text-sm";
-	return (
+		return (
 		<Dialog open={open} onOpenChange={handleOpenChange}>
 			<DialogContent showCloseButton={false} className={cn(settingsDialogContentClass, "w-[min(520px,calc(100vw-24px))]")}>
-				<DialogClose asChild>
-					<button
-						type="button"
-						disabled={importTasks.isPending}
-						className="settings-dialog-close-button settings-close-button"
-						aria-label={t("lado.import.close")}
-					>
-						<X className="size-4" aria-hidden="true" />
-					</button>
-				</DialogClose>
-				<div className={cn(settingsDialogHeaderClass, "border-b-0 p-5 pr-12")}>
+				<div className={cn(settingsDialogHeaderClass, "border-b-0 p-5")}>
 					<DialogTitle className="settings-dialog-title text-base">{t("lado.import.title")}</DialogTitle>
 					<DialogDescription className="text-control leading-5 text-settings-muted">
 						{t("lado.import.description")}
@@ -110,7 +98,7 @@ export function LadoImportIssuesDialog({
 									{groupByRepository(list).map(({ repository, issues: repositoryIssues }) => (
 										<Fragment key={repository.ref}>
 											{grouped ? (
-												<li className="flex items-baseline gap-2 border-b border-[var(--color-border-settings-dialog)] bg-muted/40 px-3 py-1.5 text-2xs">
+												<li className="flex items-baseline gap-2 border-b border-[var(--color-border-settings-dialog)] bg-muted/40 px-3 py-1.5 text-caption">
 													<span className="font-medium text-foreground">{repository.name}</span>
 													<span className="truncate font-mono text-muted-foreground">{repository.path}</span>
 												</li>
@@ -136,14 +124,13 @@ export function LadoImportIssuesDialog({
 				</div>
 				<div className={cn(settingsDialogFooterClass, "gap-2 border-t-0 p-4 pt-1")}>
 					<DialogClose asChild>
-						<Button type="button" variant="secondary" className={compactButtonClass} disabled={importTasks.isPending}>
+						<Button type="button" variant="secondary" disabled={importTasks.isPending}>
 							{t("lado.import.cancel")}
 						</Button>
 					</DialogClose>
 					<Button
 						type="button"
 						variant="primary"
-						className={compactButtonClass}
 						disabled={selected.size === 0 || importTasks.isPending}
 						onClick={submit}
 					>
@@ -169,9 +156,9 @@ function IssueRow({
 	const id = `lado-import-${issue.ref}`;
 	return (
 		<li className="border-b border-[var(--color-border-settings-dialog)] last:border-b-0">
-			<label htmlFor={id} className="flex min-h-9 cursor-pointer items-center gap-3 px-3 py-2 hover:bg-interactive-hover">
+			<label htmlFor={id} className="flex min-h-9 items-center gap-3 px-3 py-2 hover:bg-interactive-hover">
 				<Checkbox id={id} checked={checked} disabled={disabled} onCheckedChange={(next) => onCheckedChange(next === true)} />
-				<span className="shrink-0 font-mono text-2xs tabular-nums text-muted-foreground">{`#${issue.number}`}</span>
+				<span className="shrink-0 font-mono text-caption tabular-nums text-muted-foreground">{`#${issue.number}`}</span>
 				<span className="min-w-0 flex-1 truncate text-control text-foreground" title={issue.title}>{issue.title}</span>
 			</label>
 		</li>

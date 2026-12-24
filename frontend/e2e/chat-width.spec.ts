@@ -13,9 +13,10 @@ const EMPTY_COMPOSER_PX = 672;
 
 const width = (target: Locator) => target.evaluate((element) => element.getBoundingClientRect().width);
 
-/** The width a percentage max-width resolves against: the parent's content box. */
+/** The width a percentage max-width resolves against: the content box of the nearest parent that has a box (`display: contents` has none). */
 const parentContentWidth = (target: Locator) => target.evaluate((element) => {
-	const parent = element.parentElement!;
+	let parent = element.parentElement!;
+	while (getComputedStyle(parent).display === "contents") parent = parent.parentElement!;
 	const style = getComputedStyle(parent);
 	return parent.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight);
 });

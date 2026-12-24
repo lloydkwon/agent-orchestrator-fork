@@ -8,7 +8,7 @@
 // without approval. The daemon keeps its reads for a while; Check again asks
 // the host now.
 import type { TFunction } from "i18next";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw } from "@/components/app-icons";
 import type { ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { useLadoProtection, useRefreshLadoProtection } from "../../hooks/useLado";

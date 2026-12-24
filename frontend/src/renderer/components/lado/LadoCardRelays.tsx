@@ -11,6 +11,7 @@ import { useLadoProjectAttention } from "../../hooks/useLado";
 import { type LadoAwaitingRelay, ladoAwaitingRelays } from "../../lib/lado-awaiting-relays";
 import { cn } from "../../lib/utils";
 import { ladoTaskToneDotClass } from "./lado-task-status";
+import { Pressable } from "../ui/pressable";
 
 /** Each worker session's relays that wait for the developer, earliest deadline first; read only while enabled. */
 export function useLadoBoardRelays(projectId: string, enabled: boolean): (sessionId: string) => LadoAwaitingRelay[] {
@@ -55,8 +56,7 @@ export function LadoCardRelays({
 	const label = t("lado.card.relaysLabel", { count: relays.length });
 	// The app styles buttons outside Tailwind's layers, so the type sits on the spans.
 	return (
-		<button
-			type="button"
+		<Pressable
 			className={cn(
 				"inline-flex min-w-0 shrink-0 items-center rounded-sm outline-none hover:opacity-80 focus-visible:outline-2 focus-visible:outline-ring",
 				className,
@@ -71,7 +71,7 @@ export function LadoCardRelays({
 				onOpen(first);
 			}}
 		>
-			<span className="inline-flex min-w-0 items-center gap-1 font-sans text-2xs font-medium text-[var(--color-status-needs-you)]">
+			<span className="inline-flex min-w-0 items-center gap-1 font-sans text-caption font-medium text-[var(--color-status-needs-you)]">
 				<span className={cn("size-1.5 shrink-0 rounded-full", ladoTaskToneDotClass.attention)} aria-hidden="true" />
 				<span className="truncate">{t("lado.card.relays")}</span>
 				{relays.length > 1 ? (
@@ -80,6 +80,6 @@ export function LadoCardRelays({
 					</span>
 				) : null}
 			</span>
-		</button>
+		</Pressable>
 	);
 }

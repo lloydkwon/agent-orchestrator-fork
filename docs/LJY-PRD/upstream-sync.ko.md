@@ -30,7 +30,7 @@
 
 정식판만 받는 이유는 셋이다.
 
-1. 원본 팀은 `main` 을 그대로 내보내지 않는다. v0.15.8 릴리스 노트에 든 PR #9251 의 설명은 «It does **not** promote `main`, because several features on `main` are not ready to ship.» 이다. v0.15.8 의 중심인 이 PR 은 정식판 v0.15.6 위에 `main` 의 수정 71개를 `cherry-pick -x` 로 얹었다.
+1. 원본 팀은 `main` 에 아무 때나 있는 코드가 아니라 고른 시점의 코드를 정식판으로 낸다. v0.15 까지는 `main` 과 따로 만든 판이었다. v0.15.8 릴리스 노트에 든 PR #9251 의 설명은 «It does **not** promote `main`, because several features on `main` are not ready to ship.» 이다. v0.15.8 의 중심인 이 PR 은 정식판 v0.15.6 위에 `main` 의 수정 71개를 `cherry-pick -x` 로 얹었다. **v0.16.0(2026-12-12)부터는 원본 `main` 을 통째로 올려 정식판을 낸다.** v0.15.10 과 v0.16.2 사이의 비병합 커밋 1,089개 가운데 원본 `main` 에 없는 것은 5개뿐이다. 그래서 준비가 덜 된 기능(v0.16 의 Orchestrator V2·서브에이전트·다른 컴퓨터로 옮기기)도 함께 들어오고, 동기화 하나의 크기가 v0.15 때보다 크다. LADO 와 부딪히는 새 기능은 이 포크에서 막거나 끈다(§11 의 v0.16.2 목록).
 2. 정식판 태그는 앞 정식판을 모두 품는다. `git merge-base --is-ancestor` 로 v0.15.5 → v0.15.6 → v0.15.8 이 차례로 조상임을 확인했다(v0.15.7 도 v0.15.8 의 조상이다). 그래서 정식판을 몇 개 건너뛰어도 최신 정식판 하나만 합치면 된다.
 3. 정식판은 자주 나온다. 태그 커밋 날짜로 2026-11-13(v0.15.0)부터 11-28(v0.15.8)까지 아홉 개다. 나올 때마다 받지 않고, 주 1회쯤 그때의 최신 정식판을 받는다.
 
@@ -133,12 +133,12 @@ git config --get-regexp '^remote\.inc\.'
    - 원본 파일 안의 LADO 연결 줄(훅)을 지킨다. 목록은 [TDD.md §1.2](TDD.md#12-hook-lines-in-shared-files) 표다. 충돌은 대개 이 줄에서 난다.
    - `CLAUDE.md` 의 첫 줄 `@AGENTS.md` 와 그 뒤 빈 줄(#95)을 지킨다. Claude Code 는 저장소에 `CLAUDE.md` 가 있으면 `AGENTS.md` 를 읽지 않아서, 이 가져오기 줄이 있어야 세션이 시작할 때 `AGENTS.md` 를 받는다. 원본 `CLAUDE.md` 에는 이 줄이 없고 «Read and follow `AGENTS.md`» 링크 문장만 있다. 원본이 `CLAUDE.md` 를 바꿔도 이 줄은 맨 위에 남기고, 합친 뒤 `test "$(head -n 1 CLAUDE.md)" = "@AGENTS.md"` 로 확인한다.
    - 원본이 새로 더한 워크플로는 §5 의 규칙을 따른다.
-   - **워크플로 파일은 원본 판 위에 우리 수정을 얹는다. 원본 작업은 지우지 않고, 돌리지 않을 작업은 `if:` 의 원본 조건 앞에 `false && ` 를 붙여 끈다.** 원본 조건 글이 남아 있어 다음 동기화의 충돌이 작다. 지우지 않는 까닭은 원본의 `config` 차선 시험이 워크플로 글을 읽기 때문이다. `scripts/ci-lanes.test.mjs` 는 `ci.yml`·`frontend.yml` 에 차선마다 `'<차선>')` 글이 있는지, `scripts/ci-sharding.test.mjs` 는 `go.yml` 의 `backend-core`·`storage-race` 와 `frontend.yml` 의 `vitest` 덩어리(조각 수, `timeout-minutes`, Test 단계)를 본다. 작업을 지우면 이 시험이 실패해 `ci-ok` 가 늘 빨갛다.
+   - **워크플로 파일은 원본 판 위에 우리 수정을 얹는다. 원본 작업은 지우지 않고, 돌리지 않을 작업은 `if:` 의 원본 조건 앞에 `false && ` 를 붙여 끈다.** 원본 조건 글이 남아 있어 다음 동기화의 충돌이 작다. 지우지 않는 까닭은 원본의 `config` 차선 시험이 워크플로 글을 읽기 때문이다. `scripts/ci-lanes.test.mjs` 는 `ci.yml`·`frontend.yml` 에 차선마다 `'<차선>')` 글이 있는지, `scripts/ci-sharding.test.mjs` 는 `go.yml` 의 `backend-core`·`storage-race` 와 `frontend.yml` 의 `vitest` 덩어리(조각 수, `timeout-minutes`, Test 단계)를 본다. 작업을 지우면 이 시험이 실패해 `ci-ok` 가 늘 빨갛다. `ci-sharding.test.mjs` 는 storage 패키지 목록을 워크플로 글에서 잘라 읽으므로, 포크가 기본값을 준 그 한 자리의 식만 시험에서도 맞췄다(`LADO fork` 주석).
    - v0.15.8 부터 원본의 `go.yml`·`cli-e2e.yml`·`frontend.yml`·`mobile.yml` 은 `on: workflow_call` 만 가진 재사용 워크플로이고, 새 `ci.yml` 이 `scripts/ci-lanes.mjs` 로 차선을 골라 이들을 부른 뒤 `ci-ok` 가 결과를 모은다. 원본 `go.yml` 에는 `build-test` 가 없다. 재사용 워크플로 안의 작업은 검사 이름이 `go / build-test` 가 되어 필수 검사 `build-test` 와 맞지 않으므로, 이 포크는 네 파일을 이렇게 맞춘다.
 
      | 파일 | 이 포크의 수정 |
      |---|---|
-     | `go.yml` | `workflow_call` 옆에 push(`main`)·pull_request 트리거와 `concurrency` 를 더해 직접 돈다. 첫 작업 `go-changes` 가 PR 의 Go 경로 변경을 판정한다(`git diff --name-only --no-renames HEAD^1 HEAD`, 경로는 `scripts/ci-lanes.mjs` 의 `LANES.go` 에 `go.yml`·`.github/actions/` 를 더한 것, push 에서는 늘 참). `backend-core`·`storage-race`·`lint`·`codegen-drift` 에 `needs: go-changes` 와 `if` 를 단다. `windows-workspace` 는 `if: false && inputs.windows`. `build-test` 는 `if: always()`, `needs: [go-changes, backend-core, storage-race, lint, codegen-drift]` 로, Go 가 안 바뀌었으면 넷이 모두 skipped, 바뀌었으면 넷이 모두 success 일 때 성공한다. ci-lanes 결과로 판정하지 않는 것은 초안 PR 에서 차선이 비어 `build-test` 가 시험 없이 통과할 수 있기 때문이다. `storage-race` 의 시험 단계에 `GO_TEST_PARALLEL_TIMEOUT: 20m` 을 주고, 원본 `.github/scripts/go-test-parallel.sh` 는 그 값을 조각마다의 `-test.timeout` 으로 쓴다(없으면 원본의 10m). 포크의 sqlite 패키지는 LADO 시험이 약 210개 더 있어 조각마다 7.4~9.8분 걸렸다 |
+     | `go.yml` | `workflow_call` 옆에 push(`main`)·pull_request 트리거와 `concurrency` 를 더해 직접 돈다. 첫 작업 `go-changes` 가 PR 의 Go 경로 변경을 판정한다(`git diff --name-only --no-renames HEAD^1 HEAD`, 경로는 `scripts/ci-lanes.mjs` 의 `LANES.go` 에 `go.yml`·`.github/actions/` 를 더한 것, push 에서는 늘 참). `backend-core`·`storage-race`·`lint`·`codegen-drift` 에 `needs: go-changes` 와 `if` 를 단다. `windows-workspace` 는 `if: false && inputs.windows`. v0.16.2 부터 원본의 `backend-core`·`storage-race` 는 돌릴 패키지와 조각을 `workflow_call` 입력으로 받고, 입력이 비면 작업을 건너뛴다. 직접 도는 이 파일에서는 입력이 늘 비므로 두 작업의 `if` 를 포크의 `go-changes` 조건으로 바꾸고, 입력을 읽는 자리마다 원본의 전체 목록을 기본값으로 준다(`inputs.core_shards \|\| '[0,1,2]'`, `inputs.core_packages \|\| 'all'`, storage 패키지 목록). 한쪽만 고치면 작업이 건너뛰어져 `build-test` 가 빨갛거나 시험 없이 초록이 된다. `build-test` 는 `if: always()`, `needs: [go-changes, backend-core, storage-race, lint, codegen-drift]` 로, Go 가 안 바뀌었으면 넷이 모두 skipped, 바뀌었으면 넷이 모두 success 일 때 성공한다. ci-lanes 결과로 판정하지 않는 것은 초안 PR 에서 차선이 비어 `build-test` 가 시험 없이 통과할 수 있기 때문이다. `storage-race` 의 시험 단계에 `GO_TEST_PARALLEL_TIMEOUT: 20m` 을 주고, 원본 `.github/scripts/go-test-parallel.sh` 는 그 값을 조각마다의 `-test.timeout` 으로 쓴다(없으면 원본의 10m). 포크의 sqlite 패키지는 LADO 시험이 약 210개 더 있어 조각마다 7.4~9.8분 걸렸다 |
      | `ci.yml` | `go` 작업만 `if: false && contains(…, 'go')` 로 끈다(같은 시험이 두 번 돌지 않게). `ci-ok` 의 `needs` 에는 남긴다(skipped 는 통과로 센다). 나머지 차선(frontend·cli-e2e·mobile·config)은 원본 그대로 돈다 |
      | `frontend.yml` | macOS 작업 `mac-update-helper`·`mac-dmg-layout` 을 `if: false && …` 로 끈다(#38) |
      | `cli-e2e.yml` | `native` 의 `os` 를 `[ubuntu-latest]` 하나로 둔다. 원본은 `inputs.native`(main push 의 `full=true`)이면 세 OS 를 고른다 |
@@ -163,7 +163,11 @@ git config --get-regexp '^remote\.inc\.'
 
    - 로컬 실패는 `origin/main` 사본(`git worktree add --detach "$(mktemp -d)" origin/main`)과 태그 사본의 같은 명령 결과와 시험 이름으로 맞대, 이 기계의 환경 탓인 실패와 동기화가 만든 실패를 나눈다.
    - vitest 는 한국어 로캘 셸에서 날짜·통화 표시를 검사하는 시험이 실패하므로 `LC_ALL=C.UTF-8` 를 붙인다.
+   - vitest 의 날짜 시험은 시간대도 본다. `TZ=UTC` 를 함께 준다. 전체를 조각으로 나눌 때는 **한 조각씩 차례로** 돌리고 `go test` 와 겹치지 않게 한다. v0.16.2 에서 네 조각을 동시에 돌려 프로세스 64개가 약 23.6GB 를 썼고, 같은 메모리 상한 안에 있던 앱과 데몬이 함께 꺼졌다.
+   - 디자인 규칙(`design-system-guard.test.ts`, v0.16 부터)은 `src/renderer` 전부를 훑고 예외 목록이 없다. LADO 화면이 걸리면 시험을 고치지 않고 `DESIGN.md` 의 표에 있는 클래스로 바꾼다.
    - `npm run lint` 는 go test 와 golangci-lint 를 이어 돌아 어느 쪽이 실패했는지 가리기 어렵다. 나눠 돈다.
+   - **앱 빌드 단계도 돌린다: `cd frontend && npm run build:acp-runtime`.** 원본이 `claude-agent-acp` 를 올리면 포크의 어댑터 패치(`patchClaudeBackgroundTaskReport`)가 자리를 잃어 빌드가 멈춘다. 이 단계를 도는 CI 는 끈 배포용 워크플로뿐이라 PR 의 CI 는 초록인데 설치본 빌드만 실패한다. v0.16.2 에서 그랬다. 이어서 개발 앱을 한 번 띄운다.
+   - `go vet -race ./...` 도 돌린다. 원본은 옛 마이그레이션 시험을 `//go:build !race` 로 경쟁 검사에서 빼서, 그 파일의 도우미를 쓰는 포크 시험이 CI 의 `storage-race` 에서만 컴파일되지 않을 수 있다(`lado_race_helpers_test.go`).
 
 8. **PR 을 연다.**
    - PR 설명 머리말의 변경 수는 원본에서 온 변경을 세지 않는다. 셈 방법은 `.agents/skills/pr-description/SKILL.md` 의 «Upstream sync PRs» 절이다.
@@ -324,7 +328,13 @@ v0.15.8 에 있고 우리 `main` 에 없던 워크플로 9개는 다음과 같�
 | `public-boundary.yml` | push(`main`), pull_request | `ubuntu-latest` | 없음 | `scripts/check-public-boundary.sh` 로 비공개 경로·import 가 들어오지 않았는지 본다 | 켬. 리눅스, 비밀값 없음. `cloud/` 가 다시 추적되거나 비공개 모듈을 부르면 잡는다 |
 | `tau-conformance.yml` | pull_request(paths: `backend/internal/adapters/agent/tau/**` 등), workflow_dispatch | `ubuntu-latest` | 없음 | 해시를 고정한 Tau 휠로 어댑터를 시험한다 | 끔. tau 어댑터만 보고 우리 코드가 닿지 않는다 |
 
-9개 모두 리눅스 러너다(`linux-arm64-host.yml` 만 arm64). 기존 워크플로 네 개가 재사용 워크플로로 바뀐 것과 그 파일의 포크 수정은 §3 의 6단계를 본다. «끔» 으로 정한 7개는 파일을 고치지 않고, 동기화 PR 에서 한 번 돌아 GitHub 에 보이면 위 `gh workflow disable` 로 끈다. 보이지 않으면 PR 설명의 «병합 뒤 할 일» 에 명령을 적는다.
+v0.16.2 에서 하나가 더해졌다.
+
+| 파일 | 트리거 | 러너 | 비밀값·변수 | 하는 일 | 이 포크 |
+|---|---|---|---|---|---|
+| `host-packages.yml` | workflow_call(`build-artifacts.yml` 이 부름), pull_request(paths: `frontend/acp-runtime/**`, `scripts/install.sh` 등) | macOS(arm64·x64)와 `ubuntu` | 없음 | 데스크톱 앱 없이 쓰는 호스트 패키지(데몬, chat host, Node ACP 런타임, tmux)를 빌드한다 | 끔(2026-12-24). macOS 러너를 쓰고, 이 포크는 호스트 패키지를 배포하지 않는다. 파일은 그대로 둔다(`frontend/release-workflows.test.ts` 가 읽는다) |
+
+v0.15.8 의 9개는 모두 리눅스 러너다(`linux-arm64-host.yml` 만 arm64). 기존 워크플로 네 개가 재사용 워크플로로 바뀐 것과 그 파일의 포크 수정은 §3 의 6단계를 본다. «끔» 으로 정한 7개는 파일을 고치지 않고, 동기화 PR 에서 한 번 돌아 GitHub 에 보이면 위 `gh workflow disable` 로 끈다. 보이지 않으면 PR 설명의 «병합 뒤 할 일» 에 명령을 적는다.
 
 ## 6. 급한 수정
 
@@ -344,20 +354,21 @@ git commit --amend -m "fix: <한국어 제목>" -m "(cherry picked from commit <
 
 | 날짜 | 원본 커밋·PR | 이유 | 우리 PR | 들어간 정식판 |
 |---|---|---|---|---|
-| (아직 없음) | | | | |
+| 2026-12-24 | `5d9f2e5d0`, 원본 PR 11883 가운데 `mergePermissionToolCall` 과 그 호출·시험 | v0.16.2 가 올린 `claude-agent-acp` 0.118.0 은 권한 요청에 `kind` 를 싣지 않는다. 리뷰어 판정은 실행 명령(`execute`)만 허용하므로, 채팅으로 도는 AO 리뷰어가 리뷰를 하나도 제출하지 못했다. 앞서 온 `tool_call` 에서 빠진 값을 채운다. 나머지(`noFileEdits` 의 판정)는 v0.16.2 에 없는 코드라 옮기지 않았다 | #109(v0.16.2 동기화에 함께 넣음) | v0.16.3 이후의 정식판에서 확인한다 |
 
 ## 7. LADO 코드의 자리
 
 - LADO 코드는 `lado` 로 시작하는 파일·패키지에 둔다. 자리는 [TDD.md §1.1](TDD.md#11-where-new-code-goes) 표다.
 - LADO 마이그레이션은 `backend/internal/storage/sqlite/migrations_lado/` 에만 둔다(지금 `0001`~`0031`). 원본 마이그레이션 폴더 `backend/internal/storage/sqlite/migrations/` 에는 우리 파일을 넣지 않는다. 원본은 v0.15.8 에서 이 폴더의 새 파일 이름을 시각 꼴(`20261126154409684_session_role_agent.sql`)로 쓰고 있어, 우리 번호를 넣으면 동기화 때 순서와 이름이 꼬인다.
 - 원본 파일을 고칠 때는 LADO 코드를 부르는 몇 줄의 훅만 넣고, [TDD.md §1.2](TDD.md#12-hook-lines-in-shared-files) 표에 적는다. 동기화의 충돌은 대개 이 줄에서 나므로, 표를 보며 이 줄을 지킨다.
-- 원본 파일 안에서 원본과 다르게 둔 판정: 리뷰어 권한 판정 `backend/internal/adapters/agent/claudecode/reviewer_policy.go` 는 `ao review submit --session <워커> --reviews -` 를 파이프·heredoc 으로 허용한다(#104). 포크의 GitLab 리뷰 지시문(`review/prompt.go` 의 `gitLabReviewTexts`)이 줄 단위 지적을 이 JSON 으로만 실을 수 있어서다. 원본(v0.15.10 까지)은 이 꼴을 막고, 원본 시험 `cli/hooks_test.go` 의 `"ao review submit pipe"`·`"batch heredoc"` 기대값이 `"deny"` 다. 동기화에서 이 파일이 충돌하면 원본 판을 받은 뒤 `--reviews -` 갈래(`reviewerSubmitBatchArgs`)만 다시 얹고, 원본 `hooks_test.go` 의 그 두 기대값만 `"allow"` 로 되돌린다. 그 뒤 `review/prompt_gitlab_test.go` 의 `TestGitLabSubmitCommandsPassTheReviewerPolicy` 와 `TestReviewerSubmitCommandAllowed`, `TestHooks_ReviewerPermissionRequestAnswersInsteadOfBlocking` 이 통과하는지 본다. 고친 원본 시험 파일과 줄 수는 [TDD.md §1.2](TDD.md#12-hook-lines-in-shared-files) 표의 `reviewer_policy.go` 행에 있다.
+- 두 트랙이 같은 원본 표를 고치면 부딪힌다. v0.16.2 에서 LADO 0027 과 원본 마이그레이션이 `reports.project_id` 를 서로 다르게 고쳐, 그대로 두면 새 DB 도 기존 DB 도 열리지 않았다. 이미 병합된 마이그레이션은 어느 쪽도 고치지 않으므로 원본 트랙 앞뒤의 도우미로 맞췄다([TDD.md §4.1](TDD.md#41-separate-migration-track)). 새 LADO 마이그레이션은 원본 표를 고치지 않는다.
+- 원본 파일 안에서 원본과 다르게 둔 판정: 리뷰어 권한 판정 `backend/internal/adapters/agent/claudecode/reviewer_policy.go` 는 `ao review submit --session <워커> --reviews -` 를 파이프·heredoc 으로 허용한다(#104). 포크의 GitLab 리뷰 지시문(`review/prompt.go` 의 `gitLabReviewTexts`)이 줄 단위 지적을 이 JSON 으로만 실을 수 있어서다. 원본(v0.16.2 까지)은 이 꼴을 막고, 원본 시험 `cli/hooks_test.go` 의 `"ao review submit pipe"`·`"batch heredoc"` 기대값이 `"deny"` 다. 동기화에서 이 파일이 충돌하면 원본 판을 받은 뒤 `--reviews -` 갈래(`reviewerSubmitBatchArgs`)만 다시 얹고, 원본 `hooks_test.go` 의 그 두 기대값만 `"allow"` 로 되돌린다. 그 뒤 `review/prompt_gitlab_test.go` 의 `TestGitLabSubmitCommandsPassTheReviewerPolicy` 와 `TestReviewerSubmitCommandAllowed`, `TestHooks_ReviewerPermissionRequestAnswersInsteadOfBlocking` 이 통과하는지 본다. 고친 원본 시험 파일과 줄 수는 [TDD.md §1.2](TDD.md#12-hook-lines-in-shared-files) 표의 `reviewer_policy.go` 행에 있다.
 
 ## 8. LJY981008 포크에서 옮겨 오기
 
 원격 `upstream` 은 `LJY981008/agent-orchestrator-fork` 다(push 막힘). 이 포크도 LADO 를 만든다.
 
-- 그 포크는 원본을 합친 적이 없다. 그쪽 `main` 과 원본 `main` 의 merge-base 는 `55b02b848`(2026-10-19)로, 우리 포크의 시작점과 같다. 그래서 그쪽을 merge 로 받지 않고, 필요한 PR 만 골라 `git cherry-pick -x` 로 옮긴다.
+- 그쪽을 merge 로 받지 않고, 필요한 PR 만 골라 `git cherry-pick -x` 로 옮긴다. 두 포크의 LADO 는 갈라진 지 오래라 번호와 구조가 다르다. 그쪽도 2026-12 부터 원본을 합치므로(v0.16.2 뒤 그쪽 `main` 과의 merge-base 는 원본 커밋 `95c23fa32`), 우리가 아직 받지 않은 원본 코드 위에서 만든 부분이 섞여 있는지 본다.
 - 마이그레이션·ADR 번호는 우리 다음 번호로 다시 매긴다. 2026-12-01 에 다음이 겹쳤다.
 
   | 그쪽 | 우리 |
@@ -368,6 +379,7 @@ git commit --amend -m "fix: <한국어 제목>" -m "(cherry picked from commit <
 
 - 번호를 바꿀 때는 파일 이름과 함께 그 번호를 가리키는 시험·문서(TDD 등)도 고친다.
 - 옮긴 PR 의 설명에 그쪽 PR 링크와 커밋 SHA 를 적는다.
+- 그쪽도 2026-12 부터 원본 정식판을 받는다. 같은 태그를 먼저 받았으면 그쪽의 동기화 PR 이 «원본이 무엇을 깨는가»의 좋은 목록이 된다. v0.16.2 는 그쪽 PR 226 을 참고했고, 네 가지를 옮겼다: 긴 리뷰 묶음 폴더 숨기기(`attachmentstore/lado_ignore.go`), SSH 포트가 다른 원격 비교(`domain/lado_remote_host.go`), 원본 묶음 위의 리뷰 댓글 규칙(`lifecycle/lado_review_feedback.go`), `ao doctor` 의 GitLab 토큰 확인(`cli/lado_doctor_gitlab.go`). 그쪽의 LADO 기능은 옮기지 않았다.
 - 옮긴 기록: 2026-12-07 #93 이 그쪽 PR #112(채팅 기록 보관 기간, 커밋 `a9d71ede2`)를 옮겼다. 충돌은 22파일이었고, 그쪽이 원본을 합치지 않아 옛 원본 채팅 코드 위에서 만든 부분(활동 행, 타임라인 접기)은 이 포크의 원본 동기화 뒤 구조로 다시 얹었다.
 
 ## 9. 보호 경로
@@ -416,6 +428,8 @@ LADO 의 보호 경로는 `.github/**`, `.gitlab-ci.yml`, `.gitlab/**`, `**/CLAU
 
   마지막 줄에 `ok` 가 나와야 한다.
 - 설치본 자동 업데이트(`lado-autoupdate`, 저장소 밖 도구)도 교체 전에 `ao.db.bak-auto-<시각>` 을 만들지만, 최근 3개만 남기고 지운다. 동기화 설치의 백업은 위처럼 이름을 붙여 따로 남긴다. 손으로 설치본을 바꿀 때의 순서는 `AGENTS.md` 의 «이 기계의 설치본 바꾸기 (LADO fork)» 절을 따른다.
+- v0.16.2 가 든 빌드가 처음 뜰 때는 원본 마이그레이션 61개가 돈다. 이 기계의 508MB DB 사본에서는 `Open` 이 2.0초 걸렸고 디스크는 6MB 더 썼다([TDD.md §4.1](TDD.md#41-separate-migration-track)). LJY981008 포크는 큰 DB 에서 7분 44초와 DB 크기만큼의 여유 공간이 들었다고 적었다. 설치 전에 여유 공간이 DB 크기의 두 배(백업 하나 포함) 이상인지 본다.
+- **옛 빌드만 되돌리면 안 된다.** v0.15.10 까지의 빌드에는 새 스키마를 거절하는 검사가 없어서, 새 스키마의 DB 를 말없이 연다. 자동 업데이트 타이머를 먼저 멈추고, 옛 빌드와 설치 전에 뜬 백업을 함께 되돌린다.
 - 되돌릴 때는 앱과 데몬을 멈추고, 옛 빌드로 바꾸고, 지금의 `ao.db`·`ao.db-wal`·`ao.db-shm` 을 다른 이름으로 옮긴 뒤 백업을 `ao.db` 로 복사한다.
 
 ## 11. 동기화 기록
@@ -424,6 +438,7 @@ LADO 의 보호 경로는 `.github/**`, `.gitlab-ci.yml`, `.gitlab/**`, `**/CLAU
 |---|---|---|---|---|---|
 | 2026-12-02 | v0.15.8 (`5e44c43ff`) | #63 | 157개 파일(내용 145, 두 쪽 추가 5, 지움/고침 7), 덩어리 567개 | 82개 더함(186 → 268), LADO 트랙 변화 없음(`0001`~`0029`) | 아래 목록 |
 | 2026-12-03 | v0.15.9 (`b9504148a`) | #80 | 5개 파일(모두 내용 충돌, 백엔드), 덩어리 9개 | 없음(268 그대로), LADO 트랙 변화 없음(`0001`~`0029`) | 아래 목록 |
+| 2026-12-24 | v0.16.2 (`d3eb90a81`) | #108 | 141개 파일(내용 140, 두 쪽 추가 1), 덩어리 477개 | 61개 더함(270 → 331), LADO 트랙 변화 없음(`0001`~`0031`) | 아래 목록 |
 | 2026-12-07 | v0.15.10 (`cfeeb1d20`) | #92 | 13개 파일(모두 내용 충돌, `ko.json` 포함), 덩어리 23개 | 2개 더함(268 → 270), LADO 트랙 변화 없음(`0001`~`0030`) | 아래 목록 |
 
 v0.15.8 에서 원본이 코드를 옮기거나 지워 LADO 훅의 자리가 바뀐 것:
@@ -479,6 +494,31 @@ v0.15.10 에서 원본 변경에 맞춘 LADO 기능:
 - 텔레메트리 기본값(TDD §11): 원본이 충돌 없이 더한 nightly Sentry DSN 둘(원본 9630)과 `ao serve` 의 PostHog 키(원본 8799)를 비웠다. `serveEnv` 의 `AO_TELEMETRY_REMOTE` 기본값은 출시 판도 `off` 다. 사용자가 명시한 값은 그대로 이긴다.
 - 데스크톱 세 기능(원본 9023 `ao` 명령 링크, 8035 OS 딥링크, 9269 자동 업데이트 기본값): 코드는 바꾸지 않았다. 이 설치본의 조건(옛 앱 상태 표지, 로그인 셸 PATH 의 `~/.local/bin/ao`, 꺼 둔 `update-settings.json`)은 원본 시험이 덮는다. 원본이 nightly 설치본에서만 본 «이미 있는 업데이트 설정은 그대로»는 정식판 설치본 시험 하나를 더했다(`auto-updater.test.ts`). 실제 동작은 설치 뒤 확인으로 본다(PR #92 의 «병합 뒤 할 일»).
 
+v0.16.2 는 원본 `main` 을 통째로 올린 첫 동기화다(§1). 비병합 커밋 1,089개, 두 쪽이 갈라진 뒤 원본이 바꾼 파일 5,406개다. 충돌 파일마다의 해결은 PR #109 설명에 있다.
+
+v0.16.2 에서 원본이 다시 만들거나 옮겨 LADO 훅의 자리가 바뀐 것:
+
+- 리뷰·CI·충돌 알림을 원본이 한 메시지로 묶는다(`lifecycle/batch.go`). 포크의 리뷰 댓글 묶음(#89, 파일 셋)을 지우고 원본 묶음을 쓴다. 워커 자신의 답글 거르기(#48)·댓글 상한(#89)·`ao pr resolve-comments` 안내(#85)는 `lifecycle/lado_review_feedback.go` 에 남는다. 원본은 모든 세션의 리뷰 알림을 잠금 하나로 막아, 세션별 잠금으로 바꿨다.
+- 관측기의 보존 세션 규칙(#53)은 `observe/scm/lado_retained.go` 로 옮겼다. GitLab 의 대기 중 CI 를 다시 읽는 규칙(#83)은 원본이 모든 PR 로 넓혀 지웠다.
+- 채팅 작성 칸의 `/`·`@` 메뉴를 원본이 단계로 바꿔, `@browser` 를 칩 한 종류로 옮겼다. `/clear` 는 데몬이 바로 비우는 포크의 것이 이긴다.
+- 멈춘 채팅의 provider 전환이 새 길(`session_manager/chat_cold_switch.go`)로 갈라져, 대상 에이전트용 LADO 지시문·서버·설정 홈을 그 길에도 달았다.
+- 원본이 Cues 를 지웠다(원본의 자동화가 대신한다). 사용자가 만든 cue 도 사라진다. LADO 는 cue 를 쓰지 않는다.
+
+v0.16.2 에서 원본 변경에 맞춘 LADO 기능(결정은 이슈 #108 의 계획 1~12):
+
+- **Orchestrator V2 는 쓰지 않는다.** LADO 의 지시문·보고 전달·승인 창이 V1 위에 있어, 읽기는 늘 V1 이고 바꾸는 요청은 `LADO_ORCHESTRATOR_V2_UNSUPPORTED` 로 거절한다. 설정 줄도 그리지 않는다.
+- **병합 뒤 닫기를 세션으로 가른다.** 원본은 이제 병합된 워커를 기본으로 정리한다. LADO 가 시작한 세션은 포크의 닫기만 쓰고(고정·앱 설정·남은 백그라운드 명령이 막지 못한다), 그 밖의 세션은 원본 규칙을 그대로 쓴다(TDD §5.3).
+- **관문을 새 길마다 단다.** 서브에이전트, 다른 컴퓨터·Cloud 로 옮기기, 자동화의 «세션 이어 가기»와 웹훅, 저장소 더하기, 사용자 커넥터, 관리자 병합, 새 PR 메뉴의 병합(TDD §1.2·§6). AO 가 스스로 보내는 CI 실패·충돌·리뷰 알림은 막지 않는다.
+- **지시문.** 원본이 상시 지시문을 줄여 LADO 가 바꿔 쓰던 문장이 사라졌다. 바꿔 쓰는 글과 빼는 글을 한 목록에 두고, 원본 지시문에 정말 있는지 보는 시험(`TestLadoPromptReplacementsMatchAOText`)을 더했다. 원본의 새 절 «Subagents»·«Project Instructions» 는 LADO 워커 지시문에서 뺀다.
+- **DB.** `reports.project_id` 는 원본의 꼴(빈 문자열)로 맞추고, 원본이 모든 워커에 켜는 «병합되면 닫기» 값에서 LADO 세션의 0 을 지킨다(TDD §4.1).
+- **원본으로 바뀌거나 보내는 길.** `ao update` 와 호스트의 자기 업데이트는 원본 설치 스크립트를 돌리므로 막았다(TDD §11). 텔레메트리 기본값은 꺼진 그대로다.
+- **Claude in Chrome** 은 원본에도 생겼지만 LADO 설정이 마지막에 정한다. 원본 카드와, 설정이 바뀌면 채팅을 다시 시작하는 배선은 뗐다.
+- 원본의 새 규칙 셋을 따른다: 모든 명령의 `--json`(`cli/lado_json.go`), 디자인 토큰, 넓어진 `internal/errors` lint. `AGENTS.md` 의 «주석 금지»·«시험은 기본으로 남기지 않음» 에는 `(LADO fork)` 예외를 달았다.
+- 훅 유실 점검에서 새로 찾은 것: 4,000자가 넘는 리뷰 묶음이 worktree 에 파일로 남아 LADO 검증이 `worktree_dirty` 로 기다리던 것, SSH 포트가 있는 GitLab 원격을 다른 저장소로 보던 것, 새 화면(빠른 상세 창)의 병합 버튼과 `lado/` 파일 표시, 원본이 옮긴 터미널 바탕색.
+- 채팅 리뷰어의 제출: 원본이 `claude-agent-acp` 를 0.118.0 으로 올려 권한 요청에 종류(`kind`)와 도구 이름이 빠진다. 리뷰어의 권한 정책은 명령 실행만 허용하므로 제출이 모두 거절된다. 원본이 v0.16.2 뒤에 고친 부분을 미리 옮겼다(§6).
+- 백그라운드 작업 보고(💻 표시와 멈춤 감시가 쓴다): 새 `claude-agent-acp` 는 자기 작업 목록에 포그라운드 호출도 담는다. 포크 패치가 그 목록 대신 원본이 따로 관리하는 백그라운드 목록(`aoBackgroundLive`)을 읽게 바꿨다.
+- i18n: 원본이 지운 키 251개 가운데 우리 코드가 쓰는 3개(`confirm.closeEsc`, `inspector.unresolvedCount`, `usage.view.windows`)를 남겼다. `ko.json` 에서 두 쪽이 다르게 바꾼 키는 15개다.
+
 ## 확인 기록
 
 2026-12-01 에 다음을 실제로 돌려 확인했다.
@@ -505,3 +545,11 @@ v0.15.10 에서 원본 변경에 맞춘 LADO 기능:
 - v0.15.10 의 규모: `git diff --name-only origin/main...refs/remotes/inc/tags/v0.15.10` 979개 파일, `git log --oneline --no-merges b9504148a..refs/remotes/inc/tags/v0.15.10 | wc -l` 59개 커밋. 원본 마이그레이션 2개(`20261128055914527_lifetime_work_session_count.sql`, `20261205090000000_session_state_rollup.sql`)가 더해졌고 `.github/` 는 바뀌지 않았다.
 - 충돌: `git show --remerge-diff <병합 커밋>` 의 `<<<<<<<` 23개(manager.go 7, root.go·CLAUDE.md·interface_transition.go·forge.config.ts 2개씩, 나머지 여덟 파일 1개씩). 다시 합친 diff 의 파일은 14개로, 충돌 13개 파일과 i18n 로캘 파일 하나다.
 - 로컬 시험의 환경 함정 둘: 이 기계에 깔린 `glab` 이 빈 설정에서 gitlab.com 을 부르다 멈춰 `daemon` 의 `TestWireLadoWorkStartsTheVerifier` 가 시간을 넘긴다. 또 `moshi-hook` 이 열린 로컬 포트에 `GET /` 를 보내 `cli` 의 호출 수 시험이 흔들린다. 둘 다 origin/main 에서도 같다. 즉시 실패하는 가짜 `glab` 을 PATH 앞에 두고, `unshare -rn` 네트워크 이름공간 안에서 원래 uid 로 돌려 피했다.
+
+2026-12-24 에 v0.16.2 동기화(#108)로 다음을 확인했다.
+
+- 원본 태그: `git rev-parse refs/remotes/inc/tags/v0.16.2^{commit}` 이 `d3eb90a81d179d9814e5ad280face59c8a16aed4`(원본 PR 11705 의 병합), `git merge-base origin/main refs/remotes/inc/tags/v0.16.2` 가 v0.15.10 `cfeeb1d20`.
+- 원본 `main` 을 통째로 올린 판: `git rev-list --count --no-merges cfeeb1d20..d3eb90a81` 1,089개 가운데 `--not refs/remotes/inc/main` 으로 남는 것이 5개.
+- 규모: `git diff --name-only origin/main...refs/remotes/inc/tags/v0.16.2` 5,406개 파일, 원본 마이그레이션 61개, `.github/` 10개 파일(새 워크플로는 `host-packages.yml` 하나).
+- 충돌: 141개 파일, `<<<<<<<` 477개. 시험 병합의 셈과 실제 병합의 셈이 같았다.
+- 훅 유실: 포크가 고친 원본 파일 290개(새 파일·LADO 파일·생성 파일·i18n 은 뺌)에서 포크가 더한 줄 11,415개를 HEAD 에서 찾았다. 같은 파일에 10,800개, 다른 파일로 옮긴 것 110개, 없는 것 505개. 505개를 모두 읽어 «원본 구현으로 바뀜·옮김·꼴만 바뀜» 으로 나눴고 빠진 것은 없었다.

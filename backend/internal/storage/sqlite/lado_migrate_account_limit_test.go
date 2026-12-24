@@ -37,7 +37,7 @@ func TestLadoMigrate0019AddsAccountLimitReleaseColumns(t *testing.T) {
 		t.Fatalf("%s after the down migration = %d, want 18", ladoVersionTable, got)
 	}
 	insertLadoAccountLimitRow(t, db)
-	if _, err := provider.Up(ctx); err != nil {
+	if err := upLadoTrack(ctx, db, provider); err != nil {
 		t.Fatalf("up from 0018: %v", err)
 	}
 	want := append(slices.Clone(ladoAccountLimit0012Columns), "identity", "released_at", "release_reason", "released_waiting")
@@ -192,7 +192,7 @@ func TestLadoMigrate0019StepsKeep0018(t *testing.T) {
 		t.Fatalf("limit after the round trip = identity %q released %v, %v; want it held and unknown", identity, released, err)
 	}
 
-	if _, err := provider.Up(ctx); err != nil {
+	if err := upLadoTrack(ctx, db, provider); err != nil {
 		t.Fatalf("up to the latest: %v", err)
 	}
 	wantVersion(latestLadoMigration(t))

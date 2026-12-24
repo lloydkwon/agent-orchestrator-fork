@@ -116,7 +116,7 @@ func TestLadoMigrate0011EstimatesEarlierExecutionsAndRoundTrips(t *testing.T) {
 	withPR("bare", 3)
 	// The fixture's own execution has no PR and no record.
 
-	if _, err := provider.Up(ctx); err != nil {
+	if err := upLadoTrack(ctx, db, provider); err != nil {
 		t.Fatalf("up to 0011: %v", err)
 	}
 	at := func(clock string) time.Time {
@@ -176,7 +176,7 @@ func TestLadoMigrate0011EstimatesEarlierExecutionsAndRoundTrips(t *testing.T) {
 	if err := db.QueryRow(`SELECT COUNT(*) FROM lado_executions`).Scan(&executions); err != nil || executions != 5 {
 		t.Fatalf("executions after the down migration = %d, %v; want all 5 kept", executions, err)
 	}
-	if _, err := provider.Up(ctx); err != nil {
+	if err := upLadoTrack(ctx, db, provider); err != nil {
 		t.Fatalf("up again: %v", err)
 	}
 	var estimated int

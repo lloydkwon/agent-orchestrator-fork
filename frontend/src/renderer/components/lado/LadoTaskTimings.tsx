@@ -133,7 +133,7 @@ function StageRow({ point, first, time }: { point: LadoTimingPoint; first: boole
 			<span className="flex min-w-0 items-baseline gap-2">
 				<span className="truncate text-foreground">{t(stageKeys[point.stage])}</span>
 				{point.estimated ? (
-					<span className="shrink-0 text-2xs text-[var(--color-status-in-review)]" data-testid="lado-timing-estimated">
+					<span className="shrink-0 text-caption text-[var(--color-status-in-review)]" data-testid="lado-timing-estimated">
 						{t("lado.timings.estimated")}
 					</span>
 				) : null}
@@ -178,7 +178,7 @@ function SessionRow({ session }: { session: LadoSessionMetrics }) {
 		>
 			<div className="flex min-w-0 items-baseline gap-2">
 				<span className="shrink-0 font-medium text-foreground">{t(roleKeys[session.role])}</span>
-				<span className="min-w-0 truncate font-mono text-2xs text-passive" title={session.sessionId}>{session.sessionId}</span>
+				<span className="min-w-0 truncate font-mono text-caption text-passive" title={session.sessionId}>{session.sessionId}</span>
 				<span className="ml-auto shrink-0 tabular-nums text-foreground">
 					{t("lado.timings.investigate", { duration: ladoDurationText(t, session.investigateMs) })}
 				</span>

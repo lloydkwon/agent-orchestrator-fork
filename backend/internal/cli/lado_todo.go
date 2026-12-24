@@ -105,7 +105,7 @@ func newLadoTodoCommand(ctx *commandContext) *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&project, "project", "", "Project id (default: AO_PROJECT_ID, current session, or current registered repo)")
-	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the daemon's answer as JSON")
+	ctx.bindJSON(cmd, &asJSON)
 	return cmd
 }
 

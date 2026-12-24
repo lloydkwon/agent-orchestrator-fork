@@ -10,8 +10,10 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
-// The review comments of one PR observation go to the worker as one message
-// (#89), while each comment keeps its own dedup key, signature and budget.
+// LADO's limits on the review comments one PR check relays (#89) and the
+// thread-closing procedure (#85), on top of upstream's feedback batch: each
+// comment is an item with its own dedup key, signature and budget, and all of
+// them go to the worker in one paste.
 
 func batchComment(n int) domain.PullRequestComment {
 	return domain.PullRequestComment{
@@ -33,6 +35,18 @@ func batchComments(from, to int) []domain.PullRequestComment {
 		out = append(out, batchComment(n))
 	}
 	return out
+}
+
+// fixedLifecycleInputLease admits or refuses every pane write. Upstream moved
+// the input lease from lifecycle onto the session guard, so the batch tests
+// bind it there.
+type fixedLifecycleInputLease bool
+
+func (l fixedLifecycleInputLease) AcquireSessionInput(domain.SessionID) (func(), bool) {
+	if !l {
+		return nil, false
+	}
+	return func() {}, true
 }
 
 func newBatchManager(t *testing.T) (*Manager, *fakeStore, *fakeMessenger) {
@@ -71,6 +85,19 @@ func assertContainsNone(t *testing.T, msg string, notWant ...string) {
 	}
 }
 
+// assertOnePaste checks that the n-th send is the last one and carries
+// wantItems feedback items.
+func assertOnePaste(t *testing.T, msgs []string, n, wantItems int) string {
+	t.Helper()
+	if len(msgs) != n {
+		t.Fatalf("sent %d messages, want %d: %q", len(msgs), n, msgs)
+	}
+	if got := len(batchItems(msgs[n-1:])); got != wantItems {
+		t.Fatalf("message %d carries %d items, want %d:\n%s", n, got, wantItems, msgs[n-1])
+	}
+	return msgs[n-1]
+}
+
 func bodiesOf(comments []domain.PullRequestComment) []string {
 	out := make([]string, 0, len(comments))
 	for _, c := range comments {
@@ -86,27 +113,23 @@ func TestReviewCommentBatch_OneMessageThenOnlyNewComments(t *testing.T) {
 	st.comments["pr1"] = batchComments(1, 7)
 	observeBatch(t, m, batchObservation())
 
-	if len(msg.msgs) != 1 {
-		t.Fatalf("first pass sent %d messages, want 1: %q", len(msg.msgs), msg.msgs)
-	}
-	got := msg.msgs[0]
-	assertContainsAll(t, got, "The following 7 unresolved review comment(s)")
+	got := assertOnePaste(t, msg.msgs, 1, 7)
 	for n := 1; n <= 7; n++ {
 		c := batchComment(n)
-		assertContainsAll(t, got, c.Body, "Thread ID: "+c.ThreadID, fmt.Sprintf("\n%d. foo.go:%d (@alice):", n, n))
+		assertContainsAll(t, got, c.Body, "Thread ID: "+c.ThreadID, fmt.Sprintf("foo.go:%d (@alice):", n))
 	}
 	if count := strings.Count(got, "ao pr resolve-comments"); count != 1 {
 		t.Fatalf("resolve instructions appear %d times, want 1:\n%s", count, got)
 	}
 	assertContainsNone(t, got, "did not fit")
+	if !strings.HasSuffix(got, "\nPR: pr1") {
+		t.Fatalf("the PR link must stay the last line:\n%s", got)
+	}
 
 	st.comments["pr1"] = batchComments(1, 8)
 	observeBatch(t, m, batchObservation())
-	if len(msg.msgs) != 2 {
-		t.Fatalf("second pass sent %d messages, want 1 more: %q", len(msg.msgs)-1, msg.msgs[1:])
-	}
-	second := msg.msgs[1]
-	assertContainsAll(t, second, "The following 1 unresolved review comment(s)", batchComment(8).Body, "Thread ID: THREAD-08")
+	second := assertOnePaste(t, msg.msgs, 2, 1)
+	assertContainsAll(t, second, batchComment(8).Body, "Thread ID: THREAD-08", "ao pr resolve-comments")
 	assertContainsNone(t, second, bodiesOf(batchComments(1, 7))...)
 
 	observeBatch(t, m, batchObservation())
@@ -131,10 +154,7 @@ func TestReviewCommentBatch_SpentBudgetCommentLeftOut(t *testing.T) {
 	st.comments["pr1"] = batchComments(1, 3)
 	observeBatch(t, m, batchObservation())
 
-	if len(msg.msgs) != 1 {
-		t.Fatalf("sent %d messages, want 1: %q", len(msg.msgs), msg.msgs)
-	}
-	assertContainsAll(t, msg.msgs[0], "The following 2 unresolved review comment(s)", batchComment(2).Body, batchComment(3).Body)
+	assertContainsAll(t, assertOnePaste(t, msg.msgs, 1, 2), batchComment(2).Body, batchComment(3).Body)
 	assertContainsNone(t, msg.msgs[0], spent.Body)
 }
 
@@ -148,10 +168,7 @@ func TestReviewCommentBatch_PayloadFromBeforeBatchingStillDedups(t *testing.T) {
 	st.comments["pr1"] = batchComments(1, 3)
 	observeBatch(t, m, batchObservation())
 
-	if len(msg.msgs) != 1 {
-		t.Fatalf("sent %d messages, want 1: %q", len(msg.msgs), msg.msgs)
-	}
-	assertContainsAll(t, msg.msgs[0], "The following 1 unresolved review comment(s)", batchComment(3).Body)
+	assertContainsAll(t, assertOnePaste(t, msg.msgs, 1, 1), batchComment(3).Body)
 	assertContainsNone(t, msg.msgs[0], batchComment(1).Body, batchComment(2).Body)
 
 	var p reactionPayload
@@ -173,12 +190,8 @@ func TestReviewCommentBatch_CountLimitNamesTheRestAndSendsThemLater(t *testing.T
 	st.comments["pr1"] = batchComments(1, total)
 	observeBatch(t, m, batchObservation())
 
-	if len(msg.msgs) != 1 {
-		t.Fatalf("sent %d messages, want 1", len(msg.msgs))
-	}
-	got := msg.msgs[0]
+	got := assertOnePaste(t, msg.msgs, 1, reviewCommentBatchMaxComments)
 	assertContainsAll(t, got,
-		fmt.Sprintf("The following %d unresolved review comment(s)", reviewCommentBatchMaxComments),
 		"3 more unresolved review comment(s) did not fit in this message.",
 		"address them too",
 		"Do not wait for AO",
@@ -197,17 +210,13 @@ func TestReviewCommentBatch_CountLimitNamesTheRestAndSendsThemLater(t *testing.T
 	// In production lifecycle runs again only after the PR changes (a push, CI
 	// or review change); this second call stands for that next observation.
 	observeBatch(t, m, batchObservation())
-	if len(msg.msgs) != 2 {
-		t.Fatalf("next pass sent %d messages, want 1 more", len(msg.msgs)-1)
-	}
-	second := msg.msgs[1]
-	assertContainsAll(t, second, "The following 3 unresolved review comment(s)")
+	second := assertOnePaste(t, msg.msgs, 2, 3)
 	assertContainsAll(t, second, bodiesOf(omitted)...)
 	assertContainsNone(t, second, bodiesOf(batchComments(1, reviewCommentBatchMaxComments))...)
 	assertContainsNone(t, second, "did not fit")
 }
 
-// (g): the byte limit counts sanitized numbered entries; the first comment goes
+// (g): the byte limit counts the sanitized comment messages; the first comment goes
 // in even when it alone is over the limit.
 func TestReviewCommentBatch_ByteLimit(t *testing.T) {
 	big := func(n, size int) domain.PullRequestComment {
@@ -215,8 +224,8 @@ func TestReviewCommentBatch_ByteLimit(t *testing.T) {
 		c.Body = fmt.Sprintf("BODY-%02d ", n) + strings.Repeat("x", size)
 		return c
 	}
-	entrySize := func(n int, c domain.PullRequestComment) int {
-		return len(formatReviewCommentEntry(n, prCommentObservation(c)))
+	entrySize := func(c domain.PullRequestComment) int {
+		return len(formatReviewCommentsMessage([]ports.PRCommentObservation{prCommentObservation(c)})+"\nPR: pr1") + len("PR #1") - len("your PR")
 	}
 
 	t.Run("stops before the entry that would cross the limit", func(t *testing.T) {
@@ -226,15 +235,12 @@ func TestReviewCommentBatch_ByteLimit(t *testing.T) {
 		st.comments["pr1"] = comments
 		observeBatch(t, m, batchObservation())
 
-		sum := entrySize(1, comments[0]) + entrySize(2, comments[1])
-		if sum > reviewCommentBatchMaxBytes || sum+entrySize(3, comments[2]) <= reviewCommentBatchMaxBytes {
-			t.Fatalf("fixture does not straddle the limit: two entries %d bytes, three %d", sum, sum+entrySize(3, comments[2]))
+		sum := entrySize(comments[0]) + entrySize(comments[1])
+		if sum > reviewCommentBatchMaxBytes || sum+entrySize(comments[2]) <= reviewCommentBatchMaxBytes {
+			t.Fatalf("fixture does not straddle the limit: two entries %d bytes, three %d", sum, sum+entrySize(comments[2]))
 		}
-		if len(msg.msgs) != 1 {
-			t.Fatalf("sent %d messages, want 1", len(msg.msgs))
-		}
-		got := msg.msgs[0]
-		assertContainsAll(t, got, "The following 2 unresolved review comment(s)", "BODY-01", "BODY-02",
+		got := assertOnePaste(t, msg.msgs, 1, 2)
+		assertContainsAll(t, got, "BODY-01", "BODY-02",
 			"2 more unresolved review comment(s) did not fit", "Thread ID: THREAD-03", "Thread ID: THREAD-04")
 		// The fourth is small but comes after one that did not fit: the batch
 		// is a prefix of the due comments, in the order the store lists them.
@@ -247,11 +253,8 @@ func TestReviewCommentBatch_ByteLimit(t *testing.T) {
 		st.comments["pr1"] = comments
 		observeBatch(t, m, batchObservation())
 
-		if len(msg.msgs) != 1 {
-			t.Fatalf("sent %d messages, want 1", len(msg.msgs))
-		}
-		got := msg.msgs[0]
-		assertContainsAll(t, got, "The following 1 unresolved review comment(s)", comments[0].Body,
+		got := assertOnePaste(t, msg.msgs, 1, 1)
+		assertContainsAll(t, got, comments[0].Body,
 			"1 more unresolved review comment(s) did not fit", "Thread ID: THREAD-02")
 		assertContainsNone(t, got, "BODY-02")
 	})
@@ -264,54 +267,34 @@ func TestReviewCommentBatch_OmittedListCapped(t *testing.T) {
 	for n := 1; n <= reviewCommentOmittedMaxLines+3; n++ {
 		omitted = append(omitted, prCommentObservation(batchComment(n)))
 	}
-	got := formatReviewCommentsMessage(1, omitted[:1], omitted)
+	got := formatOmittedReviewComments(omitted)
 	if lines := strings.Count(got, "\n- foo.go:"); lines != reviewCommentOmittedMaxLines {
 		t.Fatalf("listed %d omitted comments, want %d:\n%s", lines, reviewCommentOmittedMaxLines, got)
 	}
 	assertContainsAll(t, got, fmt.Sprintf("%d more unresolved review comment(s) did not fit", len(omitted)), "and 3 more on the PR")
 }
 
-// A nil omitted list keeps the message exactly as before batching.
-func TestReviewCommentBatch_NoOmittedKeepsMessage(t *testing.T) {
-	comments := []ports.PRCommentObservation{prCommentObservation(batchComment(1))}
-	got := formatReviewCommentsMessage(1, comments, nil)
-	want := "The following 1 unresolved review comment(s) are on your PR as of just now. You should not need to re-fetch this data unless you need additional context.\n" +
-		"\n1. foo.go:1 (@alice):\nfinding-01 body\n   https://github.com/o/r/pull/1#discussion_r01\n   Thread ID: THREAD-01\n" +
-		"\nAddress each comment and push fixes. You should not need to re-fetch review data unless you need additional context beyond what is provided here.\n\n" +
-		reviewThreadResolveInstructions(1)
-	if got != want {
-		t.Fatalf("message changed:\ngot:\n%s\nwant:\n%s", got, want)
-	}
-}
-
-// (h): comments with neither ID nor thread ID share one key; only the first
-// goes in and its attempts rise by one.
-func TestReviewCommentBatch_SharedEmptyKeyOnce(t *testing.T) {
+// (h): a session that does not take review feedback has every comment marked
+// seen, also those past the limit, so turning it on later replays nothing.
+func TestReviewCommentBatch_AutoInjectOffSettlesAll(t *testing.T) {
 	m, st, msg := newBatchManager(t)
-	st.comments["pr1"] = []domain.PullRequestComment{
-		{Author: "alice", Body: "first anonymous", AutoInjectReview: true},
-		{Author: "bob", Body: "second anonymous", AutoInjectReview: true},
-	}
-	// The signature of an ID-less comment falls back to the review decision;
-	// no changes-requested review is stored, so no review nudge is sent.
-	o := batchObservation()
-	o.Review = domain.ReviewChangesRequest
-	observeBatch(t, m, o)
-
-	if len(msg.msgs) != 1 {
-		t.Fatalf("sent %d messages, want 1: %q", len(msg.msgs), msg.msgs)
-	}
-	assertContainsAll(t, msg.msgs[0], "The following 1 unresolved review comment(s)", "first anonymous")
-	assertContainsNone(t, msg.msgs[0], "second anonymous")
-	if got := m.react.attempts["comment:pr1:"]; got != 1 {
-		t.Fatalf("attempts for the shared key = %d, want 1", got)
+	rec := st.sessions["mer-1"]
+	rec.AutoInjectReview = false
+	st.sessions["mer-1"] = rec
+	st.comments["pr1"] = batchComments(1, reviewCommentBatchMaxComments+3)
+	observeBatch(t, m, batchObservation())
+	rec.AutoInjectReview = true
+	st.sessions["mer-1"] = rec
+	observeBatch(t, m, batchObservation())
+	if len(msg.msgs) != 0 {
+		t.Fatalf("replayed old comments: %q", msg.msgs)
 	}
 }
 
 // (i): a suppressed send records nothing, so the whole batch goes later.
 func TestReviewCommentBatch_SuppressedRecordsNothing(t *testing.T) {
 	m, st, msg := newBatchManager(t)
-	m.guard.SetInputLease(batchInputLease(false))
+	m.guard.SetInputLease(fixedLifecycleInputLease(false))
 	st.comments["pr1"] = batchComments(1, 4)
 	observeBatch(t, m, batchObservation())
 
@@ -327,17 +310,13 @@ func TestReviewCommentBatch_SuppressedRecordsNothing(t *testing.T) {
 		}
 	}
 
-	m.guard.SetInputLease(batchInputLease(true))
+	m.guard.SetInputLease(fixedLifecycleInputLease(true))
 	observeBatch(t, m, batchObservation())
-	if len(msg.msgs) != 1 {
-		t.Fatalf("sent %d messages after the lease opened, want 1", len(msg.msgs))
-	}
-	assertContainsAll(t, msg.msgs[0], "The following 4 unresolved review comment(s)")
-	assertContainsAll(t, msg.msgs[0], bodiesOf(batchComments(1, 4))...)
+	assertContainsAll(t, assertOnePaste(t, msg.msgs, 1, 4), bodiesOf(batchComments(1, 4))...)
 }
 
-// (j): CI failure, review comments and a changes-requested review give three
-// messages in that order.
+// (j): CI failure, review comments and a changes-requested review go in one
+// paste, in that order, with the thread-closing procedure once.
 func TestReviewCommentBatch_AlongsideCIAndChangesRequested(t *testing.T) {
 	m, st, msg := newBatchManager(t)
 	st.comments["pr1"] = batchComments(1, 5)
@@ -350,28 +329,93 @@ func TestReviewCommentBatch_AlongsideCIAndChangesRequested(t *testing.T) {
 	o.Review = domain.ReviewChangesRequest
 	observeBatch(t, m, o)
 
-	if len(msg.msgs) != 3 {
-		t.Fatalf("sent %d messages, want CI + comments + review: %q", len(msg.msgs), msg.msgs)
+	items := batchItems([]string{assertOnePaste(t, msg.msgs, 1, 7)})
+	assertContainsAll(t, items[0], "CI is failing")
+	for n := 1; n <= 5; n++ {
+		assertContainsAll(t, items[n], batchComment(n).Body)
 	}
-	assertContainsAll(t, msg.msgs[0], "CI is failing")
-	assertContainsAll(t, msg.msgs[1], "The following 5 unresolved review comment(s)")
-	assertContainsAll(t, msg.msgs[1], bodiesOf(batchComments(1, 5))...)
-	assertContainsAll(t, msg.msgs[2], "A changes-requested review from @bob", "please change")
+	assertContainsAll(t, items[5], "ao pr resolve-comments 1 <thread id...>")
+	assertContainsAll(t, items[6], "A changes-requested review from @bob", "please change")
+	if count := strings.Count(msg.msgs[0], "ao pr resolve-comments"); count != 1 {
+		t.Fatalf("resolve instructions appear %d times, want 1:\n%s", count, msg.msgs[0])
+	}
 
 	observeBatch(t, m, o)
-	if len(msg.msgs) != 3 {
-		t.Fatalf("unchanged pass sent %d more messages: %q", len(msg.msgs)-3, msg.msgs[3:])
+	if len(msg.msgs) != 1 {
+		t.Fatalf("unchanged pass sent %d more messages: %q", len(msg.msgs)-1, msg.msgs[1:])
 	}
 }
 
-// batchInputLease grants or refuses the pane input a send asks for. #63:
-// upstream v0.15.8 dropped Manager.SetSessionInputLease (#7197), so the test
-// binds the lease on the session guard itself.
-type batchInputLease bool
-
-func (l batchInputLease) AcquireSessionInput(domain.SessionID) (func(), bool) {
-	if !l {
-		return nil, false
+// (k): the send-time thread re-read reaches into the batch. A comment whose
+// thread was resolved since the poll is left out of the one message and keeps
+// no attempt; once every thread in the batch is resolved nothing is sent and
+// the provider is not asked again for comments that are no longer due.
+func TestReviewCommentBatch_DropsThreadsResolvedSinceThePoll(t *testing.T) {
+	m, st, msg := newBatchManager(t)
+	threads := &fakeReviewThreads{review: ports.SCMReviewObservation{Partial: true, Threads: []ports.SCMReviewThreadObservation{{ID: "T1", Resolved: true}}}}
+	m.SetReviewThreadReader(threads)
+	st.comments["pr1"] = []domain.PullRequestComment{
+		{ID: "1", ThreadID: "T1", Author: "alice", File: "a.go", Line: 1, Body: "resolved since", AutoInjectReview: true},
+		{ID: "2", ThreadID: "T2", Author: "alice", File: "b.go", Line: 2, Body: "still open", AutoInjectReview: true},
+		{ID: "3", ThreadID: "T3", Author: "alice", File: "c.go", Line: 3, Body: "also open", AutoInjectReview: true},
 	}
-	return func() {}, true
+	obs := ports.SCMObservation{Fetched: true, PR: ports.SCMPRObservation{URL: "pr1"}}
+	if err := m.ApplySCMObservation(ctx, "mer-1", obs); err != nil {
+		t.Fatal(err)
+	}
+	assertContainsAll(t, assertOnePaste(t, msg.msgs, 1, 2), "still open", "also open", "ao pr resolve-comments")
+	assertContainsNone(t, msg.msgs[0], "resolved since")
+	resolvedKey := commentNudgeKey("pr1", prCommentObservation(st.comments["pr1"][0]))
+	if m.react.attempts[resolvedKey] != 0 {
+		t.Fatalf("resolved comment recorded %d attempts, want 0", m.react.attempts[resolvedKey])
+	}
+
+	// New comments land on T2 and T3, which the provider now reports
+	// resolved while the stored rows still say unresolved: no batch goes out.
+	threads.review = ports.SCMReviewObservation{Threads: []ports.SCMReviewThreadObservation{
+		{ID: "T1", Resolved: true}, {ID: "T2", Resolved: true}, {ID: "T3", Resolved: true},
+	}}
+	st.comments["pr1"] = []domain.PullRequestComment{
+		{ID: "4", ThreadID: "T2", Author: "alice", File: "b.go", Line: 2, Body: "late reply on T2", AutoInjectReview: true},
+		{ID: "5", ThreadID: "T3", Author: "alice", File: "c.go", Line: 3, Body: "late reply on T3", AutoInjectReview: true},
+	}
+	msg.msgs = nil
+	if err := m.ApplySCMObservation(ctx, "mer-1", obs); err != nil {
+		t.Fatal(err)
+	}
+	if len(msg.msgs) != 0 {
+		t.Fatalf("relayed %q, want nothing once every thread is resolved", msg.msgs)
+	}
+	if threads.calls != 2 {
+		t.Fatalf("re-read threads %d times, want once per pass with a due comment", threads.calls)
+	}
+}
+
+// (l): in a Chat session each comment is relayed as its own queued message, as
+// upstream does, and the limit holds: the ones past it go with the next check.
+func TestReviewCommentBatch_ChatRelaysOnlyWhatFits(t *testing.T) {
+	m, st, relay, _ := newChatNoticeManager(t, domain.TurnStateQueued)
+	st.runs = nil
+	m.SetChatQueue(&fakeChatQueue{})
+	st.comments[donePR] = batchComments(1, reviewCommentBatchMaxComments+2)
+	check := func(name string, want int) {
+		t.Helper()
+		if err := m.ApplyPRObservation(ctx, "w-1", ports.PRObservation{Fetched: true, URL: donePR, Number: 1}); err != nil {
+			t.Fatal(err)
+		}
+		if len(relay.ids) != want {
+			t.Fatalf("%s: relayed %d messages in all, want %d", name, len(relay.ids), want)
+		}
+	}
+	check("first", reviewCommentBatchMaxComments)
+	check("while the first are queued", reviewCommentBatchMaxComments)
+	for id := range st.turns {
+		st.turns[id] = domain.TurnStateCompleted
+	}
+	check("settles the delivered ones", reviewCommentBatchMaxComments)
+	check("sends the rest", reviewCommentBatchMaxComments+2)
+	for id := range st.turns {
+		st.turns[id] = domain.TurnStateCompleted
+	}
+	check("nothing left", reviewCommentBatchMaxComments+2)
 }

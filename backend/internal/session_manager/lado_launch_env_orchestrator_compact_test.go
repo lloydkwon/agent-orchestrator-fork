@@ -30,7 +30,7 @@ func orchestratorCompactValues(t *testing.T, store compactStore) *ladolaunch.Ser
 func TestOrchestratorChatGetsItsOwnCompactWindowAndAClearTakesTheNewOne(t *testing.T) {
 	ctx := context.Background()
 	launcher := &recordingLauncher{}
-	m, _, _ := newChatManager(launcher)
+	m, _, _ := newChatManager(t, launcher)
 	store := compactStore{
 		lado:         map[domain.ProjectID]bool{chatTestProject: true},
 		windows:      map[domain.ProjectID]int{chatTestProject: 400_000},

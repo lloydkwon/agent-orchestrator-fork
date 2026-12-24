@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"sort"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -16,23 +15,10 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 	"github.com/aoagents/agent-orchestrator/backend/internal/sessionguard"
+	"github.com/aoagents/agent-orchestrator/backend/pkg/contract"
 )
 
 const reviewMaxNudge = 3
-
-// Limits of one review-comment nudge (#89). Comments past either limit go into
-// the message without their bodies (location, Thread ID and URL only) and are
-// not recorded as sent, so their full text goes on the next observed PR change.
-// The byte limit counts each comment's sanitized numbered entry (location,
-// author, body, URL and Thread ID lines); the first comment always goes in even
-// if it alone is over the limit, because bodies are never cut.
-const (
-	reviewCommentBatchMaxComments = 20
-	reviewCommentBatchMaxBytes    = 24000
-	// reviewCommentOmittedMaxLines caps the body-less lines listing the
-	// comments that did not fit; the rest are counted as "and K more".
-	reviewCommentOmittedMaxLines = 50
-)
 
 // reviewThreadRereadTimeout bounds the send-time review-thread re-read. It sits
 // well under the observer's 30s lifecycle budget so a slow review endpoint
@@ -106,31 +92,14 @@ type pendingNudge struct {
 	// merge-conflict nudge (see ApplyPRObservation) — every other nudge type
 	// keeps the ordinary Nudge gate.
 	urgent bool
-	// commentBatch, when set, makes this one nudge carry every review comment
-	// due in this pass (#89); key, sig and msg are then unused and the send goes
-	// through sendReviewCommentBatch, which keeps each comment's own dedup slot.
-	commentBatch *reviewCommentBatch
 	// threadID is the review thread a review-comment nudge relays; it is
 	// re-checked against the provider right before sending.
 	threadID string
-}
-
-// reviewCommentBatch is the review comments of one PR observation sent as one
-// message. Each comment keeps its own dedup key, signature and attempt budget,
-// so the persisted reactionPayload format is the same as when every comment was
-// sent on its own.
-type reviewCommentBatch struct {
-	comments    []reviewCommentNudge
-	maxAttempts int
-	// message builds the nudge from the comments whose bodies go in and the
-	// comments that did not fit (nil when all fit).
-	message func(sent, omitted []ports.PRCommentObservation) string
-}
-
-type reviewCommentNudge struct {
-	key     string
-	sig     string
-	comment ports.PRCommentObservation
+	// LADO fork: comment is the review comment a review-comment nudge relays, for
+	// the batch limits in limitReviewComments.
+	comment *ports.PRCommentObservation
+	// fb carries the nudge's latency facts to ao.pr_feedback.delivered.
+	fb feedbackFacts
 }
 
 // ApplyPRObservation reacts to a fetched PR observation after the PR service has
@@ -155,13 +124,23 @@ func (m *Manager) applyPRObservation(ctx context.Context, id domain.SessionID, o
 	if err := m.ReconcileSessionOutputType(ctx, id); err != nil {
 		slog.Default().Warn("lifecycle: reconcile session output type", "session", id, "err", err)
 	}
+	if !o.Merged && !o.Closed {
+		m.mu.Lock()
+		delete(m.teardownAdmitted, id)
+		m.mu.Unlock()
+	}
 	// A PR reaching a terminal state (merged or closed) no longer ends the
 	// session on its own: a session may own several PRs. Terminate only when no
 	// open PR remains and at least one of them merged. The observer persists the
 	// PR row before calling lifecycle, so the store already reflects this
 	// transition when sessionComplete reads it.
 	if o.Merged || o.Closed {
-		return m.endSessionAfterMerge(ctx, id)
+		// LADO fork (#48): merge_end_deferred.go ends LADO's sessions by its own rules.
+		if handled, err := m.endLadoSessionAfterMerge(ctx, id); handled || err != nil {
+			return err
+		}
+		_, err := m.archiveMerged(ctx, id)
+		return err
 	}
 	rec, ok, err := m.store.GetSession(ctx, id)
 	if err != nil || !ok {
@@ -212,14 +191,23 @@ func (m *Manager) applyPRObservation(ctx context.Context, id domain.SessionID, o
 	ident := prIdentity(o)
 	var nudges []pendingNudge
 	var ciPolicyErr error
-	var reviewRunErr error
+	var reviewRunErr error // LADO fork: see withoutWorkerReviewReplies
+	// The observation facts every SCM feedback nudge carries to its send.
+	var base feedbackFacts
+	if scm != nil {
+		base.observedAt, base.trigger = scm.ObservedAt, scm.Trigger
+	}
 
-	if !needsInput {
+	// The CI and review nudges are built even while the session needs input, so
+	// a held one can later report how long it waited; the session flush and its
+	// guard keep them from being sent. While the session needs input a read failure is
+	// ignored, as it was when nothing was built.
+	buildErr := func() error {
 		reviews, err := m.store.ListPRReviews(ctx, o.URL)
 		if err != nil {
 			return errors.Errorf("list persisted reviews for %s: %w", o.URL, err)
 		}
-		comments, err := m.store.ListPRComments(ctx, o.URL)
+		stored, err := m.store.ListPRComments(ctx, o.URL)
 		if err != nil {
 			return errors.Errorf("list persisted comments for %s: %w", o.URL, err)
 		}
@@ -230,7 +218,7 @@ func (m *Manager) applyPRObservation(ctx context.Context, id domain.SessionID, o
 		if pr, ok, err := m.store.GetPR(ctx, o.URL); err == nil && ok {
 			prAuthor = pr.Author
 		}
-		o.Comments = prCommentObservations(withoutPRAuthorReplies(comments, prAuthor))
+		o.Comments = prCommentObservations(withoutPRAuthorReplies(stored, prAuthor))
 
 		if o.CI == domain.CIFailing {
 			pr, ok, err := m.store.GetPR(ctx, o.URL)
@@ -249,75 +237,41 @@ func (m *Manager) applyPRObservation(ctx context.Context, id domain.SessionID, o
 					if o.URL != "" {
 						msg += "\nPR: " + domain.SanitizeControlChars(o.URL)
 					}
-					nudges = append(nudges, pendingNudge{key: "ci:" + o.URL, sig: ciFailureSignature(checks), msg: msg, maxAttempts: 0})
+					nudges = append(nudges, pendingNudge{key: "ci:" + o.URL, sig: ciFailureSignature(checks), msg: msg, maxAttempts: 0,
+						fb: base.with(deliverytelemetry.FeedbackCIFailed, latestCheckCompletion(checks))})
 				}
 			}
 		}
 
 		if hasUnresolvedComments(o.Comments) {
-			unresolved := unresolvedReviewComments(o.Comments)
-			// The worker's own replies in a review thread are stored as
-			// unresolved comments too; leave them out so the worker is not fed
-			// its own answers (#48). The run list is read only when a comment
-			// would be injected. If it cannot be read, skip this poll's review
-			// comment nudges rather than inject the replies; the next poll
-			// retries.
-			var replies reviewReplyFilter
-			skipReviewComments := false
-			if lister, ok := m.store.(ReviewRunLister); ok && anyAutoInjectReview(unresolved) {
-				runs, err := lister.ListReviewRunsBySession(ctx, id)
-				if err != nil {
-					reviewRunErr = errors.Errorf("list review runs for %s: %w", id, err)
-					skipReviewComments = true
-				} else {
-					replies = loadReviewReplyFilter(runs, o.URL, comments)
-				}
-			}
-			// All due comments go in one message (#89): one nudge per comment
-			// filled the worker's chat with the same resolve instructions.
-			var batch []reviewCommentNudge
-			batched := map[string]bool{}
-			for _, comment := range unresolved {
-				if skipReviewComments || !comment.AutoInjectReview || replies.isWorkerReviewReply(comment) {
+			var comments []ports.PRCommentObservation
+			comments, reviewRunErr = m.withoutWorkerReviewReplies(ctx, id, o.URL, unresolvedReviewComments(o.Comments), stored)
+			for _, comment := range comments {
+				if !comment.AutoInjectReview {
 					continue
 				}
-				// Per comment, like the review loop below: a shared key is a
-				// shared signature slot and a shared attempt budget. Comments
-				// with neither ID nor thread ID share a key; only the first
-				// goes in, as when the first send's record deduped the rest.
-				key := commentNudgeKey(o.URL, comment)
-				if batched[key] {
-					continue
+				commentSlice := []ports.PRCommentObservation{comment}
+				msg := formatReviewCommentsMessage(commentSlice)
+				if ident != "your PR" {
+					msg = strings.Replace(msg, "your PR", ident, 1)
 				}
-				batched[key] = true
-				sig := reviewCommentsSignature([]ports.PRCommentObservation{comment})
+				if o.URL != "" {
+					msg += "\nPR: " + domain.SanitizeControlChars(o.URL)
+				}
+				sig := reviewCommentsSignature(commentSlice)
 				if sig == "" {
 					sig = string(o.Review)
 				}
-				batch = append(batch, reviewCommentNudge{key: key, sig: sig, comment: comment})
-			}
-			if len(batch) > 0 {
-				prNumber, prURL := o.Number, o.URL
-				nudges = append(nudges, pendingNudge{commentBatch: &reviewCommentBatch{
-					comments:    batch,
-					maxAttempts: reviewMaxNudge,
-					message: func(sent, omitted []ports.PRCommentObservation) string {
-						msg := formatReviewCommentsMessage(prNumber, sent, omitted)
-						if ident != "your PR" {
-							msg = strings.Replace(msg, "your PR", ident, 1)
-						}
-						if prURL != "" {
-							msg += "\nPR: " + domain.SanitizeControlChars(prURL)
-						}
-						return msg
-					},
-				}})
+				// Per comment, like the review loop below: a shared key is a
+				// shared signature slot and a shared attempt budget.
+				nudges = append(nudges, pendingNudge{key: commentNudgeKey(o.URL, comment), sig: sig, msg: msg, maxAttempts: reviewMaxNudge, threadID: comment.ThreadID, comment: &comment,
+					fb: base.with(deliverytelemetry.FeedbackReviewComment, comment.CreatedAt)})
 			}
 		}
 
 		if o.Review == domain.ReviewChangesRequest {
 			for _, review := range reviews {
-				if review.State != domain.ReviewChangesRequest || !review.AutoInjectReview {
+				if !contract.IsActionableReview(review.State) || !review.AutoInjectReview {
 					continue
 				}
 				msg := formatReviewChangesRequestedMessage(review)
@@ -327,9 +281,19 @@ func (m *Manager) applyPRObservation(ctx context.Context, id domain.SessionID, o
 				if o.URL != "" && review.URL == "" {
 					msg += "\nPR: " + domain.SanitizeControlChars(o.URL)
 				}
-				nudges = append(nudges, pendingNudge{key: "review:" + o.URL + ":" + review.ID, sig: string(review.State), msg: msg, maxAttempts: reviewMaxNudge})
+				nudges = append(nudges, pendingNudge{key: "review:" + o.URL + ":" + review.ID, sig: string(review.State), msg: msg, maxAttempts: reviewMaxNudge,
+					fb: base.with(deliverytelemetry.FeedbackChangesRequested, review.SubmittedAt)})
 			}
 		}
+		return nil
+	}()
+	// Whether every nudge condition was read, kept before a needs-input session
+	// discards the policy error: an unread condition must not prune its hold.
+	builtAll := buildErr == nil && ciPolicyErr == nil && reviewRunErr == nil
+	if needsInput {
+		ciPolicyErr, reviewRunErr = nil, nil
+	} else if buildErr != nil {
+		return buildErr
 	}
 
 	// Only the merge-conflict nudge needs a store read (the parent-stack check).
@@ -372,8 +336,24 @@ func (m *Manager) applyPRObservation(ctx context.Context, id domain.SessionID, o
 			if o.URL != "" {
 				msg += "\nPR: " + domain.SanitizeControlChars(o.URL)
 			}
-			nudges = append(nudges, pendingNudge{key: mergeConflictKey(o.URL), sig: string(o.Mergeability), msg: msg, maxAttempts: 0, urgent: true})
+			nudges = append(nudges, pendingNudge{key: mergeConflictKey(o.URL), sig: string(o.Mergeability), msg: msg, maxAttempts: 0, urgent: true,
+				fb: base.with(deliverytelemetry.FeedbackMergeConflict, time.Time{})})
 		}
+	}
+	// nudges now holds every condition this observation shows. A hold whose
+	// condition is gone ended its episode; a later one must start its own. A
+	// failed read leaves the set incomplete, so nothing is pruned then.
+	if builtAll && blockedCheckErr == nil {
+		// A conflict ends only when mergeability definitively clears it, not
+		// while GitHub is still computing it (UNKNOWN).
+		keep := ""
+		if !mergeabilityClearsConflict(o.Mergeability) {
+			keep = mergeConflictKey(o.URL)
+		}
+		m.fb.pruneHolds(o.URL, nudges, keep)
+	}
+	if needsInput {
+		m.recordInputHolds(ctx, o.URL, nudges, string(rec.Activity.State))
 	}
 	// The definitively-cleared re-arm (#4528) runs above the dead-session gate,
 	// not here, so an exited/restored session still drops its stale "conflicting"
@@ -384,22 +364,13 @@ func (m *Manager) applyPRObservation(ctx context.Context, id domain.SessionID, o
 	if err != nil {
 		return err
 	}
-	for _, n := range nudges {
-		var err error
-		if n.commentBatch != nil {
-			_, err = m.sendReviewCommentBatch(ctx, id, o.URL, *n.commentBatch)
-		} else {
-			_, err = m.sendOnce(ctx, id, o.URL, n.key, n.sig, n.msg, n.maxAttempts, n.urgent)
-		}
-		if err != nil {
-			return err
-		}
+	if nudges, err = m.limitReviewComments(ctx, rec, o.URL, o.Number, nudges); err != nil {
+		return err
 	}
-	// After the review-feedback nudges above, so a "review done" notice
-	// follows the inline comments of the review it reports. A failure is left
-	// to the notice sweep rather than replaying this observation.
-	if err := m.DeliverReviewDoneNotices(ctx, id); err != nil {
-		slog.Default().WarnContext(ctx, "lifecycle: deliver review done notices", "session", id, "err", err)
+	// The session's flush sends these with its other PRs' feedback and any
+	// "review done" notice, which goes after the comments it reports on.
+	if err := m.queueFeedback(ctx, id, o.URL, ident, nudges); err != nil {
+		return err
 	}
 	// Surface deferred policy/parent-stack read errors only after independent
 	// nudges have been sent, so one failed lookup cannot hide another reaction.
@@ -413,44 +384,6 @@ func (m *Manager) applyPRObservation(ctx context.Context, id domain.SessionID, o
 		return blockedCheckErr
 	}
 	return rearmErr
-}
-
-// endSessionAfterMerge ends a session set to end on merge once its PR set is
-// complete: at least one PR merged and none open.
-func (m *Manager) endSessionAfterMerge(ctx context.Context, id domain.SessionID) error {
-	rec, ok, err := m.store.GetSession(ctx, id)
-	if err != nil || !ok {
-		return err
-	}
-	if rec.IsTerminated || !rec.TerminateOnPRMerge {
-		return nil
-	}
-	// A merge must not race the still-working agent (#2879). A session whose
-	// agent is still ActivityActive is genuinely mid-climb: with one PR merged
-	// it is very likely raising the next PR in the same session, and
-	// flag-terminating it now (#2811's flag-only lane) would drop it from the
-	// SCM observer roster — the follow-up PR would never be attributed,
-	// enriched, or nudged alert. Defer the completed-session teardown until the
-	// agent has actually quiesced. The is_terminated / needs-input dead-session
-	// gates that the rest of reactions.go consults (see ApplyRuntimeObservation)
-	// still bound this lane; only the "sessionComplete reads PR rows" bar must
-	// additionally wait on genuine agent quiescence.
-	//
-	// LADO fork (#48): the observer acknowledges this observation and does not
-	// deliver the still-merged PR again, so the deferred end is remembered and
-	// tried when the agent's activity comes to rest (merge_end_deferred.go).
-	if rec.Activity.State == domain.ActivityActive {
-		m.deferMergeEnd(ctx, rec)
-		return nil
-	}
-	done, err := m.sessionComplete(ctx, id)
-	if err != nil {
-		return err
-	}
-	if done {
-		return m.terminateCompletedSession(ctx, id)
-	}
-	return nil
 }
 
 // dropResolvedThreads re-reads the PR's review threads from the provider when
@@ -468,17 +401,6 @@ func (m *Manager) dropResolvedThreads(ctx context.Context, scm *ports.SCMObserva
 	}
 	due := false
 	for _, n := range nudges {
-		if n.commentBatch != nil { // LADO fork (#80): a batch is due while one of its comments is
-			ok, err := m.reviewBatchRereadDue(ctx, prURL, n.commentBatch)
-			if err != nil {
-				return nil, err
-			}
-			if ok {
-				due = true
-				break
-			}
-			continue
-		}
 		if n.threadID == "" {
 			continue
 		}
@@ -518,18 +440,33 @@ func (m *Manager) dropResolvedThreads(ctx context.Context, scm *ports.SCMObserva
 	}
 	kept := make([]pendingNudge, 0, len(nudges))
 	for _, n := range nudges {
-		if n.commentBatch != nil { // LADO fork (#80): drop resolved comments, and the batch once none is left
-			if batch, left := withoutResolvedBatchComments(*n.commentBatch, resolved); left {
-				n.commentBatch = &batch
-				kept = append(kept, n)
-			}
-			continue
-		}
 		if n.threadID == "" || !resolved[n.threadID] {
 			kept = append(kept, n)
 		}
 	}
 	return kept, nil
+}
+
+// canAutoArchiveOnPRMerge leaves LADO's sessions out (LADO fork): they end by
+// merge_end_deferred.go, which no app setting, pin or background command holds.
+func canAutoArchiveOnPRMerge(rec domain.SessionRecord) bool {
+	return rec.TerminateOnPRMerge && rec.Kind != domain.KindOrchestrator && rec.Kind != domain.KindBot &&
+		!domain.IsLadoWorkerClientRequestID(rec.ClientRequestID)
+}
+
+// ArchiveMergedWorkers archives the open, idle workers whose pull requests all
+// merged. It runs periodically and when Archive on merge is turned on: merges seen while it was
+// off are not reported again for an unchanged PR. Each goes through teardown
+// admission, so a worker that resumed after the list was read is left running;
+// one still working is archived when it goes idle.
+func (m *Manager) ArchiveMergedWorkers(ctx context.Context, sessions []domain.SessionRecord) {
+	for _, rec := range sessions {
+		if rec.IsTerminated || !canAutoArchiveOnPRMerge(rec) {
+			continue
+		}
+		m.deferredWG.Add(1)
+		m.terminateDeferredMerge(ctx, rec.ID)
+	}
 }
 
 func (m *Manager) terminateCompletedSession(ctx context.Context, id domain.SessionID) error {
@@ -798,7 +735,7 @@ func (m *Manager) scmObservationReadyToMerge(ctx context.Context, o ports.SCMObs
 		return false, errors.Errorf("list persisted comments for %s: %w", prURL, err)
 	}
 	for _, comment := range comments {
-		if domain.IsActionableReviewComment(comment.Resolved, comment.IsBot, comment.File, comment.Line) {
+		if contract.IsActionableReviewComment(comment.Resolved, comment.IsBot, comment.File, comment.Line) {
 			return false, nil
 		}
 	}
@@ -808,7 +745,7 @@ func (m *Manager) scmObservationReadyToMerge(ctx context.Context, o ports.SCMObs
 func hasUnresolvedSCMComments(threads []ports.SCMReviewThreadObservation) bool {
 	for _, th := range threads {
 		for _, c := range th.Comments {
-			if domain.IsActionableReviewComment(th.Resolved, c.IsBot, th.Path, th.Line) {
+			if contract.IsActionableReviewComment(th.Resolved, c.IsBot, th.Path, th.Line) {
 				return true
 			}
 		}
@@ -851,11 +788,12 @@ func scmToPRObservation(o ports.SCMObservation) ports.PRObservation {
 			logTail = o.CI.FailureLogTail
 		}
 		pr.Checks = append(pr.Checks, ports.PRCheckObservation{
-			Name:       ch.Name,
-			CommitHash: checkCommit,
-			Status:     status,
-			URL:        ch.URL,
-			LogTail:    logTail,
+			Name:        ch.Name,
+			CommitHash:  checkCommit,
+			Status:      status,
+			URL:         ch.URL,
+			LogTail:     logTail,
+			CompletedAt: ch.CompletedAt,
 		})
 	}
 	return pr
@@ -898,7 +836,7 @@ func normalizeCommentAuthor(login string) string {
 func prCommentObservations(comments []domain.PullRequestComment) []ports.PRCommentObservation {
 	out := make([]ports.PRCommentObservation, 0, len(comments))
 	for _, comment := range comments {
-		if !domain.IsActionableReviewComment(comment.Resolved, comment.IsBot, comment.File, comment.Line) {
+		if !contract.IsActionableReviewComment(comment.Resolved, comment.IsBot, comment.File, comment.Line) {
 			continue
 		}
 		out = append(out, ports.PRCommentObservation{
@@ -969,7 +907,7 @@ func (m *Manager) ApplyTrackerFacts(ctx context.Context, id domain.SessionID, o 
 			// the PR-row signature load/persist is skipped, so the dedup
 			// survives only for the lifetime of this Manager. Cross-restart
 			// persistence ships with #35.
-			_, err := m.sendOnce(ctx, id, "", "tracker-bot:"+o.Issue.URL, strings.Join(ids, ","), msg, 0, false)
+			_, err := m.sendOnce(ctx, id, "", "tracker-bot:"+o.Issue.URL, strings.Join(ids, ","), msg, 0, false, feedbackFacts{})
 			return err
 		}
 	}
@@ -1039,15 +977,6 @@ func prIdentity(o ports.PRObservation) string {
 		id += fmt.Sprintf(" (%s → %s)", domain.SanitizeControlChars(o.SourceBranch), domain.SanitizeControlChars(o.TargetBranch))
 	}
 	return id
-}
-
-func anyAutoInjectReview(comments []ports.PRCommentObservation) bool {
-	for _, c := range comments {
-		if c.AutoInjectReview {
-			return true
-		}
-	}
-	return false
 }
 
 func hasUnresolvedComments(comments []ports.PRCommentObservation) bool {
@@ -1171,19 +1100,9 @@ func formatReviewChangesRequestedMessage(review domain.PullRequestReview) string
 	return msg.String()
 }
 
-// formatReviewCommentsMessage builds the review-comment nudge. It names the
-// exact AO command that closes a thread (#85): workers otherwise look for glab
-// or gh, find no token, and stop with the thread still open, which keeps the PR
-// from being ready to merge. prNumber 0 prints a placeholder instead.
-//
-// omitted lists due comments that did not fit in this message (#89). They are
-// named without their bodies before the resolve instructions, and the worker is
-// told not to wait for them: lifecycle runs only when the PR changes, so their
-// full text may not come until after the worker's next push. nil omitted gives
-// the same message as before.
-func formatReviewCommentsMessage(prNumber int, comments, omitted []ports.PRCommentObservation) string {
+func formatReviewCommentsMessage(comments []ports.PRCommentObservation) string {
 	if len(comments) == 0 {
-		return "A reviewer left feedback on your PR. Address it and push. Fetch the review details only if you need additional context beyond what Orchestrator has provided here.\n\n" + reviewThreadResolveInstructions(prNumber)
+		return "A reviewer left feedback on your PR. Address it and push. Fetch the review details only if you need additional context beyond what Orchestrator has provided here."
 	}
 	var msg strings.Builder
 	fmt.Fprintf(&msg, "The following %d unresolved review comment(s) are on your PR as of just now. You should not need to re-fetch this data unless you need additional context.", len(comments))
@@ -1195,91 +1114,32 @@ func formatReviewCommentsMessage(prNumber int, comments, omitted []ports.PRComme
 	}
 	msg.WriteString("\n")
 	for i, c := range comments {
-		msg.WriteString(formatReviewCommentEntry(i+1, c))
-	}
-	msg.WriteString("\nAddress each comment and push fixes. You should not need to re-fetch review data unless you need additional context beyond what is provided here.\n\n")
-	if len(omitted) > 0 {
-		msg.WriteString(formatOmittedReviewComments(omitted))
-		msg.WriteString("\n")
-	}
-	msg.WriteString(reviewThreadResolveInstructions(prNumber))
-	return msg.String()
-}
-
-// formatReviewCommentEntry is one numbered comment of the review-comment nudge.
-// Its length is what reviewCommentBatchMaxBytes counts.
-func formatReviewCommentEntry(n int, c ports.PRCommentObservation) string {
-	var msg strings.Builder
-	location, author := reviewCommentLocationAuthor(c)
-	// Comment bodies are attacker-influenced (anyone who can comment on the
-	// PR) and get pasted into the agent's live pane; strip control/escape
-	// chars before formatting them.
-	body := domain.SanitizeControlChars(c.Body)
-	fmt.Fprintf(&msg, "\n%d. %s (@%s):\n%s", n, location, author, body)
-	if c.URL != "" {
-		fmt.Fprintf(&msg, "\n   %s", domain.SanitizeControlChars(c.URL))
-	}
-	if c.ThreadID != "" {
-		fmt.Fprintf(&msg, "\n   Thread ID: %s", domain.SanitizeControlChars(c.ThreadID))
-	}
-	msg.WriteString("\n")
-	return msg.String()
-}
-
-func reviewCommentLocationAuthor(c ports.PRCommentObservation) (string, string) {
-	location := "(general)"
-	if c.File != "" {
-		location = domain.SanitizeControlChars(c.File)
-		if c.Line > 0 {
-			location = fmt.Sprintf("%s:%d", location, c.Line)
+		location := "(general)"
+		if c.File != "" {
+			location = domain.SanitizeControlChars(c.File)
+			if c.Line > 0 {
+				location = fmt.Sprintf("%s:%d", location, c.Line)
+			}
 		}
-	}
-	author := domain.SanitizeControlChars(c.Author)
-	if strings.TrimSpace(author) == "" {
-		author = "unknown reviewer"
-	}
-	return location, author
-}
-
-// formatOmittedReviewComments names the due comments that did not fit, one
-// body-less line each, so the worker can act on them without waiting.
-func formatOmittedReviewComments(omitted []ports.PRCommentObservation) string {
-	var msg strings.Builder
-	fmt.Fprintf(&msg, "%d more unresolved review comment(s) did not fit in this message. Their location, Thread ID and URL are listed below; address them too. "+
-		"Do not wait for AO: it sends their full text only when the PR changes again (for example after your push).\n", len(omitted))
-	for i, c := range omitted {
-		if i == reviewCommentOmittedMaxLines {
-			fmt.Fprintf(&msg, "and %d more on the PR\n", len(omitted)-i)
-			break
+		author := domain.SanitizeControlChars(c.Author)
+		if strings.TrimSpace(author) == "" {
+			author = "unknown reviewer"
 		}
-		location, author := reviewCommentLocationAuthor(c)
-		fmt.Fprintf(&msg, "- %s (@%s)", location, author)
-		if c.ThreadID != "" {
-			fmt.Fprintf(&msg, " Thread ID: %s", domain.SanitizeControlChars(c.ThreadID))
-		}
+		// Comment bodies are attacker-influenced (anyone who can comment on the
+		// PR) and get pasted into the agent's live pane; strip control/escape
+		// chars before formatting them.
+		body := domain.SanitizeControlChars(c.Body)
+		fmt.Fprintf(&msg, "\n%d. %s (@%s):\n%s", i+1, location, author, body)
 		if c.URL != "" {
-			fmt.Fprintf(&msg, " %s", domain.SanitizeControlChars(c.URL))
+			fmt.Fprintf(&msg, "\n   %s", domain.SanitizeControlChars(c.URL))
+		}
+		if c.ThreadID != "" {
+			fmt.Fprintf(&msg, "\n   Thread ID: %s", domain.SanitizeControlChars(c.ThreadID))
 		}
 		msg.WriteString("\n")
 	}
+	msg.WriteString("\nAddress each comment and push fixes. You should not need to re-fetch review data unless you need additional context beyond what is provided here.")
 	return msg.String()
-}
-
-// reviewThreadResolveInstructions is the thread-closing procedure appended to
-// every review-comment nudge. It must keep saying to list only addressed
-// thread IDs: the command closes every unresolved thread when called without
-// IDs.
-func reviewThreadResolveInstructions(prNumber int) string {
-	number := "<PR number>"
-	if prNumber > 0 {
-		number = strconv.Itoa(prNumber)
-	}
-	return fmt.Sprintf("After you push, resolve each thread you addressed with `ao pr resolve-comments %s <thread id...>`. "+
-		"The AO daemon handles this for both GitHub and GitLab, so you do not need glab, gh or a token. "+
-		"Called without IDs the command resolves every unresolved thread, so list only the thread IDs you addressed. "+
-		"Do not resolve a thread you decided not to address; report why with `ao report --checkpoint --note \"<thread id>: <reason>\"`. "+
-		"If the command fails (for example because AO tracks the same number in more than one repository), do not try another tool to resolve the thread; "+
-		"report it with `ao report --needs-input --note \"<PR URL> <thread id...>: <error>\"`.", number)
 }
 
 func newestCommentTime(comments []ports.PRCommentObservation) time.Time {
@@ -1335,7 +1195,7 @@ const (
 	sendOnceSuppressed
 )
 
-func (m *Manager) sendOnce(ctx context.Context, id domain.SessionID, prURL, key, sig, msg string, maxAttempts int, urgent bool) (sendOnceOutcome, error) {
+func (m *Manager) sendOnce(ctx context.Context, id domain.SessionID, prURL, key, sig, msg string, maxAttempts int, urgent bool, fb feedbackFacts) (sendOnceOutcome, error) {
 	if m.guard == nil {
 		return sendOnceAccounted, nil
 	}
@@ -1344,21 +1204,52 @@ func (m *Manager) sendOnce(ctx context.Context, id domain.SessionID, prURL, key,
 	if err != nil {
 		return sendOnceAccounted, err
 	}
-	if chat, ok := m.store.(reviewNoticeChatStore); ok && strings.HasPrefix(key, "comment:") {
+	if strings.HasPrefix(key, "comment:") || strings.HasPrefix(key, "review:") {
 		rec, found, err := m.store.GetSession(ctx, id)
 		if err != nil {
 			return sendOnceSuppressed, err
 		}
-		if found && domain.NormalizeSessionMode(rec.Mode) == domain.SessionModeChat {
+		if !found {
+			return sendOnceSuppressed, nil
+		}
+		if !rec.AutoInjectReview {
+			// Settle the key as seen so re-enabling AutoInjectReview later does
+			// not retro-inject suppressed comments or reviews in bulk.
+			m.react.mu.Lock()
+			defer m.react.mu.Unlock()
+			m.react.seen[key] = sig
+			if prURL != "" {
+				if err := m.persistPRSignaturesLocked(ctx, prURL); err != nil {
+					return sendOnceAccounted, err
+				}
+			}
+			return sendOnceAccounted, nil
+		}
+		if chat, ok := m.store.(reviewNoticeChatStore); ok && strings.HasPrefix(key, "comment:") && domain.NormalizeSessionMode(rec.Mode) == domain.SessionModeChat {
 			// A Chat relay queues a turn rather than pasting into a pane, and
 			// it settles a queued attempt before deciding to send. The key
 			// lock held above serializes that span; mu guards only the maps.
-			return m.sendChatReviewFeedback(ctx, chat, id, prURL, key, sig, msg, maxAttempts)
+			return m.sendChatReviewFeedback(ctx, chat, rec, prURL, key, sig, msg, maxAttempts, fb)
 		}
 	}
 	if !due {
 		return sendOnceAccounted, nil
 	}
+	// A PR reaction nudge names its reaction key on the message, so a Chat
+	// session that queues it behind a running turn can ask QueuedNudgeStale
+	// before delivering it. Other SCM feedback carries its own id. Either id
+	// also lets a Chat session report when its agent picked the message up;
+	// a terminal session delivers at once and ignores it.
+	var clientID string
+	if _, ok := parseNudgeKey(key); ok {
+		clientID = sendOnceNudgeClientID(key, sig)
+	} else if fb.kind != "" {
+		clientID = scmFeedbackClientID()
+	}
+	if clientID != "" {
+		ctx = ports.WithClientMessageID(ctx, clientID)
+	}
+	feedbackRec, reportFeedback := m.feedbackSession(ctx, id, clientID, fb)
 	// The guard re-reads the session immediately before pasting: the caller's
 	// NeedsInput() entry check ran before this function's dedup/persist I/O, so
 	// a permission hook could have stored blocked (or the session could have
@@ -1381,6 +1272,9 @@ func (m *Manager) sendOnce(ctx context.Context, id domain.SessionID, prURL, key,
 		}
 	}
 	outcome, err := nudge(ctx, id, msg)
+	if outcome != sessionguard.Sent {
+		m.feedbackNotSent(key, sig, clientID, outcome, fb)
+	}
 	if err != nil {
 		if outcome != sessionguard.Sent {
 			return sendOnceSuppressed, err
@@ -1389,6 +1283,9 @@ func (m *Manager) sendOnce(ctx context.Context, id domain.SessionID, prURL, key,
 	}
 	if outcome != sessionguard.Sent {
 		return sendOnceSuppressed, nil
+	}
+	if reportFeedback {
+		m.feedbackDelivered(ctx, feedbackRec, key, sig, fb)
 	}
 	// Order: Send → in-memory mutation → durable persist. Sending first means a
 	// transient persist failure does NOT swallow a real send (the agent saw the
@@ -1406,89 +1303,6 @@ func (m *Manager) sendOnce(ctx context.Context, id domain.SessionID, prURL, key,
 		}
 	}
 	return sendOnceAccounted, nil
-}
-
-// sendReviewCommentBatch sends the due comments of b as one nudge (#89). It
-// follows sendOnce's order and lock shape — one lock for the PR's batch across
-// check, send and record, react.mu only around the dedup maps
-// (review_comment_batch_send.go) — but per comment: a comment already sent
-// with the same signature, or whose attempts reached b.maxAttempts, stays out
-// of the message. Only a Sent outcome records anything, and the PR's state is
-// persisted once.
-//
-// Comments past reviewCommentBatchMaxComments or reviewCommentBatchMaxBytes are
-// named without their bodies and are not recorded, so their full text goes on
-// the next observed PR change.
-func (m *Manager) sendReviewCommentBatch(ctx context.Context, id domain.SessionID, prURL string, b reviewCommentBatch) (sendOnceOutcome, error) {
-	if m.guard == nil {
-		return sendOnceAccounted, nil
-	}
-	defer m.react.lockKey(reviewBatchLockKey(prURL))()
-	if err := m.loadPRSignatures(ctx, prURL); err != nil {
-		return sendOnceAccounted, err
-	}
-	// LADO fork (#63): a Chat session takes the batch as upstream's
-	// per-comment feedback goes (review_comment_batch_chat.go).
-	target, err := m.reviewBatchTargetOf(ctx, id, prURL)
-	if err != nil {
-		return sendOnceSuppressed, err
-	}
-	var inFlight map[string]bool
-	settled := false
-	if target.chat != nil {
-		if inFlight, settled, err = m.settleReviewBatchComments(ctx, target, b.comments); err != nil {
-			return sendOnceSuppressed, err
-		}
-	}
-	m.react.mu.Lock()
-	due := m.dueReviewBatchCommentsLocked(b, inFlight)
-	if len(due) == 0 {
-		var persistErr error
-		if settled && prURL != "" {
-			persistErr = m.persistPRSignaturesLocked(ctx, prURL)
-		}
-		m.react.mu.Unlock()
-		return sendOnceAccounted, persistErr
-	}
-	sent := due[:reviewCommentBatchFit(due)]
-	sendCtx, clientID := ctx, ""
-	if target.chat != nil {
-		clientID = reviewBatchClientID(prURL, sent, m.react.attempts)
-		sendCtx = ports.WithClientMessageID(ctx, clientID)
-	}
-	m.react.mu.Unlock()
-
-	// Same guard semantics as sendOnce: a suppressed paste records nothing so
-	// the whole batch re-fires once the session is workable again.
-	msg := b.message(reviewCommentsOf(sent), reviewCommentsOf(due[len(sent):]))
-	outcome, err := m.guard.Nudge(sendCtx, id, msg)
-	if err != nil {
-		if outcome != sessionguard.Sent {
-			return sendOnceSuppressed, err
-		}
-		return sendOnceAccounted, err
-	}
-	if outcome != sessionguard.Sent {
-		return sendOnceSuppressed, nil
-	}
-	return sendOnceAccounted, m.recordReviewBatchSend(ctx, target, clientID, sent)
-}
-
-// reviewCommentBatchFit reports how many leading comments of due go into one
-// message with their bodies. The first always does.
-func reviewCommentBatchFit(due []reviewCommentNudge) int {
-	total := 0
-	for i, c := range due {
-		if i >= reviewCommentBatchMaxComments {
-			return i
-		}
-		size := len(formatReviewCommentEntry(i+1, c.comment))
-		if i > 0 && total+size > reviewCommentBatchMaxBytes {
-			return i
-		}
-		total += size
-	}
-	return len(due)
 }
 
 // nudgeDue reports whether key still owes a send of sig, and the attempts

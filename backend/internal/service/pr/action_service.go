@@ -118,6 +118,9 @@ type ActionDeps struct {
 	Queuer ports.SCMMergeQueuer
 	// QueueWriter records queue changes; when nil, MergeWriter is used if it can.
 	QueueWriter MergeQueueWriter
+	// AdminMerge says whether the account may merge past branch rules. Nil
+	// reads as never.
+	AdminMerge ports.SCMAdminMergeChecker
 }
 
 // ActionService validates current pull request state before applying mutations.
@@ -148,6 +151,7 @@ type ActionService struct {
 	headChecks    ports.SCMHeadChecksReader
 	queuer        ports.SCMMergeQueuer
 	queueWriter   MergeQueueWriter
+	adminMerge    ports.SCMAdminMergeChecker
 }
 
 var _ ActionManager = (*ActionService)(nil)
@@ -202,7 +206,40 @@ func NewActionService(deps ActionDeps) *ActionService {
 		details:       details,
 		queuer:        deps.Queuer,
 		queueWriter:   queueWriter,
+		adminMerge:    deps.AdminMerge,
 	}
+}
+
+// MergeAccess says whether the signed-in account may merge this PR past its
+// branch's rules, so the PR menu offers "Bypass and merge" only to people the
+// provider would let do it. A provider that can't tell reads as not allowed.
+func (s *ActionService) MergeAccess(ctx context.Context, prID, prURL string) (MergeAccessResult, error) {
+	prNumber, err := parsePRNumber(prID)
+	if err != nil || strings.TrimSpace(prURL) == "" {
+		return MergeAccessResult{}, errors.Errorf("%w: invalid pull request identity", ErrInvalidPR)
+	}
+	if s.store == nil {
+		return MergeAccessResult{}, errors.New("pr: merge access is not configured")
+	}
+	tracked, ok, err := s.store.GetPR(ctx, prURL)
+	if err != nil {
+		return MergeAccessResult{}, errors.Errorf("load pull request: %w", err)
+	}
+	if !ok || tracked.Number != prNumber {
+		return MergeAccessResult{}, ErrPRNotFound
+	}
+	repo, ok := scmRepoForPR(tracked)
+	if !ok || s.adminMerge == nil {
+		return MergeAccessResult{}, nil
+	}
+	allowed, err := s.adminMerge.CanMergeAsAdmin(ctx, ports.SCMPRRef{Repo: repo, Number: tracked.Number, URL: tracked.URL})
+	if err != nil {
+		if errors.Is(err, ports.ErrSCMUnsupported) || errors.Is(err, ports.ErrSCMForbidden) {
+			return MergeAccessResult{}, nil
+		}
+		return MergeAccessResult{}, mapMutationError("check merge access", err)
+	}
+	return MergeAccessResult{CanMergeAsAdmin: allowed}, nil
 }
 
 // Merge re-fetches authoritative SCM state and then merges (squash by default,
@@ -273,19 +310,25 @@ func (s *ActionService) Merge(ctx context.Context, request MergeRequest) (MergeR
 	if fresh.PR.MergeQueue != nil {
 		return MergeResult{}, ErrPRQueued
 	}
-	if blockers := mergeBlockers(fresh, review, request.AllowNoChecks && s.noChecksSettled(ctx, repo, fresh)); len(blockers) > 0 {
-		// LADO fork, #21: only a GitLab head no pipeline runs for, approved
-		// in LADO, merges past a blocker.
-		if err := s.ladoMerge.waive(ctx, tracked, fresh.PR, expectedHead, blockers); err != nil {
-			return MergeResult{}, err
+	// An admin merge skips the guard and the queue, not LADO's gate above; the
+	// provider refuses it when this account cannot bypass the branch's
+	// protection.
+	if !request.Admin {
+		if blockers := mergeBlockers(fresh, review, request.AllowNoChecks && s.noChecksSettled(ctx, repo, fresh)); len(blockers) > 0 {
+			// LADO fork, #21: only a GitLab head no pipeline runs for, approved
+			// in LADO, merges past a blocker.
+			if err := s.ladoMerge.waive(ctx, tracked, fresh.PR, expectedHead, blockers); err != nil {
+				return MergeResult{}, err
+			}
 		}
 	}
-	// LADO fork, #62: an upstream sync LADO approved merges with a merge commit.
+	// LADO fork, #62: an upstream sync LADO approved merges with a merge
+	// commit. An admin merge takes LADO's method too.
 	method, err = s.ladoMerge.method(ctx, tracked, fresh.PR, expectedHead, method)
 	if err != nil {
 		return MergeResult{}, err
 	}
-	if fresh.PR.MergeQueueRequired {
+	if !request.Admin && fresh.PR.MergeQueueRequired {
 		return s.enqueue(ctx, tracked, ref, fresh, expectedHead, method)
 	}
 

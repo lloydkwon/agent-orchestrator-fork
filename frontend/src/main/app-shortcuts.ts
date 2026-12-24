@@ -15,6 +15,7 @@ import {
 	terminalFontSizeDelta,
 	TERMINAL_FONT_SIZE_SHORTCUT_CHANNEL,
 	ARTIFACT_ZOOM_SHORTCUT_CHANNEL,
+	ARTIFACT_ESCAPE_CHANNEL,
 	artifactZoomAction,
 	CHAT_FONT_SIZE_SHORTCUT_CHANNEL,
 	type AppShortcutEvent,
@@ -37,6 +38,8 @@ type BeforeInput = {
 	alt: boolean;
 	type: string;
 	isAutoRepeat?: boolean;
+	// An IME composition is in progress; Escape then cancels the composition.
+	isComposing?: boolean;
 };
 
 type BeforeInputContents = {
@@ -137,6 +140,13 @@ export function attachAppShortcuts(
 	// claims the zoom chords ahead of the app's View zoom, even from a framed
 	// page whose keys never reach the viewer itself.
 	isArtifactZoomEngaged: () => boolean = () => false,
+	// Told each chord this handler claims and runs, before the action is sent,
+	// so the shell can count it by id.
+	onPressed: (id: AppShortcutId) => void = () => {},
+	// A full-screen artifact viewer or artifact preview is open. Escape pressed
+	// inside its framed page never reaches the shell's document, so main reports
+	// it. The page still receives the key: it is reported, never consumed.
+	isArtifactEscapeArmed: () => boolean = () => false,
 	// LADO fork (#69): the user is in a Chat surface. Plus and minus then resize
 	// the Chat text instead of the whole window, after a focused terminal and an
 	// engaged artifact viewer. The reset chord stays the app's.
@@ -144,6 +154,16 @@ export function attachAppShortcuts(
 ): void {
 	contents.on("before-input-event", (event, input) => {
 		if (input.type !== "keyDown") return;
+		if (
+			input.key === "Escape" &&
+			!input.control && !input.meta && !input.shift && !input.alt &&
+			!input.isAutoRepeat &&
+			!input.isComposing &&
+			!isRecording() &&
+			isArtifactEscapeArmed()
+		) {
+			target.send(ARTIFACT_ESCAPE_CHANNEL);
+		}
 		const chord = {
 			key: input.key,
 			code: input.code,
@@ -192,6 +212,7 @@ export function attachAppShortcuts(
 		) {
 			event.preventDefault();
 			if (focusTarget) target.focus();
+			onPressed("toggle-browser-devtools");
 			onShortcut("toggle-browser-devtools");
 			return;
 		}
@@ -217,6 +238,7 @@ export function attachAppShortcuts(
 		// never a fall-through to the menu's Close item.
 		if (input.isAutoRepeat) return;
 		if (focusTarget) target.focus();
+		onPressed(id);
 		target.send(channel, ...payload);
 	});
 }

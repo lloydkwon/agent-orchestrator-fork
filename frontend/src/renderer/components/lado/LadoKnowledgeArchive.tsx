@@ -4,7 +4,7 @@
 // purges it. The group stays collapsed, like the archived rules, and each row
 // says when, why and by which note it was replaced. Restore puts the note back
 // at its archived revision + 1 after a confirmation.
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "@/components/app-icons";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useRestoreLadoKnowledgeArchive } from "../../hooks/useLado";
@@ -14,6 +14,7 @@ import { cn } from "../../lib/utils";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { SettingsRow } from "../settings/SettingsRow";
 import { Button } from "../ui/button";
+import { Pressable } from "../ui/pressable";
 
 /** Latest archived first; the same note archived twice keeps both revisions. */
 function orderedArchive(archived: readonly LadoKnowledgeArchived[]): LadoKnowledgeArchived[] {
@@ -30,8 +31,7 @@ export function LadoKnowledgeArchive({ projectId, archived }: { projectId: strin
 	const rows = orderedArchive(archived);
 	return (
 		<section className="flex w-full flex-col items-stretch gap-(--size-settings-section-inner-gap)" data-testid="lado-knowledge-archive">
-			<button
-				type="button"
+			<Pressable
 				aria-expanded={open}
 				onClick={() => setOpen((current) => !current)}
 				className="flex h-5 w-fit items-center gap-1.5 rounded-sm px-(--settings-row-inset) text-foreground"
@@ -43,7 +43,7 @@ export function LadoKnowledgeArchive({ projectId, archived }: { projectId: strin
 					aria-hidden="true"
 					className={cn("size-icon-sm text-settings-muted transition-transform duration-fast", open && "rotate-180")}
 				/>
-			</button>
+			</Pressable>
 			{open ? (
 				<div className="settings-grouped-rows flex w-full flex-col">
 					{rows.map((note) => (

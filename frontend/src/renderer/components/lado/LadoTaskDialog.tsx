@@ -18,7 +18,6 @@
 // release it, for a developer who switched accounts (issue #92).
 import { useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
-import { X } from "lucide-react";
 import { Fragment, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -49,6 +48,7 @@ import { cn } from "../../lib/utils";
 import { ChatMarkdown } from "../chat/ChatMarkdown";
 import { ProductExternalLink } from "../ProductExternalLink";
 import { Button } from "../ui/button";
+import { CloseButton } from "../ui/close-button";
 import {
 	Dialog,
 	DialogClose,
@@ -58,6 +58,7 @@ import {
 	settingsDialogFooterClass,
 	settingsDialogHeaderClass,
 } from "../ui/dialog";
+import { Pressable } from "../ui/pressable";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
 import {
@@ -80,8 +81,6 @@ import { LadoTaskRules } from "./LadoTaskRules";
 import { LadoTaskTimings } from "./LadoTaskTimings";
 import { LadoTaskUsage } from "./LadoTaskUsage";
 import { LadoIntegrationAction, LadoRepostStatus } from "./LadoVerificationSection";
-
-const compactButtonClass = "h-8 rounded-[10px] px-4 text-sm";
 
 /** The states of a task whose worker runs, or whose PR LADO verifies, integrates or saw merged. */
 const runStates = new Set<LadoTask["state"]>(["running", "validating", "integration_pending", "integrating", "completed"]);
@@ -125,16 +124,14 @@ export function LadoTaskDialog({
 				data-testid="lado-task-dialog"
 			>
 				<DialogClose asChild>
-					<button type="button" className="settings-dialog-close-button settings-close-button" aria-label={t("lado.view.close")}>
-						<X className="size-4" aria-hidden="true" />
-					</button>
+					<CloseButton floating aria-label={t("lado.view.close")} />
 				</DialogClose>
 				<div className={cn(settingsDialogHeaderClass, "gap-1 p-5 pr-12")}>
 					{data ? (
 						<ProductExternalLink
 							href={data.task.issue.url}
 							ariaLabel={t("lado.task.openIssue", { issue: issueLabel })}
-							className="w-fit font-mono text-2xs text-muted-foreground hover:text-foreground"
+							className="w-fit font-mono text-caption text-muted-foreground hover:text-foreground"
 						>
 							{issueLabel}
 						</ProductExternalLink>
@@ -411,10 +408,10 @@ function TaskViewBody({
 				) : null}
 				{!open ? null : changing ? (
 					<>
-						<Button type="button" variant="secondary" className={compactButtonClass} disabled={requestPlan.isPending} onClick={() => setChanging(false)}>
+						<Button type="button" variant="secondary" disabled={requestPlan.isPending} onClick={() => setChanging(false)}>
 							{t("lado.view.cancelChanges")}
 						</Button>
-						<Button type="button" variant="primary" className={compactButtonClass} disabled={!note.trim() || requestPlan.isPending} onClick={sendChanges}>
+						<Button type="button" variant="primary" disabled={!note.trim() || requestPlan.isPending} onClick={sendChanges}>
 							{requestPlan.isPending ? t("lado.view.requestingPlan") : t("lado.view.sendChanges")}
 						</Button>
 					</>
@@ -423,7 +420,6 @@ function TaskViewBody({
 						<Button
 							type="button"
 							variant="secondary"
-							className={compactButtonClass}
 							title={t("lado.task.runDirectlyHint")}
 							disabled={!issueSha256 || pending || requestPlan.isPending || runFromIssue.isPending}
 							onClick={() => {
@@ -437,7 +433,6 @@ function TaskViewBody({
 						<Button
 							type="button"
 							variant="primary"
-							className={compactButtonClass}
 							disabled={pending || requestPlan.isPending || runFromIssue.isPending}
 							onClick={() => {
 								runFromIssue.reset();
@@ -452,7 +447,6 @@ function TaskViewBody({
 						<Button
 							type="button"
 							variant="secondary"
-							className={compactButtonClass}
 							disabled={pending || requestPlan.isPending}
 							onClick={() => {
 								setChanging(true);
@@ -469,7 +463,6 @@ function TaskViewBody({
 							<Button
 								type="button"
 								variant="primary"
-								className={compactButtonClass}
 								disabled={!canApprove}
 								onClick={() => shown && void approvePlan(shown)}
 							>
@@ -585,8 +578,7 @@ function RunStatus({ task, onClose }: { task: LadoTask; onClose: () => void }) {
 				{execution ? (
 					<>
 						{separator}
-						<button
-							type="button"
+						<Pressable
 							className="rounded-sm text-foreground underline-offset-2 outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring"
 							onClick={() => {
 								onClose();
@@ -595,7 +587,7 @@ function RunStatus({ task, onClose }: { task: LadoTask; onClose: () => void }) {
 						>
 							{/* The app styles buttons outside Tailwind's layers, so the type sits on the span. */}
 							<span className="text-caption leading-4">{t("lado.view.openSession")}</span>
-						</button>
+						</Pressable>
 					</>
 				) : null}
 				{execution?.pr && !many ? (
@@ -632,7 +624,6 @@ function RunStatus({ task, onClose }: { task: LadoTask; onClose: () => void }) {
 							headSha={pr.headSha}
 							task={many && action === "approve"}
 							footer
-							className={compactButtonClass}
 						/>
 					</span>
 				) : null}
@@ -732,7 +723,7 @@ function IssuePane({
 								data-testid="lado-issue-comment"
 								data-comment-id={comment.id}
 							>
-								<div className="flex min-w-0 items-center gap-2 text-2xs text-muted-foreground">
+								<div className="flex min-w-0 items-center gap-2 text-caption text-muted-foreground">
 									<span className="truncate font-medium text-foreground">{comment.author}</span>
 									<span className="shrink-0 tabular-nums">{formatTimeCompact(comment.createdAt)}</span>
 									{comment.included && canUseComments ? (
@@ -740,7 +731,7 @@ function IssuePane({
 											type="button"
 											variant="ghost"
 											size="sm"
-											className="ml-auto h-6 px-2 text-2xs"
+											className="ml-auto h-6 px-2 text-caption"
 											disabled={busy}
 											onClick={() => onUseAsPlan(comment)}
 										>
@@ -771,7 +762,7 @@ function CommentNote({ comment }: { comment: LadoIssueComment }) {
 			: !comment.included
 				? t("lado.view.commentOmitted")
 				: null;
-	return note ? <p className="text-2xs text-passive">{note}</p> : null;
+	return note ? <p className="text-caption text-passive">{note}</p> : null;
 }
 
 const riskKeys = {
@@ -797,7 +788,7 @@ function PlanContent({ plan, approvals }: { plan: LadoPlan; approvals: LadoTaskV
 	return (
 		<div className="flex flex-col gap-4" data-testid="lado-plan" data-revision-id={revision.id}>
 			{source || revision.source === "user" ? (
-				<p className="text-2xs text-muted-foreground">
+				<p className="text-caption text-muted-foreground">
 					{[source, revision.source === "user" ? t("lado.view.revisionEdited") : null].filter(Boolean).join(" · ")}
 				</p>
 			) : null}

@@ -199,7 +199,7 @@ func TestLadoMigrate0012RoundTripKeeps0011(t *testing.T) {
 		t.Fatalf("%s after the down migration = %d, want 11", ladoVersionTable, got)
 	}
 
-	if _, err := provider.Up(ctx); err != nil {
+	if err := upLadoTrack(ctx, db, provider); err != nil {
 		t.Fatalf("up again: %v", err)
 	}
 	keeps0011("up again")

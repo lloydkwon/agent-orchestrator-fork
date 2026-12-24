@@ -21,10 +21,12 @@ type recordingWorkGate struct {
 	sendErr      error
 	executionErr error
 	restoreErr   error
+	transferErr  error
 	spawns       []ports.SpawnConfig
 	sends        []ladoSendCall
 	changes      []domain.SessionID
 	restores     []domain.SessionID
+	transfers    []domain.SessionID
 }
 
 type ladoSendCall struct {
@@ -58,6 +60,15 @@ func (g *recordingWorkGate) AuthorizeExecutionChange(_ context.Context, target d
 func (g *recordingWorkGate) AuthorizeRestore(_ context.Context, target domain.SessionID) error {
 	g.restores = append(g.restores, target)
 	return g.restoreErr
+}
+
+func (g *recordingWorkGate) AuthorizeTransfer(_ context.Context, target domain.SessionID) error {
+	g.transfers = append(g.transfers, target)
+	return g.transferErr
+}
+
+func (g *recordingWorkGate) AuthorizeProjectTransfer(context.Context, domain.ProjectID) error {
+	return g.transferErr
 }
 
 func TestLadoSendOriginReadsTheDeliveryFacts(t *testing.T) {
@@ -233,7 +244,7 @@ func TestLadoRelayLabelPassesTheGateOnlyWithoutASenderSession(t *testing.T) {
 // A Chat worker gets the label with the message, so the timeline can show it.
 func TestLadoRelayLabelReachesAChatWorker(t *testing.T) {
 	launcher := &recordingLauncher{}
-	m, st, _ := newChatManager(launcher)
+	m, st, _ := newChatManager(t, launcher)
 	rec, _, _, err := m.Spawn(ctx, ports.SpawnConfig{
 		ProjectID: chatTestProject, Kind: domain.KindWorker, Harness: domain.HarnessCodex,
 		Prompt: "initial brief", RequestedMode: domain.SessionModeChat,
@@ -327,9 +338,10 @@ func TestLadoPromptSectionComesFromTheSource(t *testing.T) {
 	if _, err := m.buildSystemPrompt(context.Background(), domain.KindWorker, "", "scratch-1", "", false); err != nil {
 		t.Fatalf("buildSystemPrompt without a project: %v", err)
 	}
-	// A session without a project is not asked, and no session row is read
-	// here: the source reads it when its section depends on the harness.
-	want := []ladoSectionCall{{domain.KindOrchestrator, "mer", "mer-1", ""}, {domain.KindWorker, "mer", "mer-2", ""}}
+	// The source is asked for a session without a project too, whose adopted
+	// AGENTS.md is its answer. No session row is read here: the source reads it
+	// when its section depends on the harness.
+	want := []ladoSectionCall{{domain.KindOrchestrator, "mer", "mer-1", ""}, {domain.KindWorker, "mer", "mer-2", ""}, {domain.KindWorker, "", "scratch-1", ""}}
 	if got := source.asked(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("asked %+v, want %+v", got, want)
 	}
@@ -347,7 +359,7 @@ func TestLadoPromptSectionComesFromTheSource(t *testing.T) {
 // uses: the Chat spawn of an execution and the rebuild when it restores.
 func TestWorkerSystemPromptAsksForTheLadoSection(t *testing.T) {
 	launcher := &recordingLauncher{}
-	m, _, _ := newChatManager(launcher)
+	m, _, _ := newChatManager(t, launcher)
 	source := &recordingLadoSource{}
 	m.SetLadoPrompt(source.section)
 
@@ -393,7 +405,7 @@ func TestWorkerSystemPromptAsksForTheLadoSection(t *testing.T) {
 // section, never AO's delegation rules (#51).
 func TestOrchestratorSystemPromptKeepsTheLadoRole(t *testing.T) {
 	launcher := &recordingLauncher{}
-	m, st, _ := newChatManager(launcher)
+	m, st, _ := newChatManager(t, launcher)
 	source := &recordingLadoSource{}
 	m.SetLadoPrompt(source.section)
 

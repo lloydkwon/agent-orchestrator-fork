@@ -2,13 +2,14 @@
 // (docs/LJY-PRD/TDD.md §3.3, §5.4). While a task runs its parts it has no
 // session card of its own, so its card in the Queued lane opens the part
 // workers that work now: one link for one worker, a menu for several.
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "@/components/app-icons";
 import { useTranslation } from "react-i18next";
 import { useLadoTaskParts } from "../../hooks/useLado";
 import type { LadoTask, LadoTaskPart } from "../../lib/lado";
 import { useNavigateToSession } from "../../lib/navigate-to-session";
 import { cn } from "../../lib/utils";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
+import { Pressable } from "../ui/pressable";
 
 type LivePartWorker = { part: LadoTaskPart; sessionId: string; merge: boolean };
 
@@ -38,24 +39,23 @@ export function LadoPartWorkerCardLink({ task }: { task: LadoTask }) {
 	if (live.length === 1) {
 		const [worker] = live;
 		return (
-			<button
-				type="button"
+			<Pressable
 				className={linkClass}
 				aria-label={t("lado.task.partWorker.openNamed", { part: worker.part.id })}
 				onClick={() => navigateToSession(task.projectId, worker.sessionId)}
 			>
 				{/* The app styles buttons outside Tailwind's layers, so the type sits on the span. */}
-				<span className="text-2xs">{t("lado.task.partWorker.open")}</span>
-			</button>
+				<span className="text-caption">{t("lado.task.partWorker.open")}</span>
+			</Pressable>
 		);
 	}
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild>
-				<button type="button" className={cn(linkClass, "flex items-center gap-0.5")}>
-					<span className="text-2xs">{t("lado.task.partWorker.menu", { count: live.length })}</span>
-					<ChevronDown className="size-icon-2xs" aria-hidden="true" />
-				</button>
+				<Pressable className={cn(linkClass, "flex items-center gap-0.5")}>
+					<span className="text-caption">{t("lado.task.partWorker.menu", { count: live.length })}</span>
+					<ChevronDown className="size-icon-xs" aria-hidden="true" />
+				</Pressable>
 			</DropdownMenuTrigger>
 			{/* React sends the menu's clicks up through the portal to the card, which would open the task view. */}
 			<DropdownMenuContent align="end" onClick={(event) => event.stopPropagation()}>

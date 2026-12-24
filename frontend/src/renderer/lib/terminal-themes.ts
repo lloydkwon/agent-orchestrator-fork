@@ -9,20 +9,28 @@ function cssVar(name: string): string {
 /** xterm palettes harmonized to tokens.css (--color-term-* / semantic colors). */
 export function buildTerminalThemes(translucent = false): { dark: ITheme; light: ITheme } {
 	const namedThemeActive = typeof document !== "undefined" && Boolean(document.documentElement.dataset.styleTheme);
-	const terminalBg = namedThemeActive
+	// Opaque dark Interface v2 paints the centre panel, where terminals sit, a
+	// step darker than the frame (styles.css, --ao-opaque-center); the terminal
+	// takes that plate. Elsewhere it is the palette's or the default plate.
+	const terminalBg = cssVar("--ao-opaque-center") || (namedThemeActive
 		? cssVar("--background")
-		: cssVar("--color-bg-terminal-opaque") || cssVar("--color-bg-terminal");
+		: cssVar("--color-bg-terminal-opaque") || cssVar("--color-bg-terminal"));
 	const terminalForeground = namedThemeActive ? cssVar("--foreground") : cssVar("--color-text-terminal");
 	const terminalCursor = namedThemeActive ? cssVar("--color-term-cursor") : cssVar("--color-working");
-	const terminalCursorText = namedThemeActive ? cssVar("--color-term-cursor-text") : terminalBg;
+	// LADO fork: a named theme's token that repeats its page colour stands for the plate,
+	// which opaque dark Interface v2 moves off the page colour.
+	const ownOrPlate = (name: string) => {
+		const value = namedThemeActive ? cssVar(name) : "";
+		return value && value !== cssVar("--background") ? value : terminalBg;
+	};
+	const terminalCursorText = ownOrPlate("--color-term-cursor-text");
 	// Only the canvas becomes transparent; text colors and the block cursor's
 	// contrasting glyph color still need the solid theme background.
 	// Collapse ANSI black into the plate. Agent TUIs (Cursor's prompt bar) fill
 	// rows with "black"; leaving the slot as a true dark color paints a black
 	// stripe on the light canvas. Same approach as packages/mobile/lib/theme.ts.
-	// Named themes carry the collapsed value in their token, except one that
-	// mirrors a native terminal's palette and keeps its own black.
-	const ansiBlack = namedThemeActive ? cssVar("--color-term-black") : terminalBg;
+	// A named theme that mirrors a native terminal's palette keeps its own black.
+	const ansiBlack = ownOrPlate("--color-term-black");
 	const dark: ITheme = {
 		background: translucent ? "#00000000" : terminalBg,
 		// AO owns the scrollbar gutter; xterm 6 otherwise paints a white ruler edge.

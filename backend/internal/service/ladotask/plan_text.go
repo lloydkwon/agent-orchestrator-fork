@@ -453,7 +453,15 @@ func (p PromptSource) Section(ctx context.Context, kind domain.SessionKind, proj
 // AO's orchestrator role only for an orchestrator that gets LADO's
 // orchestrator section, that is in a project in LADO mode; the other
 // sections never decide that.
+//
+// A session without a project (a bot's among them) and an AO subagent get
+// CodexSection alone: adoption took the developer's AGENTS.md from the place
+// Codex reads, and the rest is a LADO project's.
 func (p PromptSource) Standing(ctx context.Context, kind domain.SessionKind, projectID domain.ProjectID, sessionID domain.SessionID, harness domain.AgentHarness) (domain.LadoStandingSection, error) {
+	if projectID == "" || kind == domain.KindSubagent {
+		codex, err := p.CodexSection(ctx, projectID, sessionID, harness)
+		return domain.LadoStandingSection{Text: codex}, err
+	}
 	var section string
 	var err error
 	switch kind {

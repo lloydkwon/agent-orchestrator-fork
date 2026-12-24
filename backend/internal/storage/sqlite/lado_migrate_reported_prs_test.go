@@ -109,7 +109,7 @@ func TestLadoMigrate0016RoundTripKeeps0015(t *testing.T) {
 	if got := appliedVersion(t, db, ladoVersionTable); got != 15 {
 		t.Fatalf("%s after the down migration = %d, want 15", ladoVersionTable, got)
 	}
-	if _, err := provider.Up(ctx); err != nil {
+	if err := upLadoTrack(ctx, db, provider); err != nil {
 		t.Fatalf("up again: %v", err)
 	}
 	mustExec(t, db, insertLadoReportedPRRefusal(t, "invalid"))

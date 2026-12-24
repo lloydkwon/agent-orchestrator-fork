@@ -3,6 +3,7 @@ package chat
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
@@ -226,7 +227,7 @@ func (s *Service) ClearContext(ctx context.Context, id domain.SessionID) (ClearC
 	conversation := source.conversation
 	conversation.ActiveBranchID = branchID
 	replacement := newController(id, source.owner(), conversation, generation, source.harness, source.workspacePath, provider,
-		s.store, s.activity, s.log, s.newID, s.now, s.onAccountChanged, s.recheckAccount, s.prChanged, s.onCodexCapacityChanged, s.reader)
+		s.store, s.activity, s.log, s.newID, s.now, s.onAccountChanged, s.recheckAccount, s.prChanged, s.prCreated, s.onCodexCapacityChanged, s.runQueuedSwitch, s.reader)
 	replacement.memo = source.memo
 	if err := s.installBranchController(operationCtx, id, source, replacement, sourceBranchID); err != nil {
 		s.deliverCarriedTurns(operationCtx, id, carried)
@@ -238,6 +239,17 @@ func (s *Service) ClearContext(ctx context.Context, id domain.SessionID) (ClearC
 	// the project memo.
 	s.deliverCarriedTurns(operationCtx, id, carried)
 	return ClearContextResult{ActiveBranchID: branchID, ClearedAt: now, Cleared: true, Memo: memo}, nil
+}
+
+// clearedAfter reports whether the user cleared the conversation after sequence,
+// so the message at sequence is one the agent was meant to forget.
+func clearedAfter(activities []domain.ConversationActivity, sequence int64) bool {
+	return slices.ContainsFunc(activities, func(activity domain.ConversationActivity) bool {
+		var detail struct{ Event, Reason string }
+		return activity.Sequence > sequence && activity.Kind == domain.ActivityKindSystem &&
+			json.Unmarshal(activity.Detail, &detail) == nil &&
+			detail.Event == "context.reset" && detail.Reason == ContextResetUserClearReason
+	})
 }
 
 func (s *Service) recordClearBoundary(

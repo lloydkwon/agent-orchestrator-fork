@@ -35,14 +35,14 @@ func (m *Manager) SetLadoPrompt(section LadoPromptSection) {
 	m.ladoPrompt = section
 }
 
-// ladoPromptSection is the LADO section for a session of a project; the
-// source decides by kind and harness. Spawn, restore, resume and agent
+// ladoPromptSection is the LADO section for a session; the source decides by
+// project, kind and harness. Spawn, restore, resume and agent
 // switches all build the system prompt through here, so a rebuilt worker
 // keeps its section. harness is the agent a spawn or an agent switch builds
 // for, or "" where the session's row names it, which the source reads only
 // when its section depends on it.
 func (m *Manager) ladoPromptSection(ctx context.Context, kind domain.SessionKind, projectID domain.ProjectID, sessionID domain.SessionID) (domain.LadoStandingSection, error) {
-	if m.ladoPrompt == nil || projectID == "" {
+	if m.ladoPrompt == nil {
 		return domain.LadoStandingSection{}, nil
 	}
 	harness, _ := ctx.Value(ladoPromptHarnessKey{}).(domain.AgentHarness)
@@ -95,6 +95,33 @@ func (m *Manager) authorizeLadoRestore(ctx context.Context, id domain.SessionID)
 		return nil
 	}
 	return m.workGate.AuthorizeRestore(ctx, id)
+}
+
+// AuthorizeTransfer asks the gate before a session moves to another computer
+// or to Orchestrator Cloud.
+func (m *Manager) AuthorizeTransfer(ctx context.Context, id domain.SessionID) error {
+	if m.workGate == nil {
+		return nil
+	}
+	return m.workGate.AuthorizeTransfer(ctx, id)
+}
+
+// AuthorizeProjectTransfer asks the gate before a project's sessions move.
+func (m *Manager) AuthorizeProjectTransfer(ctx context.Context, projectID domain.ProjectID) error {
+	if m.workGate == nil {
+		return nil
+	}
+	return m.workGate.AuthorizeProjectTransfer(ctx, projectID)
+}
+
+// AuthorizeAutomationSend asks the gate before an automation or a webhook sends
+// its prompt to a session. The sends themselves do not ask: they also carry
+// AO's own notices, which a LADO worker must get (daemon/lifecycle_wiring.go).
+func (m *Manager) AuthorizeAutomationSend(ctx context.Context, id domain.SessionID) error {
+	if m.workGate == nil {
+		return nil
+	}
+	return m.workGate.AuthorizeSend(ctx, id, ports.SendOriginAutomation)
 }
 
 func (m *Manager) authorizeLadoSend(ctx context.Context, id domain.SessionID, message string, options ports.MessageDeliveryOptions) error {

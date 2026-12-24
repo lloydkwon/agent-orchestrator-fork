@@ -45,6 +45,7 @@ const sdkEvents = (requests: Sent[]) =>
 describe("exit feedback events with the real SDK", () => {
 	beforeEach(() => {
 		vi.resetModules();
+		vi.stubEnv("VITE_AO_POSTHOG_KEY", "phc_test");
 		vi.clearAllMocks();
 		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
 		// LADO fork: the fork ships no default PostHog key (docs/LJY-PRD/TDD.md

@@ -30,7 +30,7 @@ func TestLadoMigrate0010RebuildsExecutionsAndRoundTrips(t *testing.T) {
 	mustExec(t, db, `INSERT INTO lado_check_runs (id, execution_session_id, head_sha, name, command, status, started_at)
 		VALUES ('run', 'session', '`+ladoVerifyHead+`', 'test', 'go test', 'passed', CURRENT_TIMESTAMP)`)
 
-	if _, err := provider.Up(ctx); err != nil {
+	if err := upLadoTrack(ctx, db, provider); err != nil {
 		t.Fatalf("up to 0010: %v", err)
 	}
 	var role string
@@ -76,7 +76,7 @@ func TestLadoMigrate0010RebuildsExecutionsAndRoundTrips(t *testing.T) {
 		VALUES ('again', 'task', 'entry', 'revision', 'approval', 'snapshot', 1, CURRENT_TIMESTAMP)`); err == nil {
 		t.Fatal("the down migration lost the one-execution-per-entry constraint")
 	}
-	if _, err := provider.Up(ctx); err != nil {
+	if err := upLadoTrack(ctx, db, provider); err != nil {
 		t.Fatalf("up again: %v", err)
 	}
 	if got, want := appliedVersion(t, db, ladoVersionTable), latestLadoMigration(t); got != want {

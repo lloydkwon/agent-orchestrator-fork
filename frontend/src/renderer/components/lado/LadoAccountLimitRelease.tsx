@@ -7,7 +7,6 @@
 // reason in its audit log, checks the waits again and resumes the workers
 // the limit stopped. The button shows only while a limit holds.
 import type { TFunction } from "i18next";
-import { X } from "lucide-react";
 import { type MouseEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useRestoreFocusOnClose } from "../../hooks/useRestoreFocusOnClose";
@@ -17,6 +16,7 @@ import { ladoErrorText } from "../../lib/lado-errors";
 import { cn } from "../../lib/utils";
 import { formatResetTime } from "../../lib/lado-format";
 import { Button } from "../ui/button";
+import { CloseButton } from "../ui/close-button";
 import {
 	Dialog,
 	DialogClose,
@@ -85,7 +85,7 @@ export function LadoAccountLimitRelease({ className }: { className?: string }) {
 					}}
 				>
 					{/* The app styles buttons outside Tailwind's layers, so the type sits on the span. */}
-					<span className="text-2xs font-medium">{t("lado.accountLimit.release")}</span>
+					<span className="text-caption font-medium">{t("lado.accountLimit.release")}</span>
 				</Button>
 			) : null}
 			<ReleaseDialog open={open} active={active} onOpenChange={setOpen} />
@@ -122,16 +122,7 @@ function ReleaseDialog({
 				overlay={<DialogOverlay onClick={stop} />}
 			>
 				<DialogClose asChild>
-					<button
-						type="button"
-						disabled={busy}
-						tabIndex={-1}
-						className="settings-dialog-close-button settings-close-button"
-						aria-label={t("confirm.close")}
-						title={t("confirm.closeEsc")}
-					>
-						<X className="size-4" aria-hidden="true" />
-					</button>
+					<CloseButton floating disabled={busy} aria-label={t("confirm.close")} />
 				</DialogClose>
 				<div className={cn(settingsDialogHeaderClass, "border-b-0 p-5 pr-12")}>
 					<DialogTitle className="settings-dialog-title text-base">{t("lado.accountLimit.title")}</DialogTitle>
@@ -157,7 +148,7 @@ function ReleaseDialog({
 										<span className="flex min-w-0 flex-1 flex-col gap-0.5">
 											<span className="truncate text-control font-medium text-foreground" title={account}>{account}</span>
 											{reset ? (
-												<span className="text-2xs tabular-nums text-muted-foreground" title={reset.full}>
+												<span className="text-caption tabular-nums text-muted-foreground" title={reset.full}>
 													{t(limit.resetGuessed ? "lado.accountLimit.resetAtGuessed" : "lado.accountLimit.resetAt", { time: reset.visible })}
 												</span>
 											) : null}
@@ -165,7 +156,7 @@ function ReleaseDialog({
 										<Button
 											type="button"
 											variant="primary"
-											className="h-8 shrink-0 rounded-[10px] px-4 text-sm"
+											className="h-8 shrink-0 rounded-lg px-4 text-sm"
 											aria-label={t("lado.accountLimit.releaseLabel", { account })}
 											disabled={busy}
 											aria-busy={busy && release.variables?.accountKey === limit.accountKey}
@@ -194,7 +185,7 @@ function ReleaseDialog({
 				</div>
 				<div className={cn(settingsDialogFooterClass, "gap-2 border-t-0 p-4 pt-1")}>
 					<DialogClose asChild>
-						<Button type="button" variant="secondary" className="h-8 rounded-[10px] px-4 text-sm" disabled={busy}>
+						<Button type="button" variant="secondary" className="h-8 rounded-lg px-4 text-sm" disabled={busy}>
 							{t("common.close")}
 						</Button>
 					</DialogClose>

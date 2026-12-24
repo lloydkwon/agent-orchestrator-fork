@@ -22,16 +22,9 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	if len(os.Args) >= 9 && os.Args[1] == "chat-host" {
-		if os.Args[5] != string(persistenthost.ProtocolACP) || os.Args[7] != "--" {
-			os.Exit(2)
-		}
-		err := persistenthost.Run(context.Background(), persistenthost.Config{
-			SessionID: os.Args[2], DataDir: os.Args[3], Workdir: os.Args[4],
-			Protocol: persistenthost.ProtocolACP, OwnershipFingerprint: os.Args[6],
-			Env: os.Environ(), Argv: os.Args[8:],
-		})
-		if err != nil {
+	// LADO fork: the live tests start the shared Claude host too, so run what `ao chat-host` runs.
+	if len(os.Args) > 2 && os.Args[1] == "chat-host" {
+		if err := persistenthost.RunCommand(context.Background(), os.Args[2:]); err != nil {
 			_, _ = fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}

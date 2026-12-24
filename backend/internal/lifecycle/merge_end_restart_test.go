@@ -329,6 +329,10 @@ func TestMergeEndOwed(t *testing.T) {
 		want bool
 	}{
 		"launch ran when its PR merged": {prs: []domain.PullRequest{merged}, want: true},
+		"not a session LADO started": {
+			edit: func(r *domain.SessionRecord) { r.ClientRequestID = "" },
+			prs:  []domain.PullRequest{merged},
+		},
 		"end on merge is off": {
 			edit: func(r *domain.SessionRecord) { r.TerminateOnPRMerge = false },
 			prs:  []domain.PullRequest{merged},
@@ -389,6 +393,7 @@ func TestMergeEndOwed(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			m, st, _ := newManager()
 			rec := working("mer-1")
+			rec.ClientRequestID = "lado:lado-queue-1/1"
 			rec.TerminateOnPRMerge = true
 			rec.FirstSignalAt = before
 			if tc.edit != nil {
@@ -418,6 +423,7 @@ func TestMergeEndOwed(t *testing.T) {
 	t.Run("PRs cannot be read", func(t *testing.T) {
 		m, st, _ := newManager()
 		rec := working("mer-1")
+		rec.ClientRequestID = "lado:lado-queue-1/1"
 		rec.TerminateOnPRMerge = true
 		rec.FirstSignalAt = before
 		st.sessions[rec.ID] = rec

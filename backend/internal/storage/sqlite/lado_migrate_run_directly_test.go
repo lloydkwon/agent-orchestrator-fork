@@ -23,7 +23,7 @@ func TestLadoMigrate0022AddsRunDirectlyOn(t *testing.T) {
 	}
 	mustExec(t, db, `INSERT INTO lado_project_settings (project_id, lado_mode, updated_at) VALUES ('p', 1, CURRENT_TIMESTAMP)`)
 
-	if _, err := provider.Up(ctx); err != nil {
+	if err := upLadoTrack(ctx, db, provider); err != nil {
 		t.Fatalf("up from 0021: %v", err)
 	}
 	var on, mode int

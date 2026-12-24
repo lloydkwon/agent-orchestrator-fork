@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/pkg/contract"
 )
 
 // reviewThreadsNotifyAfter is how long the conditions of the review threads
@@ -56,13 +57,13 @@ type reviewSeen struct {
 
 // unresolvedReviewThreads returns the sorted keys of the threads of the
 // comments that keep a PR from being ready to merge
-// (domain.IsActionableReviewComment): unresolved human comments, and bot
+// (contract.IsActionableReviewComment): unresolved human comments, and bot
 // comments anchored to a file and line. A comment without a thread id is
 // keyed by commentKeyPrefix and its id.
 func unresolvedReviewThreads(comments []domain.PullRequestComment) []string {
 	var keys []string
 	for _, comment := range comments {
-		if !domain.IsActionableReviewComment(comment.Resolved, comment.IsBot, comment.File, comment.Line) {
+		if !contract.IsActionableReviewComment(comment.Resolved, comment.IsBot, comment.File, comment.Line) {
 			continue
 		}
 		key := strings.TrimSpace(comment.ThreadID)

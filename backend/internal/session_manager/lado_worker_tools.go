@@ -57,6 +57,13 @@ func clearLadoWorkerToolMarks(env map[string]string) {
 	deleteProtectedEnv(env, domain.LadoWorkerMCPConfigEnv, envKeysCaseInsensitive)
 }
 
+// ladoTrimsWorkerTools 는 도구를 줄인 워커의 시작 env 인지 알린다. 원본의
+// 커넥터(session_connectors.go)는 허용 서버 파일을 거치지 않고 붙으므로, 그런
+// 워커에는 붙이지 않는다(#108). 줄이기는 Claude Code 에만 있다.
+func ladoTrimsWorkerTools(harness domain.AgentHarness, env map[string]string) bool {
+	return harness == domain.HarnessClaudeCode && env[domain.LadoWorkerToolTrimEnv] == "1"
+}
+
 // ladoWorkerToolsTrim 은 harness 로 시작하는 rec 가 줄이기 대상이면 그 설정과
 // true 를 돌려준다. 설정을 읽지 못하면 가장 좁은 값(줄이기 켬, 허용 서버 없음)을
 // 쓴다: 줄이기가 일을 멈추게 해서도, 넓게 풀려서도 안 된다.

@@ -68,7 +68,7 @@ func TestLadoConfigModeReadsEveryApprovalControl(t *testing.T) {
 				ID: tc.configID, Type: ports.ChatConfigOptionSelect, Current: value,
 				Choices: []ports.ChatConfigOptionChoice{{Value: "other"}, {Value: tc.value}},
 			}}
-			recorded, _ := settingsFromConfigOptions(domain.ConversationSettings{}, permissionConfigOptions(tc.harness, answer))
+			recorded, _ := settingsFromConfigOptions(tc.harness, domain.ConversationSettings{}, permissionConfigOptions(tc.harness, answer))
 			if recorded.ApprovalMode != got {
 				t.Fatalf("recorded approval = %q, gate asked about %q", recorded.ApprovalMode, got)
 			}

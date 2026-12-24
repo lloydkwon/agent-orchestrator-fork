@@ -92,7 +92,7 @@ function wrapAtlas(atlas: Atlas | undefined): boolean {
 
 /** Call once the addon is loaded; later atlases (theme, font size) are followed. */
 export function matchGhosttyGlyphs(addon: WebglAddon): void {
-	if (document.documentElement.dataset.aoPlatform !== "linux") return;
+	if (typeof document === "undefined" || document.documentElement.dataset.aoPlatform !== "linux") return;
 	const internals = addon as unknown as WebglInternals;
 	const apply = () => {
 		try {

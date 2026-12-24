@@ -22,6 +22,7 @@ import { apiErrorCode, apiErrorMessage } from "../../lib/api-client";
 import { cn } from "../../lib/utils";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
+import { Pressable } from "../ui/pressable";
 import { SettingsRow } from "./SettingsRow";
 import { SettingsSection } from "./SettingsSection";
 
@@ -77,9 +78,9 @@ export function ProjectMemoSection({ projectId }: { projectId: string }) {
 		return (
 			<div className="space-y-2 px-(--settings-row-inset) text-sm" role="alert">
 				<p className="text-error">{t("projectMemo.error.load", { reason: apiErrorMessage(view.error, "") })}</p>
-				<button className="text-settings-label underline underline-offset-2" onClick={() => void view.refetch()} type="button">
+				<Pressable className="text-settings-label underline underline-offset-2" onClick={() => void view.refetch()}>
 					{t("settings.project.retry")}
-				</button>
+				</Pressable>
 			</div>
 		);
 	}

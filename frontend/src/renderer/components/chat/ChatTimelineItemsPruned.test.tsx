@@ -44,7 +44,7 @@ describe("activity text removed by chat retention", () => {
 
 	it("keeps a tool call row and says its progress was removed", async () => {
 		show({ activityKind: "mcp_tool", detail: { toolName: "search", progressPruned: true } });
-		await userEvent.click(screen.getByRole("button", { name: /search/ }));
+		await userEvent.click(screen.getByRole("button", { name: /search/i }));
 		expect(screen.getByText(PROGRESS)).toBeInTheDocument();
 	});
 

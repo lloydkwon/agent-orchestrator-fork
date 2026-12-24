@@ -97,6 +97,7 @@ func (c *ConversationsController) backgroundTaskOutput(w http.ResponseWriter, r 
 		return
 	default:
 		out.Output, out.Truncated, out.Stale = output.Text, output.Truncated, output.Stale
+		out.LogOutsideWorkspace, out.LogOmitted, out.RunID = output.LogOutsideWorkspace, output.LogOmitted, output.RunID
 	}
 	envelope.WriteJSON(w, http.StatusOK, out)
 }
@@ -121,7 +122,7 @@ func backgroundTaskID(w http.ResponseWriter, r *http.Request) (string, bool) {
 func backgroundTaskResponse(reading chatsvc.BackgroundTaskSnapshot) BackgroundTasksResponse {
 	out := BackgroundTasksResponse{
 		SessionID: reading.SessionID, ControllerGeneration: reading.Generation,
-		Availability: reading.Availability, ObservedAt: reading.ObservedAt,
+		Availability: reading.Availability, ObservedAt: reading.ObservedAt, Watching: reading.Watching,
 		Tasks: make([]BackgroundTaskResponse, 0, len(reading.Tasks)),
 	}
 	for _, task := range reading.Tasks {

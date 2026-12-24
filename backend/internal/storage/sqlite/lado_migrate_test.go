@@ -469,7 +469,7 @@ func TestLadoQueueMigrationRoundTrip(t *testing.T) {
 
 	// A project row written before 0006 gets the default cap on the way up.
 	mustExec(t, db, `INSERT INTO lado_project_settings (project_id, lado_mode, updated_at) VALUES ('p', 1, CURRENT_TIMESTAMP)`)
-	if _, err := provider.Up(context.Background()); err != nil {
+	if err := upLadoTrack(context.Background(), db, provider); err != nil {
 		t.Fatalf("up again: %v", err)
 	}
 	var mode, projectCap int
@@ -630,7 +630,7 @@ func TestLadoMigrateCreatesSetupTables(t *testing.T) {
 			t.Fatalf("table %s survived the 0007 down migration", table.name)
 		}
 	}
-	if _, err := provider.Up(context.Background()); err != nil {
+	if err := upLadoTrack(context.Background(), db, provider); err != nil {
 		t.Fatalf("up again: %v", err)
 	}
 	for _, table := range tables {
@@ -983,7 +983,7 @@ func TestLadoMigrate0008DownRemovesWhatItAdded(t *testing.T) {
 	}
 	expectEarlierRows("after the down migration")
 
-	if _, err := provider.Up(context.Background()); err != nil {
+	if err := upLadoTrack(context.Background(), db, provider); err != nil {
 		t.Fatalf("up again: %v", err)
 	}
 	if got, want := appliedVersion(t, db, ladoVersionTable), latestLadoMigration(t); got != want {
@@ -1056,7 +1056,7 @@ func TestLadoMigrate0008SettlesEarlierExecutions(t *testing.T) {
 				mustExec(t, db, `INSERT INTO pr (url, session_id, number, pr_state, head_sha, updated_at) VALUES ('https://github.com/o/r/pull/1', 'session', 1, ?, ?, '2026-10-20 10:00:00+00:00')`, tc.older, ladoVerifyHead)
 			}
 			mustExec(t, db, `INSERT INTO pr (url, session_id, number, pr_state, head_sha, updated_at) VALUES ('https://github.com/o/r/pull/2', 'session', 2, ?, ?, '2026-10-21 10:00:00+00:00')`, tc.newest, ladoVerifyHead)
-			if _, err := ladoMigrationProvider(t, db).Up(ctx); err != nil {
+			if err := upLadoTrack(ctx, db, ladoMigrationProvider(t, db)); err != nil {
 				t.Fatalf("up to 0008: %v", err)
 			}
 			var gated int

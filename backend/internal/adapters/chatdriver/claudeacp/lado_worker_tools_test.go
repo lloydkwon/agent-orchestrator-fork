@@ -145,8 +145,9 @@ func TestLadoWorkerToolTrimLeavesOtherSessionsAlone(t *testing.T) {
 	trimOff := map[string]string{domain.LadoWorkerToolTrimEnv: "0", domain.LadoWorkerMCPConfigEnv: path}
 	for name, env := range map[string]map[string]string{"no env": nil, "file only": fileOnly, "trim not 1": trimOff} {
 		t.Run(name, func(t *testing.T) {
-			if options := ladoWorkerMetaOptions(t, acpdriver.LaunchConfig{SystemPrompt: "Work.", Env: env}); options != nil {
-				t.Fatalf("options = %v, want none", options)
+			upstream := map[string]any{"allowedTools": []string{"mcp__ao__subagent_start"}}
+			if options := ladoWorkerMetaOptions(t, acpdriver.LaunchConfig{SystemPrompt: "Work.", Env: env}); !reflect.DeepEqual(options, upstream) {
+				t.Fatalf("options = %v, want upstream's %v", options, upstream)
 			}
 			readOnly := ladoWorkerMetaOptions(t, acpdriver.LaunchConfig{ReadOnly: true, Env: env})
 			want := map[string]any{
@@ -162,7 +163,10 @@ func TestLadoWorkerToolTrimLeavesOtherSessionsAlone(t *testing.T) {
 		DisableTools: true,
 		Env:          map[string]string{domain.LadoWorkerToolTrimEnv: "1", domain.LadoWorkerMCPConfigEnv: path},
 	})
-	want := map[string]any{"tools": []string{}, "strictMcpConfig": true, "disallowedTools": []string{"mcp__*"}}
+	want := map[string]any{
+		"title": "Background task", "tools": []string{}, "strictMcpConfig": true, "disallowedTools": []string{"mcp__*"},
+		"env": map[string]string{"CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1", "DISABLE_PROMPT_CACHING": "1"},
+	}
 	if !reflect.DeepEqual(disabled, want) {
 		t.Fatalf("DisableTools options = %v, want %v", disabled, want)
 	}

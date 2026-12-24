@@ -4,7 +4,7 @@
 // them. A pull request merged outside LADO without its pre-merge SQL gives
 // the card a red edge, after-deploy SQL that waits for the developer an
 // amber one, and the other states only the small badge.
-import { Database } from "lucide-react";
+import { Database } from "@/components/app-icons";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useLadoProjectDBChanges } from "../../hooks/useLado";
@@ -60,12 +60,12 @@ export function LadoDBChangeBadge({ summary, className }: { summary: LadoDBChang
 	const label = t(stateKeys[summary.state]);
 	return (
 		<span
-			className={cn("inline-flex min-w-0 shrink items-center gap-1 font-sans text-2xs font-medium", stateTextClass[summary.state], className)}
+			className={cn("inline-flex min-w-0 shrink items-center gap-1 font-sans text-caption font-medium", stateTextClass[summary.state], className)}
 			title={summary.message || label}
 			data-testid="lado-card-db-change"
 			data-state={summary.state}
 		>
-			<Database className="size-icon-2xs shrink-0" aria-hidden="true" />
+			<Database className="size-icon-xs shrink-0" aria-hidden="true" />
 			<span className="truncate">{label}</span>
 		</span>
 	);

@@ -6,6 +6,7 @@ package lifecycle
 
 import (
 	"context"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -17,6 +18,13 @@ import (
 // apart from the signal that triggers it.
 type signalingTerminator struct {
 	killed chan domain.SessionID
+	// holds is what upstream's archive asks before it ends a session. The
+	// fork's end of a LADO session never asks it.
+	holds atomic.Bool
+}
+
+func (t *signalingTerminator) HoldsArchive(context.Context, domain.SessionID) bool {
+	return t.holds.Load()
 }
 
 func newSignalingTerminator() *signalingTerminator {
@@ -66,6 +74,7 @@ func (s prListSignalingStore) ListPRsBySession(ctx context.Context, id domain.Se
 // launch "launch-1" (a terminal) or controller "gen-1" (a Chat).
 func workingOnMerge(st *fakeStore, mode domain.SessionMode, prs ...domain.PullRequest) domain.SessionID {
 	rec := working("mer-1")
+	rec.ClientRequestID = "lado:lado-queue-1/1"
 	rec.TerminateOnPRMerge = true
 	rec.Mode = mode
 	if mode == domain.SessionModeChat {

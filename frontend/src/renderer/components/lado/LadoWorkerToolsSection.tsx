@@ -183,7 +183,7 @@ export function LadoWorkerToolsSection() {
 										type="button"
 										variant="destructive-ghost"
 									>
-										<Trash2 aria-hidden="true" className="size-icon-base" />
+										<Trash2 aria-hidden="true" className="size-icon-md" />
 									</Button>
 								</TooltipTrigger>
 								<TooltipContent>{removeLabel}</TooltipContent>

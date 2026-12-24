@@ -4,11 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"strings"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
@@ -53,11 +53,11 @@ type noteRequest struct {
 // Every comment is attempted; the returned error joins the failures.
 func (p *Provider) PostReview(ctx context.Context, post ports.SCMReviewPost) error {
 	if p == nil || p.client == nil {
-		return fmt.Errorf("gitlab scm: review poster is not configured")
+		return errors.Errorf("gitlab scm: review poster is not configured")
 	}
 	repo := post.PR.Repo
 	if post.PR.Number <= 0 || strings.TrimSpace(repo.Owner) == "" || strings.TrimSpace(repo.Name) == "" {
-		return fmt.Errorf("gitlab scm: invalid merge request reference")
+		return errors.Errorf("gitlab scm: invalid merge request reference")
 	}
 	client, err := p.clientForRepoErr(repo)
 	if err != nil {
@@ -69,9 +69,9 @@ func (p *Provider) PostReview(ctx context.Context, post ports.SCMReviewPost) err
 	if summary := strings.TrimSpace(post.Summary); summary != "" {
 		if resp, err := client.doPOSTJSON(ctx, mrPath+"/notes", noteRequest{Body: summary}); err != nil {
 			if resp.StatusCode == http.StatusNotFound {
-				return fmt.Errorf("%w: %w", ports.ErrSCMNotFound, err)
+				return errors.Errorf("%w: %w", ports.ErrSCMNotFound, err)
 			}
-			errs = append(errs, fmt.Errorf("gitlab scm: post review summary: %w", err))
+			errs = append(errs, errors.Errorf("gitlab scm: post review summary: %w", err))
 		}
 	}
 	if len(post.Comments) == 0 {
@@ -110,14 +110,14 @@ func (p *Provider) PostReview(ctx context.Context, post ports.SCMReviewPost) err
 				continue
 			}
 			if resp.StatusCode != http.StatusBadRequest && resp.StatusCode != http.StatusUnprocessableEntity {
-				errs = append(errs, fmt.Errorf("gitlab scm: post review comment %d: %w", i+1, err))
+				errs = append(errs, errors.Errorf("gitlab scm: post review comment %d: %w", i+1, err))
 				continue
 			}
 			// GitLab rejected the position (the line is not in the diff, a
 			// renamed file, ...): fall through and post it without one.
 		}
 		if _, err := client.doPOSTJSON(ctx, mrPath+"/discussions", discussionRequest{Body: unpositionedBody(comment.Path, comment.Line, body)}); err != nil {
-			errs = append(errs, fmt.Errorf("gitlab scm: post review comment %d: %w", i+1, err))
+			errs = append(errs, errors.Errorf("gitlab scm: post review comment %d: %w", i+1, err))
 		}
 	}
 	return errors.Join(errs...)
@@ -132,13 +132,13 @@ func reviewedVersion(ctx context.Context, client *Client, mrPath, targetSHA stri
 	resp, err := client.doGET(ctx, mrPath+"/versions", nil)
 	if err != nil {
 		if resp.StatusCode == http.StatusNotFound {
-			return mrVersion{}, false, fmt.Errorf("%w: %w", ports.ErrSCMNotFound, err)
+			return mrVersion{}, false, errors.Errorf("%w: %w", ports.ErrSCMNotFound, err)
 		}
 		return mrVersion{}, false, err
 	}
 	var versions []mrVersion
 	if err := json.Unmarshal(resp.Body, &versions); err != nil {
-		return mrVersion{}, false, fmt.Errorf("gitlab scm: decode merge request versions: %w", err)
+		return mrVersion{}, false, errors.Errorf("gitlab scm: decode merge request versions: %w", err)
 	}
 	for _, v := range versions {
 		if strings.EqualFold(strings.TrimSpace(v.HeadCommitSHA), targetSHA) && v.BaseCommitSHA != "" && v.StartCommitSHA != "" {
@@ -167,11 +167,11 @@ func unpositionedBody(path string, line int, body string) string {
 func (c *Client) doPOSTJSON(ctx context.Context, path string, body any) (RESTResponse, error) {
 	b, err := json.Marshal(body)
 	if err != nil {
-		return RESTResponse{}, fmt.Errorf("gitlab scm: encode %s body: %w", path, err)
+		return RESTResponse{}, errors.Errorf("gitlab scm: encode %s body: %w", path, err)
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.restURL(path, nil), bytes.NewReader(b))
 	if err != nil {
-		return RESTResponse{}, fmt.Errorf("gitlab scm: build %s request: %w", path, err)
+		return RESTResponse{}, errors.Errorf("gitlab scm: build %s request: %w", path, err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", c.userAgent)
@@ -180,7 +180,7 @@ func (c *Client) doPOSTJSON(ctx context.Context, path string, body any) (RESTRes
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return RESTResponse{}, fmt.Errorf("gitlab scm: POST %s: %w", path, err)
+		return RESTResponse{}, errors.Errorf("gitlab scm: POST %s: %w", path, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	rb, err := readResponseBody(resp, path)

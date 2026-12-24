@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { artifactAtPath, bundleDirectory, deliverableArtifacts, hasDeliverableArtifacts, isLadoArtifactPath, type ArtifactFacts } from "../../../../packages/shared/artifacts/deliverables";
 

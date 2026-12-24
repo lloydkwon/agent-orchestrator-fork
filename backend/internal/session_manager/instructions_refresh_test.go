@@ -90,7 +90,7 @@ var instructionRefreshNow = time.Date(2026, 11, 27, 6, 0, 0, 0, time.UTC)
 func newChatRefreshManager(t *testing.T) (*Manager, *fakeStore, *releasingChat, *modeLadoSource) {
 	t.Helper()
 	chat := &releasingChat{recordingLauncher: &recordingLauncher{live: true}, now: func() time.Time { return instructionRefreshNow }}
-	mgr, store, _ := newChatManager(chat)
+	mgr, store, _ := newChatManager(t, chat)
 	chat.store = store
 	mgr.clock = func() time.Time { return instructionRefreshNow }
 	source := &modeLadoSource{}

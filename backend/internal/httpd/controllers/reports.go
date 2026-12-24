@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 
 	"github.com/go-chi/chi/v5"
 
@@ -43,23 +44,12 @@ func (c *ReportsController) list(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	projectID := domain.ProjectID(r.URL.Query().Get("projectId"))
-	sessionID := domain.SessionID(r.URL.Query().Get("sessionId"))
-	if projectID != "" && sessionID != "" {
-		envelope.WriteAPIError(w, r, http.StatusBadRequest, "validation", "REPORT_SCOPE_CONFLICT", "Give either a project id or a session id, not both", nil)
-		return
-	}
+	sessions := r.URL.Query()["sessionId"]
 	var (
 		records []domain.ReportRecord
 		err     error
 	)
 	switch {
-	case sessionID != "":
-		reader, ok := c.Svc.(reportSessionReader)
-		if !ok {
-			apispec.NotImplemented(w, r, "GET", "/api/v1/reports")
-			return
-		}
-		records, err = reader.ListSession(r.Context(), sessionID)
 	case projectID != "":
 		reader, ok := c.Svc.(reportProjectReader)
 		if !ok {
@@ -67,6 +57,13 @@ func (c *ReportsController) list(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		records, err = reader.ListProject(r.Context(), projectID)
+	case len(sessions) == 1 && sessions[0] != "": // LADO fork (#8)
+		reader, ok := c.Svc.(reportSessionReader)
+		if !ok {
+			apispec.NotImplemented(w, r, "GET", "/api/v1/reports")
+			return
+		}
+		records, err = reader.ListSession(r.Context(), domain.SessionID(sessions[0]))
 	default:
 		envelope.WriteAPIError(w, r, http.StatusBadRequest, "validation", "REPORT_PROJECT_REQUIRED", "Project id or session id is required", nil)
 		return
@@ -75,7 +72,12 @@ func (c *ReportsController) list(w http.ResponseWriter, r *http.Request) {
 		envelope.WriteErrorWithCode(w, r, err, "REPORT_LIST_FAILED", "Unable to list reports")
 		return
 	}
-	response := ListReportsResponse{Reports: make([]ReportResponse, len(records))}
+	if len(sessions) > 0 {
+		records = slices.DeleteFunc(records, func(rec domain.ReportRecord) bool {
+			return !slices.Contains(sessions, string(rec.SessionID))
+		})
+	}
+	response := ListReportsResponse{Reports: make([]ReportResponse, len(records)), RecordsDeliveredTurn: true}
 	for i, record := range records {
 		outputs := make([]ReportOutputResponse, len(record.Outputs))
 		for j, output := range record.Outputs {
@@ -85,6 +87,7 @@ func (c *ReportsController) list(w http.ResponseWriter, r *http.Request) {
 			ID: record.ID, SessionID: string(record.SessionID), ProjectID: string(record.ProjectID),
 			State: string(record.State), Note: record.Note, Message: record.Message,
 			Outputs: outputs, CreatedAt: record.CreatedAt, RepeatCount: record.RepeatCount,
+			DeliveryState: string(record.DeliveryState), DeliveredTurnID: record.DeliveredTurnID,
 		}
 	}
 	envelope.WriteJSON(w, http.StatusOK, response)
@@ -108,7 +111,7 @@ func (c *ReportsController) create(w http.ResponseWriter, r *http.Request) {
 	}
 	rec, err := c.Svc.Create(r.Context(), reportsvc.CreateInput{
 		SessionID: domain.SessionID(req.SessionID), State: domain.ReportState(req.State),
-		Note: req.Note, Message: req.Message, Outputs: outputs,
+		Note: req.Note, Message: req.Message, Outputs: outputs, FollowUpID: req.FollowUpID,
 	})
 	if err != nil {
 		envelope.WriteErrorWithCode(w, r, err, "REPORT_CREATE_FAILED", "Unable to create report")

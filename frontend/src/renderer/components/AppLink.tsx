@@ -21,7 +21,7 @@ import { HoverCard, HoverCardTrigger } from "./ui/hover-card";
 export const AppBrowserLinkContext = createContext<((url: string) => void) | undefined>(undefined);
 
 /** Shared web-link behavior; native fragments and special schemes retain their handlers. */
-export function AppLink({ href, onClick, onAuxClick, onBrowserOpen, inAppLink, systemBrowser, filePath, menuPath, onFileOpen, hoverPreview, noHoverPreview, ref, ...props }: ComponentProps<"a"> & {
+export function AppLink({ href, onClick, onAuxClick, onBrowserOpen, inAppLink, systemBrowser, inAppOnly, filePath, menuPath, onFileOpen, hoverPreview, noHoverPreview, ref, ...props }: ComponentProps<"a"> & {
 	onBrowserOpen?: (url: string) => void;
 	inAppLink?: (url: string) => boolean;
 	/**
@@ -30,6 +30,7 @@ export function AppLink({ href, onClick, onAuxClick, onBrowserOpen, inAppLink, s
 	 * Browser. Schemes other than http(s) and mailto open nothing.
 	 */
 	systemBrowser?: boolean;
+	inAppOnly?: boolean;
 	filePath?: string;
 	/** A displayed filesystem path whose click navigates elsewhere, such as an artifact link. */
 	menuPath?: string;
@@ -71,15 +72,16 @@ export function AppLink({ href, onClick, onAuxClick, onBrowserOpen, inAppLink, s
 				if (!browserLink) return;
 				event.preventDefault();
 				// LADO fork (TDD §11): 그냥 클릭한 웹 링크는 시스템 브라우저로 연다.
-				if (openBrowser && (!webLink || ladoWebLinkClickOpensAOBrowser(event.ctrlKey || event.metaKey || event.altKey))) openBrowser(href);
-				else void openLinkInSystemBrowser(href);
+				if (openBrowser && (inAppOnly || !webLink || ladoWebLinkClickOpensAOBrowser(event.ctrlKey || event.metaKey || event.altKey))) openBrowser(href);
+				else if (!inAppOnly) void openLinkInSystemBrowser(href);
 			}}
 			onAuxClick={(event) => {
 				onAuxClick?.(event);
 				// Middle click would otherwise open a window the shell routes on its own.
-				if (!systemBrowser || event.button !== 1 || event.defaultPrevented || !href) return;
+				if ((!systemBrowser && !inAppOnly) || event.button !== 1 || event.defaultPrevented || !href) return;
 				event.preventDefault();
-				if (isSystemBrowserLink(href)) void openLinkInSystemBrowser(href);
+				if (inAppOnly) openBrowser?.(href);
+				else if (isSystemBrowserLink(href)) void openLinkInSystemBrowser(href);
 			}}
 		/>
 	);
@@ -116,7 +118,7 @@ export function AppLink({ href, onClick, onAuxClick, onBrowserOpen, inAppLink, s
 						{t("link.openInAO")}
 					</ContextMenuItem>
 				)}
-				{webLink && (
+				{webLink && !inAppOnly && (
 					<ContextMenuItem onSelect={() => void openLinkInSystemBrowser(href)}>
 						<ExternalLink aria-hidden="true" />
 						{t("link.openInExternalBrowser")}

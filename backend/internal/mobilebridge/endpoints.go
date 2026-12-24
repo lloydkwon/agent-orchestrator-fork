@@ -44,9 +44,16 @@ type EndpointInputs struct {
 	// endpoints. LADO fork (#56).
 	TailscaleServe []TailscaleServeRoute
 	Port           int
+	// SecureHost is the MagicDNS name Tailscale Serve terminates HTTPS on, set
+	// only while secure pairing is active. It is advertised on port 443 ahead of
+	// the raw Tailscale IPs, whose plain-HTTP bridge port iOS blocks.
+	SecureHost string
 	// Tunnel is nil when remote access is off.
 	Tunnel *TunnelEndpoint
 }
+
+// SecureServePort is the port Tailscale Serve exposes HTTPS on.
+const SecureServePort = 443
 
 // Endpoints builds the candidate list the phone races.
 //
@@ -63,6 +70,9 @@ func Endpoints(in EndpointInputs) []Endpoint {
 	for _, h := range in.LANHosts {
 		out = append(out, Endpoint{Kind: KindLAN, Host: h, Port: in.Port})
 	}
+	if in.SecureHost != "" {
+		out = append(out, Endpoint{Kind: KindTailscale, Host: in.SecureHost, Port: SecureServePort, Secure: true})
+	}
 	for _, h := range in.TailscaleHosts {
 		out = append(out, Endpoint{Kind: KindTailscale, Host: h, Port: in.Port})
 	}
@@ -72,6 +82,9 @@ func Endpoints(in EndpointInputs) []Endpoint {
 	// therefore be named here, or the phone drops it the first time another
 	// route wins a race and goes offline once the quick tunnel rotates.
 	for _, r := range in.TailscaleServe {
+		if r.Host == in.SecureHost && r.Port == SecureServePort {
+			continue
+		}
 		if r.TargetPort == in.Port {
 			out = append(out, Endpoint{Kind: KindTailscale, Host: r.Host, Port: r.Port, Secure: true})
 		}

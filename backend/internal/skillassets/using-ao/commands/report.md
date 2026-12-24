@@ -7,10 +7,11 @@ orchestrator.
 
 ```text
 ao report <free-form-text>
-ao report --checkpoint --note <text> [output flags]
+ao report --checkpoint --note <text> [--follow-up <id>] [output flags]
 ao report --needs-input --note <text> [output flags]
 ao report --stuck --note <text> [output flags]
 ao report --done --note <text> [output flags]
+ao report --waiting --note <text>
 ```
 
 `--note` and free-form text are each limited to 1000 characters.
@@ -28,20 +29,25 @@ outputs, and terminal judgment. Do not file a report for routine commands. Outpu
 imply completion, and `--done` does not terminate the session.
 
 Use `--artifact` only for a deliverable the user asked for; without that
-request there is nothing to attach. Attach a requested deliverable as soon as it
-is ready, not only at `--done`: use `--artifact <absolute-path>` on the report
-for the milestone that produced it, one flag per deliverable, not its supporting
-files. Examples include a requested document, a rendered dashboard, or another
-file the user asked for. `--artifact` takes only a path to a file in the session
+request there is nothing to attach. An orchestrator instruction counts as a user
+request only when it says the human asked for that output. An instruction like
+"register each still" alone does not override these rules.
+
+Attach a requested deliverable as soon as it is ready, not only at `--done`: use
+`--artifact <absolute-path>` on the report for the milestone that produced it.
+Attach only its entry file. The path must be in the session
 artifact directory; mention issues, links, and other URLs in the note.
-`--artifact` does not make a file appear as a session artifact: run
-[`ao artifact add`](artifact.md) for that, before you report it.
+Attaching a file does not register it. For a deliverable, run
+[`ao artifact add`](artifact.md) before attaching it.
 In a chat session, an HTML file from the artifact directory that you attach
-with `--artifact` also shows in the thread.
+with `--artifact` shows in the thread as a row naming it, not as the page
+itself; the reader opens it in the Artifacts tab. If the reader should read the
+page in the thread, use `ao render`.
 
 Routine test logs, command output, screenshots, scratch notes, and intermediate
 diagnostics are working material, not deliverables. Do not attach them unless
-the user asked for that file. Summarize validation, and explain a failure, in the
+the user asked for that file. Register evidence only when the user explicitly
+requests it as a deliverable. Summarize validation, and explain a failure, in the
 report note. Ordinary progress updates and concise final answers do not need
 separate artifact files.
 
@@ -59,6 +65,30 @@ scheduled for delivery about 15 seconds after no other project worker is still
 working, and at the latest when the window closes. Provisioning counts as work.
 After provisioning, idle, waiting, or exited workers do not hold the batch.
 Killed workers do not hold it. Reports stay pending without an active orchestrator.
+Under Orchestrator V2 a checkpoint never wakes the orchestrator by itself: your
+latest one reaches it with its next wake. A done report wakes it only when it
+set up a watch or a timer on you, or no other worker is still running;
+otherwise it reaches the orchestrator with its next wake, and if none comes
+within an hour the user hears of it in their digest. A done report is never
+dropped.
+
+Under Orchestrator V2, if your turn ends mid-task without any report, the
+orchestrator is told you stopped without reporting. If you are deliberately
+waiting, such as for CI, say so with `--waiting`; it covers the current turn
+only:
+
+```bash
+ao report --waiting --note "CI running on PR #42"
+```
+
+When the orchestrator asks you to confirm a condition, it sends you a follow-up
+id. Once the condition is true, report it with that id, and use the id only for
+that report:
+
+```bash
+ao report --checkpoint --follow-up fu_3f9a2c1d7e4b --note "CI passed on PR #42"
+``` An exact repeat of a report it has not
+received yet is counted on that report instead of sent again.
 
 **Examples:**
 
