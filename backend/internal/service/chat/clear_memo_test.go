@@ -510,8 +510,13 @@ func TestClearContextClearsWhenMemoStepFails(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			budget := 300 * time.Millisecond
+			if tc.code != chatsvc.ClearMemoCodeTimeout {
+				// A slow machine must not turn another failure into a timeout.
+				budget = 30 * time.Second
+			}
 			h := newMemoHarness(t, memoHarnessOptions{
-				respond: tc.respond, budget: 300 * time.Millisecond, interruptWait: 300 * time.Millisecond,
+				respond: tc.respond, budget: budget, interruptWait: 300 * time.Millisecond,
 				interruptStops: tc.interruptStops,
 			})
 			earlier := h.saveMemo(t, "earlier memo", projectmemo.SourceUser)
