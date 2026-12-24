@@ -110,7 +110,7 @@ import { pendingMergeRequestFor, useMergeRequestActions, useProjectMergeRequests
 import { useSessionBrowserLink } from "../hooks/useSessionBrowserLink";
 import { clearTerminateSessionState, useTerminateSession } from "../hooks/useTerminateSession";
 import { prAwaitingChecks, prBrowserUrl, prCanMerge, prCardPresentation, prCommitCount, prHasNoChecks, prMergeRoute, prNounKeys, prRepositoryFromUrl, prsSpanRepositories, sessionBranchPR, sessionPRDisplaySummaries, prRepositoryShortName, samePRUrl, prQuickStatus } from "../lib/pr-display";
-import { hasDeliverableArtifacts } from "../../../../packages/shared/artifacts/deliverables";
+import { hasDeliverableArtifacts, isLadoArtifactPath } from "../../../../packages/shared/artifacts/deliverables";
 import type { SessionArtifact, WorkspaceSession, WorkspaceSummary } from "../types/workspace";
 import {
 	openPRs,
@@ -796,7 +796,7 @@ export const SessionInspector = memo(function SessionInspector({
 				entry.id === "files"
 					? filesChangedCount
 					: entry.id === "artifacts"
-						? session?.artifactFiles?.length
+						? session?.artifactFiles?.filter((file) => !isLadoArtifactPath(file.path)).length
 						: entry.id === "pullRequests"
 							? sidebarPRs.length
 							: undefined,

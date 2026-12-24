@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { sessionCanvasQueryKey, type SessionCanvas } from "../hooks/useSessionCanvas";
 import { settingsQueryKey } from "../hooks/useSettings";
 import { sessionWorkspaceFilesQueryKey, type WorkspaceFilesResponse } from "../hooks/useSessionWorkspaceFiles";
+import { ladoExecutionQueryKey, type LadoExecution } from "../lib/lado";
 import { markCloudTried, resetCloudTried, useCloudTriedStore } from "../lib/cloud-tried";
 import { resetPRTabs, usePRTabs } from "../lib/pr-tabs";
 import { sessionScmSummaryQueryKey, type SessionPRSummary } from "../hooks/useSessionScmSummary";
@@ -121,11 +122,14 @@ function makeSession(overrides: Partial<WorkspaceSession> = {}): WorkspaceSessio
 }
 
 function makeQueryClient() {
-	return new QueryClient({
+	const queryClient = new QueryClient({
 		defaultOptions: {
 			queries: { retry: false, staleTime: Infinity },
 		},
 	});
+	// LADO fork (#31): no LADO run, unless a test seeds one.
+	queryClient.setQueryData(ladoExecutionQueryKey("sess-1"), null);
+	return queryClient;
 }
 
 function renderWithProviders(ui: ReactNode, queryClient = makeQueryClient()) {
@@ -1016,6 +1020,43 @@ describe("SessionQuickDetailsPanel", () => {
 		fireEvent.contextMenu(row);
 		fireEvent.click(within(await screen.findByRole("menu")).getByRole("menuitem", { name: "Open" }));
 		expect(tabs.result.current.sidebar?.url).toBe("https://github.com/org/repo/pull/42");
+	});
+
+	// LADO fork (#31): LADO merges the PR of a LADO run, so the row's menu offers
+	// neither the app's Merge nor Bypass and merge for it.
+	it.each([
+		["a ready PR", menuSummary(), { headApproved: false }, "integration_pending", []],
+		["a PR its rules block", menuSummary({ ci: { state: "failing", autoInjectCI: false, failingChecks: [], checks: [] } as unknown as SessionPRSummary["ci"] }), { headApproved: false }, "integration_pending", []],
+		["a head approved only", menuSummary(), { headApproved: true, statusState: "posted", mergeMode: "approve_only", mergeState: "waiting" }, "integrating", ["Merge…"]],
+	] as const)("leaves the merge of a LADO run's PR to LADO: %s", async (_name, summary, integration, state, merges) => {
+		const queryClient = makeQueryClient();
+		seedMergeAccess(queryClient, true);
+		queryClient.setQueryData(sessionScmSummaryQueryKey("sess-1", undefined), { prs: [summary], linkedPrs: [] });
+		queryClient.setQueryData(ladoExecutionQueryKey("sess-1"), {
+			sessionId: "sess-1",
+			state,
+			snapshot: { sha256: "1".repeat(64) },
+			trackedPrs: [{ url: summary.url, number: 42, repo: "", position: 0, headSha: "a".repeat(40), closed: false, merged: false, settled: false, state, integration }],
+		} as unknown as LadoExecution);
+		renderWithProviders(
+			<SessionQuickDetailsPanel onOpenInspectorView={vi.fn()} orchestrator={false} session={makeSession()} subagentsAvailable={false} />,
+			queryClient,
+		);
+		fireEvent.contextMenu(screen.getByTestId("quick-details-pr-row"));
+		const rows = menuRows(await screen.findByRole("menu")).map(([label]) => label);
+		expect(rows).toEqual(["Open", "Open on GitHub", ...merges, "Copy link", "Copy branch name", "Close pull request"]);
+	});
+
+	it("lists none of LADO's own files (#78)", () => {
+		const file = (path: string) => ({ id: path, kind: "markdown" as const, name: path, path, size: 120, updatedAt: "2026-11-23T08:00:00Z" });
+		const panel = (paths: string[]) => (
+			<SessionQuickDetailsPanel onOpenInspectorView={vi.fn()} orchestrator={false} session={makeSession({ artifactFiles: paths.map(file) })} subagentsAvailable={false} />
+		);
+		const { unmount } = renderWithProviders(panel(["lado/evidence.md"]));
+		expect(screen.queryByTestId("quick-details-artifacts-section")).not.toBeInTheDocument();
+		unmount();
+		renderWithProviders(panel(["lado/evidence.md", "report.md"]));
+		expect(screen.getAllByTestId("quick-details-artifact-preview")).toHaveLength(1);
 	});
 
 	it("merges a ready PR from its menu with the repository's method, pinned to its head", async () => {

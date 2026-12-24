@@ -5,6 +5,7 @@ import {
 	artifactSnapshotUrl,
 	isAccountBoundSnapshot,
 } from "../../shared/artifact-snapshot";
+import { isLadoArtifactPath } from "../../../../packages/shared/artifacts/deliverables";
 import { sessionArtifactFileQueryOptions } from "../hooks/useSessionWorkspaceFiles";
 import { sessionDeliverables, sessionIsActive, type WorkspaceSession } from "../types/workspace";
 import { artifactContentUrl } from "./artifact-content-url";
@@ -222,7 +223,8 @@ export function warmSessionArtifactPreviews(
 		activeDownscaleController = undefined;
 	}
 	const deliverables = sessionDeliverables(session);
-	const items = (deliverables.length > 0 ? deliverables : (session.artifactFiles ?? [])).slice(0, PREWARM_ARTIFACT_LIMIT);
+	// LADO fork (#78): LADO's own files are never previewed.
+	const items = (deliverables.length > 0 ? deliverables : (session.artifactFiles ?? []).filter((file) => !isLadoArtifactPath(file.path))).slice(0, PREWARM_ARTIFACT_LIMIT);
 	if (items.length === 0) return;
 	let downscaleSignal: AbortSignal | undefined;
 	if (items.some((artifact) => artifact.kind !== "html" && isRasterImagePath(artifact.path))) {

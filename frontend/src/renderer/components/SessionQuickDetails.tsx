@@ -44,6 +44,7 @@ import { openPR as openPRInSession } from "../lib/pr-tabs";
 import { markCloudTried, useCloudTried } from "../lib/cloud-tried";
 import { useModularSidebarEnabled } from "../lib/modular-sidebar";
 import { LOCAL_HOST, sessionUiKey } from "../lib/hosts";
+import { ladoErrorText } from "../lib/lado-errors";
 import { isMacPlatform } from "../lib/platform";
 import { sessionBranchPresentation } from "../lib/session-branch";
 import { cn } from "../lib/utils";
@@ -66,6 +67,9 @@ import { useContinueInCloud } from "./cloud-suggestions/ContinueInCloudButton";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { blockedSentence, prMergeMethod, usePRMerge, usePRMergeAccess, usePRStateChange } from "./PRActions";
 import { SubagentIcon } from "./icons";
+import { isLadoArtifactPath } from "../../../../packages/shared/artifacts/deliverables";
+import { useLadoPRMerge } from "./lado/LadoPRMerge";
+import { ladoSessionProjectId } from "./lado/LadoSessionLine";
 import { AgentAvatar } from "./AgentAvatar";
 import { MenuEntries, MenuKitContext, dropdownMenuKit, type MenuEntry } from "./menu-model";
 import { SessionContextMenuItems, useCopyToClipboard } from "./SessionContextMenuItems";
@@ -262,7 +266,8 @@ export const SessionQuickDetailsPanel = memo(function SessionQuickDetailsPanel({
 
 
 	const deliverables = sessionDeliverables(session);
-	const artifacts = deliverables.length > 0 ? deliverables : (session.artifactFiles ?? []);
+	// LADO fork (#78): LADO's own files are never listed.
+	const artifacts = deliverables.length > 0 ? deliverables : (session.artifactFiles ?? []).filter((file) => !isLadoArtifactPath(file.path));
 	const artifactCount = artifacts.length;
 	const artifactPreviews = artifacts.slice(0, artifactsExpanded ? BOARD_ARTIFACT_EXPANDED_LIMIT : BOARD_ARTIFACT_LIMIT);
 	const showReviews = !orchestrator && (Boolean(session.cloud) || prs.some((p) => p.state === "open" || p.state === "draft"));
@@ -530,7 +535,7 @@ export const SessionQuickDetailsPanel = memo(function SessionQuickDetailsPanel({
 							const copies = prCopyEntries(pr.url, summary);
 							// A Cloud PR merges through the control plane, from its card on the provider.
 							return summary && !session.cloud
-								? <QuickPRRow copies={copies} facts={pr} hostId={hostId} key={pr.url || pr.number} links={links} pr={summary} row={row} sessionId={session.id} />
+								? <QuickPRRow copies={copies} facts={pr} hostId={hostId} key={pr.url || pr.number} ladoProjectId={ladoSessionProjectId(session, hostId)} links={links} pr={summary} row={row} sessionId={session.id} />
 								: <QuickRow {...row} key={pr.url || pr.number} menuEntries={[...links, { kind: "separator", id: "pr-copy-sep" }, ...copies]} />;
 						})}
 						{limitedPrs.hiddenCount > 0 ? (
@@ -985,10 +990,11 @@ function QuickChecksRing({ fraction }: { fraction: number }) {
  * Close sits at the end and confirms too. A queued PR is on its way and a
  * stacked layer merges with its stack from the PR tab, so neither shows Merge.
  */
-function QuickPRRow({ copies, facts, hostId, links, pr, row, sessionId }: {
+function QuickPRRow({ copies, facts, hostId, ladoProjectId, links, pr, row, sessionId }: {
 	copies: MenuEntry[];
 	facts: PullRequestFacts;
 	hostId?: string;
+	ladoProjectId?: string;
 	links: MenuEntry[];
 	pr: SessionPRSummary;
 	row: QuickRowProps;
@@ -1000,9 +1006,11 @@ function QuickPRRow({ copies, facts, hostId, links, pr, row, sessionId }: {
 	const closeConfirm = () => setConfirm(null);
 	const merge = usePRMerge(pr, sessionId, hostId, closeConfirm);
 	const { change } = usePRStateChange(pr, sessionId, hostId, closeConfirm);
-	const busy = merge.isPending || change.isPending;
+	// LADO fork (#31): LADO merges a pull request its run tracks, as on the PR tab.
+	const lado = useLadoPRMerge(ladoProjectId, sessionId, pr.url, false);
+	const busy = merge.isPending || change.isPending || lado.merge.isPending;
 	const toastError = (title: string) => (error: unknown) => showGlobalToast(title, error instanceof Error ? error.message : undefined, "error");
-	const mergeable = pr.state === "open" && facts.stackParent === undefined && !prMergeQueueEntry(pr);
+	const mergeable = lado.aoMergeAllowed && pr.state === "open" && facts.stackParent === undefined && !prMergeQueueEntry(pr);
 	// Read only for a PR the row could merge.
 	const canMerge = mergeable && prCanMerge(pr, { noChecks: prHasNoChecks(pr) }) && Boolean(pr.url && pr.headSha);
 	const blockReason = mergeable && !canMerge ? prSummaryBlockReason(pr) : undefined;
@@ -1024,6 +1032,10 @@ function QuickPRRow({ copies, facts, hostId, links, pr, row, sessionId }: {
 		} else {
 			actions.push({ kind: "item", id: "pr-merge", label: t("pr.merge.action"), accelerator: "m", disabled: true, title: t(blockedSentence[blockReason ?? "provider"]) });
 		}
+	}
+	const ladoPR = lado.mergeable;
+	if (ladoPR) {
+		actions.push({ kind: "item", id: "lado-pr-merge", label: t("lado.verify.mergeLado"), disabled: busy, onSelect: () => lado.merge.mutate({ url: ladoPR.url, headSha: ladoPR.headSha ?? "" }, { onError: (error) => showGlobalToast(t("pr.merge.failed", { number: pr.number }), ladoErrorText(t, error), "error") }) });
 	}
 	if (pr.state === "draft") actions.push({ kind: "item", id: "pr-ready", label: t("pr.state.action.ready"), accelerator: "r", disabled: busy, onSelect: stateChange("ready") });
 	if (pr.state === "closed") actions.push({ kind: "item", id: "pr-reopen", label: t("pr.state.action.reopen"), accelerator: "r", disabled: busy, onSelect: stateChange("reopen") });
