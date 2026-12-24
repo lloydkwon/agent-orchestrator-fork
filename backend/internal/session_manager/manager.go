@@ -8128,6 +8128,7 @@ func (m *Manager) buildSystemPrompt(ctx context.Context, kind domain.SessionKind
 		return "", err
 	}
 	cfg.LadoOrchestrator = kind == domain.KindOrchestrator && ladoSection.ReplacesOrchestratorRole
+	cfg.LadoWorker = kind == domain.KindWorker && m.startedByLado(ctx, sessionID)
 	if projectID != "" {
 		workspacePrompt, err := m.workspaceProjectPrompt(ctx, kind, projectID)
 		if err != nil {

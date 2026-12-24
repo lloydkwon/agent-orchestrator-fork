@@ -14,7 +14,7 @@ var aoDelegationPhrases = []string{
 	"always spawn or redirect a worker session",
 	"Your job is to coordinate work, not to perform implementation",
 	"ao spawn --project",
-	"spawn or redirect workers",
+	"spawn or redirect a worker session instead of doing the work yourself",
 	"When spawning workers",
 	// Upstream PR 9334's clean-up request goes through `ao send`, which
 	// LADO refuses an orchestrator (#80).
@@ -65,6 +65,11 @@ func assertLadoOrchestratorPrompt(t *testing.T, prompt string) {
 	for _, phrase := range aoDelegationPhrases {
 		if strings.Contains(prompt, phrase) {
 			t.Fatalf("LADO orchestrator prompt has AO's delegation rule %q:\n%s", phrase, prompt)
+		}
+	}
+	for _, edit := range ladoOrchestratorEdits {
+		if strings.Contains(prompt, edit.aoText) {
+			t.Fatalf("LADO orchestrator prompt has AO's text %q:\n%s", edit.aoText, prompt)
 		}
 	}
 	for _, want := range append(ladoOrchestratorKeeps, ladoOrchestratorSection) {
@@ -151,11 +156,73 @@ func TestBuildSystemPromptTextSwapsTheRoleOnlyForLado(t *testing.T) {
 func TestLadoWorkspaceOrchestratorPromptDropsOnlyTheSpawnSentence(t *testing.T) {
 	upstream := workspaceOrchestratorPrompt(goldenWorkspaceRepos)
 	got := ladoWorkspaceOrchestratorPrompt(upstream)
-	if strings.Contains(got, "When spawning workers") || got != strings.Replace(upstream, workspaceSpawnSentence, "", 1) || len(upstream)-len(got) != len(workspaceSpawnSentence) {
+	if strings.Contains(got, "When spawning workers") || len(upstream)-len(got) != len(ladoWorkspaceEdit.aoText) {
 		t.Fatalf("LADO workspace paragraph = %q", got)
 	}
 	if ladoWorkspaceOrchestratorPrompt("") != "" {
 		t.Fatal("a project that is not a workspace gets a workspace paragraph")
+	}
+}
+
+// Every piece of AO's text LADO rewrites or leaves out is still in the prompt
+// AO builds. One that upstream reworded would stay in LADO's prompts, or make
+// the checks above pass on nothing (#108).
+func TestLadoPromptReplacementsMatchAOText(t *testing.T) {
+	plain := newLadoPromptManager(nil)
+	orchestrator, err := plain.buildSystemPrompt(context.Background(), domain.KindOrchestrator, "mer", "mer-orchestrator-1", "", true)
+	if err != nil {
+		t.Fatalf("AO's orchestrator prompt: %v", err)
+	}
+	for _, edit := range ladoOrchestratorEdits {
+		if n := strings.Count(orchestrator, edit.aoText); n != 1 {
+			t.Errorf("AO's orchestrator prompt has %q %d times, want once", edit.aoText, n)
+		}
+	}
+	for _, phrase := range aoDelegationPhrases {
+		if !strings.Contains(orchestrator, phrase) {
+			t.Errorf("AO's orchestrator prompt lacks %q", phrase)
+		}
+	}
+	if section := ladoOrchestratorLinksSection(promptProject{ID: "mer"}); !strings.Contains(orchestrator, section) || !strings.HasPrefix(section, orchestratorLinksHeading) {
+		t.Errorf("AO's orchestrator prompt lacks the link rules LADO takes from it: %q", section)
+	}
+}
+
+// A worker LADO started gets AO's worker role without the sections its gate
+// refuses; every other worker gets them all, and a project's own rules stay
+// whatever their heading.
+func TestLadoWorkerPromptOmitsWhatTheGateRefuses(t *testing.T) {
+	ctx := context.Background()
+	m := newLadoPromptManager(&recordingLadoSource{})
+	st := m.store.(*fakeStore)
+	project := st.projects["mer"]
+	project.Config.AgentRules = "Keep changes small.\n\n## Subagents\n\nOur own rule."
+	st.projects["mer"] = project
+	for id, request := range map[domain.SessionID]string{
+		"run": "lado:lado-queue-1/1", "plan": "lado:plan:req-1/planner/1", "person": "", "automation": "automation:1",
+	} {
+		st.sessions[id] = domain.SessionRecord{ID: id, ProjectID: "mer", Kind: domain.KindWorker, ClientRequestID: request}
+		for _, chat := range []bool{true, false} {
+			prompt, err := m.buildSystemPrompt(ctx, domain.KindWorker, "mer", id, "", chat)
+			if err != nil {
+				t.Fatalf("%s: %v", id, err)
+			}
+			role, rules, found := strings.Cut(prompt, "## Project Rules\n")
+			if !found || !strings.Contains(rules, "## Subagents\n\nOur own rule.") {
+				t.Fatalf("%s: the project's own rules changed:\n%s", id, prompt)
+			}
+			lado := strings.HasPrefix(request, "lado:")
+			for _, heading := range ladoWorkerOmits {
+				if strings.Contains(role, heading+"\n") == lado {
+					t.Errorf("%s (chat %v): %q in the worker role = %v, want %v", id, chat, heading, !lado, lado)
+				}
+			}
+			for _, heading := range []string{"## Worker Role", "## Worker Reports", "## Task Source", "## Background Work and Monitoring", "## Docker Containers"} {
+				if !strings.Contains(role, heading+"\n") {
+					t.Errorf("%s (chat %v): the worker role lacks %q", id, chat, heading)
+				}
+			}
+		}
 	}
 }
 

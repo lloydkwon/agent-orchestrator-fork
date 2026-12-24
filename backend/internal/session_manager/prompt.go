@@ -64,6 +64,8 @@ type systemPromptConfig struct {
 	// LadoOrchestrator is set for an orchestrator in a LADO project: LADO's
 	// section defines its role in place of AO's (LADO fork, lado_prompt.go).
 	LadoOrchestrator bool
+	// LadoWorker is set for a session LADO started (LADO fork, lado_prompt.go).
+	LadoWorker bool
 }
 
 // projectRulesConfig loads standing rules text plus an optional repo-relative
@@ -159,6 +161,9 @@ func buildSystemPromptText(cfg systemPromptConfig) string {
 			sections = append(sections, workerNativeReviewPrompt(cfg.Project, orchestratorID != ""))
 		}
 		sections = append(sections, subagentsPrompt(cfg.Chat), workerContainerLabelPrompt())
+		if cfg.LadoWorker { // LADO fork
+			sections = ladoWorkerRole(sections)
+		}
 		if rules := strings.TrimSpace(cfg.ProjectRules); rules != "" {
 			sections = append(sections, "## Project Rules\n"+rules)
 		}
