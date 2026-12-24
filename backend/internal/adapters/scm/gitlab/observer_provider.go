@@ -836,11 +836,11 @@ func (p *Provider) fetchPipelinesForSHA(ctx context.Context, hc *Client, repo po
 	}
 	resp, err := hc.doGET(ctx, path, q)
 	if err != nil {
-		return nil, nil, fmt.Errorf("fetch pipelines: %w", err)
+		return nil, nil, errors.Errorf("fetch pipelines: %w", err)
 	}
 	var pipelines []restPipeline
 	if err := json.Unmarshal(resp.Body, &pipelines); err != nil {
-		return nil, resp.Body, fmt.Errorf("unmarshal pipelines: %w", err)
+		return nil, resp.Body, errors.Errorf("unmarshal pipelines: %w", err)
 	}
 	return pipelines, resp.Body, nil
 }

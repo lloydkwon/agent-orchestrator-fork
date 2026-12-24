@@ -134,6 +134,7 @@ func ladoTableRows(t *testing.T, db *sql.DB) map[string]int {
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer func() { _ = rows.Close() }()
 	var names []string
 	for rows.Next() {
 		var name string
@@ -142,7 +143,7 @@ func ladoTableRows(t *testing.T, db *sql.DB) map[string]int {
 		}
 		names = append(names, name)
 	}
-	if err := rows.Close(); err != nil {
+	if err := rows.Err(); err != nil {
 		t.Fatal(err)
 	}
 	counts := map[string]int{}

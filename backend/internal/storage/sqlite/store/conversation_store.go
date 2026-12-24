@@ -613,7 +613,7 @@ func (s *Store) ClearedConversationBranchUntouched(
 		BoundaryProviderItemID:         domain.ConversationClearBoundaryProviderItemID(sessionID, branchID),
 	})
 	if err != nil {
-		return false, fmt.Errorf("check cleared branch %s: %w", branchID, err)
+		return false, errors.Errorf("check cleared branch %s: %w", branchID, err)
 	}
 	return untouched, nil
 }
@@ -1316,7 +1316,7 @@ func (s *Store) LatestPromptedConversationTurn(ctx context.Context, conversation
 		return domain.ConversationTurn{}, domain.ErrNoConversationTurn
 	}
 	if err != nil {
-		return domain.ConversationTurn{}, fmt.Errorf("select latest prompted conversation turn: %w", err)
+		return domain.ConversationTurn{}, errors.Errorf("select latest prompted conversation turn: %w", err)
 	}
 	return turnToDomain(row), nil
 }
@@ -3855,7 +3855,7 @@ func (s *Store) UpsertActivity(
 			RequestID:      activity.RequestID,
 		})
 		if err != nil {
-			return fmt.Errorf("lookup activity request %s: %w", activity.RequestID, err)
+			return errors.Errorf("lookup activity request %s: %w", activity.RequestID, err)
 		}
 		if recorded {
 			return nil
