@@ -92,98 +92,97 @@ describe("npmInvocation", () => {
 });
 
 // LADO fork (2026-11-27): AO shows a worker idle on its own background work
-// (💻) and keeps the LADO stall watch off it, from the bridge's native task
-// registry: a list request for resync, and a notice when the list changes.
+// (💻) and keeps the LADO stall watch off it, from upstream's projection of the
+// background set: a list request for resync, and a notice when the list changes.
 describe("patchClaudeBackgroundTaskReport", () => {
-	const anchors = [
-		"function shouldEmitRawMessage(config, message) {}",
-		"agent.startTask = function (session, params, message) { session.liveBackgroundTasks.set(message.task_id, { isSubagent: !!message.subagent_type, }); };",
-		"agent.endTask = function (session, params, message) { session.liveBackgroundTasks.delete(message.task_id); session.aoTaskEndedAt = Date.now(); };",
-		"agent.endUpdated = function (session, params, message) { session.liveBackgroundTasks.delete(message.task_id); session.aoTaskEndedAt = Date.now(); };",
-		"agent.level = function (session, params, message) { switch (message.subtype) { case \"background_tasks_changed\": for (const [id, t] of session.liveBackgroundTasks) if (!message.live.includes(id)) t.endedPerLevel = \"ended\"; break; } };",
-		"connection.onRequest(GOAL_CONTROL_METHOD, { parse: parseGoalRequest }, (ctx) => agent.goal(ctx.params));",
-	];
-
-	function load(adapterPath) {
-		const handlers = new Map();
-		const connection = { onRequest: (method, parser, handler) => {
-			handlers.set(method, (ctx) => handler({ params: parser.parse(ctx.params) }));
-			return connection;
-		} };
-		const notices = [];
-		const tasks = new Map();
-		const session = { liveBackgroundTasks: tasks };
-		const agent = { sessions: { native: session }, client: { extNotification: async (method, params) => { notices.push({ method, params }); } } };
-		new Function("connection", "agent", "GOAL_CONTROL_METHOD", "parseGoalRequest", "RequestError", readFileSync(adapterPath, "utf8"))(
-			connection, agent, "goal", params => params, { invalidParams: () => new Error("invalid session") },
-		);
-		return { handlers, notices, tasks, session, agent };
+	const method = "_ao/session/lado_background_tasks";
+	const adapter = `class ClaudeAcpAgent {
+		dispatch(session, params, message) { switch (message.subtype ?? message.type) {
+			case "task_started": break; case "task_updated": break;
+			case "task_notification": break; case "background_tasks_changed": break;
+			case "user":
+			case "assistant": { break; }
+		} }
 	}
+	function closeQueryStream(session) { session.queryClosed = true; }
+	connection.onRequest(GOAL_CONTROL_METHOD, { parse: parseGoalRequest }, (ctx) => agent.goal(ctx.params));`;
 
-	const settle = () => new Promise((resolve) => setTimeout(resolve, 120));
+	function harness() {
+		const path = join(temporaryDirectory(), "acp-agent.js");
+		writeFileSync(path, adapter);
+		patchClaudeBackgroundTasks(path);
+		expect(patchClaudeBackgroundTaskReport(path)).toBe(true);
+		expect(patchClaudeBackgroundTaskReport(path)).toBe(false);
+		const handlers = new Map();
+		const connection = { onRequest(name, _parser, handler) { handlers.set(name, handler); return connection; } };
+		const session = {};
+		const notices = [];
+		const agent = { client: { async extNotification(name, params) { notices.push({ method: name, params }); } }, sessions: { native: session } };
+		const ClaudeAcpAgent = new Function("connection", "agent", "GOAL_CONTROL_METHOD", "parseGoalRequest", "RequestError", `${readFileSync(path, "utf8")}\nreturn ClaudeAcpAgent;`)(
+			connection, agent, "goal", p => p, { invalidParams: () => new Error("invalid session") },
+		);
+		const dispatch = ClaudeAcpAgent.prototype.dispatch.bind(agent);
+		return {
+			session, notices,
+			emit: message => dispatch(session, { sessionId: "native" }, message),
+			list: (sessionId = "native") => handlers.get(method)({ params: { sessionId } }),
+			settle: () => new Promise(resolve => setTimeout(resolve, 120)),
+		};
+	}
+	const level = (...tasks) => ({ subtype: "background_tasks_changed", tasks });
 
 	it("lists live background tasks and tells AO when the list changes", async () => {
-		const adapterPath = join(temporaryDirectory(), "acp-agent.js");
-		writeFileSync(adapterPath, anchors.join("\n"));
-		expect(patchClaudeBackgroundTaskReport(adapterPath)).toBe(true);
-		expect(patchClaudeBackgroundTaskReport(adapterPath)).toBe(false);
-		const { handlers, notices, session, agent } = load(adapterPath);
-		const list = handlers.get("_ao/session/lado_background_tasks");
-		const ctx = { params: { sessionId: "native" } };
-		const params = { sessionId: "native" };
-		expect(list(ctx)).toEqual({ tasks: [] });
+		const h = harness();
+		expect(h.list()).toEqual({ tasks: [] });
+		h.emit({ subtype: "task_started", task_id: "sh-1", task_type: "local_bash", description: "wait_event.sh 7000" });
+		h.emit(level(
+			{ task_id: "sh-1", task_type: "local_bash", description: "wait_event.sh 7000" },
+			{ task_id: "ag-1", task_type: "local_agent", description: "review the plan" },
+			{ task_id: "chore", task_type: "local_bash", description: "x", ambient: true },
+		));
+		await h.settle();
+		const listed = h.list().tasks;
+		expect(listed).toEqual([
+			{ taskId: "sh-1", type: "shell", description: "wait_event.sh 7000", startedAt: expect.any(Number) },
+			{ taskId: "ag-1", type: "subagent", description: "review the plan", startedAt: expect.any(Number) },
+		]);
+		expect(listed[0].startedAt).toBeGreaterThan(Date.now() - 60_000);
+		expect(h.notices).toEqual([{ method, params: { sessionId: "native", tasks: listed } }]);
 
-		agent.startTask(session, params, { task_id: "sh-1", task_type: "shell", description: "wait_event.sh 7000" });
-		agent.startTask(session, params, { task_id: "chore", task_type: "shell", description: "x", skip_transcript: true });
-		await settle();
-		const listed = list(ctx).tasks;
-		expect(listed).toEqual([{ taskId: "sh-1", type: "shell", description: "wait_event.sh 7000", startedAt: expect.any(Number) }]);
-		expect(notices).toEqual([{ method: "_ao/session/lado_background_tasks", params: { sessionId: "native", tasks: listed } }]);
-
-		agent.endTask(session, params, { task_id: "sh-1" });
-		await settle();
-		expect(list(ctx)).toEqual({ tasks: [] });
-		expect(notices.at(-1).params.tasks).toEqual([]);
-		expect(notices).toHaveLength(2);
+		h.emit({ subtype: "task_notification", task_id: "sh-1", status: "completed" });
+		await h.settle();
+		expect(h.notices.at(-1).params.tasks.map(task => task.taskId)).toEqual(["ag-1"]);
+		h.emit(level());
+		await h.settle();
+		expect(h.notices.at(-1).params.tasks).toEqual([]);
+		expect(h.list()).toEqual({ tasks: [] });
+		expect(h.notices).toHaveLength(3);
 	});
 
-	it("drops a task the SDK's level no longer lists, and an ended update", async () => {
-		const adapterPath = join(temporaryDirectory(), "acp-agent.js");
-		writeFileSync(adapterPath, anchors.join("\n"));
-		patchClaudeBackgroundTaskReport(adapterPath);
-		const { handlers, notices, session, agent } = load(adapterPath);
-		const params = { sessionId: "native" };
-		agent.startTask(session, params, { task_id: "a", task_type: "monitor", description: "m" });
-		agent.startTask(session, params, { task_id: "b", subagent_type: "general-purpose", description: "s" });
-		await settle();
-		expect(handlers.get("_ao/session/lado_background_tasks")({ params: params }).tasks.map((t) => [t.taskId, t.type])).toEqual([["a", "monitor"], ["b", "subagent"]]);
-		agent.level(session, params, { subtype: "background_tasks_changed", live: ["b"] });
-		await settle();
-		expect(notices.at(-1).params.tasks.map((t) => t.taskId)).toEqual(["b"]);
-		agent.endUpdated(session, params, { task_id: "b" });
-		await settle();
-		expect(notices.at(-1).params.tasks).toEqual([]);
+	it("does not count a foreground call as background work", async () => {
+		const h = harness();
+		h.emit({ subtype: "task_started", task_id: "fg", task_type: "local_bash", description: "npm test", is_backgrounded: false });
+		await h.settle();
+		expect(h.list()).toEqual({ tasks: [] });
+		expect(h.notices.flatMap(notice => notice.params.tasks)).toEqual([]);
 	});
 
 	it("refuses an unknown or closed session", () => {
-		const adapterPath = join(temporaryDirectory(), "acp-agent.js");
-		writeFileSync(adapterPath, anchors.join("\n"));
-		patchClaudeBackgroundTaskReport(adapterPath);
-		const { handlers, session } = load(adapterPath);
-		const list = handlers.get("_ao/session/lado_background_tasks");
-		for (const sessionId of [undefined, "missing", "__proto__"]) {
-			expect(() => list({ params: { sessionId } })).toThrow("invalid session");
+		const h = harness();
+		for (const sessionId of ["missing", "__proto__", 7]) {
+			expect(() => h.list(sessionId)).toThrow("invalid session");
 		}
-		session.queryClosed = true;
-		expect(() => list({ params: { sessionId: "native" } })).toThrow("invalid session");
+		h.session.queryClosed = true;
+		expect(() => h.list()).toThrow("invalid session");
 	});
 
-	it("fails packaging if the pinned task registry changes", () => {
-		const adapterPath = join(temporaryDirectory(), "acp-agent.js");
-		for (const missing of anchors.keys()) {
-			writeFileSync(adapterPath, anchors.filter((_, i) => i !== missing).join("\n"));
-			expect(() => patchClaudeBackgroundTaskReport(adapterPath)).toThrow("background-task report");
-		}
+	it("fails packaging without upstream's projection or if the pinned app changes", () => {
+		const path = join(temporaryDirectory(), "acp-agent.js");
+		writeFileSync(path, adapter);
+		expect(() => patchClaudeBackgroundTaskReport(path)).toThrow("background-task report");
+		patchClaudeBackgroundTasks(path);
+		writeFileSync(path, readFileSync(path, "utf8").replace("agent.goal(ctx.params)", "agent.moved(ctx.params)"));
+		expect(() => patchClaudeBackgroundTaskReport(path)).toThrow("background-task report");
 	});
 });
 

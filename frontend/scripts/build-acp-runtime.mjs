@@ -90,9 +90,9 @@ for (const source of runtimeSources) {
 const npm = npmInvocation(["ci", "--omit=dev", "--omit=optional", "--ignore-scripts"]);
 run(npm.command, npm.args, { cwd: outDir });
 patchClaudeHibernationCheck(claudeAdapter);
-patchClaudeBackgroundTaskReport(claudeAdapter);
 patchClaudeMcpServers(claudeAdapter);
 patchClaudeBackgroundTasks(claudeAdapter);
+patchClaudeBackgroundTaskReport(claudeAdapter);
 patchClaudeSharedHost(claudeAdapter);
 patchClaudeHistoryReplay(claudeAdapter);
 patchClaudePermissionFallback(join(dirname(claudeAdapter), "..", "session-mode.js"), claudeAdapter);
