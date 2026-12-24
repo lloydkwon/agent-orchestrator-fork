@@ -3,6 +3,7 @@ package persistenthost
 import (
 	"context"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -29,6 +30,7 @@ func TestLadoSessionsShareAClaudeHostOnlyWithTheSameLaunch(t *testing.T) {
 		if key != "" {
 			env = append(env, key+"="+value)
 		}
+		slices.Sort(env)
 		tr, err := ConnectOrStart(ctx, Config{
 			DataDir: dir, Workdir: work, SessionID: id, Protocol: ProtocolACP, OwnershipFingerprint: "workspace-" + id,
 			Prepare: func(context.Context) (PreparedProvider, error) {
