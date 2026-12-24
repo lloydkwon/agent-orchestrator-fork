@@ -19,6 +19,10 @@ vi.mock("../../hooks/useSettings", () => ({
 	useUpdateCloudOffering: () => ({ update: vi.fn(), saving: false, error: null }),
 	useUpdateVersionRefresh: () => ({ update: vi.fn(), saving: false, error: null }),
 	useUpdateSessionRetention: () => ({ update: vi.fn(), saving: false, error: null }),
+	useUpdateSkillSharing: () => ({ update: vi.fn(), saving: false, error: null }),
+	useUpdateArchiveOnMerge: () => ({ update: vi.fn(), saving: false, error: null }),
+	useUpdateCanvas: () => ({ update: vi.fn(), saving: false, error: null }),
+	useUpdateCommitAttribution: () => ({ update: vi.fn(), saving: false, error: null }),
 }));
 // Upstream v0.15.8 added the default-editor and data-retention rows to General.
 vi.mock("../../hooks/useEditorHandoff", () => ({

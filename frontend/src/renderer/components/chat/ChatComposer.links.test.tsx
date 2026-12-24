@@ -60,7 +60,8 @@ describe("composer inline links", () => {
 		});
 
 		const link = field.querySelector<HTMLAnchorElement>('a[data-composer-token="link"]')!;
-		fireEvent.click(link);
+		// LADO fork: a modified click opens the Browser panel, a plain one the system browser.
+		fireEvent.click(link, { ctrlKey: true });
 		expect(openBrowser).toHaveBeenCalledWith(url);
 
 		act(() => field.focus());
@@ -82,7 +83,7 @@ describe("composer inline links", () => {
 			expect(link?.textContent).toContain("#42");
 		});
 
-		fireEvent.click(field.querySelector<HTMLAnchorElement>('a[data-composer-token="link"]')!);
+		fireEvent.click(field.querySelector<HTMLAnchorElement>('a[data-composer-token="link"]')!, { ctrlKey: true });
 		expect(openBrowser).toHaveBeenCalledWith(url);
 
 		act(() => field.focus());

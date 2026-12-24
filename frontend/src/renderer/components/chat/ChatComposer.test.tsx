@@ -4076,7 +4076,9 @@ describe("browser mentions", () => {
 		await typeInComposer(field, "@");
 		const options = screen.getAllByRole("option").map((option) => option.textContent ?? "");
 		expect(options.filter((text) => text.startsWith("@browser"))).toHaveLength(1);
-		expect(options).toHaveLength(1 + FILES.length);
+		// Upstream v0.16.2 lists a bare at-sign's files behind one Files row.
+		expect(options).toHaveLength(2);
+		expect(options[1]).toBe("Files");
 	});
 
 	it.each(BROWSER_MENTIONS.map((mention) => [mention.value, mention] as const))(
@@ -4227,8 +4229,7 @@ describe("/clear", () => {
 		const { field } = renderComposer({ onClear: vi.fn() });
 		await typeInComposer(field, "/");
 		const option = screen.getByRole("option", { name: /clear/i });
-		// Upstream v0.15.8 labels AO's own commands "Orchestrator" (#63).
-		expect(option).toHaveTextContent("Orchestrator");
+		expect(option).toHaveTextContent("Start a fresh agent context");
 	});
 
 	// LADO fork (#50, #63): a dormant chat shows its saved copy first and gets

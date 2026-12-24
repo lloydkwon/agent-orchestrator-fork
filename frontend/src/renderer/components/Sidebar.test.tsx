@@ -3360,7 +3360,7 @@ describe("Sidebar", () => {
 			expect(rowName(screen.getByRole("button", { name: "Open #18 검수 확인 창" }))).toBe("#18 검수 확인 창");
 		});
 
-		it("shows the numbered title in the Pinned section too", () => {
+		it("shows the numbered title on a pinned row too", () => {
 			renderSidebar({
 				workspaces: [
 					{
@@ -3378,8 +3378,7 @@ describe("Sidebar", () => {
 				],
 			});
 
-			const pinnedList = screen.getByTestId("pinned-session-list");
-			const row = within(pinnedList).getByRole("button", { name: "Open #51 LADO: 확인 창이 뜰 때" });
+			const row = within(screen.getByTestId("session-list-proj-1")).getByRole("button", { name: "Open #51 LADO: 확인 창이 뜰 때" });
 			expect(rowName(row)).toBe("#51 LADO: 확인 창이 뜰 때");
 		});
 
@@ -3930,9 +3929,9 @@ describe("Sidebar", () => {
 		expect(age("age waiting")).toHaveClass("text-status-needs-you");
 		expect(age("age waiting")).not.toHaveClass("text-passive");
 		expect(age("age done")).toHaveClass("text-passive");
-		// 색을 바꿔도 크기는 그대로다 — cn(tailwind-merge)은 text-micro 를 글자색으로 보고 지운다.
+		// 색을 바꿔도 크기는 그대로다 — cn(tailwind-merge)은 text-caption 를 글자색으로 보고 지운다.
 		for (const title of ["age working", "age waiting", "age done"]) {
-			expect(age(title)).toHaveClass("text-micro", "tabular-nums");
+			expect(age(title)).toHaveClass("text-caption", "tabular-nums");
 		}
 	});
 

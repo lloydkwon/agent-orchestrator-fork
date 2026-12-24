@@ -68,7 +68,8 @@ describe("comment and mention surfaces follow DESIGN.md", () => {
 		const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selectors]) => selectors!.split(",").map((selector) => selector.trim()));
 		const bubbleRules = rules.filter((selectors) => selectors.some((selector) => selector === ".cursor-chat-timeline .cursor-chat-human-message" || selector === "html[data-new-desktop-ui] .cursor-chat-human-message"));
 		// The line height (1.58), the 14px text and Interface v2's padding.
-		expect(bubbleRules.length).toBeGreaterThanOrEqual(3);
+		// LADO fork (#69): the text size rule is gone, since bubbles follow the Chat size.
+		expect(bubbleRules.length).toBeGreaterThanOrEqual(2);
 		for (const selectors of bubbleRules) {
 			const scope = selectors.find((selector) => selector.endsWith(" .cursor-chat-human-message"))!.replace(/ \.cursor-chat-human-message$/, "");
 			expect(selectors, selectors.join(", ")).toContain(`${scope} .chat-bubble`);

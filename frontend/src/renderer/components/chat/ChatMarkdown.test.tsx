@@ -682,22 +682,28 @@ describe("ChatMarkdown", () => {
 			expect(onLinkOpen).not.toHaveBeenCalled();
 		});
 
-		it("opens in the Browser when no session owns it", async () => {
+		// LADO fork: web links open the system browser on a plain click and the
+		// Browser panel on a modified one, the reverse of upstream.
+		it("opens in the system browser when no session owns it", async () => {
+			const openExternal = vi.spyOn(aoBridge.app, "openExternal").mockResolvedValue(undefined);
 			const onPullRequestOpen = vi.fn(() => false);
 			const { link, onLinkOpen } = renderPRLink(onPullRequestOpen);
 			await userEvent.setup().click(link);
 			expect(onPullRequestOpen).toHaveBeenCalledExactlyOnceWith(prUrl);
-			expect(onLinkOpen).toHaveBeenCalledExactlyOnceWith(prUrl);
+			expect(onLinkOpen).not.toHaveBeenCalled();
+			expect(openExternal).toHaveBeenCalledWith(prUrl);
+			openExternal.mockRestore();
 		});
 
-		it("leaves a modified click to the system browser", () => {
+		it("opens in the Browser on a modified click", () => {
 			const openExternal = vi.spyOn(aoBridge.app, "openExternal").mockResolvedValue(undefined);
 			const onPullRequestOpen = vi.fn(() => true);
 			const { link, onLinkOpen } = renderPRLink(onPullRequestOpen);
 			fireEvent.click(link, { metaKey: true });
 			expect(onPullRequestOpen).not.toHaveBeenCalled();
-			expect(onLinkOpen).not.toHaveBeenCalled();
-			expect(openExternal).toHaveBeenCalledWith(prUrl);
+			expect(onLinkOpen).toHaveBeenCalledExactlyOnceWith(prUrl);
+			expect(openExternal).not.toHaveBeenCalled();
+			openExternal.mockRestore();
 		});
 	});
 

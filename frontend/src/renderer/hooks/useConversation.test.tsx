@@ -2351,7 +2351,7 @@ describe("local conversation safety-net refresh", () => {
 		expect(getMock).toHaveBeenCalledTimes(2);
 		// Upstream v0.15.8's live page is its small initial page (#63).
 		expect(getMock).toHaveBeenLastCalledWith("/api/v1/sessions/{sessionId}/conversation", {
-			params: { path: { sessionId: "ao-1" }, query: { beforeSequence: undefined, limit: 30 } },
+			params: { path: { sessionId: "ao-1" }, query: { beforeSequence: undefined, limit: 30, outputLimit: 512 } },
 			signal: expect.any(AbortSignal),
 		});
 		expect(hasPendingApproval(result.current.snapshot)).toBe(true);
@@ -2681,7 +2681,7 @@ it("loads a small initial page and keeps older history through refreshes and rev
 	// LADO fork (#39): a revisit reads the live page once (the safety net for a missed
 	// event), and merging it keeps the older history.
 	await waitFor(() => expect(getMock).toHaveBeenCalledTimes(1));
-	expect(getMock.mock.calls[0][1].params.query).toEqual({ limit: 30, beforeSequence: undefined });
+	expect(getMock.mock.calls[0][1].params.query).toEqual({ limit: 30, beforeSequence: undefined, outputLimit: 512 });
 	await act(async () => {});
 	expect(revisit.result.current.snapshot?.items.map((item) => item.id)).toEqual(["m1", "m2", "m31", "m32"]);
 	revisit.unmount();
@@ -3092,7 +3092,7 @@ describe("opening a local chat it has cached", () => {
 		await act(async () => {});
 		await act(async () => {});
 		expect(getMock).toHaveBeenCalledTimes(2);
-		expect(getMock.mock.calls[1][1].params.query).toEqual({ beforeSequence: undefined, limit: 30 });
+		expect(getMock.mock.calls[1][1].params.query).toEqual({ beforeSequence: undefined, limit: 30, outputLimit: 512 });
 		expect(second.result.current.snapshot?.latestSequence).toBe(20);
 		expect(second.result.current.error).toBeUndefined();
 	});
