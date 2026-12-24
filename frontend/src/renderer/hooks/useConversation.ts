@@ -1348,7 +1348,7 @@ export function useConversation(sessionId: string | undefined, hostId?: string):
 	}).data;
 	const localSessionId = hostId ? undefined : sessionId;
 	const turnInFlight = Boolean(
-		query.data?.turns.some((turn) => turn.state === "running" || turn.state === "queued"),
+		snapshot?.turns.some((turn) => turn.state === "running" || turn.state === "queued"),
 	);
 	const localBusy = turnInFlight || (sessionActivity !== undefined && BUSY_SESSION_ACTIVITIES.has(sessionActivity));
 	// Read the live page once on mount, even when the cached query is still fresh.

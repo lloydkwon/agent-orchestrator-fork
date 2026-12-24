@@ -2104,7 +2104,7 @@ const configuredLoginShell = process.platform === "darwin" ? (os.userInfo().shel
 // your own projects.
 function telemetryOverrides(): Record<string, string> {
 	const key = process.env.AO_TELEMETRY_POSTHOG_KEY ?? (import.meta.env.VITE_AO_POSTHOG_KEY?.trim() || DEFAULT_POSTHOG_PROJECT_KEY);
-	const { isCi, isContainer } = detectCiEnvironment(process.env, existsSync);
+	const { isCi } = detectCiEnvironment(process.env, existsSync);
 	return {
 		AO_TELEMETRY_CI: isCi ? "1" : "0",
 		AO_TELEMETRY_EVENTS: process.env.AO_TELEMETRY_EVENTS ?? "on",
@@ -5858,7 +5858,7 @@ app.whenReady().then(async () => {
 	const settingsDir = keybindingRunFile ? path.dirname(keybindingRunFile) : null;
 	const [loadedKeybindings, initialUiSettings] = await Promise.all([
 		settingsDir ? readKeybindingOverrides(settingsDir) : Promise.resolve<KeybindingOverrides>({}),
-		settingsDir ? readUiSettings(settingsDir) : Promise.resolve({ ...DEFAULT_UI_SETTINGS }),
+		settingsDir ? readUiSettings(settingsDir) : Promise.resolve({ ...LADO_DESKTOP_UI_SETTINGS }),
 	]);
 	keybindingOverrides = loadedKeybindings;
 	cachedUiLocale = initialUiSettings.locale;
@@ -5904,9 +5904,6 @@ app.whenReady().then(async () => {
 	};
 	bindArtifactSnapshotsAtStartup(0);
 	applyRuntimeAppIcon();
-	const initialUiSettings = keybindingRunFile
-		? await readUiSettings(path.dirname(keybindingRunFile))
-		: { ...LADO_DESKTOP_UI_SETTINGS };
 	notificationsEnabled = initialUiSettings.notificationsEnabled;
 	soundNotificationsEnabled = initialUiSettings.soundNotificationsEnabled;
 	terminalShellPreference = initialUiSettings.terminalShell;

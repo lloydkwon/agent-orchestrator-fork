@@ -466,7 +466,7 @@ func migrate(db *sql.DB) (err error) {
 	// LADO fork: no upstream migration or repair may meet a LADO change trigger
 	// (docs/LJY-PRD/TDD.md §4.1).
 	if err := dropLadoCDCTriggers(db); err != nil {
-		return fmt.Errorf("drop LADO change triggers: %w", err)
+		return errors.Errorf("drop LADO change triggers: %w", err)
 	}
 	migrations, err := goose.CollectMigrations("migrations", 0, goose.MaxVersion)
 	if err != nil {

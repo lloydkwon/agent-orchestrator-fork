@@ -98,7 +98,7 @@ func (*Plugin) WriteLadoWorkerMCP(env map[string]string, names []string, path st
 	if strings.TrimSpace(path) == "" {
 		return nil, nil, errors.New("claude-code: LADO worker MCP file path is empty")
 	}
-	_, configPath, err := claudeLaunchConfigPaths(env)
+	_, configPath, err := claudeLaunchConfigPaths(env, "")
 	if err != nil {
 		return nil, nil, err
 	}

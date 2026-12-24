@@ -289,9 +289,10 @@ describe("rankFiles", () => {
 		expect(row?.detail).toBeUndefined();
 	});
 
-	it("marks every row with the kind of chip it inserts", () => {
-		expect(rankFiles(["AGENTS.md"], "")[0]?.kind).toBe("file");
-		expect(rankSkills([skill("review")], "")[0]?.kind).toBe("skill");
+	// LADO fork: only an @browser row carries a chip of its own; these insert upstream's.
+	it("gives file and skill rows no mention chip", () => {
+		expect(rankFiles(["AGENTS.md"], "")[0]?.browser).toBeUndefined();
+		expect(rankSkills([skill("review")], "")[0]?.browser).toBeUndefined();
 	});
 
 	it("opens an at-sign trigger on a colon-qualified mention", () => {

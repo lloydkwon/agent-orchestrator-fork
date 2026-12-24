@@ -81,7 +81,7 @@ func TestChatSpawnGetsTheCompactWindowAndThePlanFolder(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			launcher := &recordingLauncher{}
-			m, st, _ := newChatManager(launcher)
+			m, st, _ := newChatManager(t, launcher)
 			project := st.projects[string(chatTestProject)]
 			project.Config.Env = map[string]string{domain.LadoClaudeCompactWindowEnv: "900000"}
 			st.projects[string(chatTestProject)] = project

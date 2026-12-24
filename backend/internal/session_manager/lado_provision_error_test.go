@@ -16,7 +16,7 @@ import (
 
 func TestLadoAsyncChatFailedStartRecordsSetupSummary(t *testing.T) {
 	launcher := &recordingLauncher{}
-	m, st, _ := newChatManager(launcher)
+	m, st, _ := newChatManager(t, launcher)
 	deferred := deferredBackground(m)
 	ws := m.workspace.(*fakeWorkspace)
 	gitOutput := strings.Repeat("/very/long/managed/path ", 40) + "\ngit-lfs filter-process: git-lfs: command not found"

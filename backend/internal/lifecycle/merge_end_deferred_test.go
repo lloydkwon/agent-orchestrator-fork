@@ -17,7 +17,12 @@ import (
 // apart from the signal that triggers it.
 type signalingTerminator struct {
 	killed chan domain.SessionID
+	// holds is what upstream's archive asks before it ends a session. The
+	// fork's end of a LADO session never asks it.
+	holds bool
 }
+
+func (t *signalingTerminator) HoldsArchive(context.Context, domain.SessionID) bool { return t.holds }
 
 func newSignalingTerminator() *signalingTerminator {
 	return &signalingTerminator{killed: make(chan domain.SessionID, 4)}

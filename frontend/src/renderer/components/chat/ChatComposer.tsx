@@ -89,7 +89,6 @@ import { AGENT_SWITCH_FAILED, SEND_REJECTION_CODES, sendRejectionCode, type Comp
 import { ComposerSuggestMenu } from "./ComposerSuggestMenu";
 import {
 	ComposerEditor,
-	type ComposerCompletion,
 	CONSUME_TRIGGER,
 	KEEP_TRIGGER,
 	type ComposerEditorHandle,

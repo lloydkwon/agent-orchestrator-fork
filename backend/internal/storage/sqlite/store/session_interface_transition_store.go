@@ -480,7 +480,7 @@ func replaceUntouchedClearedBranchProvider(
 		return 0, nil
 	}
 	if err != nil {
-		return 0, fmt.Errorf("look up conversation: %w", err)
+		return 0, errors.Errorf("look up conversation: %w", err)
 	}
 	rebound, err := q.ReplaceUntouchedClearedBranchProvider(ctx, gen.ReplaceUntouchedClearedBranchProviderParams{
 		ProviderConversationID:         providerConversationID,
@@ -491,7 +491,7 @@ func replaceUntouchedClearedBranchProvider(
 		BoundaryProviderItemID:         domain.ConversationClearBoundaryProviderItemID(id, conv.ActiveBranchID),
 	})
 	if err != nil {
-		return 0, fmt.Errorf("rebind cleared branch: %w", err)
+		return 0, errors.Errorf("rebind cleared branch: %w", err)
 	}
 	return rebound, nil
 }

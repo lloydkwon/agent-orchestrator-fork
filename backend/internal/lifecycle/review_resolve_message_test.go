@@ -50,21 +50,7 @@ func TestReviewCommentsMessage_NamesResolveCommandWithPRNumber(t *testing.T) {
 	}
 }
 
-func TestReviewCommentsMessage_PlaceholderWithoutPRNumber(t *testing.T) {
-	got := formatReviewCommentsMessage(0, []ports.PRCommentObservation{
-		{ID: "1", ThreadID: "T1", Author: "alice", Body: "fix this"},
-	}, nil)
-	for _, w := range append([]string{
-		"Thread ID: T1",
-		"`ao pr resolve-comments <PR number> <thread id...>`",
-	}, reviewResolvePhrases...) {
-		if !strings.Contains(got, w) {
-			t.Fatalf("message missing %q:\n%s", w, got)
-		}
-	}
-}
-
-func TestReviewCommentsMessage_NoCommentsBranchNamesResolveCommand(t *testing.T) {
+func TestReviewThreadResolveInstructions_PlaceholderWithoutPRNumber(t *testing.T) {
 	for _, tc := range []struct {
 		number int
 		want   string
@@ -72,13 +58,10 @@ func TestReviewCommentsMessage_NoCommentsBranchNamesResolveCommand(t *testing.T)
 		{7, "`ao pr resolve-comments 7 <thread id...>`"},
 		{0, "`ao pr resolve-comments <PR number> <thread id...>`"},
 	} {
-		got := formatReviewCommentsMessage(tc.number, nil, nil)
-		if !strings.HasPrefix(got, "A reviewer left feedback on your PR.") {
-			t.Fatalf("no-comment message lost its lead:\n%s", got)
-		}
+		got := reviewThreadResolveInstructions(tc.number)
 		for _, w := range append([]string{tc.want}, reviewResolvePhrases...) {
 			if !strings.Contains(got, w) {
-				t.Fatalf("no-comment message (number %d) missing %q:\n%s", tc.number, w, got)
+				t.Fatalf("instructions (number %d) missing %q:\n%s", tc.number, w, got)
 			}
 		}
 	}

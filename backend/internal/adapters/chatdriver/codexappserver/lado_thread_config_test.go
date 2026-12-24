@@ -15,7 +15,7 @@ import (
 )
 
 func TestThreadConfigCarriesAdoptedServerTables(t *testing.T) {
-	config := threadConfig("", []ports.ChatMCPServerConfig{{
+	config := (&conversation{}).threadConfig("", []ports.ChatMCPServerConfig{{
 		Name: "zeta", Type: "stdio", Command: "zeta-mcp", Args: []string{"-y"},
 		CodexConfig: map[string]any{
 			"enabled_tools":       []any{"read"},

@@ -722,7 +722,7 @@ func (d *Driver) connectSession(
 	// config carries it on (lado_compact.go).
 	carrier := &ladoCompactCarrier{}
 	env, prepareEnv = carrier.take(env), carrier.wrap(prepareEnv)
-	conv, reconnected, err := d.connectSessionEnv(ctx, sessionID, dataDir, workdir, env, prepareEnv, providerScopeID, reconnectOnly)
+	conv, reconnected, err := d.connectSessionEnv(ctx, sessionID, dataDir, workdir, env, prepareEnv, providerScopeID, reconnectOnly, share)
 	if conv != nil {
 		conv.ladoCompactLimit = carrier.limit.Load()
 	}
@@ -736,7 +736,7 @@ func (d *Driver) connectSessionEnv(
 	env map[string]string,
 	prepareEnv func(context.Context) (map[string]string, error),
 	providerScopeID string,
-	reconnectOnly bool,
+	reconnectOnly, share bool,
 ) (*conversation, bool, error) {
 	// Injected driver tests intentionally retain the direct pipe launcher. The
 	// shipped driver uses spawnAppServer and therefore the persistent host.

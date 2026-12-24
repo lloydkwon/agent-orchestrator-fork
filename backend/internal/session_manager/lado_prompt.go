@@ -85,3 +85,26 @@ const workspaceSpawnSentence = "When spawning workers, name the repository path 
 func ladoWorkspaceOrchestratorPrompt(prompt string) string {
 	return strings.Replace(prompt, workspaceSpawnSentence, "", 1)
 }
+
+// promptSections splits text before each "## " heading line that is not
+// inside a ``` code fence. The first piece is whatever comes before the first
+// heading; joining the pieces gives text back.
+func promptSections(text string) []string {
+	var sections []string
+	var current strings.Builder
+	fenced := false
+	for _, line := range strings.SplitAfter(text, "\n") {
+		if strings.HasPrefix(line, "```") {
+			fenced = !fenced
+		}
+		if !fenced && strings.HasPrefix(line, "## ") && current.Len() > 0 {
+			sections = append(sections, current.String())
+			current.Reset()
+		}
+		current.WriteString(line)
+	}
+	if current.Len() > 0 {
+		sections = append(sections, current.String())
+	}
+	return sections
+}

@@ -458,18 +458,18 @@ type branchPRLister interface {
 // ErrSCMUnsupported.
 func (m *Provider) PostReview(ctx context.Context, post ports.SCMReviewPost) error {
 	if m == nil {
-		return fmt.Errorf("%w: review poster is unavailable", ports.ErrSCMUnsupported)
+		return errors.Errorf("%w: review poster is unavailable", ports.ErrSCMUnsupported)
 	}
 	if post.PR.Repo.Provider != "gitlab" {
-		return fmt.Errorf("%w: review posting for provider %q", ports.ErrSCMUnsupported, post.PR.Repo.Provider)
+		return errors.Errorf("%w: review posting for provider %q", ports.ErrSCMUnsupported, post.PR.Repo.Provider)
 	}
 	p, err := m.resolve(post.PR.Repo.Provider)
 	if err != nil {
-		return fmt.Errorf("%w: %w", ports.ErrSCMUnsupported, err)
+		return errors.Errorf("%w: %w", ports.ErrSCMUnsupported, err)
 	}
 	poster, ok := p.(ports.SCMReviewPoster)
 	if !ok {
-		return fmt.Errorf("%w: review posting for provider %q", ports.ErrSCMUnsupported, post.PR.Repo.Provider)
+		return errors.Errorf("%w: review posting for provider %q", ports.ErrSCMUnsupported, post.PR.Repo.Provider)
 	}
 	return poster.PostReview(ctx, post)
 }

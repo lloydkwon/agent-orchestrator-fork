@@ -35,7 +35,7 @@ func TestLadoGateRefusesAProviderSwitchOfAnExecution(t *testing.T) {
 	}); !errors.Is(err, refusal) {
 		t.Fatalf("SwitchProviderReport with picks = %v, want the gate's refusal", err)
 	}
-	if _, _, err := h.svc.SwitchProviderAndSend(ctx, testSession, domain.ProviderSwitchRequest{TargetHarness: domain.HarnessClaudeCode},
+	if _, err := h.svc.SwitchProviderAndSend(ctx, testSession, domain.ProviderSwitchRequest{TargetHarness: domain.HarnessClaudeCode},
 		ports.ChatUserMessage{Text: "go on", ClientMessageID: "lado-switch-1"}); !errors.Is(err, refusal) {
 		t.Fatalf("SwitchProviderAndSend = %v, want the gate's refusal", err)
 	}

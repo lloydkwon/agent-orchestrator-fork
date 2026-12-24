@@ -43,7 +43,7 @@ func serverNames(servers []ports.ChatMCPServerConfig) []string {
 func TestChatMCPListsCarryAdoptedCodexServers(t *testing.T) {
 	ctx := context.Background()
 	launcher := &recordingLauncher{}
-	mgr, _, _ := newChatManager(launcher)
+	mgr, _, _ := newChatManager(t, launcher)
 	mgr.executable = func() (string, error) { return "/opt/ao/bin/ao", nil }
 	lado := &fakeLadoChatServers{}
 	mgr.SetLadoChatServers(lado.servers)
@@ -139,7 +139,7 @@ func TestChatMCPListsCarryAdoptedCodexServers(t *testing.T) {
 // read the row's when its section depends on it.
 func TestLadoPromptSectionKnowsTheHarness(t *testing.T) {
 	ctx := context.Background()
-	m, st, _ := newChatManager(&recordingLauncher{})
+	m, st, _ := newChatManager(t, &recordingLauncher{})
 	m.workspace.(*fakeWorkspace).path = t.TempDir()
 	m.runBackground = func(work func()) { work() }
 	source := &recordingLadoSource{}

@@ -168,7 +168,7 @@ func TestLadoWorkerPromptKeepsUpstreamBackgroundWorkSection(t *testing.T) {
 	if err != nil {
 		t.Fatalf("buildSystemPrompt: %v", err)
 	}
-	section := workerBackgroundWorkRules(false)
+	section, _, _ := strings.Cut(workerBackgroundWorkRules("", ""), "\n\nWhen CI passes")
 	background := strings.Index(prompt, section)
 	lado := strings.Index(prompt, ladoWorkerSection)
 	if background < 0 || lado < 0 || background > lado {

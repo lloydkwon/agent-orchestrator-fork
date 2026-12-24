@@ -233,7 +233,7 @@ func TestLadoRelayLabelPassesTheGateOnlyWithoutASenderSession(t *testing.T) {
 // A Chat worker gets the label with the message, so the timeline can show it.
 func TestLadoRelayLabelReachesAChatWorker(t *testing.T) {
 	launcher := &recordingLauncher{}
-	m, st, _ := newChatManager(launcher)
+	m, st, _ := newChatManager(t, launcher)
 	rec, _, _, err := m.Spawn(ctx, ports.SpawnConfig{
 		ProjectID: chatTestProject, Kind: domain.KindWorker, Harness: domain.HarnessCodex,
 		Prompt: "initial brief", RequestedMode: domain.SessionModeChat,
@@ -347,7 +347,7 @@ func TestLadoPromptSectionComesFromTheSource(t *testing.T) {
 // uses: the Chat spawn of an execution and the rebuild when it restores.
 func TestWorkerSystemPromptAsksForTheLadoSection(t *testing.T) {
 	launcher := &recordingLauncher{}
-	m, _, _ := newChatManager(launcher)
+	m, _, _ := newChatManager(t, launcher)
 	source := &recordingLadoSource{}
 	m.SetLadoPrompt(source.section)
 
@@ -393,7 +393,7 @@ func TestWorkerSystemPromptAsksForTheLadoSection(t *testing.T) {
 // section, never AO's delegation rules (#51).
 func TestOrchestratorSystemPromptKeepsTheLadoRole(t *testing.T) {
 	launcher := &recordingLauncher{}
-	m, st, _ := newChatManager(launcher)
+	m, st, _ := newChatManager(t, launcher)
 	source := &recordingLadoSource{}
 	m.SetLadoPrompt(source.section)
 

@@ -164,10 +164,10 @@ func TestRequestSessionRefresh_StalePollDoesNotOverwriteOrRenotifyMerge(t *testi
 	now := time.Unix(201, 0).UTC()
 	staleOpen := testObs(1)
 	staleOpen.PR.Title = "Stale title before merge"
-	if got := obs.applyObservation(context.Background(), context.Background(), context.Background(), subj, staleOpen, ports.ReviewWritePreserve, persistenceOptions{}, now); got != dispatchUnchanged {
+	if got := obs.applyObservation(context.Background(), context.Background(), context.Background(), subj, staleOpen, ports.ReviewWritePreserve, persistenceOptions{}, now, deliveryNote{}); got != dispatchUnchanged {
 		t.Fatalf("stale pre-merge observation outcome = %v, want dispatchUnchanged", got)
 	}
-	if got := obs.applyObservation(context.Background(), context.Background(), context.Background(), subj, merged, ports.ReviewWritePreserve, persistenceOptions{}, now); got != dispatchUnchanged {
+	if got := obs.applyObservation(context.Background(), context.Background(), context.Background(), subj, merged, ports.ReviewWritePreserve, persistenceOptions{}, now, deliveryNote{}); got != dispatchUnchanged {
 		t.Fatalf("duplicate merged observation outcome = %v, want dispatchUnchanged", got)
 	}
 	store.mu.Lock()
@@ -480,7 +480,7 @@ func TestApplyObservation_StaleCloseDoesNotOverwriteNewerReopen(t *testing.T) {
 	staleClosed.PR.UpdatedAtProvider = staleCloseTime
 	subj := &subject{session: store.sessions[0], repo: testRepo, branch: "feat", known: storedReopened, hasPR: true}
 
-	if got := obs.applyObservation(context.Background(), context.Background(), context.Background(), subj, staleClosed, ports.ReviewWritePreserve, persistenceOptions{}, time.Unix(301, 0).UTC()); got != dispatchUnchanged {
+	if got := obs.applyObservation(context.Background(), context.Background(), context.Background(), subj, staleClosed, ports.ReviewWritePreserve, persistenceOptions{}, time.Unix(301, 0).UTC(), deliveryNote{}); got != dispatchUnchanged {
 		t.Fatalf("stale closed observation outcome = %v, want dispatchUnchanged", got)
 	}
 	store.mu.Lock()
