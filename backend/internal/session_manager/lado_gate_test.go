@@ -21,10 +21,12 @@ type recordingWorkGate struct {
 	sendErr      error
 	executionErr error
 	restoreErr   error
+	transferErr  error
 	spawns       []ports.SpawnConfig
 	sends        []ladoSendCall
 	changes      []domain.SessionID
 	restores     []domain.SessionID
+	transfers    []domain.SessionID
 }
 
 type ladoSendCall struct {
@@ -58,6 +60,15 @@ func (g *recordingWorkGate) AuthorizeExecutionChange(_ context.Context, target d
 func (g *recordingWorkGate) AuthorizeRestore(_ context.Context, target domain.SessionID) error {
 	g.restores = append(g.restores, target)
 	return g.restoreErr
+}
+
+func (g *recordingWorkGate) AuthorizeTransfer(_ context.Context, target domain.SessionID) error {
+	g.transfers = append(g.transfers, target)
+	return g.transferErr
+}
+
+func (g *recordingWorkGate) AuthorizeProjectTransfer(context.Context, domain.ProjectID) error {
+	return g.transferErr
 }
 
 func TestLadoSendOriginReadsTheDeliveryFacts(t *testing.T) {

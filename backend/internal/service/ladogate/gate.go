@@ -97,7 +97,8 @@ func (g *Gate) SetGardens(gardens Gardens) {
 
 // AuthorizeSpawn refuses automations and every new worker in a LADO project
 // but the one LADO's dispatcher starts for the queue entry it holds and the
-// plan workers LADO starts; orchestrators still start there. In every
+// plan workers LADO starts; orchestrators still start there, and no session
+// there starts a subagent (subagent.go). In every
 // project, and outside them, a LADO client request id needs LADO's grant: the
 // dispatcher takes the session that holds one for its queue entry's worker,
 // and a plan worker's or a knowledge gardener's id is granted only while LADO
@@ -131,6 +132,9 @@ func (g *Gate) AuthorizeSpawn(ctx context.Context, cfg ports.SpawnConfig) error 
 		return apierr.Conflict("LADO_TASK_REQUIRED",
 			"Client request ids that start with lado: are LADO's: only its dispatcher starts sessions with them.",
 			map[string]any{"projectId": string(cfg.ProjectID), "clientRequestId": cfg.ClientRequestID})
+	}
+	if cfg.Kind == domain.KindSubagent {
+		return g.authorizeSubagent(ctx, cfg)
 	}
 	if cfg.ProjectID == "" {
 		return nil

@@ -86,6 +86,9 @@ func (s *Service) StartHostMove(ctx context.Context, id domain.SessionID, in Hos
 	if _, err := s.Get(ctx, id); err != nil {
 		return HostMoveStatus{}, err
 	}
+	if err := s.authorizeLadoTransfer(ctx, id); err != nil { // LADO fork: lado_move.go
+		return HostMoveStatus{}, err
+	}
 	if in.TransferID == "" {
 		in.TransferID = newTransferID()
 	}

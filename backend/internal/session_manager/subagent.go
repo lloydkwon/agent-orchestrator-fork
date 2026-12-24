@@ -320,6 +320,10 @@ func (m *Manager) startSubagent(ctx context.Context, in subagentLaunch) error {
 			}
 			if agent, ok := m.agents.Agent(in.cfg.Harness); ok {
 				m.augmentAgentRuntimeEnv(agent, launchEnv)
+				// LADO fork: the controller runs on the home prepareSubagentWorkspace built.
+				if err := m.applyLadoSetupHome(launchCtx, agent, id, launchEnv); err != nil {
+					return nil, err
+				}
 			}
 			in.record = prepared
 			return launchEnv, nil
@@ -392,6 +396,12 @@ func (m *Manager) createSubagentWorktree(ctx context.Context, in subagentLaunch,
 
 // prepareSubagentWorkspace installs the agent's hooks in a folder another session owns, so a failure removes nothing.
 func (m *Manager) prepareSubagentWorkspace(ctx context.Context, agent ports.Agent, in subagentLaunch, folder, systemPromptFile string, env map[string]string) error {
+	// LADO fork: as prepareWorkspace does. A resumed subagent goes through
+	// resumeChatController, which applies it, so a first start without it would
+	// write its conversation to another config home than the resume reads.
+	if err := m.applyLadoSetupHome(ctx, agent, in.record.ID, env); err != nil {
+		return err
+	}
 	hooks := ports.WorkspaceHookConfig{
 		SessionID: string(in.record.ID), WorkspacePath: folder, DataDir: m.dataDir, Env: env, Config: in.cfg.AgentConfig,
 	}

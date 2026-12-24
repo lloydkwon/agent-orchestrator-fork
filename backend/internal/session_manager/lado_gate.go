@@ -97,6 +97,23 @@ func (m *Manager) authorizeLadoRestore(ctx context.Context, id domain.SessionID)
 	return m.workGate.AuthorizeRestore(ctx, id)
 }
 
+// AuthorizeTransfer asks the gate before a session moves to another computer
+// or to Orchestrator Cloud.
+func (m *Manager) AuthorizeTransfer(ctx context.Context, id domain.SessionID) error {
+	if m.workGate == nil {
+		return nil
+	}
+	return m.workGate.AuthorizeTransfer(ctx, id)
+}
+
+// AuthorizeProjectTransfer asks the gate before a project's sessions move.
+func (m *Manager) AuthorizeProjectTransfer(ctx context.Context, projectID domain.ProjectID) error {
+	if m.workGate == nil {
+		return nil
+	}
+	return m.workGate.AuthorizeProjectTransfer(ctx, projectID)
+}
+
 func (m *Manager) authorizeLadoSend(ctx context.Context, id domain.SessionID, message string, options ports.MessageDeliveryOptions) error {
 	if m.workGate == nil {
 		return nil

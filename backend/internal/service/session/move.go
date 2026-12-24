@@ -268,6 +268,9 @@ func (s *Service) moveSource(ctx context.Context, id domain.SessionID, stopped b
 	if !found {
 		return rec, domain.ProjectRecord{}, "", apierr.NotFound("SESSION_NOT_FOUND", "Session not found")
 	}
+	if err := s.authorizeLadoTransfer(ctx, id); err != nil { // LADO fork: lado_move.go
+		return rec, domain.ProjectRecord{}, "", err
+	}
 	switch {
 	case rec.MovedTo != nil:
 		return rec, domain.ProjectRecord{}, "", apierr.Conflict("SESSION_MOVED", "This session already moved to the cloud.", nil)
@@ -499,6 +502,9 @@ func (s *Service) CompleteMove(ctx context.Context, id domain.SessionID, in Move
 		return domain.Session{}, apierr.Conflict("SESSION_MOVED", "This session already moved to the cloud.", nil)
 	}
 	if rec.MovedTo == nil {
+		if err := s.authorizeLadoTransfer(ctx, id); err != nil { // LADO fork: lado_move.go
+			return domain.Session{}, err
+		}
 		d.At = s.clock().UTC()
 		marked, err := store.MarkSessionMoved(ctx, id, d, d.At)
 		if err != nil {

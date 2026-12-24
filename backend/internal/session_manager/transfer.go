@@ -143,6 +143,9 @@ func (m *Manager) PrepareTransfer(ctx context.Context, id domain.SessionID, tran
 		return domain.SessionTransfer{}, err
 	}
 	defer unlock()
+	if err := m.AuthorizeTransfer(ctx, id); err != nil { // LADO fork: lado_gate.go
+		return domain.SessionTransfer{}, err
+	}
 	retrying := false
 	if state, ok, err := m.transferState(ctx, id); err != nil {
 		return domain.SessionTransfer{}, err

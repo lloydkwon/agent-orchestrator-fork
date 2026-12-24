@@ -76,6 +76,9 @@ func (s *Service) StartProjectMove(ctx context.Context, projectID domain.Project
 	if s.projectIntake == nil {
 		return ProjectMoveStatus{}, apierr.NotImplemented("PROJECT_MOVE_UNAVAILABLE", "This daemon cannot move projects.")
 	}
+	if err := s.authorizeLadoProjectTransfer(ctx, projectID); err != nil { // LADO fork: lado_move.go
+		return ProjectMoveStatus{}, err
+	}
 	run := &projectMoveRun{status: ProjectMoveStatus{State: "moving"}}
 	for {
 		old, loaded := s.projectMoves.LoadOrStore(projectID, run)
