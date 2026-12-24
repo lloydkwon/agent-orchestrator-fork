@@ -617,18 +617,18 @@ func TestClearContextHoldsMessagesUntilTheNewBranch(t *testing.T) {
 		t.Fatalf("source got held messages: %v", got)
 	}
 
-	// The held messages run in order on the new conversation; the first one
-	// carries the memo.
+	// The held messages run in order on the new conversation, as one queued
+	// batch that carries the memo.
 	fresh := h.drv.latest("thread-fresh-2")
-	sent := awaitSentCount(t, fresh, 2)
-	if sent[0].Text != "while memo" || sent[1].Text != "daemon notice" {
+	sent := awaitSentCount(t, fresh, 1)
+	humanAt, daemonAt := strings.Index(sent[0].Text, `"while memo"`), strings.Index(sent[0].Text, `"daemon notice"`)
+	if humanAt < 0 || daemonAt < humanAt {
 		t.Fatalf("fresh provider order = %v", fresh.sentTexts())
 	}
 	requireMemoResource(t, sent[0], "held memo")
-	requireNoMemoResource(t, sent[1])
 
 	snapshot := h.awaitSnapshot(t, func(s sqlite.ConversationSnapshot) bool {
-		return len(clearBoundaries(t, s.Activities)) == 1 && len(s.Messages) == 8
+		return len(clearBoundaries(t, s.Activities)) == 1 && len(s.Messages) == 7
 	})
 	boundary := clearBoundaries(t, snapshot.Activities)[0]
 	for _, text := range []string{"while memo", "daemon notice"} {

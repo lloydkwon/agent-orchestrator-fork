@@ -110,6 +110,7 @@ func newDeliveryFixture(t *testing.T) *deliveryFixture {
 		t: t,
 		provider: &fakeProvider{
 			repoGuards:   map[string]ports.SCMGuardResult{},
+			openPRs:      map[string][]ports.SCMPRObservation{prKey(testRepo, 0): {changed.PR}},
 			observations: map[string]ports.SCMObservation{prKey(testRepo, 1): changed},
 			identity:     ports.SCMIdentity{Login: "alice", Human: true},
 		},
@@ -127,7 +128,7 @@ func newDeliveryFixture(t *testing.T) *deliveryFixture {
 }
 
 // poll runs one poll at the fixture's next minute. A new repo ETag each poll
-// keeps the PR in the refresh, as a provider's changed list would.
+// and the PR in the provider's changed list keep it in the refresh.
 func (f *deliveryFixture) poll() {
 	f.t.Helper()
 	f.now = f.start.Add(time.Duration(f.polls) * time.Minute)

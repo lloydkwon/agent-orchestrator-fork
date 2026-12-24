@@ -3,6 +3,7 @@ package chat
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
@@ -238,6 +239,17 @@ func (s *Service) ClearContext(ctx context.Context, id domain.SessionID) (ClearC
 	// the project memo.
 	s.deliverCarriedTurns(operationCtx, id, carried)
 	return ClearContextResult{ActiveBranchID: branchID, ClearedAt: now, Cleared: true, Memo: memo}, nil
+}
+
+// clearedAfter reports whether the user cleared the conversation after sequence,
+// so the message at sequence is one the agent was meant to forget.
+func clearedAfter(activities []domain.ConversationActivity, sequence int64) bool {
+	return slices.ContainsFunc(activities, func(activity domain.ConversationActivity) bool {
+		var detail struct{ Event, Reason string }
+		return activity.Sequence > sequence && activity.Kind == domain.ActivityKindSystem &&
+			json.Unmarshal(activity.Detail, &detail) == nil &&
+			detail.Event == "context.reset" && detail.Reason == ContextResetUserClearReason
+	})
 }
 
 func (s *Service) recordClearBoundary(

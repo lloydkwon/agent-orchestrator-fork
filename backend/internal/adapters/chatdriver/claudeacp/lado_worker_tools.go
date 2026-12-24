@@ -40,6 +40,10 @@ func addLadoWorkerToolTrim(cfg acpdriver.LaunchConfig, options map[string]any) {
 	if cfg.ReadOnly {
 		return
 	}
+	if cfg.Env[domain.LadoPlanWorkerEnv] != "1" {
+		// Upstream allows starting AO subagents by default; LADO refuses them.
+		delete(options, "allowedTools")
+	}
 	path := strings.TrimSpace(cfg.Env[domain.LadoWorkerMCPConfigEnv])
 	if path == "" {
 		return

@@ -235,6 +235,7 @@ func withUnansweredRequest(ctx context.Context, store Store, reader SnapshotRead
 	}
 	turn.ID = stoppedID
 	var request string
+	var requestSequence int64
 	for _, message := range rows.Messages {
 		if message.TurnID != turn.ID {
 			continue
@@ -243,10 +244,10 @@ func withUnansweredRequest(ctx context.Context, store Store, reader SnapshotRead
 			return msg
 		}
 		if message.Role == domain.MessageRoleUser && request == "" {
-			request = message.Text
+			request, requestSequence = message.Text, message.Sequence
 		}
 	}
-	if strings.TrimSpace(request) == "" {
+	if strings.TrimSpace(request) == "" || clearedAfter(rows.Activities, requestSequence) { // LADO fork: clearedAfter
 		return msg
 	}
 	if len(request) > continuationTextBudget {

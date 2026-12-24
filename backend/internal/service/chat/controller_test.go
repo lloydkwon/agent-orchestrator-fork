@@ -4030,7 +4030,7 @@ func TestResolvingOneOfMultipleApprovalsKeepsBlocked(t *testing.T) {
 		return len(s.Activities) == 2 &&
 			s.Activities[0].Status == domain.ActivityStatusPending &&
 			s.Activities[1].Status == domain.ActivityStatusPending &&
-			countActivitySignals(h.activity.snapshot(), domain.ActivityWaitingInput, "chat.approval.requested") == 2
+			countActivitySignals(h.activity.snapshot(), domain.ActivityBlocked, "chat.approval.requested") == 2
 	})
 	awaitActivitySignal(t, h, domain.ActivityBlocked, "chat.approval.requested")
 
@@ -4049,7 +4049,7 @@ func TestResolvingOneOfMultipleApprovalsKeepsBlocked(t *testing.T) {
 	}
 	var requests []string
 	for _, signal := range h.activity.snapshot() {
-		if signal.State == domain.ActivityWaitingInput {
+		if signal.State == domain.ActivityBlocked {
 			requests = append(requests, signal.ChatRequestID)
 		}
 	}

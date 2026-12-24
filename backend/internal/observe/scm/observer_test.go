@@ -4178,8 +4178,8 @@ func TestMergeabilityFromProviderFacts_UnstableOutranksBlockers(t *testing.T) {
 // because a pending commit status is attached to it: during incremental
 // discovery (cursor set), with both guards NotModified and the MR absent from
 // the listing, an open GitLab MR whose stored CI is pending is still re-fetched
-// once its snapshot is older than DefaultPRMaxAge. A GitLab MR with passing CI
-// and a GitHub PR with pending CI are left alone under the same conditions.
+// once its snapshot is older than DefaultPRMaxAge. Since upstream v0.16.2 every
+// open PR is, whatever its provider and CI.
 func TestPoll_GitLabCIPendingForcedRefreshDuringIncrementalDiscovery(t *testing.T) {
 	parser, err := gitlab.NewProvider(gitlab.ProviderOptions{
 		Token:              gitlab.StaticTokenSource("tok"),
@@ -4191,13 +4191,12 @@ func TestPoll_GitLabCIPendingForcedRefreshDuringIncrementalDiscovery(t *testing.
 	}
 	gitlabRepo := ports.SCMRepo{Provider: "gitlab", Host: "host", Owner: "o", Name: "r", Repo: "o/r"}
 	for _, tc := range []struct {
-		name      string
-		repo      ports.SCMRepo
-		origin    string
-		storedCI  domain.CIState
-		wantForce bool
+		name     string
+		repo     ports.SCMRepo
+		origin   string
+		storedCI domain.CIState
 	}{
-		{name: "gitlab ci pending", repo: gitlabRepo, origin: "https://host/o/r.git", storedCI: domain.CIPending, wantForce: true},
+		{name: "gitlab ci pending", repo: gitlabRepo, origin: "https://host/o/r.git", storedCI: domain.CIPending},
 		{name: "gitlab ci passing", repo: gitlabRepo, origin: "https://host/o/r.git", storedCI: domain.CIPassing},
 		{name: "github ci pending", repo: testRepo, origin: "https://github.com/o/r.git", storedCI: domain.CIPending},
 	} {
@@ -4258,12 +4257,6 @@ func TestPoll_GitLabCIPendingForcedRefreshDuringIncrementalDiscovery(t *testing.
 			obs.Cache.LastPRFetchAt[prCacheKey] = now.Add(-(DefaultPRMaxAge + time.Minute))
 			if err := obs.Poll(context.Background()); err != nil {
 				t.Fatal(err)
-			}
-			if !tc.wantForce {
-				if len(fake.fetchBatches) != 0 {
-					t.Fatalf("fetched although not forced: %#v", fake.fetchBatches)
-				}
-				return
 			}
 			if len(fake.fetchBatches) != 1 || len(fake.fetchBatches[0]) != 1 || fake.fetchBatches[0][0].Number != 1 {
 				t.Fatalf("expected one forced fetch of MR 1, got %#v", fake.fetchBatches)

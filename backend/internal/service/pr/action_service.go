@@ -310,12 +310,6 @@ func (s *ActionService) Merge(ctx context.Context, request MergeRequest) (MergeR
 	if fresh.PR.MergeQueue != nil {
 		return MergeResult{}, ErrPRQueued
 	}
-	// LADO fork, #62: an upstream sync LADO approved merges with a merge
-	// commit. An admin merge takes LADO's method too.
-	method, err = s.ladoMerge.method(ctx, tracked, fresh.PR, expectedHead, method)
-	if err != nil {
-		return MergeResult{}, err
-	}
 	// An admin merge skips the guard and the queue, not LADO's gate above; the
 	// provider refuses it when this account cannot bypass the branch's
 	// protection.
@@ -327,9 +321,15 @@ func (s *ActionService) Merge(ctx context.Context, request MergeRequest) (MergeR
 				return MergeResult{}, err
 			}
 		}
-		if fresh.PR.MergeQueueRequired {
-			return s.enqueue(ctx, tracked, ref, fresh, expectedHead, method)
-		}
+	}
+	// LADO fork, #62: an upstream sync LADO approved merges with a merge
+	// commit. An admin merge takes LADO's method too.
+	method, err = s.ladoMerge.method(ctx, tracked, fresh.PR, expectedHead, method)
+	if err != nil {
+		return MergeResult{}, err
+	}
+	if !request.Admin && fresh.PR.MergeQueueRequired {
+		return s.enqueue(ctx, tracked, ref, fresh, expectedHead, method)
 	}
 
 	out, err := s.merger.MergePullRequest(ctx, ports.SCMMergeRequest{PR: ref, ExpectedHeadSHA: expectedHead, Method: method})

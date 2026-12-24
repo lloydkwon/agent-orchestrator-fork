@@ -3348,21 +3348,20 @@ func TestSpawnOrchestratorUsesExplicitModeForNewProjectOrchestrator(t *testing.T
 
 // A start that does not ask for a new orchestrator brings back the ended one,
 // with its conversation, when it is what a new one would be.
-func TestSpawnOrchestratorRestoresTheEndedOrchestrator(t *testing.T) {
+// LADO fork: an orchestrator a person ended stays ended. Only one whose runtime
+// died comes back (TestSpawnOrchestratorRestoresOrchestratorWhoseRuntimeDied).
+func TestSpawnOrchestratorLeavesTheEndedOrchestrator(t *testing.T) {
 	for _, tc := range []struct {
-		name        string
-		saved       domain.AgentHarness
-		mode        domain.SessionMode
-		clean       bool
-		restoreErr  error
-		wantRestore bool
+		name  string
+		saved domain.AgentHarness
+		mode  domain.SessionMode
+		clean bool
 	}{
-		{name: "the ended orchestrator comes back", wantRestore: true},
-		{name: "in the mode asked for", mode: domain.SessionModeChat, wantRestore: true},
-		{name: "not in another mode", mode: domain.SessionModeTUI},
-		{name: "not after the project moved to another agent", saved: domain.HarnessCodex},
-		{name: "not when a clean start asks for a new one", clean: true},
-		{name: "a new one starts when it cannot come back", restoreErr: sessionmanager.ErrNotRestorable},
+		{name: "no mode asked for"},
+		{name: "in its own mode", mode: domain.SessionModeChat},
+		{name: "in another mode", mode: domain.SessionModeTUI},
+		{name: "after the project moved to another agent", saved: domain.HarnessCodex},
+		{name: "when a clean start asks for a new one", clean: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			st := newFakeStore()
@@ -3376,7 +3375,7 @@ func TestSpawnOrchestratorRestoresTheEndedOrchestrator(t *testing.T) {
 			st.sessions["mer-1"] = ended
 			back := ended
 			back.IsTerminated = false
-			fc := &fakeCommander{restoreErr: tc.restoreErr, restoreResult: sessionmanager.RestoreResult{Session: back}}
+			fc := &fakeCommander{restoreResult: sessionmanager.RestoreResult{Session: back}}
 			fc.spawnFunc = func(cfg ports.SpawnConfig) domain.SessionRecord {
 				return domain.SessionRecord{ID: "mer-9", ProjectID: cfg.ProjectID, Kind: cfg.Kind, Harness: tc.saved, Mode: cfg.RequestedMode}
 			}
@@ -3386,16 +3385,10 @@ func TestSpawnOrchestratorRestoresTheEndedOrchestrator(t *testing.T) {
 			if err != nil {
 				t.Fatalf("SpawnOrchestrator: %v", err)
 			}
-			if tc.wantRestore {
-				if fc.spawned || got.ID != "mer-1" {
-					t.Fatalf("got %s, spawned %v; want mer-1 restored and nothing spawned", got.ID, fc.spawned)
-				}
-				return
-			}
 			if !fc.spawned {
 				t.Fatalf("got %s with nothing spawned; want a new orchestrator", got.ID)
 			}
-			if tc.restoreErr == nil && len(fc.restoredIDs) != 0 {
+			if len(fc.restoredIDs) != 0 {
 				t.Fatalf("restored %v; want no restore attempt", fc.restoredIDs)
 			}
 		})

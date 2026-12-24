@@ -469,3 +469,33 @@ func TestMergeAsksTheGateForTheMethod(t *testing.T) {
 		}
 	})
 }
+
+// An admin merge skips AO's own guard and the queue, never LADO's gate: it is
+// asked about the stored PR, the branch on the host and the method (#108).
+func TestAdminMergeAsksTheGate(t *testing.T) {
+	refusal := apierr.Conflict("LADO_INTEGRATION_APPROVAL_REQUIRED", "Approve the integration first.", nil)
+	for _, tc := range []struct {
+		name       string
+		gate       fakeLadoMergeGate
+		wantErr    error
+		wantMerges int
+	}{
+		{name: "refused for the stored PR", gate: fakeLadoMergeGate{err: refusal}, wantErr: refusal},
+		{name: "refused for the branch on the host", gate: fakeLadoMergeGate{refuseTarget: "release", targetErr: refusal}, wantErr: refusal},
+		{name: "allowed with LADO's method", wantMerges: 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			pr, scm, queue := queueFixture()
+			pr.TargetBranch, scm.observation.PR.TargetBranch = "main", "release"
+			svc := queueService(pr, scm, queue, nil)
+			svc.SetMergeGate(&fakeLadoMergeMethods{fakeLadoMergeGate: tc.gate, method: ports.SCMMergeMerge})
+			_, err := svc.Merge(context.Background(), MergeRequest{PRID: "42", PRURL: pr.URL, ExpectedHeadSHA: pr.HeadSHA, Admin: true})
+			if !errors.Is(err, tc.wantErr) || scm.mergeCalls != tc.wantMerges || len(queue.enqueued) != 0 {
+				t.Fatalf("admin merge = %v with %d merges and %d enqueues, want %v and %d merges", err, scm.mergeCalls, len(queue.enqueued), tc.wantErr, tc.wantMerges)
+			}
+			if tc.wantMerges > 0 && scm.request.Method != ports.SCMMergeMerge {
+				t.Fatalf("admin merge used %q, want LADO's merge commit", scm.request.Method)
+			}
+		})
+	}
+}

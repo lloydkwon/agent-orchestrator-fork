@@ -50,8 +50,8 @@ func ladoGitLabServer(t *testing.T, wantToken string, status int, body string) *
 		if r.Method != http.MethodGet || r.URL.Path != "/api/v4/user" {
 			t.Errorf("unexpected gitlab probe: %s %s", r.Method, r.URL.Path)
 		}
-		if got := r.Header.Get("PRIVATE-TOKEN"); got != wantToken {
-			t.Errorf("PRIVATE-TOKEN = %q, want the stored token", got)
+		if got := r.Header.Get("Authorization"); got != "Bearer "+wantToken {
+			t.Errorf("Authorization = %q, want the stored token", got)
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(status)
@@ -121,6 +121,7 @@ func TestDoctorLadoStoredGitLabTokenOutputHidesToken(t *testing.T) {
 			return []byte("git version 2.43.0\n"), nil
 		},
 		ProcessAlive:             func(int) bool { return false },
+		ResolveAgentBinary:       doctorMissingAgentBinary,
 		HTTPClient:               srv.Client(),
 		DoctorGitLabHostRESTBase: func(string) string { return srv.URL + "/api/v4" },
 	}, "doctor")
