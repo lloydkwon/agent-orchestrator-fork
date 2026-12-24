@@ -82,14 +82,14 @@ function RelayRow({ relay, onConfirm }: { relay: LadoRelay; onConfirm: () => voi
 				<span className="shrink-0 font-medium text-foreground" data-testid="lado-relay-worker">
 					{relay.partId ? t("lado.relays.workerPart", { role, part: relay.partId }) : role}
 				</span>
-				<span className="min-w-0 truncate font-mono text-2xs text-passive" title={relay.workerSessionId}>
+				<span className="min-w-0 truncate font-mono text-caption text-passive" title={relay.workerSessionId}>
 					{relay.workerSessionId}
 				</span>
-				<span className="ml-auto flex shrink-0 items-center gap-1.5 text-2xs text-muted-foreground" data-testid="lado-relay-state">
+				<span className="ml-auto flex shrink-0 items-center gap-1.5 text-caption text-muted-foreground" data-testid="lado-relay-state">
 					<span className={cn("size-1.5 rounded-full", stateDotClass[relay.state])} aria-hidden="true" />
 					{t(stateKeys[relay.state])}
 				</span>
-				<span className="shrink-0 tabular-nums text-2xs text-muted-foreground">{time(relay.createdAt)}</span>
+				<span className="shrink-0 tabular-nums text-caption text-muted-foreground">{time(relay.createdAt)}</span>
 			</div>
 			<Field label={t("lado.relays.instruction")}>
 				<p className="whitespace-pre-wrap break-words text-foreground" data-testid="lado-relay-instruction">
@@ -137,7 +137,7 @@ function RelayRow({ relay, onConfirm }: { relay: LadoRelay; onConfirm: () => voi
 					{relay.failure ? t("lado.relays.failure", { reason: relay.failure }) : t("lado.relays.failureUnknown")}
 				</p>
 			) : null}
-			<p className="min-w-0 truncate text-2xs text-passive" title={relay.orchestratorSessionId}>
+			<p className="min-w-0 truncate text-caption text-passive" title={relay.orchestratorSessionId}>
 				{t("lado.relays.orchestrator", { session: relay.orchestratorSessionId })}
 			</p>
 		</li>
@@ -166,7 +166,7 @@ function RelayClosure({ relay, time }: { relay: LadoRelay; time: (iso: string) =
 function Field({ label, children }: { label: string; children: ReactNode }) {
 	return (
 		<div className="flex min-w-0 flex-col gap-0.5">
-			<span className="text-2xs font-medium text-muted-foreground">{label}</span>
+			<span className="text-caption font-medium text-muted-foreground">{label}</span>
 			{children}
 		</div>
 	);

@@ -16,6 +16,7 @@ import type { MessageKey } from "../../i18n/messages";
 import { useNavigateToSession } from "../../lib/navigate-to-session";
 import { cn } from "../../lib/utils";
 import { type LadoTaskStatusTone, ladoTaskToneDotClass } from "./lado-task-status";
+import { Pressable } from "../ui/pressable";
 
 /** Parts grouped by their display phase, in the plan's order; phase 0 (a cycle) last. */
 function byPhase<T extends { phase: number }>(parts: readonly T[]): [number, T[]][] {
@@ -72,7 +73,7 @@ export function LadoPlanParts({ content }: { content: LadoPlan["plan"] }) {
 			<ol className="flex flex-col gap-2">
 				{byPhase(content.parts).map(([phase, parts]) => (
 					<li key={phase} className="flex flex-col gap-1" data-testid="lado-plan-phase" data-phase={phase}>
-						<span className="text-2xs font-medium text-muted-foreground">{phaseTitle(t, phase, parts.length)}</span>
+						<span className="text-caption font-medium text-muted-foreground">{phaseTitle(t, phase, parts.length)}</span>
 						<ul className="flex flex-col divide-y divide-[var(--color-border-settings-dialog)] overflow-hidden rounded-md border border-[var(--color-border-settings-dialog)]">
 							{parts.map((part) => (
 								<PlanPartRow key={part.id} part={part} />
@@ -81,7 +82,7 @@ export function LadoPlanParts({ content }: { content: LadoPlan["plan"] }) {
 					</li>
 				))}
 				<li className="flex flex-col gap-1" data-testid="lado-plan-integration">
-					<span className="text-2xs font-medium text-muted-foreground">{t("lado.view.integrationPhase")}</span>
+					<span className="text-caption font-medium text-muted-foreground">{t("lado.view.integrationPhase")}</span>
 					<p className="text-xs leading-5 text-foreground">
 						{content.integrationSteps.length > 0
 							? t("lado.view.integrationSteps", { steps: stepNumbers(content.integrationSteps) })
@@ -105,7 +106,7 @@ function PlanPartRow({ part }: { part: LadoPlanPart }) {
 					<span className="text-muted-foreground">{t("lado.view.partAfter", { parts: part.dependsOn.join(", ") })}</span>
 				) : null}
 			</div>
-			<span className="break-all font-mono text-2xs text-muted-foreground">{part.affectedPaths.join("  ")}</span>
+			<span className="break-all font-mono text-caption text-muted-foreground">{part.affectedPaths.join("  ")}</span>
 			{part.warnings.map((warning) => (
 				<p key={warning.code} className={warningClass} role="note" data-testid="lado-plan-part-warning" data-code={warning.code}>
 					{t(partWarningKeys[warning.code], { value: warning.value, limit: warning.limit })}
@@ -179,17 +180,17 @@ export function LadoPartsProgress({ task, onClose }: { task: LadoTask; onClose: 
 		<section className="flex flex-col gap-2" aria-label={t("lado.parts.title")} data-testid="lado-parts-progress">
 			<div className="flex min-w-0 items-baseline gap-2">
 				<h4 className="text-xs font-semibold text-foreground">{t("lado.parts.title")}</h4>
-				<span className="text-2xs tabular-nums text-muted-foreground">
+				<span className="text-caption tabular-nums text-muted-foreground">
 					{t("lado.task.parts", { merged: task.parts.merged, total: task.parts.total })}
 				</span>
 				{data?.branch ? (
-					<span className="ml-auto min-w-0 truncate font-mono text-2xs text-muted-foreground" title={data.branch}>
+					<span className="ml-auto min-w-0 truncate font-mono text-caption text-muted-foreground" title={data.branch}>
 						{data.branch} {data.headSha && !manyRepos ? data.headSha.slice(0, 7) : ""}
 					</span>
 				) : null}
 			</div>
 			{manyRepos && data?.repos ? (
-				<ul className="flex flex-col gap-0.5 text-2xs text-muted-foreground" aria-label={t("lado.parts.repos")} data-testid="lado-parts-repos">
+				<ul className="flex flex-col gap-0.5 text-caption text-muted-foreground" aria-label={t("lado.parts.repos")} data-testid="lado-parts-repos">
 					{data.repos.map((repo) => (
 						<li key={repo.repo} className="flex min-w-0 items-center gap-2" data-testid="lado-parts-repo" data-repo={repo.repo}>
 							<span className="font-mono text-foreground">{repo.repo}</span>
@@ -210,7 +211,7 @@ export function LadoPartsProgress({ task, onClose }: { task: LadoTask; onClose: 
 				<ol className="flex flex-col gap-2">
 					{byPhase(data.parts).map(([phase, rows]) => (
 						<li key={phase} className="flex flex-col gap-1">
-							<span className="text-2xs font-medium text-muted-foreground">{phaseTitle(t, phase, rows.length)}</span>
+							<span className="text-caption font-medium text-muted-foreground">{phaseTitle(t, phase, rows.length)}</span>
 							<ul className="flex flex-col divide-y divide-[var(--color-border-settings-dialog)] overflow-hidden rounded-md border border-[var(--color-border-settings-dialog)]">
 								{rows.map((part) => (
 									<PartProgressRow
@@ -224,7 +225,7 @@ export function LadoPartsProgress({ task, onClose }: { task: LadoTask; onClose: 
 						</li>
 					))}
 					<li className="flex flex-col gap-1" data-testid="lado-parts-integration">
-						<span className="text-2xs font-medium text-muted-foreground">{t("lado.view.integrationPhase")}</span>
+						<span className="text-caption font-medium text-muted-foreground">{t("lado.view.integrationPhase")}</span>
 						<div className="flex min-w-0 items-center gap-2 text-xs leading-5">
 							<span
 								className={cn("size-1.5 shrink-0 rounded-full", ladoTaskToneDotClass[integration ? "working" : "muted"])}
@@ -272,7 +273,7 @@ function PartProgressRow({
 					{part.mergeSessionId ? <SessionLink label={t("lado.parts.mergeWorker")} onClick={() => onOpen(part.mergeSessionId ?? "")} /> : null}
 				</span>
 			</div>
-			<span className="pl-3.5 text-2xs tabular-nums text-muted-foreground" data-testid="lado-part-measure">
+			<span className="pl-3.5 text-caption tabular-nums text-muted-foreground" data-testid="lado-part-measure">
 				{measure
 					? t("lado.parts.measure", {
 							steps: part.steps.length,
@@ -292,7 +293,7 @@ function PartProgressRow({
 				</span>
 			) : null}
 			{manyRepos ? (
-				<ul className="flex flex-col pl-3.5 text-2xs text-muted-foreground">
+				<ul className="flex flex-col pl-3.5 text-caption text-muted-foreground">
 					{repos.map((repo) => (
 						<li key={repo.repo} className="flex min-w-0 items-center gap-2" data-testid="lado-part-repo" data-repo={repo.repo}>
 							<span className="font-mono text-foreground">{repo.repo}</span>
@@ -308,7 +309,7 @@ function PartProgressRow({
 					))}
 				</ul>
 			) : part.startSha ? (
-				<span className="pl-3.5 font-mono text-2xs text-muted-foreground">
+				<span className="pl-3.5 font-mono text-caption text-muted-foreground">
 					{part.startSha.slice(0, 7)}
 					{part.mergedSha ? ` → ${part.mergedSha.slice(0, 7)}` : ""}
 				</span>
@@ -319,13 +320,12 @@ function PartProgressRow({
 
 function SessionLink({ label, onClick }: { label: string; onClick: () => void }) {
 	return (
-		<button
-			type="button"
+		<Pressable
 			className="rounded-sm text-foreground underline-offset-2 outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring"
 			onClick={onClick}
 		>
 			{/* The app styles buttons outside Tailwind's layers, so the type sits on the span. */}
 			<span className="text-xs leading-5">{label}</span>
-		</button>
+		</Pressable>
 	);
 }

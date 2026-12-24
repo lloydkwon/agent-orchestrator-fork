@@ -1993,7 +1993,7 @@ function ImportSourcePicker({
 		// LADO fork: LADO connects repositories of this computer only.
 		...(hostId ? [] : [{
 			source: "lado-connect" as const,
-			icon: <KeyRound className="size-5" aria-hidden="true" strokeWidth={1.8} />,
+			icon: <KeyRound className="size-icon-display" aria-hidden="true" />,
 			label: t("lado.connect.source"),
 			description: t("lado.connect.sourceDescription"),
 		}]),

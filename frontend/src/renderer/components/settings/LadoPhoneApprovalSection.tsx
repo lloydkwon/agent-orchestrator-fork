@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { KeyRound, Loader2, Trash2 } from "lucide-react";
+import { KeyRound, Loader2, Trash2 } from "@/components/app-icons";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { ladoErrorText } from "../../lib/lado-errors";

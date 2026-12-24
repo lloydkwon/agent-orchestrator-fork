@@ -4,7 +4,6 @@
 // is reviewed, however few they are. A line LADO would refuse is named before
 // anything is sent; saving keeps the other run settings as they are, and
 // asks for no confirmation, like them.
-import { X } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useUpdateLadoDispatchSettings } from "../../hooks/useLado";
@@ -15,7 +14,6 @@ import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import {
 	Dialog,
-	DialogClose,
 	DialogContent,
 	DialogTitle,
 	settingsDialogBodyClass,
@@ -27,8 +25,6 @@ import { ladoValidAffectedPath } from "./LadoProtectedPathsDialog";
 
 /** The most patterns a change kind holds (domain.LadoProtectedPathsMax). */
 const MAX_PATTERNS = 50;
-
-const compactButtonClass = "h-8 rounded-[10px] px-4 text-sm";
 
 type Texts = Record<LadoChangeKind, string>;
 
@@ -126,12 +122,7 @@ export function LadoPlanReviewPatternsDialog({
 				}}
 				onCloseAutoFocus={restoreFocusOnClose}
 			>
-				<DialogClose asChild>
-					<button type="button" disabled={busy} className="settings-dialog-close-button settings-close-button" aria-label={t("common.close")}>
-						<X className="size-4" aria-hidden="true" />
-					</button>
-				</DialogClose>
-				<div className={cn(settingsDialogHeaderClass, "border-b-0 p-5 pr-12")}>
+				<div className={cn(settingsDialogHeaderClass, "border-b-0 p-5")}>
 					<DialogTitle className="settings-dialog-title text-base">{t("lado.runs.reviewPatterns")}</DialogTitle>
 				</div>
 				<form className="flex min-h-0 flex-1 flex-col" onSubmit={submit}>
@@ -189,10 +180,10 @@ export function LadoPlanReviewPatternsDialog({
 						) : null}
 					</div>
 					<div className={cn(settingsDialogFooterClass, "gap-2 border-t-0 p-4 pt-1")}>
-						<Button type="button" variant="secondary" className={compactButtonClass} disabled={busy} onClick={close}>
+						<Button type="button" variant="secondary" disabled={busy} onClick={close}>
 							{t("confirm.cancel")}
 						</Button>
-						<Button type="submit" variant="primary" className={compactButtonClass} disabled={busy || !dirty || invalid}>
+						<Button type="submit" variant="primary" disabled={busy || !dirty || invalid}>
 							{busy ? t("lado.rules.editor.saving") : t("lado.rules.editor.save")}
 						</Button>
 					</div>

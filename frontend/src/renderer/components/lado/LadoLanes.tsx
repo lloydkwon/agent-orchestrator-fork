@@ -17,7 +17,7 @@
 // A task whose production SQL waits or failed shows where it stands; a pull
 // request merged outside LADO without its SQL gives the card a red edge, and
 // after-deploy SQL that waits an amber one (issue #97).
-import { Ban } from "lucide-react";
+import { Ban } from "@/components/app-icons";
 import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCancelLadoTask, useLadoRepositories, useLadoTasks } from "../../hooks/useLado";
@@ -30,6 +30,7 @@ import { ladoLogIncidentShown, type LadoLogFingerprint } from "../../lib/lado-lo
 import { cn } from "../../lib/utils";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { ProductExternalLink } from "../ProductExternalLink";
+import { Pressable } from "../ui/pressable";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { ladoOpenPlanWorker, ladoPlanComing, ladoTaskReason, ladoTaskStatus, ladoTaskToneDotClass } from "./lado-task-status";
 import { LadoAccountLimitRelease, ladoTaskAccountLimited } from "./LadoAccountLimitRelease";
@@ -175,9 +176,9 @@ function LadoLane({
 			</div>
 			<div className="board-scrollbar min-h-0 flex-1 overflow-y-auto pl-3 pr-2 pb-3 pt-3">
 				{error ? (
-					<p className="px-1 text-2xs text-destructive" role="alert">{error}</p>
+					<p className="px-1 text-caption text-destructive" role="alert">{error}</p>
 				) : empty ? (
-					<p className="px-1 text-pretty text-2xs leading-5 text-muted-foreground">{empty}</p>
+					<p className="px-1 text-pretty text-caption leading-5 text-muted-foreground">{empty}</p>
 				) : null}
 				<div className="flex min-h-full flex-col gap-2.5" role="list">
 					{children}
@@ -309,7 +310,7 @@ function LadoTaskCard({
 		<div
 			role="listitem"
 			className={cn(
-				"group relative w-full cursor-pointer rounded-lg border bg-surface text-left",
+				"group relative w-full rounded-lg border bg-surface text-left",
 				incident ? "border-[var(--color-status-exited)]" : (dbBorder ?? "border-border"),
 			)}
 			data-testid="lado-task-card"
@@ -324,33 +325,31 @@ function LadoTaskCard({
 		>
 			<div className="px-3.5 pb-2.5 pt-2.5">
 				<div className="flex min-w-0 items-center gap-2.5">
-					<button
-						type="button"
+					<Pressable
 						className="min-w-0 flex-1 rounded-sm text-left outline-none focus-visible:outline-2 focus-visible:outline-ring"
 						title={task.issue.title}
 						aria-label={t("lado.task.open", { issue: issueLabel })}
 						onClick={() => onOpen(task)}
 					>
 						{/* The app styles buttons outside Tailwind's layers, so the type sits on the span. */}
-						<span className="line-clamp-2 overflow-hidden text-balance text-sm-md font-semibold leading-tight tracking-tight text-foreground">
+						<span className="line-clamp-2 overflow-hidden text-balance text-xs font-semibold leading-tight tracking-tight text-foreground">
 							{task.issue.title}
 						</span>
-					</button>
+					</Pressable>
 					<Tooltip>
 						<TooltipTrigger asChild>
-							<button
-								type="button"
+							<Pressable
 								aria-label={t("lado.task.cancel")}
-								className="-mr-1 grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 outline-none transition-opacity duration-[120ms] hover:bg-interactive-hover hover:text-destructive focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring group-hover:opacity-100"
+								className="-mr-1 grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 outline-none transition-opacity duration-fast hover:bg-interactive-hover hover:text-destructive focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring group-hover:opacity-100"
 								onClick={() => onCancel(task)}
 							>
-								<Ban className="size-icon-2xs" aria-hidden="true" />
-							</button>
+								<Ban className="size-icon-xs" aria-hidden="true" />
+							</Pressable>
 						</TooltipTrigger>
 						<TooltipContent>{t("lado.task.cancel")}</TooltipContent>
 					</Tooltip>
 				</div>
-				<div className="mt-1.5 flex min-w-0 items-center gap-1.5 font-mono text-2xs text-muted-foreground">
+				<div className="mt-1.5 flex min-w-0 items-center gap-1.5 font-mono text-caption text-muted-foreground">
 					<ProductExternalLink
 						href={task.issue.url}
 						ariaLabel={t("lado.task.openIssue", { issue: issueLabel })}
@@ -366,23 +365,23 @@ function LadoTaskCard({
 			<div className="border-t border-border px-3.5 py-2.5">
 				<div className="flex min-w-0 items-center gap-2">
 					<span className={cn("size-1.5 shrink-0 rounded-full", ladoTaskToneDotClass[status.tone])} aria-hidden="true" />
-					<span className="min-w-0 truncate text-2xs font-medium text-muted-foreground" data-testid="lado-task-state">
+					<span className="min-w-0 truncate text-caption font-medium text-muted-foreground" data-testid="lado-task-state">
 						{status.label}
 					</span>
-					<span className="ml-auto shrink-0 tabular-nums text-2xs text-muted-foreground">{formatTimeCompact(task.createdAt)}</span>
+					<span className="ml-auto shrink-0 tabular-nums text-caption text-muted-foreground">{formatTimeCompact(task.createdAt)}</span>
 				</div>
 				{/* Under the label, past the dot and its gap; a plan or part worker's session at the trailing edge. */}
 				{worker?.designerSessionId || parts ? (
 					<div className="mt-1 flex min-w-0 items-center gap-2 pl-3.5">
 						{reason ? (
-							<p className="min-w-0 truncate text-2xs text-muted-foreground" title={reason} data-testid="lado-task-reason">
+							<p className="min-w-0 truncate text-caption text-muted-foreground" title={reason} data-testid="lado-task-reason">
 								{reason}
 							</p>
 						) : null}
 						{worker?.designerSessionId ? <LadoPlanWorkerCardLink task={task} worker={worker} /> : <LadoPartWorkerCardLink task={task} />}
 					</div>
 				) : reason ? (
-					<p className="mt-1 truncate pl-3.5 text-2xs text-muted-foreground" title={reason} data-testid="lado-task-reason">
+					<p className="mt-1 truncate pl-3.5 text-caption text-muted-foreground" title={reason} data-testid="lado-task-reason">
 						{reason}
 					</p>
 				) : null}

@@ -212,7 +212,7 @@ test("a starting task stays in Queued in the working color, and a failed run com
 	renderLane();
 
 	const queued = await screen.findByTestId("lado-queued-lane");
-	const starting = (await within(queued).findByText("Starting", { selector: "span.text-sm-md" })).closest("[data-testid='lado-task-card']") as HTMLElement;
+	const starting = (await within(queued).findByText("Starting", { selector: "span.font-semibold" })).closest("[data-testid='lado-task-card']") as HTMLElement;
 	expect(within(starting).getByTestId("lado-task-state")).toHaveTextContent("Starting");
 	expect(within(starting).getByTestId("lado-task-state").previousElementSibling).toHaveClass("bg-[var(--color-status-working)]");
 	expect(within(starting).getByTestId("lado-task-reason")).toHaveTextContent("Attempt 2 of 3");

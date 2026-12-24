@@ -6,7 +6,7 @@
 // Global switch and a menu for the rest, where turning it off, archiving it
 // and deleting it stay three separate actions.
 import type { TFunction } from "i18next";
-import { Archive, ArchiveRestore, History, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { Archive, History, MoreHorizontal, Pencil, Trash2, Undo2 } from "@/components/app-icons";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { LADO_CEILING_MODES, type LadoCeilingMode } from "../../../shared/lado-presence";
@@ -220,13 +220,14 @@ function RowMenu({ name, busy = false, children }: { name: string; busy?: boolea
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild disabled={busy}>
-				<button
+				<Button
 					type="button"
+					variant="quiet"
+					size="icon"
 					aria-label={t("lado.rules.actions", { name })}
-					className="settings-close-button shrink-0 focus-visible:bg-(--color-bg-settings-row-hover) focus-visible:text-settings-title data-[state=open]:bg-(--color-bg-settings-row-hover) data-[state=open]:text-settings-title"
 				>
-					<MoreHorizontal aria-hidden="true" className="size-4" />
-				</button>
+					<MoreHorizontal aria-hidden="true" className="size-icon-md" />
+				</Button>
 			</DropdownMenuTrigger>
 			<DropdownMenuContent align="end" className="min-w-40">
 				{children}
@@ -255,7 +256,7 @@ function LadoRuleMenu({ rule, name, busy, actions }: { rule: LadoRule; name: str
 		<RowMenu name={name} busy={busy}>
 			{rule.archived ? (
 				<DropdownMenuItem onSelect={actions.onUnarchive}>
-					<ArchiveRestore aria-hidden="true" />
+					<Undo2 aria-hidden="true" />
 					{t("lado.rules.unarchive")}
 				</DropdownMenuItem>
 			) : (

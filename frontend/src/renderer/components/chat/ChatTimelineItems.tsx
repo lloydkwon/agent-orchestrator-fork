@@ -644,15 +644,14 @@ export function ContextClearedMarker({ fold }: { fold?: ClearFoldControl }) {
 				detail={t(fold?.folded ? "chat.clear.foldedDetail" : "chat.clear.detail")}
 				wrapDetail
 				action={fold ? (
-					<button
-						type="button"
+					<Pressable
 						aria-expanded={!fold.folded}
 						onClick={fold.onToggle}
 						className="inline-flex shrink-0 items-center gap-1 self-center rounded px-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
 					>
-						<ChevronRight aria-hidden="true" className={cn("size-3 transition-transform motion-reduce:transition-none", !fold.folded && "rotate-90")} />
+						<ChevronRight aria-hidden="true" className={cn("size-icon-xs transition-transform motion-reduce:transition-none", !fold.folded && "rotate-90")} />
 						<span className="text-xs">{t(fold.folded ? "chat.clear.showEarlier" : "chat.clear.hideEarlier")}</span>
-					</button>
+					</Pressable>
 				) : undefined}
 			/>
 		</div>

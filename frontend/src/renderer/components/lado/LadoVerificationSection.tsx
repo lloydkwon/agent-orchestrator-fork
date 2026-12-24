@@ -7,7 +7,7 @@
 // confirms, then merge it.
 import { InspectorSection } from "@aoagents/product-ui";
 import type { TFunction } from "i18next";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "@/components/app-icons";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -36,6 +36,7 @@ import { LADO_PROTECTION_ANY_SOURCE, ladoChangeKindLabel, ladoErrorText, ladoPro
 import { cn } from "../../lib/utils";
 import { formatDuration } from "../SessionMemoryPanel";
 import { Button } from "../ui/button";
+import { Pressable } from "../ui/pressable";
 import { LadoDBChangePanel } from "./LadoDBChangePanel";
 import {
 	ladoMergeable,
@@ -886,8 +887,7 @@ function CommandRun({ sessionId, run }: { sessionId: string; run: LadoVerifyComm
 				) : null}
 				{/* Output shows once the command ended: while it runs there is none to read yet. */}
 				{run.checkRunId && finishedRun(run) ? (
-					<button
-						type="button"
+					<Pressable
 						aria-expanded={open}
 						aria-label={t("lado.verify.run.outputOf", { name: run.name })}
 						onClick={() => setOpen((current) => !current)}
@@ -895,8 +895,8 @@ function CommandRun({ sessionId, run }: { sessionId: string; run: LadoVerifyComm
 					>
 						{/* The app styles buttons outside Tailwind's layers, so the type sits on the span. */}
 						<span className="text-xs">{t("lado.verify.run.output")}</span>
-						<ChevronDown aria-hidden="true" className={cn("size-icon-2xs transition-transform duration-fast", open && "rotate-180")} />
-					</button>
+						<ChevronDown aria-hidden="true" className={cn("size-icon-xs transition-transform duration-fast", open && "rotate-180")} />
+					</Pressable>
 				) : null}
 			</div>
 			{open ? (
@@ -906,7 +906,7 @@ function CommandRun({ sessionId, run }: { sessionId: string; run: LadoVerifyComm
 					<p className="text-xs text-error" role="alert">{ladoErrorText(t, log.error)}</p>
 				) : log.data ? (
 					<pre
-						className="settings-thin-scrollbar max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-md bg-(--color-bg-secondary) px-2.5 py-2 font-mono text-2xs leading-4 text-foreground"
+						className="settings-thin-scrollbar max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-md bg-(--color-bg-secondary) px-2.5 py-2 font-mono text-caption leading-4 text-foreground"
 						data-testid="lado-verify-log"
 					>
 						{log.data}
@@ -953,16 +953,15 @@ function EvidenceList({ execution, verification }: { execution: LadoExecution; v
 	}
 	return (
 		<div className="flex flex-col gap-1.5 pt-1 pl-3.5">
-			<button
-				type="button"
+			<Pressable
 				aria-expanded={open}
 				onClick={() => setOpen((current) => !current)}
 				className="flex w-fit items-center gap-1 rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
 			>
 				{/* The app styles buttons outside Tailwind's layers, so the type sits on the span. */}
 				<span className="text-xs">{t("lado.verify.evidence.toggle")}</span>
-				<ChevronDown aria-hidden="true" className={cn("size-icon-2xs transition-transform duration-fast", open && "rotate-180")} />
-			</button>
+				<ChevronDown aria-hidden="true" className={cn("size-icon-xs transition-transform duration-fast", open && "rotate-180")} />
+			</Pressable>
 			{open ? (
 				<ol className="flex flex-col gap-1.5" data-testid="lado-verify-evidence">
 					{verification.evidence.map((criterion) => (

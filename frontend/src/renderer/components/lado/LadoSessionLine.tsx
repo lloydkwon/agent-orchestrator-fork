@@ -27,7 +27,7 @@ import { LadoDBChangeBadge, useLadoBoardDBChanges } from "./LadoDBChangeBadge";
 const LADO = "LADO";
 
 // One muted line above the card's status, with or without the run's facts.
-const lineClass = "flex min-w-0 items-center gap-1.5 truncate py-0.5 text-2xs text-muted-foreground";
+const lineClass = "flex min-w-0 items-center gap-1.5 truncate py-0.5 text-caption text-muted-foreground";
 
 /**
  * The project whose LADO tasks can name the session. LADO lives on this

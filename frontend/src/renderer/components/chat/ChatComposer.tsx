@@ -77,6 +77,7 @@ import { ArtifactMenuEntry, ArtifactMenuLoading, type AddArtifacts, type Artifac
 import { LazyChunkBoundary } from "../LazyChunkBoundary";
 import type { ArtifactRow } from "../../lib/artifacts";
 import { Button, GHOST_PILL_CLASS } from "../ui/button";
+import { Pressable } from "../ui/pressable";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { formatCapturedFileReferences, type ChatFileReference } from "../../../shared/chat-file-reference";
 import { chatDraftAnnotations, writeChatFileReferences } from "../../lib/chat-drafts";
@@ -3781,13 +3782,12 @@ export const ChatComposer = memo(function ChatComposer({
 						{onOpenProjectMemo ? (
 							<>
 								{" "}
-								<button
-									type="button"
+								<Pressable
 									className="text-foreground underline underline-offset-2 hover:text-primary"
 									onClick={onOpenProjectMemo}
 								>
 									<span className="text-xs">Open memo</span>
-								</button>
+								</Pressable>
 							</>
 						) : null}
 					</p>

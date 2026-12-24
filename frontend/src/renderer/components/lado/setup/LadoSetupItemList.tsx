@@ -7,7 +7,7 @@
 // workers through the worktree, and what LADO never adopts or leaves to the
 // tool wait in their own collapsed groups under the card.
 import { agentLabel } from "@aoagents/product-ui";
-import { ChevronDown, FileDiff, History, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { ChevronDown, FileDiff, History, MoreHorizontal, Pencil, Trash2 } from "@/components/app-icons";
 import { useId, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ladoErrorText } from "../../../lib/lado-errors";
@@ -23,7 +23,9 @@ import { cn } from "../../../lib/utils";
 import { ConfirmDialog } from "../../ConfirmDialog";
 import { SettingsRow } from "../../settings/SettingsRow";
 import { SettingsSection } from "../../settings/SettingsSection";
+import { Button } from "../../ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../../ui/dropdown-menu";
+import { Pressable } from "../../ui/pressable";
 import { Switch } from "../../ui/switch";
 import { LadoRuleImpactDialog } from "../LadoRuleImpactDialog";
 import { LadoSetupDriftDialog } from "./LadoSetupDriftReview";
@@ -192,8 +194,7 @@ function CollapsedGroup({ label, entries, row }: { label: string; entries: LadoS
 	const [open, setOpen] = useState(false);
 	return (
 		<section className="flex w-full flex-col items-stretch gap-(--size-settings-section-inner-gap)">
-			<button
-				type="button"
+			<Pressable
 				aria-expanded={open}
 				onClick={() => setOpen((current) => !current)}
 				className="flex h-5 w-fit items-center gap-1.5 rounded-sm px-(--settings-row-inset) text-foreground"
@@ -204,7 +205,7 @@ function CollapsedGroup({ label, entries, row }: { label: string; entries: LadoS
 					aria-hidden="true"
 					className={cn("size-icon-sm text-settings-muted transition-transform duration-fast", open && "rotate-180")}
 				/>
-			</button>
+			</Pressable>
 			{open ? <div className="settings-grouped-rows flex w-full flex-col">{entries.map(row)}</div> : null}
 		</section>
 	);
@@ -285,13 +286,14 @@ function EntryRow({
 					/>
 					<DropdownMenu>
 						<DropdownMenuTrigger asChild disabled={busy}>
-							<button
+							<Button
 								type="button"
+								variant="quiet"
+								size="icon"
 								aria-label={t("lado.setup.list.actions", { name: entry.name })}
-								className="settings-close-button shrink-0 focus-visible:bg-(--color-bg-settings-row-hover) focus-visible:text-settings-title data-[state=open]:bg-(--color-bg-settings-row-hover) data-[state=open]:text-settings-title"
 							>
-								<MoreHorizontal aria-hidden="true" className="size-4" />
-							</button>
+								<MoreHorizontal aria-hidden="true" className="size-icon-md" />
+							</Button>
 						</DropdownMenuTrigger>
 						<DropdownMenuContent align="end" className="min-w-40">
 							<DropdownMenuItem onSelect={onEdit}>

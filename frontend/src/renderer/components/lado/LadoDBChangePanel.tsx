@@ -12,7 +12,7 @@
 // deployed. The desktop app confirms each; a cancelled confirmation changes
 // nothing. Shown only while a record of the run names SQL files.
 import type { TFunction } from "i18next";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "@/components/app-icons";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useApplyLadoDBChanges, useLadoDBChangeFile, useLadoExecutionDBChanges } from "../../hooks/useLado";
@@ -32,6 +32,7 @@ import {
 import { ladoErrorText } from "../../lib/lado-errors";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
+import { Pressable } from "../ui/pressable";
 
 const phaseKeys: Record<LadoDBChangePhase, MessageKey> = {
 	pre_merge: "lado.dbChange.phase.pre_merge",
@@ -245,8 +246,7 @@ function FileRow({ sessionId, prUrl, file }: { sessionId: string; prUrl: string;
 				<span className="shrink-0 text-muted-foreground">{t(phaseKeys[file.phase])}</span>{" "}
 				<span aria-hidden="true" className="text-passive">·</span>{" "}
 				<span className="shrink-0 text-muted-foreground">{t(fileStatusKeys[file.status])}</span>
-				<button
-					type="button"
+				<Pressable
 					aria-expanded={open}
 					aria-label={t("lado.dbChange.viewFile", { path: file.path })}
 					onClick={() => setOpen((current) => !current)}
@@ -254,8 +254,8 @@ function FileRow({ sessionId, prUrl, file }: { sessionId: string; prUrl: string;
 				>
 					{/* The app styles buttons outside Tailwind's layers, so the type sits on the span. */}
 					<span className="text-xs">{t("lado.dbChange.view")}</span>
-					<ChevronDown aria-hidden="true" className={cn("size-icon-2xs transition-transform duration-fast", open && "rotate-180")} />
-				</button>
+					<ChevronDown aria-hidden="true" className={cn("size-icon-xs transition-transform duration-fast", open && "rotate-180")} />
+				</Pressable>
 			</div>
 			{file.lastMessage && file.status !== "applied" ? (
 				<p className="break-words pl-3 text-xs text-muted-foreground" data-testid="lado-db-change-message">
@@ -277,7 +277,7 @@ function FileRow({ sessionId, prUrl, file }: { sessionId: string; prUrl: string;
 				) : (
 					<>
 						<pre
-							className="settings-thin-scrollbar max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-md bg-(--color-bg-secondary) px-2.5 py-2 font-mono text-2xs leading-4 text-foreground"
+							className="settings-thin-scrollbar max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-md bg-(--color-bg-secondary) px-2.5 py-2 font-mono text-caption leading-4 text-foreground"
 							data-testid="lado-db-change-content"
 						>
 							{content.data.content}

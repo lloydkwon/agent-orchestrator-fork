@@ -6,7 +6,7 @@
 // change that reaches approved tasks names them before it is made.
 import { useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
-import { ChevronDown, Plus } from "lucide-react";
+import { ChevronDown, Plus } from "@/components/app-icons";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDeleteLadoRule, useLadoRules } from "../../hooks/useLado";
@@ -21,6 +21,7 @@ import { LadoProtectedPathsDialog } from "../lado/LadoProtectedPathsDialog";
 import { LadoRuleImpactDialog } from "../lado/LadoRuleImpactDialog";
 import { ladoCategoryKey, ladoCategoryLabel, LadoProtectedRuleRow, LadoRuleRow, type LadoRuleRowActions } from "../lado/LadoRuleRows";
 import { Button } from "../ui/button";
+import { Pressable } from "../ui/pressable";
 import { SettingsSearch } from "./SettingsSearch";
 import { SettingsPageTitleContext, SettingsSection } from "./SettingsSection";
 
@@ -190,8 +191,7 @@ export function RulesSection({ titleHidden }: { titleHidden?: boolean }) {
 							))}
 							{archivedRules.length > 0 ? (
 								<section className="flex w-full flex-col items-stretch gap-(--size-settings-section-inner-gap)">
-									<button
-										type="button"
+									<Pressable
 										aria-expanded={archivedOpen}
 										onClick={() => setArchivedOpen((open) => !open)}
 										className="flex h-5 w-fit items-center gap-1.5 rounded-sm px-(--settings-row-inset) text-foreground"
@@ -202,7 +202,7 @@ export function RulesSection({ titleHidden }: { titleHidden?: boolean }) {
 											aria-hidden="true"
 											className={cn("size-icon-sm text-settings-muted transition-transform duration-fast", archivedOpen && "rotate-180")}
 										/>
-									</button>
+									</Pressable>
 									{archivedOpen ? (
 										<div className="settings-grouped-rows flex w-full flex-col">
 											{archivedRules.map((rule) => (

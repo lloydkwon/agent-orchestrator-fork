@@ -5,7 +5,7 @@
 // instructions are listed as they are: LADO includes them and cannot turn
 // them off.
 import type { TFunction } from "i18next";
-import { Plus } from "lucide-react";
+import { Plus } from "@/components/app-icons";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useLadoEffective, useLadoRules } from "../../hooks/useLado";

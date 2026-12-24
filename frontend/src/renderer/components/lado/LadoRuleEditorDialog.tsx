@@ -7,7 +7,7 @@
 // newest version. A plan worker role's instructions keep their category and
 // take no conflicts, so their editor leaves both out.
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, X } from "lucide-react";
+import { Check } from "@/components/app-icons";
 import { Fragment, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { useRestoreFocusOnClose } from "../../hooks/useRestoreFocusOnClose";
@@ -27,7 +27,6 @@ import { SETTINGS_MENU_ITEM, SETTINGS_MENU_SURFACE, SettingsMenuTrigger } from "
 import { Button } from "../ui/button";
 import {
 	Dialog,
-	DialogClose,
 	DialogContent,
 	DialogTitle,
 	settingsDialogBodyClass,
@@ -38,8 +37,6 @@ import {
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import { Switch } from "../ui/switch";
 import { LadoRuleImpactDialog } from "./LadoRuleImpactDialog";
-
-const compactButtonClass = "h-8 rounded-[10px] px-4 text-sm";
 
 type Field = "name" | "category" | "instruction" | "conflicts";
 
@@ -228,17 +225,7 @@ export function LadoRuleEditorDialog({
 				}}
 				onCloseAutoFocus={restoreFocusOnClose}
 			>
-				<DialogClose asChild>
-					<button
-						type="button"
-						disabled={busy}
-						className="settings-dialog-close-button settings-close-button"
-						aria-label={t("common.close")}
-					>
-						<X className="size-4" aria-hidden="true" />
-					</button>
-				</DialogClose>
-				<div className={cn(settingsDialogHeaderClass, "border-b-0 p-5 pr-12")}>
+				<div className={cn(settingsDialogHeaderClass, "border-b-0 p-5")}>
 					<DialogTitle className="settings-dialog-title text-base">
 						{base
 							? t("lado.rules.editor.editTitle")
@@ -337,10 +324,10 @@ export function LadoRuleEditorDialog({
 								{formError}
 							</p>
 						) : null}
-						<Button type="button" variant="secondary" className={compactButtonClass} disabled={busy} onClick={close}>
+						<Button type="button" variant="secondary" disabled={busy} onClick={close}>
 							{t("confirm.cancel")}
 						</Button>
-						<Button type="submit" variant="primary" className={compactButtonClass} disabled={busy || !dirty}>
+						<Button type="submit" variant="primary" disabled={busy || !dirty}>
 							{change.isPending
 								? t("lado.rules.editor.saving")
 								: base

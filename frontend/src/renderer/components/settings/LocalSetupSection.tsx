@@ -5,7 +5,7 @@
 // restoring an adoption. Adopted items reach only the sessions AO starts, and
 // adoption and new items stay off on an OS where LADO has not checked that
 // they do.
-import { FolderInput, Plus, RefreshCw } from "lucide-react";
+import { Import, Plus, RefreshCw } from "@/components/app-icons";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLadoSetupConflicts, useLadoSetupInventory, useScanLadoSetup } from "../../hooks/useLadoSetup";
@@ -80,7 +80,7 @@ export function LocalSetupSection({ titleHidden }: { titleHidden?: boolean }) {
 							aria-describedby={unverified.length > 0 ? osLineId : undefined}
 							onClick={() => setAdopting((current) => ({ key: current.key + 1, open: true }))}
 						>
-							<FolderInput aria-hidden="true" />
+							<Import aria-hidden="true" />
 							<span className="text-control">{t("lado.setup.section.adopt")}</span>
 						</Button>
 					) : null}

@@ -10,6 +10,7 @@ import { ladoPlanFailureText } from "../../lib/lado-errors";
 import { useNavigateToSession } from "../../lib/navigate-to-session";
 import { cn } from "../../lib/utils";
 import { ladoPlanWorkerReason, ladoPlanWorkerStatus, ladoTaskToneDotClass } from "./lado-task-status";
+import { Pressable } from "../ui/pressable";
 
 /** Spaces for the text read aloud; the flex gap lays the row out. */
 function Separator() {
@@ -23,13 +24,12 @@ function Separator() {
 
 function SessionButton({ className, onClick, children }: { className?: string; onClick: () => void; children: ReactNode }) {
 	return (
-		<button
-			type="button"
+		<Pressable
 			className={cn("rounded-sm underline-offset-2 outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring", className)}
 			onClick={onClick}
 		>
 			{children}
-		</button>
+		</Pressable>
 	);
 }
 
@@ -99,7 +99,7 @@ export function LadoPlanWorkerCardLink({ task, worker }: { task: LadoTask; worke
 	return (
 		<SessionButton className="ml-auto shrink-0 text-muted-foreground hover:text-foreground" onClick={() => navigateToSession(task.projectId, sessionId)}>
 			{/* The app styles buttons outside Tailwind's layers, so the type sits on the span. */}
-			<span className="text-2xs">{critic ? t("lado.planWorker.openCritic") : t("lado.planWorker.openDesigner")}</span>
+			<span className="text-caption">{critic ? t("lado.planWorker.openCritic") : t("lado.planWorker.openDesigner")}</span>
 		</SessionButton>
 	);
 }

@@ -6,7 +6,6 @@
 // location is never moved by itself: it is offered for adoption.
 import { agentLabel } from "@aoagents/product-ui";
 import { useQuery } from "@tanstack/react-query";
-import { X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useRestoreFocusOnClose } from "../../../hooks/useRestoreFocusOnClose";
@@ -21,12 +20,11 @@ import { cn } from "../../../lib/utils";
 import { SettingsRow } from "../../settings/SettingsRow";
 import { SettingsSection } from "../../settings/SettingsSection";
 import { Button } from "../../ui/button";
+import { CloseButton } from "../../ui/close-button";
 import { Dialog, DialogClose, DialogContent, DialogTitle, settingsDialogBodyClass, settingsDialogFooterClass, settingsDialogHeaderClass } from "../../ui/dialog";
 import { LadoRuleImpactDialog } from "../LadoRuleImpactDialog";
 import { LadoSetupChangeReview, ladoSetupWideDialogClass } from "./LadoSetupContent";
 import { ladoSetupAdoptable, ladoSetupEntryKey, ladoSetupShortPath } from "./lado-setup-view";
-
-const compactButtonClass = "h-8 rounded-[10px] px-4 text-sm";
 
 function driftKey(drift: LadoSetupDrift): string {
 	return `${drift.kind}:${drift.path}`;
@@ -184,9 +182,7 @@ export function LadoSetupDriftDialog({
 				onCloseAutoFocus={restoreFocusOnClose}
 			>
 				<DialogClose asChild>
-					<button type="button" disabled={busy} className="settings-dialog-close-button settings-close-button" aria-label={t("common.close")}>
-						<X className="size-4" aria-hidden="true" />
-					</button>
+					<CloseButton floating disabled={busy} aria-label={t("common.close")} />
 				</DialogClose>
 				<div className={cn(settingsDialogHeaderClass, "border-b-0 p-5 pr-12")}>
 					<DialogTitle className="settings-dialog-title text-base">{t("lado.setup.drift.dialogTitle", { name })}</DialogTitle>
@@ -224,7 +220,7 @@ export function LadoSetupDriftDialog({
 					<Button
 						type="button"
 						variant="secondary"
-						className={cn(compactButtonClass, "text-destructive")}
+						className="text-destructive"
 						disabled={busy || !drift}
 						onClick={() => resolve("revert")}
 					>
@@ -237,7 +233,6 @@ export function LadoSetupDriftDialog({
 					<Button
 						type="button"
 						variant="primary"
-						className={compactButtonClass}
 						disabled={busy || !preview.data}
 						onClick={() => resolve("keep")}
 					>

@@ -5,7 +5,6 @@
 // lists them for the developer, as every rule change does (U3 of #15), then
 // goes through the desktop app's confirmation, which names the paths added
 // and removed; a cancelled confirmation keeps the edits.
-import { X } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useRestoreFocusOnClose } from "../../hooks/useRestoreFocusOnClose";
@@ -17,7 +16,6 @@ import { Button } from "../ui/button";
 import { LadoRuleImpactDialog } from "./LadoRuleImpactDialog";
 import {
 	Dialog,
-	DialogClose,
 	DialogContent,
 	DialogTitle,
 	settingsDialogBodyClass,
@@ -28,8 +26,6 @@ import {
 
 /** The most paths the rule holds (domain.LadoProtectedPathsMax). */
 const MAX_PROTECTED_PATHS = 50;
-
-const compactButtonClass = "h-8 rounded-[10px] px-4 text-sm";
 
 type PathLine = { line: number; glob: string };
 
@@ -171,17 +167,7 @@ export function LadoProtectedPathsDialog({
 					}}
 					onCloseAutoFocus={restoreFocusOnClose}
 				>
-					<DialogClose asChild>
-						<button
-							type="button"
-							disabled={busy}
-							className="settings-dialog-close-button settings-close-button"
-							aria-label={t("common.close")}
-						>
-							<X className="size-4" aria-hidden="true" />
-						</button>
-					</DialogClose>
-					<div className={cn(settingsDialogHeaderClass, "border-b-0 p-5 pr-12")}>
+					<div className={cn(settingsDialogHeaderClass, "border-b-0 p-5")}>
 						<DialogTitle className="settings-dialog-title text-base">{t("lado.protectedPaths.title")}</DialogTitle>
 					</div>
 					<form className="flex min-h-0 flex-1 flex-col" onSubmit={submit}>
@@ -233,13 +219,12 @@ export function LadoProtectedPathsDialog({
 							) : null}
 						</div>
 						<div className={cn(settingsDialogFooterClass, "gap-2 border-t-0 p-4 pt-1")}>
-							<Button type="button" variant="secondary" className={compactButtonClass} disabled={busy} onClick={close}>
+							<Button type="button" variant="secondary" disabled={busy} onClick={close}>
 								{t("confirm.cancel")}
 							</Button>
 							<Button
 								type="submit"
 								variant="primary"
-								className={compactButtonClass}
 								disabled={busy || !dirty || problems.length > 0}
 							>
 								{busy ? t("lado.rules.editor.saving") : t("lado.protectedPaths.save")}

@@ -7,6 +7,7 @@ import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLadoRepositories } from "../../hooks/useLado";
 import { ladoErrorText } from "../../lib/lado-errors";
+import { Pressable } from "../ui/pressable";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
 
@@ -63,7 +64,7 @@ export function LadoComposerContext({
 	const runDirectlyId = useId();
 	const { query, repositories, selected, choose } = issueRepository;
 	return (
-		<div className="flex min-w-0 items-center gap-2 px-4 pt-3 text-2xs text-muted-foreground">
+		<div className="flex min-w-0 items-center gap-2 px-4 pt-3 text-caption text-muted-foreground">
 			{query.isError ? (
 				<span className="min-w-0 flex-1 truncate text-destructive" role="alert" title={ladoErrorText(t, query.error)}>
 					{ladoErrorText(t, query.error)}
@@ -75,7 +76,7 @@ export function LadoComposerContext({
 						<SelectTrigger
 							size="auto"
 							aria-label={t("lado.task.issueRepository")}
-							className="h-6 min-w-0 gap-1 rounded-md bg-transparent px-1.5 py-0 text-2xs font-medium text-foreground hover:bg-interactive-hover"
+							className="h-6 min-w-0 gap-1 rounded-md bg-transparent px-1.5 py-0 text-caption font-medium text-foreground hover:bg-interactive-hover"
 						>
 							<SelectValue placeholder={t("lado.task.chooseRepository")} />
 						</SelectTrigger>
@@ -97,18 +98,17 @@ export function LadoComposerContext({
 			)}
 			<div className="flex shrink-0 items-center gap-1.5" title={t("lado.task.runDirectlyHint")}>
 				<Switch id={runDirectlyId} checked={runDirectly} onCheckedChange={onRunDirectlyChange} disabled={disabled} />
-				<label htmlFor={runDirectlyId} className="cursor-pointer whitespace-nowrap">
+				<label htmlFor={runDirectlyId} className="whitespace-nowrap">
 					{t("lado.task.runDirectly")}
 				</label>
 			</div>
-			<button
-				type="button"
+			<Pressable
 				className="shrink-0 rounded-md px-1.5 py-0.5 font-medium text-foreground outline-none hover:bg-interactive-hover focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50"
 				disabled={disabled}
 				onClick={onImport}
 			>
 				{t("lado.task.importIssues")}
-			</button>
+			</Pressable>
 		</div>
 	);
 }

@@ -10,7 +10,7 @@
 // from the same list as the default repository. While the card shows, it reads
 // the settings every 10 seconds for the hosts' states, which only the
 // daemon's memory holds. The ignored fingerprints can be ignored no more.
-import { FileDown, Plus, ShieldAlert } from "lucide-react";
+import { Download, Plus, ShieldAlert } from "@/components/app-icons";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -166,7 +166,7 @@ function LogWatchForm({ projectId, saved }: { projectId: string; saved: LadoLogW
 					role="note"
 					data-testid="lado-log-watch-readonly-warning"
 				>
-					<ShieldAlert className="mt-px size-3.5 shrink-0 text-[var(--color-status-needs-you)]" aria-hidden="true" />
+					<ShieldAlert className="mt-px size-icon-sm shrink-0 text-[var(--color-status-needs-you)]" aria-hidden="true" />
 					<span>{t("lado.logWatch.readonlyWarning")}</span>
 				</p>
 				<div className="flex items-center justify-between gap-2">
@@ -181,7 +181,7 @@ function LogWatchForm({ projectId, saved }: { projectId: string; saved: LadoLogW
 							data-testid="lado-log-watch-import-ci"
 							onClick={() => setImporting(true)}
 						>
-							<FileDown aria-hidden="true" />
+							<Download aria-hidden="true" />
 							<span className="text-control">{t("lado.logWatch.importCI")}</span>
 						</Button>
 						<Button

@@ -3,12 +3,13 @@
 // seen. The board reads the project's usage totals and unseen alert counts once for
 // all its cards; the watch and alert events refresh them, so a seen alert in
 // any window takes the badge down.
-import { Bell } from "lucide-react";
+import { Bell } from "@/components/app-icons";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useLadoProjectUsage, useLadoUnseenAlertCounts } from "../../hooks/useLado";
 import { ladoCostText, ladoUnseenAlertCounts } from "../../lib/lado-usage";
 import { cn } from "../../lib/utils";
+import { Pressable } from "../ui/pressable";
 
 /** A task's watch on the board: its cost in nanodollars when its sessions spent any, and its unseen alerts. */
 export type LadoTaskWatch = { costNanos?: number; unseen: number };
@@ -44,8 +45,8 @@ export function LadoCardWatch({
 	const label = t("lado.card.alerts", { alerts: watch.unseen });
 	// The app styles buttons outside Tailwind's layers, so the type sits on the span.
 	const badge = (
-		<span className="inline-flex items-center gap-0.5 text-2xs font-medium text-[var(--color-status-in-review)]">
-			<Bell className="size-icon-2xs" aria-hidden="true" />
+		<span className="inline-flex items-center gap-0.5 text-caption font-medium text-[var(--color-status-in-review)]">
+			<Bell className="size-icon-xs" aria-hidden="true" />
 			<span className="tabular-nums">{watch.unseen}</span>
 		</span>
 	);
@@ -54,7 +55,7 @@ export function LadoCardWatch({
 		<span className={cn("inline-flex min-w-0 shrink-0 items-center gap-1.5", className)} data-testid="lado-card-watch">
 			{watch.costNanos !== undefined ? (
 				<span
-					className="shrink-0 font-sans tabular-nums text-2xs text-muted-foreground"
+					className="shrink-0 font-sans tabular-nums text-caption text-muted-foreground"
 					title={t("lado.card.costHint")}
 					data-testid="lado-card-cost"
 				>
@@ -63,8 +64,7 @@ export function LadoCardWatch({
 			) : null}
 			{watch.unseen > 0 ? (
 				onOpenAlerts ? (
-					<button
-						type="button"
+					<Pressable
 						className={cn(badgeClass, "outline-none hover:opacity-80 focus-visible:outline-2 focus-visible:outline-ring")}
 						aria-label={label}
 						title={label}
@@ -76,7 +76,7 @@ export function LadoCardWatch({
 						}}
 					>
 						{badge}
-					</button>
+					</Pressable>
 				) : (
 					<span className={badgeClass} role="img" aria-label={label} title={label} data-testid="lado-card-alerts">
 						{badge}

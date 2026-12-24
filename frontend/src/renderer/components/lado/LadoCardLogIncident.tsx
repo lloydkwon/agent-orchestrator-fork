@@ -5,7 +5,7 @@
 // open; the task view also lists the instances that logged the error (m of
 // the n instances of the service the log watch follows now) and lets
 // the developer ignore it, so it creates no further issue.
-import { TriangleAlert } from "lucide-react";
+import { TriangleAlert } from "@/components/app-icons";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useLadoLogIncidents, useSetLadoLogFingerprintIgnored } from "../../hooks/useLado";
@@ -31,11 +31,11 @@ export function LadoCardLogIncident({ count, className }: { count?: number; clas
 	const label = count === undefined ? t("lado.card.logIncidentNoCount") : t("lado.card.logIncident", { count });
 	return (
 		<span
-			className={cn("inline-flex min-w-0 shrink items-center gap-1 font-sans text-2xs font-medium text-[var(--color-status-exited)]", className)}
+			className={cn("inline-flex min-w-0 shrink items-center gap-1 font-sans text-caption font-medium text-[var(--color-status-exited)]", className)}
 			title={t("lado.card.logIncidentHint")}
 			data-testid="lado-card-log-incident"
 		>
-			<TriangleAlert className="size-icon-2xs shrink-0" aria-hidden="true" />
+			<TriangleAlert className="size-icon-xs shrink-0" aria-hidden="true" />
 			<span className="truncate tabular-nums">{label}</span>
 		</span>
 	);

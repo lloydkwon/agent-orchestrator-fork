@@ -9,7 +9,6 @@
 // signs the worker and the instruction it showed; «Reject» sends nothing and
 // needs no presence. The relays tab and the awaiting-relay notification open it.
 import type { ReactNode } from "react";
-import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useRestoreFocusOnClose } from "../../hooks/useRestoreFocusOnClose";
 import { useDecideLadoRelay, useLadoRelay } from "../../hooks/useLado";
@@ -17,6 +16,7 @@ import type { LadoRelayDetail } from "../../lib/lado";
 import { ladoErrorText } from "../../lib/lado-errors";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
+import { CloseButton } from "../ui/close-button";
 import {
 	Dialog,
 	DialogClose,
@@ -29,8 +29,6 @@ import {
 	settingsDialogHeaderClass,
 } from "../ui/dialog";
 import { roleKeys } from "./LadoTaskTimings";
-
-const compactButtonClass = "h-8 rounded-[10px] px-4 text-sm";
 
 /** "acme/demo#41" from "github:acme/demo#41" or "gitlab:group/app#41@gitlab.example.com". */
 function issueLabel(issueRef: string): string {
@@ -66,6 +64,7 @@ export function LadoRelayConfirmDialog({ taskId, relayId, onClose }: { taskId: s
 			}}
 		>
 			<DialogContent
+				data-dialog-layout="confirm"
 				showCloseButton={false}
 				className={cn(settingsDialogContentClass, "w-[min(560px,calc(100vw-24px))]")}
 				onClick={(event) => event.stopPropagation()}
@@ -73,24 +72,15 @@ export function LadoRelayConfirmDialog({ taskId, relayId, onClose }: { taskId: s
 				data-testid="lado-relay-confirm"
 			>
 				<DialogClose asChild>
-					<button
-						type="button"
-						disabled={busy}
-						tabIndex={-1}
-						className="settings-dialog-close-button settings-close-button"
-						aria-label={t("confirm.close")}
-						title={t("confirm.closeEsc")}
-					>
-						<X className="size-4" aria-hidden="true" />
-					</button>
+					<CloseButton floating disabled={busy} aria-label={t("confirm.close")} />
 				</DialogClose>
 
-				<div className={cn(settingsDialogHeaderClass, "border-b-0 p-5 pr-12")}>
+				<div data-slot="dialog-header" data-dialog-header="" className={cn(settingsDialogHeaderClass, "border-b-0 p-5 pr-12")}>
 					<DialogTitle className="settings-dialog-title text-base">{t("lado.relayConfirm.title")}</DialogTitle>
 					<DialogDescription className="text-control leading-5 text-settings-muted">{t("lado.relayConfirm.description")}</DialogDescription>
 				</div>
 
-				<div className={cn(settingsDialogBodyClass, "gap-3 px-5 pt-0 pb-3")}>
+				<div data-slot="dialog-body" className={cn(settingsDialogBodyClass, "gap-3 px-5 pt-0 pb-3")}>
 					{relay.isPending ? (
 						<p className="text-control text-settings-muted" role="status">{t("common.loading")}</p>
 					) : relay.isError ? (
@@ -110,11 +100,10 @@ export function LadoRelayConfirmDialog({ taskId, relayId, onClose }: { taskId: s
 					) : null}
 				</div>
 
-				<div className={cn(settingsDialogFooterClass, "gap-2 border-t-0 p-4 pt-1")}>
+				<div data-slot="dialog-footer" className={cn(settingsDialogFooterClass, "gap-2 border-t-0 p-4 pt-1")}>
 					<Button
 						type="button"
 						variant="secondary"
-						className={compactButtonClass}
 						disabled={busy || !awaiting}
 						onClick={() => choose("reject")}
 						data-testid="lado-relay-reject"
@@ -124,7 +113,6 @@ export function LadoRelayConfirmDialog({ taskId, relayId, onClose }: { taskId: s
 					<Button
 						type="button"
 						variant="primary"
-						className={compactButtonClass}
 						disabled={busy || !awaiting}
 						onClick={() => choose("send")}
 						data-testid="lado-relay-send"
@@ -154,7 +142,7 @@ function RelayFacts({ detail }: { detail: LadoRelayDetail }) {
 					<span className="shrink-0 font-medium text-foreground">
 						{relay.partId ? t("lado.relays.workerPart", { role, part: relay.partId }) : role}
 					</span>
-					<span className="min-w-0 truncate font-mono text-2xs text-passive" title={relay.workerSessionId}>
+					<span className="min-w-0 truncate font-mono text-caption text-passive" title={relay.workerSessionId}>
 						{relay.workerSessionId}
 					</span>
 				</p>
@@ -199,7 +187,7 @@ function RelayFacts({ detail }: { detail: LadoRelayDetail }) {
 function Fact({ label, children }: { label: string; children: ReactNode }) {
 	return (
 		<div className="flex min-w-0 flex-col gap-0.5">
-			<span className="text-2xs font-medium text-muted-foreground">{label}</span>
+			<span className="text-caption font-medium text-muted-foreground">{label}</span>
 			{children}
 		</div>
 	);

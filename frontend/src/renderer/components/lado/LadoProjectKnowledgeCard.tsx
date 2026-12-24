@@ -6,7 +6,7 @@
 // of a project path or from another knowledge folder, an archived project's
 // too; the source is only read. Archived notes wait in a collapsed group
 // with Restore, and the gardener's settings and runs follow (issue #113).
-import { Check, Copy, X } from "lucide-react";
+import { Check, Copy } from "@/components/app-icons";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useClaimLadoKnowledge, useImportLadoKnowledge, useLadoKnowledge } from "../../hooks/useLado";
@@ -23,7 +23,6 @@ import { SettingsSection } from "../settings/SettingsSection";
 import { Button } from "../ui/button";
 import {
 	Dialog,
-	DialogClose,
 	DialogContent,
 	DialogTitle,
 	settingsDialogBodyClass,
@@ -34,8 +33,6 @@ import {
 import { Input } from "../ui/input";
 import { LadoKnowledgeArchive } from "./LadoKnowledgeArchive";
 import { LadoKnowledgeGarden } from "./LadoKnowledgeGarden";
-
-const compactButtonClass = "h-8 rounded-[10px] px-4 text-sm";
 
 /** How many notes the card lists before "Show all". */
 const NOTES_SHOWN = 10;
@@ -402,12 +399,7 @@ function KnowledgeImportDialog({
 				}}
 				onCloseAutoFocus={restoreFocusOnClose}
 			>
-				<DialogClose asChild>
-					<button type="button" disabled={busy} className="settings-dialog-close-button settings-close-button" aria-label={t("common.close")}>
-						<X className="size-4" aria-hidden="true" />
-					</button>
-				</DialogClose>
-				<div className={cn(settingsDialogHeaderClass, "border-b-0 p-5 pr-12")}>
+				<div className={cn(settingsDialogHeaderClass, "border-b-0 p-5")}>
 					<DialogTitle className="settings-dialog-title text-base">{title}</DialogTitle>
 				</div>
 				<form className="flex min-h-0 flex-1 flex-col" onSubmit={submit}>
@@ -471,13 +463,12 @@ function KnowledgeImportDialog({
 						) : null}
 					</div>
 					<div className={cn(settingsDialogFooterClass, "gap-2 border-t-0 p-4 pt-1")}>
-						<Button type="button" variant="secondary" className={compactButtonClass} disabled={busy} onClick={onClose}>
+						<Button type="button" variant="secondary" disabled={busy} onClick={onClose}>
 							{t("confirm.cancel")}
 						</Button>
 						<Button
 							type="submit"
 							variant="primary"
-							className={compactButtonClass}
 							disabled={busy || (source === "project" && !from)}
 						>
 							{busy ? t("lado.knowledge.importing") : t("lado.knowledge.importAction")}

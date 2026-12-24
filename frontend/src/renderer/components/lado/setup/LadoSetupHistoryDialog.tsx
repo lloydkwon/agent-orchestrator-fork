@@ -3,7 +3,6 @@
 // the list is the item's whole history: who made each version, when, and
 // what it held: the text of a file or a value, or a folder's files.
 import type { TFunction } from "i18next";
-import { X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLadoSetupItem } from "../../../hooks/useLadoSetup";
@@ -11,7 +10,9 @@ import { useRestoreFocusOnClose } from "../../../hooks/useRestoreFocusOnClose";
 import type { MessageKey } from "../../../i18n/messages";
 import { ladoErrorText } from "../../../lib/lado-errors";
 import { cn } from "../../../lib/utils";
+import { CloseButton } from "../../ui/close-button";
 import { Dialog, DialogClose, DialogContent, DialogTitle, settingsDialogBodyClass, settingsDialogHeaderClass } from "../../ui/dialog";
+import { Pressable } from "../../ui/pressable";
 import { LadoSetupFileList, ladoSetupWideDialogClass } from "./LadoSetupContent";
 import { ladoSetupFolderContent } from "./lado-setup-view";
 
@@ -60,9 +61,7 @@ export function LadoSetupHistoryDialog({
 				onCloseAutoFocus={restoreFocusOnClose}
 			>
 				<DialogClose asChild>
-					<button type="button" className="settings-dialog-close-button settings-close-button" aria-label={t("common.close")}>
-						<X className="size-4" aria-hidden="true" />
-					</button>
+					<CloseButton floating aria-label={t("common.close")} />
 				</DialogClose>
 				<div className={cn(settingsDialogHeaderClass, "border-b-0 p-5 pr-12")}>
 					<DialogTitle className="settings-dialog-title text-base">{t("lado.setup.history.title", { name: item?.name ?? "" })}</DialogTitle>
@@ -81,8 +80,7 @@ export function LadoSetupHistoryDialog({
 							<ul aria-label={t("lado.rules.history.versions")} className="settings-grouped-rows flex w-full flex-col">
 								{[...versions].reverse().map(({ version }) => (
 									<li key={version.id} data-testid="lado-setup-version">
-										<button
-											type="button"
+										<Pressable
 											aria-pressed={version.id === shown?.version.id}
 											onClick={() => setSelected(version.id)}
 											className={cn(
@@ -99,7 +97,7 @@ export function LadoSetupHistoryDialog({
 											<span className="shrink-0 text-xs tabular-nums text-settings-muted">
 												{time(version.createdAt)} · {actorLabel(t, version.actor)}
 											</span>
-										</button>
+										</Pressable>
 									</li>
 								))}
 							</ul>
