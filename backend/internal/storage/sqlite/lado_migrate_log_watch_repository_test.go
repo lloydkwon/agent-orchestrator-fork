@@ -172,7 +172,7 @@ func TestLadoMigrate0018RoundTrip(t *testing.T) {
 	if _, err := provider.DownTo(ctx, 17); err != nil {
 		t.Fatalf("down to 0017: %v", err)
 	}
-	if _, err := provider.Up(ctx); err != nil {
+	if err := upLadoTrack(ctx, db, provider); err != nil {
 		t.Fatalf("up again: %v", err)
 	}
 	if got, want := appliedVersion(t, db, ladoVersionTable), latestLadoMigration(t); got != want {

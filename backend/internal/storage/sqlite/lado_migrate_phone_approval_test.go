@@ -32,7 +32,7 @@ func TestMigrateLadoPhoneApproval(t *testing.T) {
 	mustExec(t, db, `INSERT INTO lado_presence_proofs (nonce, action, subject_id, expires_at, used_at)
 VALUES ('before-0023', 'plan.approve', 'rev-1', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`)
 
-	if _, err := provider.Up(ctx); err != nil {
+	if err := upLadoTrack(ctx, db, provider); err != nil {
 		t.Fatalf("up from 0022: %v", err)
 	}
 	var via string

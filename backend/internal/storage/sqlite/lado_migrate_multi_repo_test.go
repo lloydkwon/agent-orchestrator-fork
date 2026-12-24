@@ -86,7 +86,7 @@ func TestLadoMigrate0015CreatesMultiRepoTables(t *testing.T) {
 	insertLadoResolveRow(t, db)
 	insertLadoVerifyRow(t, db, "lado_execution_reviews")
 	mustExec(t, db, `UPDATE lado_executions SET settled_at = CURRENT_TIMESTAMP, settled_pr_url = 'https://github.com/o/r/pull/1', settled_pr_state = 'merged'`)
-	if _, err := provider.Up(ctx); err != nil {
+	if err := upLadoTrack(ctx, db, provider); err != nil {
 		t.Fatalf("up to 0015: %v", err)
 	}
 	var repos, settledURL, mergeRepo, resolvePR, reviewPR string
@@ -236,7 +236,7 @@ func TestLadoMigrate0015RoundTripKeeps0014(t *testing.T) {
 		t.Fatalf("%s after the down migration = %d, want 14", ladoVersionTable, got)
 	}
 
-	if _, err := provider.Up(ctx); err != nil {
+	if err := upLadoTrack(ctx, db, provider); err != nil {
 		t.Fatalf("up again: %v", err)
 	}
 	for _, table := range ladoMultiRepoTables {

@@ -46,7 +46,7 @@ func TestLadoMigrate0009KeepsEarlierRequestsAndRoundTrips(t *testing.T) {
 	mustExec(t, db, `INSERT INTO lado_dispatch_settings (id, max_concurrent, max_run_minutes, hold_on_memory_tight, updated_at)
 		VALUES (1, 4, 0, 0, CURRENT_TIMESTAMP)`)
 
-	if _, err := provider.Up(ctx); err != nil {
+	if err := upLadoTrack(ctx, db, provider); err != nil {
 		t.Fatalf("up to 0009: %v", err)
 	}
 	if got := tableColumns(t, db, "lado_plan_requests"); !slices.Equal(got[len(got)-len(ladoPlanWorkerRequestColumns):], ladoPlanWorkerRequestColumns) {
@@ -89,7 +89,7 @@ func TestLadoMigrate0009KeepsEarlierRequestsAndRoundTrips(t *testing.T) {
 	if err := db.QueryRow(`SELECT COUNT(*) FROM lado_plan_requests WHERE id = 'request'`).Scan(&requests); err != nil || requests != 1 {
 		t.Fatalf("the earlier request after the down migration = %d, %v", requests, err)
 	}
-	if _, err := provider.Up(ctx); err != nil {
+	if err := upLadoTrack(ctx, db, provider); err != nil {
 		t.Fatalf("up again: %v", err)
 	}
 	if got, want := appliedVersion(t, db, ladoVersionTable), latestLadoMigration(t); got != want {

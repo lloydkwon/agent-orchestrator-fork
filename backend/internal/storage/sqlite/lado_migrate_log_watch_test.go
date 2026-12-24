@@ -52,7 +52,7 @@ func TestLadoMigrate0017CreatesLogWatchTables(t *testing.T) {
 	}
 	mustExec(t, db, `INSERT INTO lado_tasks (id, project_id, issue_repo, issue_ref, created_at, updated_at)
 		VALUES ('old', 'p', 'github:o/r', 'github:o/r#1', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`)
-	if _, err := provider.Up(ctx); err != nil {
+	if err := upLadoTrack(ctx, db, provider); err != nil {
 		t.Fatalf("up to 0017: %v", err)
 	}
 	var source string
@@ -237,7 +237,7 @@ func TestLadoMigrate0017RoundTripKeeps0016(t *testing.T) {
 	if got := appliedVersion(t, db, ladoVersionTable); got != 16 {
 		t.Fatalf("%s after the down migration = %d, want 16", ladoVersionTable, got)
 	}
-	if _, err := provider.Up(ctx); err != nil {
+	if err := upLadoTrack(ctx, db, provider); err != nil {
 		t.Fatalf("up again: %v", err)
 	}
 	mustExec(t, db, `DELETE FROM lado_tasks`)

@@ -24,7 +24,7 @@ func TestLadoMigrate0026AddsRestoreOnStartOn(t *testing.T) {
 	mustExec(t, db, `INSERT INTO lado_dispatch_settings (id, max_concurrent, max_run_minutes, hold_on_memory_tight, updated_at)
 		VALUES (1, 5, 1440, 1, CURRENT_TIMESTAMP)`)
 
-	if _, err := provider.Up(ctx); err != nil {
+	if err := upLadoTrack(ctx, db, provider); err != nil {
 		t.Fatalf("up from 0025: %v", err)
 	}
 	var on, tasks, minutes int

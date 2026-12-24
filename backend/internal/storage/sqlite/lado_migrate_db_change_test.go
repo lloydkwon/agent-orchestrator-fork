@@ -65,7 +65,7 @@ func TestLadoMigrate0020CreatesDBChangeTables(t *testing.T) {
 			t.Fatalf("%s exists before 0020", table.name)
 		}
 	}
-	if _, err := provider.Up(ctx); err != nil {
+	if err := upLadoTrack(ctx, db, provider); err != nil {
 		t.Fatalf("up to 0020: %v", err)
 	}
 	for _, table := range ladoDBChangeTables {
@@ -280,7 +280,7 @@ func TestLadoMigrate0020StepsKeep0019(t *testing.T) {
 	}
 	mustExec(t, db, `INSERT INTO lado_db_change_status_holds (approval_id, held_at) VALUES ('integration', CURRENT_TIMESTAMP)`)
 
-	if _, err := provider.Up(ctx); err != nil {
+	if err := upLadoTrack(ctx, db, provider); err != nil {
 		t.Fatalf("up to the latest: %v", err)
 	}
 	if got, want := appliedVersion(t, db, ladoVersionTable), latestLadoMigration(t); got != want {

@@ -22,7 +22,7 @@ func (s *Store) CreateReport(ctx context.Context, rec domain.ReportRecord) (doma
 	err := s.inTx(ctx, "create report", func(q *gen.Queries) error {
 		var err error
 		row, err = q.CreateReport(ctx, gen.CreateReportParams{
-			ID: rec.ID, SessionID: string(rec.SessionID), ProjectID: optionalProjectID(rec.ProjectID),
+			ID: rec.ID, SessionID: string(rec.SessionID), ProjectID: string(rec.ProjectID),
 			State: string(rec.State), Note: rec.Note, Message: rec.Message,
 			CreatedAt: rec.CreatedAt, AvailableAt: rec.AvailableAt,
 			SettlementDeadline: nullTime(rec.SettlementDeadline), RepeatCount: rec.RepeatCount,
@@ -88,7 +88,7 @@ func (s *Store) ListReportedPRURLs(ctx context.Context, id domain.SessionID) ([]
 // ListReportsByProject is the read-only persisted report projection. Consumers
 // such as Project Summary do not participate in the delivery claim lifecycle.
 func (s *Store) ListReportsByProject(ctx context.Context, id domain.ProjectID) ([]domain.ReportRecord, error) {
-	rows, err := s.qr.ListReportsByProject(ctx, optionalProjectID(id))
+	rows, err := s.qr.ListReportsByProject(ctx, string(id))
 	if err != nil {
 		return nil, errors.Errorf("list project reports: %w", err)
 	}
@@ -183,7 +183,7 @@ func (s *Store) ReleaseReportBatch(ctx context.Context, projectID domain.Project
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	rows, err := s.qw.ReleaseReportBatch(ctx, gen.ReleaseReportBatchParams{
-		ProjectID: optionalProjectID(projectID), ClaimToken: token, AvailableAt: at, LastError: lastError,
+		ProjectID: string(projectID), ClaimToken: token, AvailableAt: at, LastError: lastError,
 	})
 	if err != nil {
 		return 0, errors.Errorf("release project report batch: %w", err)
@@ -201,7 +201,7 @@ func (s *Store) DeferReportBatch(ctx context.Context, projectID domain.ProjectID
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	rows, err := s.qw.DeferReportBatch(ctx, gen.DeferReportBatchParams{
-		ProjectID: optionalProjectID(projectID), ClaimToken: token, AvailableAt: at, LastError: lastError,
+		ProjectID: string(projectID), ClaimToken: token, AvailableAt: at, LastError: lastError,
 	})
 	if err != nil {
 		return 0, errors.Errorf("defer project report batch: %w", err)
@@ -217,7 +217,7 @@ func (s *Store) FailReportBatch(ctx context.Context, projectID domain.ProjectID,
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	rows, err := s.qw.FailReportBatch(ctx, gen.FailReportBatchParams{
-		ProjectID: optionalProjectID(projectID), ClaimToken: token, LastError: lastError,
+		ProjectID: string(projectID), ClaimToken: token, LastError: lastError,
 	})
 	if err != nil {
 		return 0, errors.Errorf("fail project report batch: %w", err)
@@ -237,7 +237,7 @@ func (s *Store) RetryUnacknowledgedReportBatch(ctx context.Context, projectID do
 	failed := 0
 	err := s.inTx(ctx, "retry unacknowledged report batch", func(q *gen.Queries) error {
 		attempts, err := q.IncrementUnacknowledgedReportBatch(ctx, gen.IncrementUnacknowledgedReportBatchParams{
-			ProjectID: optionalProjectID(projectID), ClaimToken: token,
+			ProjectID: string(projectID), ClaimToken: token,
 		})
 		if err != nil || len(attempts) == 0 {
 			return err
@@ -245,14 +245,14 @@ func (s *Store) RetryUnacknowledgedReportBatch(ctx context.Context, projectID do
 		for _, count := range attempts {
 			if count >= int64(limit) {
 				rows, err := q.FailReportBatch(ctx, gen.FailReportBatchParams{
-					ProjectID: optionalProjectID(projectID), ClaimToken: token, LastError: lastError,
+					ProjectID: string(projectID), ClaimToken: token, LastError: lastError,
 				})
 				failed = len(rows)
 				return err
 			}
 		}
 		_, err = q.DeferReportBatch(ctx, gen.DeferReportBatchParams{
-			ProjectID: optionalProjectID(projectID), ClaimToken: token, AvailableAt: retryAt, LastError: lastError,
+			ProjectID: string(projectID), ClaimToken: token, AvailableAt: retryAt, LastError: lastError,
 		})
 		return err
 	})
@@ -389,7 +389,7 @@ func orderedReportRows(rows []gen.Report) []gen.Report {
 
 func reportFromGen(r gen.Report) domain.ReportRecord {
 	return domain.ReportRecord{
-		ID: r.ID, SessionID: domain.SessionID(r.SessionID), ProjectID: projectIDValue(r.ProjectID),
+		ID: r.ID, SessionID: domain.SessionID(r.SessionID), ProjectID: domain.ProjectID(r.ProjectID),
 		State: domain.ReportState(r.State), Note: r.Note, Message: r.Message, CreatedAt: r.CreatedAt,
 		DeliveryState: domain.ReportDeliveryState(r.DeliveryState), AvailableAt: r.AvailableAt,
 		SettlementDeadline: timeFromNull(r.SettlementDeadline), RepeatCount: r.RepeatCount,

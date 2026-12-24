@@ -127,7 +127,7 @@ func TestLadoMigrate0031StepsKeep0030(t *testing.T) {
 			t.Errorf("%s after the round trip has %d rows, want 0", table.name, got)
 		}
 	}
-	if _, err := provider.Up(ctx); err != nil {
+	if err := upLadoTrack(ctx, db, provider); err != nil {
 		t.Fatalf("up to the latest: %v", err)
 	}
 	if got, want := appliedVersion(t, db, ladoVersionTable), latestLadoMigration(t); got != want {

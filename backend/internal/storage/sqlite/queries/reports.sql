@@ -29,10 +29,10 @@ ORDER BY r.created_at, r.id, o.position;
 SELECT * FROM reports WHERE project_id = ? ORDER BY created_at, id;
 
 -- name: ListPendingReportSchedule :many
--- LADO fork: a report of a session without a project has no orchestrator
--- to deliver to, so it never enters the delivery schedule (GitHub issue #8).
+-- LADO fork: a report with neither a project nor a session to receive it has
+-- nobody to deliver to, so it never enters the delivery schedule (GitHub issue #8).
 SELECT * FROM reports
-WHERE delivery_state = 'pending' AND project_id IS NOT NULL
+WHERE delivery_state = 'pending' AND (project_id <> '' OR target_session_id <> '')
 ORDER BY available_at, created_at, id
 LIMIT ?;
 
@@ -107,7 +107,7 @@ ON CONFLICT(session_id) DO UPDATE SET last_interrupted_at = excluded.last_interr
 
 -- name: ListPendingReports :many
 SELECT * FROM reports
-WHERE delivery_state = 'pending' AND project_id IS NOT NULL AND available_at <= ?
+WHERE delivery_state = 'pending' AND (project_id <> '' OR target_session_id <> '') AND available_at <= ?
 ORDER BY created_at, id
 LIMIT ?;
 

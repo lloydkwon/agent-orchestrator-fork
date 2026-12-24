@@ -156,7 +156,7 @@ func TestLadoMigrate0029KeepsRelays(t *testing.T) {
 	mustExec(t, db, `UPDATE lado_relays SET state = 'failed', failure = 'agent exited' WHERE id = 'failed'`)
 	before := ladoRelayRows(t, db)
 
-	if _, err := provider.Up(ctx); err != nil {
+	if err := upLadoTrack(ctx, db, provider); err != nil {
 		t.Fatalf("up to 0029: %v", err)
 	}
 	if got := ladoRelayRows(t, db); !slices.Equal(got, before) {
@@ -175,7 +175,7 @@ func TestLadoMigrate0029KeepsRelays(t *testing.T) {
 	if got := ladoRelayRows(t, db); !slices.Equal(got, before) {
 		t.Fatalf("relays after the down migration = %v,\nwant %v", got, before)
 	}
-	if _, err := provider.Up(ctx); err != nil {
+	if err := upLadoTrack(ctx, db, provider); err != nil {
 		t.Fatalf("up again: %v", err)
 	}
 	if got := tableColumns(t, db, "lado_relays"); !slices.Equal(got, ladoRelayColumns) {

@@ -22,7 +22,7 @@ func TestLadoMigrate0021AllowsPlansFromTheIssue(t *testing.T) {
 	insertLadoSnapshotFixture(t, db)
 	wantIssueValues(t, db, false)
 
-	if _, err := provider.Up(ctx); err != nil {
+	if err := upLadoTrack(ctx, db, provider); err != nil {
 		t.Fatalf("up from 0020: %v", err)
 	}
 	var kind, source string

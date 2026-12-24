@@ -108,13 +108,21 @@ func TestReportsAPI_StandaloneSessionReports(t *testing.T) {
 		t.Fatalf("project reports = %+v, want only %s's", project, worker.ID)
 	}
 
+	// Upstream v0.16.2 reads both parameters together as "these sessions of the
+	// project"; a session without a project is not one of them.
+	if both := list("projectId=ao&sessionId=" + string(standalone.ID)); len(both) != 0 {
+		t.Fatalf("reports of the standalone session under the project = %+v, want none", both)
+	}
+	if both := list("projectId=ao&sessionId=" + string(worker.ID)); len(both) != 1 {
+		t.Fatalf("reports of the project's worker = %+v, want one", both)
+	}
+
 	for _, tc := range []struct {
 		method, path, body string
 		code, detail       string
 	}{
 		{"POST", "/api/v1/reports", `{"sessionId":"` + string(standalone.ID) + `","state":"checkpoint","note":" "}`, "INVALID_REPORT", `state \"checkpoint\" needs a note`},
 		{"POST", "/api/v1/reports", `{"sessionId":"` + string(worker.ID) + `","outputs":[{"kind":"pr_created","reference":"https://example.com/x"}]}`, "INVALID_REPORT", "output 1: pr_created needs a pull request or merge request URL"},
-		{"GET", "/api/v1/reports?projectId=ao&sessionId=" + string(standalone.ID), "", "REPORT_SCOPE_CONFLICT", "not both"},
 		{"GET", "/api/v1/reports", "", "REPORT_PROJECT_REQUIRED", "session id is required"},
 	} {
 		body, status, _ := doRequest(t, srv, tc.method, tc.path, tc.body)

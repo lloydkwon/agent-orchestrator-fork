@@ -18,10 +18,11 @@ func reportProjectNotNull(t *testing.T, db *sql.DB) int {
 
 // 0027 lets a session without a project store reports (GitHub issue #8). Its
 // down migration drops those reports and restores NOT NULL, keeping project
-// reports; going up again widens the column once more.
+// reports; going up again widens the column once more. Upstream v0.16.2 declares the
+// column another way, so 0027 only ever runs on the schema before it.
 func TestLadoMigrate0027StandaloneReports(t *testing.T) {
 	ctx := context.Background()
-	db := openLadoDatabase(t, 1)
+	db := openLadoInspection(t, forkMainDatabaseCopy(t))
 	if got := reportProjectNotNull(t, db); got != 0 {
 		t.Fatalf("reports.project_id notnull = %d after migrating, want 0", got)
 	}

@@ -564,7 +564,7 @@ func migrateLado(db *sql.DB) error {
 	if err != nil {
 		return fmt.Errorf("prepare LADO migrations: %w", err)
 	}
-	if _, err := provider.Up(context.Background()); err != nil {
+	if err := upLadoTrack(context.Background(), db, provider); err != nil {
 		return fmt.Errorf("run LADO migrations: %w", err)
 	}
 	for _, statement := range ladoCDCTriggers {

@@ -844,11 +844,13 @@ func (q *Queries) ListHeldReports(ctx context.Context, filterReason sql.NullStri
 
 const listPendingReportSchedule = `-- name: ListPendingReportSchedule :many
 SELECT id, session_id, project_id, state, note, message, created_at, delivery_state, available_at, settlement_deadline, repeat_count, claim_token, claimed_at, delivery_attempts, acknowledged_at, last_error, delivery_batch_id, unacknowledged_attempts, target_session_id, delivered_turn_id, filter_decision, filter_reason, follow_up_id, wake_key FROM reports
-WHERE delivery_state = 'pending'
+WHERE delivery_state = 'pending' AND (project_id <> '' OR target_session_id <> '')
 ORDER BY available_at, created_at, id
 LIMIT ?
 `
 
+// LADO fork: a report with neither a project nor a session to receive it has
+// nobody to deliver to, so it never enters the delivery schedule (GitHub issue #8).
 func (q *Queries) ListPendingReportSchedule(ctx context.Context, limit int64) ([]Report, error) {
 	rows, err := q.db.QueryContext(ctx, listPendingReportSchedule, limit)
 	if err != nil {
@@ -899,7 +901,7 @@ func (q *Queries) ListPendingReportSchedule(ctx context.Context, limit int64) ([
 
 const listPendingReports = `-- name: ListPendingReports :many
 SELECT id, session_id, project_id, state, note, message, created_at, delivery_state, available_at, settlement_deadline, repeat_count, claim_token, claimed_at, delivery_attempts, acknowledged_at, last_error, delivery_batch_id, unacknowledged_attempts, target_session_id, delivered_turn_id, filter_decision, filter_reason, follow_up_id, wake_key FROM reports
-WHERE delivery_state = 'pending' AND available_at <= ?
+WHERE delivery_state = 'pending' AND (project_id <> '' OR target_session_id <> '') AND available_at <= ?
 ORDER BY created_at, id
 LIMIT ?
 `

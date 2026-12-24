@@ -32,6 +32,10 @@ var rowUpdatesWithoutRevision = map[string]string{
 	"MoveConversationActivities":             "moves rows to another conversation at new sequences, so a client holding them holds another conversation",
 	"MoveUndispatchedTurnMessagesToBranch":   "changes only branch_id, together with the conversation's active branch, which every tail merge compares",
 	"MoveUndispatchedTurnActivitiesToBranch": "changes only branch_id, together with the conversation's active branch, which every tail merge compares",
+	// LADO fork (#94): old output is emptied to free space. Raising the revision
+	// would send a change event per row; a client that still holds the row only
+	// keeps showing text it already had.
+	"ClearLadoRetentionActivityOutput": "empties old output without a change event, on purpose",
 }
 
 // Files that build a row UPDATE at run time, which no pattern can read. Each

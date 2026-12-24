@@ -1612,7 +1612,7 @@ type Project struct {
 type Report struct {
 	ID                     string
 	SessionID              string
-	ProjectID              *domain.ProjectID
+	ProjectID              string
 	State                  string
 	Note                   string
 	Message                string

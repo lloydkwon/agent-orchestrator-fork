@@ -500,9 +500,9 @@ func TestLadoRetentionQueryPlans(t *testing.T) {
 			"USING INDEX idx_conversation_provider_events_replay (conversation_id=? AND"},
 		"activities": {store.LadoRetentionActivitiesSQL, "(conversation_id=? AND sequence>?)"},
 		"open turns": {`SELECT requested_at FROM conversation_turns
-			WHERE conversation_id = 'c' AND state IN ('queued', 'running') AND rolled_back_at IS NULL`, "(conversation_id=?"},
+			WHERE conversation_id = 'c' AND state IN ('queued', 'running') AND rolled_back_at IS NULL`, "conversation_id=?"},
 		"sent turns": {`SELECT requested_at FROM conversation_turns
-			WHERE conversation_id = 'c' AND state NOT IN ('queued', 'cancelled') AND provider_turn_id <> ''`, "(conversation_id=?"},
+			WHERE conversation_id = 'c' AND state NOT IN ('queued', 'cancelled') AND provider_turn_id <> ''`, "conversation_id=?"},
 		"delete": {`DELETE FROM conversation_provider_events WHERE conversation_id = 'c' AND id IN (1, 2, 3)`, ""},
 		"clear":  {`UPDATE conversation_provider_events SET payload_json = '{}' WHERE conversation_id = 'c' AND id IN (1, 2, 3)`, ""},
 		"output": {`UPDATE conversation_activities SET command_output = '' WHERE id = 'a' AND conversation_id = 'c' AND revision = 1`,

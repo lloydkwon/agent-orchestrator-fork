@@ -468,6 +468,11 @@ func migrate(db *sql.DB) (err error) {
 	if err := dropLadoCDCTriggers(db); err != nil {
 		return errors.Errorf("drop LADO change triggers: %w", err)
 	}
+	// LADO fork (v0.16.2 sync): two upstream migrations meet values LADO wrote
+	// first (lado_migrate_upstream.go).
+	if err := prepareLadoForUpstream(context.Background(), db); err != nil {
+		return errors.Errorf("prepare LADO rows for upstream migrations: %w", err)
+	}
 	migrations, err := goose.CollectMigrations("migrations", 0, goose.MaxVersion)
 	if err != nil {
 		return errors.Errorf("collect migrations: %w", err)
@@ -563,6 +568,9 @@ func migrate(db *sql.DB) (err error) {
 		return err
 	}
 	// LADO fork: the LADO migration track runs after upstream on every open.
+	if err := finishLadoAfterUpstream(ctx, db); err != nil {
+		return errors.Errorf("finish LADO rows after upstream migrations: %w", err)
+	}
 	return migrateLado(db)
 }
 

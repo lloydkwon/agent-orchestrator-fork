@@ -105,9 +105,9 @@ type ListReportsResponse struct {
 	RecordsDeliveredTurn bool             `json:"recordsDeliveredTurn" description:"True when this daemon records deliveredTurnId on the reports it delivers."`
 }
 
-// ListReportsQuery selects reports by stable project identity or by one
-// session. Exactly one of the two is given; a session without a project has
-// reports only under its session id (LADO fork, GitHub issue #8).
+// ListReportsQuery selects a project's reports, or some of its sessions'. One
+// session id alone also reads a session without a project, whose reports no
+// project lists (LADO fork, GitHub issue #8).
 type ListReportsQuery struct {
 	ProjectID string   `query:"projectId,omitempty" description:"Stable project identifier. Leave it out only with one sessionId."`
 	SessionID []string `query:"sessionId,omitempty" description:"Only reports filed by these sessions. Repeat the parameter for several sessions. One session alone, without projectId, also lists a session without a project."`
