@@ -382,7 +382,7 @@ func newRootCommand(deps Deps) (*cobra.Command, *commandContext) {
 	root.AddCommand(newBoardCommand(ctx))
 	root.AddCommand(newServeCommand(ctx))
 	root.AddCommand(newServiceCommand(ctx))
-	root.AddCommand(newUpdateCommand(ctx))
+	root.AddCommand(newUpdateCommand())
 	root.AddCommand(newSetupCommand(ctx))
 	root.AddCommand(newLoginCommand(ctx))
 	root.AddCommand(newLogoutCommand(ctx))

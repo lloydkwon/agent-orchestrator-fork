@@ -2,11 +2,19 @@
 // LADO fork defaults (docs/LJY-PRD/TDD.md §10-§11). These pin the values an
 // upstream merge must not quietly restore: where the app updates from, where it
 // sends telemetry, and whether it keeps the daemon after the app quits.
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_POSTHOG_PROJECT_KEY } from "../shared/posthog-config";
-import { DEFAULT_DAEMON_SENTRY_DSN, DEFAULT_ELECTRON_SENTRY_DSN } from "../shared/sentry-config";
+import {
+	DEFAULT_DAEMON_SENTRY_DSN,
+	DEFAULT_ELECTRON_SENTRY_DSN,
+	NIGHTLY_DAEMON_SENTRY_DSN,
+	NIGHTLY_ELECTRON_SENTRY_DSN,
+} from "../shared/sentry-config";
 import { keepDaemonAlive } from "./daemon-owner";
 import { MAC_V2_REPOSITORY } from "./mac-differential-v2-protocol";
+import { desktopPostHogEnabled } from "./posthog-policy";
 
 const FORK_REPO = "LJY981008/agent-orchestrator-fork";
 
@@ -34,6 +42,49 @@ describe("telemetry defaults", () => {
 		// #63: upstream split the DSN into the daemon's and the desktop's projects.
 		expect(DEFAULT_DAEMON_SENTRY_DSN).toBe("");
 		expect(DEFAULT_ELECTRON_SENTRY_DSN).toBe("");
+		expect(NIGHTLY_DAEMON_SENTRY_DSN).toBe("");
+		expect(NIGHTLY_ELECTRON_SENTRY_DSN).toBe("");
+	});
+
+	// Without a key the app sends nothing, so the hashed machine id (upstream
+	// 9852) is never read either: attachMachineIdHash runs behind this gate.
+	it("keeps product analytics off in a packaged build, even when asked for", () => {
+		expect(desktopPostHogEnabled({}, true, DEFAULT_POSTHOG_PROJECT_KEY, () => false)).toBe(false);
+		expect(desktopPostHogEnabled({ AO_TELEMETRY_REMOTE: "posthog" }, true, DEFAULT_POSTHOG_PROJECT_KEY, () => false)).toBe(false);
+	});
+
+	it("starts the daemon with remote telemetry off and never records or autocaptures", () => {
+		const main = readFileSync(path.join(SRC, "main.ts"), "utf8");
+		expect(main).toContain('AO_TELEMETRY_REMOTE: process.env.AO_TELEMETRY_REMOTE ?? "off"');
+		const renderer = readFileSync(path.join(SRC, "renderer/lib/telemetry.ts"), "utf8");
+		expect(renderer).toMatch(/\n\t+autocapture: false,/);
+		expect(renderer).toMatch(/\n\t+disable_session_recording: true,/);
+		// Session replay needs VITE_AO_OFFICIAL_BUILD, which only upstream's release workflow sets.
+		expect(renderer).toContain('bindSessionReplay(posthog, import.meta.env.VITE_AO_OFFICIAL_BUILD === "true"');
+	});
+});
+
+const SRC = path.resolve(__dirname, "..");
+
+// Addresses a build downloads itself from and keys it reports to. A link to a
+// page of upstream's repository is not one. src/docs is the documentation site.
+const UPSTREAM_ENDPOINT =
+	/OrchestratorInc\/agent-orchestrator\/(?:releases|main\/scripts|main\/desktop)|repos\/OrchestratorInc\/agent-orchestrator|phc_[A-Za-z0-9]{8}|ingest\.us\.sentry\.io/;
+
+describe("upstream addresses", () => {
+	it("names no upstream update source, analytics key or Sentry DSN in product code", () => {
+		const files = readdirSync(SRC, { recursive: true, encoding: "utf8" }).filter(
+			(file) => /\.(ts|tsx|json|html)$/.test(file) && !/\.test\.tsx?$/.test(file) && !file.startsWith(`docs${path.sep}`),
+		);
+		expect(files.length).toBeGreaterThan(500);
+		const found = files.filter((file) => UPSTREAM_ENDPOINT.test(readFileSync(path.join(SRC, file), "utf8")));
+		expect(found).toEqual([]);
+	});
+
+	it("packages the fork's release source and home page", () => {
+		const forge = readFileSync(path.resolve(SRC, "../forge.config.ts"), "utf8");
+		expect(forge).toContain(`const DEFAULT_RELEASE_REPO = "${FORK_REPO}";`);
+		expect(forge).not.toContain("github.com/OrchestratorInc/");
 	});
 });
 

@@ -35,8 +35,6 @@ bash "$installer" "$@"`
 ` + installerRun
 )
 
-var installerURL = "https://raw.githubusercontent.com/OrchestratorInc/agent-orchestrator/main/scripts/setup-self-hosted.sh"
-
 // Start refuses with these.
 var (
 	ErrUnsupported = errors.New("this host was not installed as a self-hosted service; update Orchestrator on that computer")
@@ -103,6 +101,9 @@ func New(version, dataDir string, app AppControl) *Updater {
 	if runtime.GOOS == "darwin" && os.Getenv("AO_OWNER") == "app" && app != nil {
 		u.kind, u.app, u.resultPath, u.restartWait = kindApp, app, filepath.Join(dataDir, resultFile), 2*time.Minute
 		u.loadAppResult()
+		return u
+	}
+	if !serviceUpdatesFromFork() { // LADO fork (lado_fork.go)
 		return u
 	}
 	exe, err := os.Executable()

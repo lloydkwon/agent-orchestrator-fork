@@ -78,6 +78,10 @@ non-root user with `sudo`. No inbound ports.
    ssh USER@HOST 'set -o pipefail; curl -fsSL https://raw.githubusercontent.com/OrchestratorInc/agent-orchestrator/main/scripts/bootstrap-self-hosted.sh | bash'
    ```
 
+   (LADO fork) This script installs upstream's release, which has no LADO, on that
+   host. Never run it on the computer that runs this app: it does not update the
+   fork's build.
+
    This installs stable. For nightly, end it with `bash -s -- --nightly`. On
    arm64, if it stops with `No verified release asset: ao-host-linux-arm64.tar.gz`,
    that release predates arm64 support: end it with `bash -s -- --source-ref main`
