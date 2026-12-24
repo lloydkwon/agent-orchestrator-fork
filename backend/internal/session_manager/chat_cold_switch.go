@@ -95,7 +95,7 @@ func (m *Manager) LaunchColdChatSwitch(
 	if hasAgent {
 		m.augmentAgentRuntimeEnv(agent, env)
 	}
-	mcpServers, err := m.coldSwitchMCPServers(ctx, rec, target, env) // LADO fork: lado_setup_codex.go
+	mcpServers, err := m.chatMCPServersWithoutConnectors(ctx, rec, target, env) // LADO fork: lado_setup_codex.go
 	if err != nil {
 		return errors.Errorf("switch %s: tool servers: %w", id, err)
 	}

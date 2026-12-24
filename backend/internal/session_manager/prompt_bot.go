@@ -337,8 +337,13 @@ func buildBotSystemPromptText(kind domain.SessionKind, c botPromptContext, timeZ
 // botSystemPrompt builds a bot session's standing instructions from its
 // source, built from the bot and its repos as they are now. Restores rebuild
 // it the same way, so edits to the bot apply on the next start.
-func (m *Manager) botSystemPrompt(ctx context.Context, src SessionSource, id domain.SessionID, output domain.RequestedOutput, chat bool) string {
-	var additional []string
+func (m *Manager) botSystemPrompt(ctx context.Context, src SessionSource, id domain.SessionID, output domain.RequestedOutput, chat bool) (string, error) {
+	// LADO fork: a Codex bot gets the AGENTS.md LADO adopted (lado_gate.go).
+	lado, err := m.ladoPromptSection(ctx, src.Kind, "", id)
+	if err != nil {
+		return "", err
+	}
+	additional := []string{lado.Text}
 	additional = append(additional, m.aoSkillPointer(chat), m.skillIndexPrompt(ctx, id, chat))
 	if chat && m.computerUseEnabled(ctx) {
 		additional = append(additional, computerUsePrompt(skillassets.Dir(m.dataDir), m.computerUseRemoteLabel(ctx, id)))
@@ -347,5 +352,5 @@ func (m *Manager) botSystemPrompt(ctx context.Context, src SessionSource, id dom
 	if src.Kind != domain.KindBot && output == domain.RequestedOutputArtifact {
 		additional = append(additional, artifactOutputPrompt)
 	}
-	return buildBotSystemPromptText(src.Kind, src.promptContext(), userTimeZone(ctx, m.dataDir), additional)
+	return buildBotSystemPromptText(src.Kind, src.promptContext(), userTimeZone(ctx, m.dataDir), additional), nil
 }

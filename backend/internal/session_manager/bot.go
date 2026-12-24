@@ -135,7 +135,7 @@ func (m *Manager) trackLaunchFiles(l launchSource, prepare func() error) error {
 // the project's otherwise.
 func (m *Manager) launchSystemPrompt(ctx context.Context, rec domain.SessionRecord, l launchSource, chat bool) (string, error) {
 	if l.bot != nil {
-		return m.botSystemPrompt(ctx, *l.bot, rec.ID, rec.RequestedOutput, chat), nil
+		return m.botSystemPrompt(ctx, *l.bot, rec.ID, rec.RequestedOutput, chat)
 	}
 	return m.buildSystemPrompt(ctx, rec.Kind, rec.ProjectID, rec.ID, rec.RequestedOutput, chat)
 }

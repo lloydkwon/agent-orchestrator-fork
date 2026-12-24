@@ -201,3 +201,112 @@ func TestTUIProviderSwitchBuildsTheTargetsLadoSection(t *testing.T) {
 		t.Fatalf("the LADO section was read for %v, want the Codex target only", read)
 	}
 }
+
+// The sessions v0.16 starts on paths of its own, an AO subagent and a bot,
+// carry what LADO adopted from Codex when they start and when they resume:
+// adoption took both from the places Codex reads (#108).
+func TestSubagentsAndBotsCarryAdoptedCodexSetup(t *testing.T) {
+	ctx := context.Background()
+	requireSetup := func(t *testing.T, what string, start ChatStart) {
+		t.Helper()
+		if got := serverNames(start.MCPServers); !reflect.DeepEqual(got, []string{"ao", "docs"}) {
+			t.Errorf("%s has servers %v, want AO's and the adopted one", what, got)
+		}
+		if n := strings.Count(start.SystemPrompt, ladoWorkerSection); n != 1 {
+			t.Errorf("%s has LADO's section %d times, want once", what, n)
+		}
+	}
+	install := func(m *Manager) *fakeLadoChatServers {
+		m.executable = func() (string, error) { return "/opt/ao/bin/ao", nil }
+		lado := &fakeLadoChatServers{}
+		m.SetLadoChatServers(lado.servers)
+		m.SetLadoPrompt((&recordingLadoSource{}).section)
+		return lado
+	}
+
+	t.Run("subagent", func(t *testing.T) {
+		launcher := &recordingLauncher{}
+		m, st, _ := newChatManager(t, launcher)
+		deferred := deferredBackground(m)
+		lado := install(m)
+		parent := subagentParent(t, st, ports.PermissionModeAuto)
+		start := func() domain.SessionID {
+			t.Helper()
+			rec, _, _, err := m.Spawn(ctx, subagentConfig(parent.ID))
+			if err != nil {
+				t.Fatalf("Spawn: %v", err)
+			}
+			for _, work := range *deferred {
+				work()
+			}
+			*deferred = nil
+			return rec.ID
+		}
+		id := start()
+		if _, err := m.resumeSubagent(ctx, "resume", st.sessions[id], false, false, ""); err != nil {
+			t.Fatalf("resumeSubagent: %v", err)
+		}
+		if len(launcher.started) != 2 {
+			t.Fatalf("started %d controllers, want 2", len(launcher.started))
+		}
+		requireSetup(t, "the first start", launcher.started[0])
+		requireSetup(t, "the resume", launcher.started[1])
+
+		lado.err = errors.New("LADO_SETUP_CODEX_FAILED")
+		if id := start(); len(launcher.started) != 2 || st.sessions[id].ProvisionState != domain.SessionProvisionFailed {
+			t.Fatalf("a failing hook left %d controllers and state %q, want no new one and a failed start", len(launcher.started), st.sessions[id].ProvisionState)
+		}
+	})
+
+	t.Run("bot", func(t *testing.T) {
+		f := newBotFixture(t)
+		lado := install(f.m)
+		bot := f.st.bots["bot-1"]
+		bot.Settings.Orchestrator.Harness = domain.HarnessCodex
+		f.st.bots["bot-1"] = bot
+		home := f.spawnHome(t)
+		if _, err := f.m.Kill(ctx, home.ID); err != nil {
+			t.Fatalf("Kill: %v", err)
+		}
+		if _, err := f.m.RestoreWithMode(ctx, home.ID); err != nil {
+			t.Fatalf("RestoreWithMode: %v", err)
+		}
+		if len(f.chat.started) != 2 {
+			t.Fatalf("started %d controllers, want 2", len(f.chat.started))
+		}
+		requireSetup(t, "the first start", f.chat.started[0])
+		requireSetup(t, "the restore", f.chat.started[1])
+
+		if _, err := f.m.Kill(ctx, home.ID); err != nil {
+			t.Fatalf("Kill: %v", err)
+		}
+		lado.err = errors.New("LADO_SETUP_CODEX_FAILED")
+		if _, err := f.m.RestoreWithMode(ctx, home.ID); !errors.Is(err, lado.err) || len(f.chat.started) != 2 {
+			t.Fatalf("restore with a failing hook = %v with %d controllers, want its error and no new one", err, len(f.chat.started))
+		}
+	})
+}
+
+// A Claude Code bot's controller runs on LADO's config home when it starts
+// and when it is restored, as every other Claude Code session does (#108).
+func TestBotControllersRunOnTheLadoHome(t *testing.T) {
+	ctx := context.Background()
+	f := newBotFixture(t)
+	lado := &fakeLadoHome{home: t.TempDir()}
+	f.m.SetLadoSetupHome(lado)
+	home := f.spawnHome(t)
+	if _, err := f.m.Kill(ctx, home.ID); err != nil {
+		t.Fatalf("Kill: %v", err)
+	}
+	if _, err := f.m.RestoreWithMode(ctx, home.ID); err != nil {
+		t.Fatalf("RestoreWithMode: %v", err)
+	}
+	if len(f.chat.started) != 2 {
+		t.Fatalf("started %d controllers, want 2", len(f.chat.started))
+	}
+	for i, start := range f.chat.started {
+		if got := start.Env["CLAUDE_CONFIG_DIR"]; got != lado.home {
+			t.Errorf("start %d runs on config home %q, want %q", i, got, lado.home)
+		}
+	}
+}

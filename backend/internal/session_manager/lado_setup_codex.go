@@ -32,12 +32,13 @@ func (m *Manager) chatMCPServers(ctx context.Context, rec domain.SessionRecord, 
 	return m.withLadoChatServers(ctx, rec, harness, m.sessionMCPServers(ctx, harness, rec.ProjectID, workspace, env))
 }
 
-// coldSwitchMCPServers is chatMCPServers for the target of a cold provider
-// switch, which upstream starts with AO's own server and no connectors
-// (chat_cold_switch.go).
-func (m *Manager) coldSwitchMCPServers(ctx context.Context, rec domain.SessionRecord, target domain.AgentHarness, env map[string]string) ([]ports.ChatMCPServerConfig, error) {
-	m.markLadoChatEnv(ctx, rec, target, env)
-	return m.withLadoChatServers(ctx, rec, target, m.aoMCPServers(ctx, target, env))
+// chatMCPServersWithoutConnectors is chatMCPServers for the launches upstream
+// gives AO's own server and no connectors: the target of a cold provider
+// switch (chat_cold_switch.go) and a bot session (bot_spawn.go,
+// bot_lifecycle.go).
+func (m *Manager) chatMCPServersWithoutConnectors(ctx context.Context, rec domain.SessionRecord, harness domain.AgentHarness, env map[string]string) ([]ports.ChatMCPServerConfig, error) {
+	m.markLadoChatEnv(ctx, rec, harness, env)
+	return m.withLadoChatServers(ctx, rec, harness, m.aoMCPServers(ctx, harness, env))
 }
 
 // markLadoChatEnv marks the base environment of a Chat launch: the Chat driver

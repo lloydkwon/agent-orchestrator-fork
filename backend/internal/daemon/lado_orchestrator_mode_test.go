@@ -57,6 +57,9 @@ func TestOrchestratorModeIsV1WhateverIsSaved(t *testing.T) {
 		if code, got := call(http.MethodGet, "/settings", ""); code != http.StatusOK || got["orchestratorMode"] != "v1" {
 			t.Fatalf("GET /settings with %s saved = %d %v, want v1", mode, code, got["orchestratorMode"])
 		}
+		if code, got := call(http.MethodPatch, "/settings/chat-hibernation", `{"enabled":false}`); code != http.StatusOK || got["orchestratorMode"] != "v1" {
+			t.Fatalf("PATCH chat-hibernation with %s saved = %d %v, want v1", mode, code, got["orchestratorMode"])
+		}
 		code, got := call(http.MethodPatch, "/settings/orchestrator-mode", `{"mode":"v2"}`)
 		if code != http.StatusConflict || got["code"] != "LADO_ORCHESTRATOR_V2_UNSUPPORTED" {
 			t.Fatalf("PATCH v2 with %s saved = %d %v, want a 409", mode, code, got)

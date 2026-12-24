@@ -180,8 +180,11 @@ func (m *Manager) spawnBot(ctx context.Context, cfg ports.SpawnConfig) (domain.S
 		return domain.SessionRecord{}, 0, 0, wrapSpawnStage(id, ErrWorkspaceCreate, err)
 	}
 	prompt := buildPrompt(cfg)
-	systemPrompt := m.botSystemPrompt(ctx, src, id, cfg.RequestedOutput, true)
-	systemPromptFile, err := m.prepareSystemPromptFile(id, cfg.Harness, systemPrompt)
+	systemPrompt, err := m.botSystemPrompt(ctx, src, id, cfg.RequestedOutput, true)
+	var systemPromptFile string
+	if err == nil {
+		systemPromptFile, err = m.prepareSystemPromptFile(id, cfg.Harness, systemPrompt)
+	}
 	if err != nil {
 		m.cleanupArtifactDir(id)
 		m.rollbackSpawnSeedRowAfterFailure(ctx, id)
@@ -509,6 +512,10 @@ func (m *Manager) launchBotChat(ctx context.Context, in botChatLaunch) (domain.S
 			return fail(ErrSpawnPrepare, err, false)
 		}
 	}
+	mcpServers, err := m.chatMCPServersWithoutConnectors(ctx, in.record, in.cfg.Harness, env) // LADO fork: lado_setup_codex.go
+	if err != nil {
+		return fail(ErrChatController, err, false)
+	}
 	branch := ""
 	if in.src.Kind == domain.KindWorker && len(in.src.Repos) > 0 {
 		branch = in.src.Repos[0].Branch
@@ -530,7 +537,7 @@ func (m *Manager) launchBotChat(ctx context.Context, in botChatLaunch) (domain.S
 		SystemPrompt:            in.systemPrompt,
 		FastMode:                in.cfg.FastMode,
 		AutoCompactWindow:       in.cfg.AutoCompactWindow,
-		MCPServers:              m.aoMCPServers(ctx, in.cfg.Harness, env),
+		MCPServers:              mcpServers,
 		ExpectedControllerOwner: in.record.ControllerOwner(),
 		PrepareControllerEnv: func(launchCtx context.Context, expected domain.SessionControllerOwner) (map[string]string, error) {
 			prepared, launchEnv, prepareErr := m.prepareChatControllerEnv(launchCtx, in.record, in.src.Env, expected)
@@ -540,6 +547,10 @@ func (m *Manager) launchBotChat(ctx context.Context, in botChatLaunch) (domain.S
 			launchEnv[sessionenv.EnvBotID] = string(in.src.Bot.ID)
 			if agent, ok := m.agents.Agent(in.cfg.Harness); ok {
 				m.augmentAgentRuntimeEnv(agent, launchEnv)
+				// LADO fork: the controller runs on the session's LADO home (lado_setup_home.go).
+				if err := m.applyLadoSetupHome(launchCtx, agent, id, launchEnv); err != nil {
+					return nil, err
+				}
 			}
 			in.record = prepared
 			return launchEnv, nil
@@ -774,8 +785,11 @@ func (m *Manager) retryFailedBotStart(ctx context.Context, rec domain.SessionRec
 		ready, err := m.getRecord(startCtx, id)
 		return RestoreResult{Session: ready, Mode: RestoreModeNative}, err
 	}
-	systemPrompt := m.botSystemPrompt(startCtx, src, id, rec.RequestedOutput, true)
-	systemPromptFile, err := m.prepareSystemPromptFile(id, rec.Harness, systemPrompt)
+	systemPrompt, err := m.botSystemPrompt(startCtx, src, id, rec.RequestedOutput, true)
+	var systemPromptFile string
+	if err == nil {
+		systemPromptFile, err = m.prepareSystemPromptFile(id, rec.Harness, systemPrompt)
+	}
 	if err != nil {
 		m.failAsyncChatSpawn(startCtx, id, wrapSpawnStage(id, ErrSpawnSystemPrompt, err))
 		return RestoreResult{}, err

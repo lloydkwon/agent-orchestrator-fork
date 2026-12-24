@@ -530,6 +530,7 @@ func (s *Service) SetChatHibernationEnabled(ctx context.Context, enabled bool) (
 		s.chatHibernation.Store(true)
 	}
 	snapshot.ChatHibernationEnabled = enabled
+	snapshot.OrchestratorMode = ladoOrchestratorMode // LADO fork
 	return snapshot, nil
 }
 

@@ -549,7 +549,10 @@ func (m *Manager) resumeBot(ctx context.Context, operation string, rec domain.Se
 	}
 	defer releaseCodexAdmission()
 
-	systemPrompt := m.botSystemPrompt(ctx, src, rec.ID, rec.RequestedOutput, true)
+	systemPrompt, err := m.botSystemPrompt(ctx, src, rec.ID, rec.RequestedOutput, true)
+	if err != nil {
+		return RestoreResult{}, relaunchFailed("system prompt", errors.Errorf("%s %s: %w", operation, rec.ID, err))
+	}
 	env, err := m.botLaunchEnv(rec, src)
 	if err != nil {
 		return RestoreResult{}, relaunchFailed("launch environment", errors.Errorf("%s %s: %w", operation, rec.ID, err))
@@ -566,6 +569,10 @@ func (m *Manager) resumeBot(ctx context.Context, operation string, rec domain.Se
 		}
 	}
 
+	mcpServers, err := m.chatMCPServersWithoutConnectors(ctx, rec, rec.Harness, env) // LADO fork: lado_setup_codex.go
+	if err != nil {
+		return RestoreResult{}, relaunchFailed("tool servers", errors.Errorf("%s %s: %w", operation, rec.ID, err))
+	}
 	historyMode := ports.ChatHistoryImport
 	var providerHandoff *domain.ChatProviderHandoff
 	if opts.requireNativeHistory {
@@ -599,7 +606,7 @@ func (m *Manager) resumeBot(ctx context.Context, operation string, rec domain.Se
 		Effort:                  rec.Metadata.Effort,
 		Permissions:             rec.Metadata.Permissions,
 		SystemPrompt:            systemPrompt,
-		MCPServers:              m.aoMCPServers(ctx, rec.Harness, env),
+		MCPServers:              mcpServers,
 		ExpectedControllerOwner: rec.ControllerOwner(),
 		PrepareControllerEnv: func(launchCtx context.Context, expected domain.SessionControllerOwner) (map[string]string, error) {
 			prepared, launchEnv, prepareErr := m.prepareChatControllerEnv(launchCtx, rec, src.Env, expected)
@@ -609,6 +616,10 @@ func (m *Manager) resumeBot(ctx context.Context, operation string, rec domain.Se
 			launchEnv[sessionenv.EnvBotID] = string(src.Bot.ID)
 			if agent, ok := m.agents.Agent(rec.Harness); ok {
 				m.augmentAgentRuntimeEnv(agent, launchEnv)
+				// LADO fork: the controller runs on the session's LADO home (lado_setup_home.go).
+				if err := m.applyLadoSetupHome(launchCtx, agent, rec.ID, launchEnv); err != nil {
+					return nil, err
+				}
 			}
 			rec = prepared
 			return launchEnv, nil

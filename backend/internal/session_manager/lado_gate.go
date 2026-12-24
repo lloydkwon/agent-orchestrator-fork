@@ -35,14 +35,14 @@ func (m *Manager) SetLadoPrompt(section LadoPromptSection) {
 	m.ladoPrompt = section
 }
 
-// ladoPromptSection is the LADO section for a session of a project; the
-// source decides by kind and harness. Spawn, restore, resume and agent
+// ladoPromptSection is the LADO section for a session; the source decides by
+// project, kind and harness. Spawn, restore, resume and agent
 // switches all build the system prompt through here, so a rebuilt worker
 // keeps its section. harness is the agent a spawn or an agent switch builds
 // for, or "" where the session's row names it, which the source reads only
 // when its section depends on it.
 func (m *Manager) ladoPromptSection(ctx context.Context, kind domain.SessionKind, projectID domain.ProjectID, sessionID domain.SessionID) (domain.LadoStandingSection, error) {
-	if m.ladoPrompt == nil || projectID == "" {
+	if m.ladoPrompt == nil {
 		return domain.LadoStandingSection{}, nil
 	}
 	harness, _ := ctx.Value(ladoPromptHarnessKey{}).(domain.AgentHarness)

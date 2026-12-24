@@ -297,6 +297,10 @@ func (m *Manager) startSubagent(ctx context.Context, in subagentLaunch) error {
 	if err != nil {
 		return wrapSpawnStage(id, ErrWorkspaceCreate, err)
 	}
+	mcpServers, err := m.chatMCPServers(ctx, in.record, in.cfg.Harness, ws.Path, env) // LADO fork: lado_setup_codex.go
+	if err != nil {
+		return wrapSpawnStage(id, ErrChatController, err)
+	}
 	var commitErr error
 	_, err = m.chat.StartChat(ctx, ChatStart{
 		SessionID:               id,
@@ -311,7 +315,7 @@ func (m *Manager) startSubagent(ctx context.Context, in subagentLaunch) error {
 		Permissions:             in.cfg.AgentConfig.Permissions,
 		SystemPrompt:            in.systemPrompt,
 		AdditionalDirectories:   directories,
-		MCPServers:              m.sessionMCPServers(ctx, in.cfg.Harness, in.record.ProjectID, ws.Path, env),
+		MCPServers:              mcpServers,
 		ExpectedControllerOwner: in.record.ControllerOwner(),
 		PrepareControllerEnv: func(launchCtx context.Context, expected domain.SessionControllerOwner) (map[string]string, error) {
 			prepared, launchEnv, prepareErr := m.prepareChatControllerEnv(launchCtx, in.record, in.project.Config.Env, expected)
@@ -619,7 +623,12 @@ func (m *Manager) subagentSystemPrompt(ctx context.Context, project domain.Proje
 		}
 		sections = append(sections, workspace)
 	}
-	sections = append(sections, m.skillIndexPrompt(ctx, id, true), timeZonePrompt(userTimeZone(ctx, m.dataDir)))
+	// LADO fork: a Codex subagent gets the AGENTS.md LADO adopted (lado_gate.go).
+	lado, err := m.ladoPromptSection(ctx, domain.KindSubagent, projectID, id)
+	if err != nil {
+		return "", err
+	}
+	sections = append(sections, lado.Text, m.skillIndexPrompt(ctx, id, true), timeZonePrompt(userTimeZone(ctx, m.dataDir)))
 	sections = slices.DeleteFunc(sections, func(section string) bool { return strings.TrimSpace(section) == "" })
 	return strings.Join(sections, "\n\n"), nil
 }

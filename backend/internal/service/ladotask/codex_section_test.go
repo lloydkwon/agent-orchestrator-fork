@@ -101,6 +101,19 @@ func TestPromptSectionCarriesAdoptedAgentsMd(t *testing.T) {
 			t.Fatalf("Claude Code orchestrator in %q gets %q, want none", project, got)
 		}
 	}
+	// An AO subagent and a bot get the Codex text alone, whatever their
+	// project is; on Claude Code their config home has the rest (#108).
+	for _, session := range []struct {
+		kind    domain.SessionKind
+		project domain.ProjectID
+	}{{domain.KindSubagent, "demo"}, {domain.KindSubagent, "other"}, {domain.KindSubagent, ""}, {domain.KindBot, ""}} {
+		if got := section(t, session.kind, session.project, "helper-1", domain.HarnessCodex); got != heading+"current codex rules" {
+			t.Fatalf("Codex %s in %q gets %q, want the current text alone", session.kind, session.project, got)
+		}
+		if got := section(t, session.kind, session.project, "helper-1", domain.HarnessClaudeCode); got != "" {
+			t.Fatalf("Claude Code %s in %q gets %q, want none", session.kind, session.project, got)
+		}
+	}
 
 	// Blank text adds no section; a failure fails it.
 	setup.current = " \n"
