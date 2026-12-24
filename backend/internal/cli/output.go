@@ -24,7 +24,7 @@ const (
 	jsonRefusedGroup    = "it only lists its subcommands; run one of them with --json"
 )
 
-var jsonRefused = map[string]string{
+var jsonRefused = withLadoJSONRefused(map[string]string{ // LADO fork: lado_json.go
 	"ao help":                    "it prints help text",
 	"ao completion":              "it prints a shell completion script",
 	"ao mcp":                     "it serves MCP over stdin and stdout",
@@ -46,7 +46,7 @@ var jsonRefused = map[string]string{
 	"ao codex-login":             jsonRefusedInternal,
 	"ao opencode-v2-auth":        jsonRefusedInternal,
 	"ao review post-github":      jsonRefusedInternal,
-}
+})
 
 func markJSON(cmd *cobra.Command) *cobra.Command {
 	if cmd.Annotations == nil {

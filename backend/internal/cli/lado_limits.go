@@ -83,7 +83,7 @@ func newLadoLimitsCommand(ctx *commandContext) *cobra.Command {
 			return writeLadoAccountLimits(cmd.OutOrStdout(), res.Limits)
 		},
 	}
-	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the daemon's answer as JSON")
+	ctx.bindJSON(cmd, &asJSON)
 	cmd.AddCommand(newLadoLimitsReleaseCommand(ctx))
 	return cmd
 }
@@ -132,7 +132,7 @@ func newLadoLimitsReleaseCommand(ctx *commandContext) *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&reason, "reason", "", "Why the limit no longer holds, 1 to 500 characters (required)")
-	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the daemon's answer as JSON")
+	ctx.bindJSON(cmd, &asJSON)
 	return cmd
 }
 

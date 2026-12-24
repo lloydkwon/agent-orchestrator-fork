@@ -137,7 +137,7 @@ func newLadoTimingsCommand(ctx *commandContext) *cobra.Command {
 	cmd.Flags().StringVar(&task, "task", "", "The LADO task to show")
 	cmd.Flags().StringVar(&project, "project", "", "The project whose baseline to show")
 	cmd.Flags().IntVar(&limit, "limit", 20, "How many of the project's newest tasks to sum up, 1 to 100")
-	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the daemon's answer as JSON")
+	ctx.bindJSON(cmd, &asJSON)
 	return cmd
 }
 
