@@ -215,7 +215,8 @@ func reviewCheckout(ctx context.Context, p domain.ProjectRecord, w domain.Sessio
 func workspaceCheckoutPath(ctx context.Context, p domain.ProjectRecord, w domain.SessionRecord, repos []domain.WorkspaceRepoRecord, trees []domain.SessionWorktreeRecord, pr domain.PullRequest) (string, error) {
 	matches := func(raw string) bool {
 		id, err := domain.ParseRepositoryIdentity(raw)
-		if err != nil || pr.Provider != id.Provider || pr.Host != id.Host {
+		// LADO fork: an SSH remote's port is not the web host's (lado_remote_host.go).
+		if err != nil || pr.Provider != id.Provider || !domain.LadoSameRemoteHost(raw, pr.Host) {
 			return false
 		}
 		name := id.Namespace + "/" + id.Name
@@ -284,7 +285,9 @@ func workspaceCheckoutPath(ctx context.Context, p domain.ProjectRecord, w domain
 	out, err := process.CommandContext(ctx, "git", "-C", path, "remote", "get-url", "origin").Output()
 	saved, savedErr := domain.ParseRepositoryIdentity(origin)
 	current, currentErr := domain.ParseRepositoryIdentity(strings.TrimSpace(string(out)))
-	if err != nil || savedErr != nil || currentErr != nil || current.Provider != saved.Provider || current.Host != saved.Host ||
+	// LADO fork: https and ssh with its own port name one repository.
+	sameHost := domain.LadoSameRemoteHost(origin, current.Host) || domain.LadoSameRemoteHost(strings.TrimSpace(string(out)), saved.Host)
+	if err != nil || savedErr != nil || currentErr != nil || current.Provider != saved.Provider || !sameHost ||
 		!sameRepositoryName(saved.Provider, current.Namespace, saved.Namespace) || !sameRepositoryName(saved.Provider, current.Name, saved.Name) {
 		return "", errors.Errorf("%w: workspace checkout origin differs from registration", ErrInvalid)
 	}

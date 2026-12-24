@@ -421,6 +421,9 @@ func remoteURLMatchesPR(rawURL string, pr domain.PullRequest, renames map[string
 	if err != nil {
 		return false
 	}
+	if domain.LadoSameRemoteHost(strings.TrimSpace(rawURL), pr.Host) {
+		identity.Host = pr.Host // LADO fork: an SSH remote's port is not the web host's.
+	}
 	return repositoryIdentityMatchesPR(identity, pr, renames)
 }
 

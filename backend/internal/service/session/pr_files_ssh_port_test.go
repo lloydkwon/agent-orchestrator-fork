@@ -71,3 +71,17 @@ func TestPRWorkspaceRootKeepsProviderNeutralFallback(t *testing.T) {
 		t.Fatalf("prWorkspaceRoot for an unrelated host = %v, want PR_SOURCE_REPOSITORY_NOT_FOUND", err)
 	}
 }
+
+// The branch state finds the PR's remote by the same rule (upstream v0.16.2).
+func TestPRRemoteMatchesASSHPortRemote(t *testing.T) {
+	pr := domain.PullRequest{Provider: "gitlab", Host: "gitlab.example.com", Repo: "a/b/c", TargetBranch: "main"}
+	for remote, want := range map[string]string{
+		"ssh://git@gitlab.example.com:30022/a/b/c.git": "origin",
+		"https://gitlab.example.com:8443/a/b/c.git":    "",
+		"ssh://git@gitlab.example.com:30022/a/b/d.git": "",
+	} {
+		if got := prRemote(map[string]string{"origin": remote}, pr); got != want {
+			t.Errorf("prRemote(%s) = %q, want %q", remote, got, want)
+		}
+	}
+}

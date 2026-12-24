@@ -39,6 +39,10 @@ func (s *Store) FitAgentText(ctx context.Context, id domain.SessionID, workspace
 	if exists, err := s.Exists(ctx, id, name); err != nil {
 		return "", err
 	} else if !exists {
+		// LADO fork: keep the file out of git status (lado_ignore.go).
+		if err := ignoreWorkspaceDir(ctx, workspacePath); err != nil {
+			return "", err
+		}
 		if err := s.Put(ctx, id, workspacePath, name, []byte(text)); err != nil {
 			return "", err
 		}

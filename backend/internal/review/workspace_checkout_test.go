@@ -352,6 +352,30 @@ func TestWorkspaceReviewerCheckout(t *testing.T) {
 		}
 	})
 
+	// LADO fork: a self-managed GitLab's ssh remote names its SSH port, never the MR's web host.
+	t.Run("GitLab ssh origin with its own port", func(t *testing.T) {
+		const sshOrigin = "ssh://git@gitlab.example.com:30022/fixture/api.git"
+		t.Cleanup(func() { git(api, "remote", "set-url", "origin", "https://github.com/fixture/api.git") })
+		target := pr
+		target.Provider, target.Host = "gitlab", "gitlab.example.com"
+		for _, tc := range []struct {
+			name, registered, checkout string
+			wantErr                    bool
+		}{
+			{name: "both ssh", registered: sshOrigin, checkout: sshOrigin},
+			{name: "registered over https", registered: "https://gitlab.example.com/fixture/api.git", checkout: sshOrigin},
+			{name: "another host", registered: sshOrigin, checkout: "ssh://git@other.example.com:30022/fixture/api.git", wantErr: true},
+		} {
+			git(api, "remote", "set-url", "origin", tc.checkout)
+			repos := slices.Clone(catalog.repos)
+			repos[0].RepoOriginURL = tc.registered
+			got, err := reviewCheckout(t.Context(), catalog.project, worker, repos, catalog.trees, target, target.HeadSHA)
+			if tc.wantErr != errors.Is(err, ErrInvalid) || (!tc.wantErr && (err != nil || got != api)) {
+				t.Errorf("%s: checkout = %q, %v; want error %v", tc.name, got, err, tc.wantErr)
+			}
+		}
+	})
+
 	for _, mode := range []domain.ReviewerInterfaceMode{domain.ReviewerInterfaceTUI, domain.ReviewerInterfaceChat} {
 
 		t.Run("queue in the same checkout "+string(mode), func(t *testing.T) {
