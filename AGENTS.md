@@ -106,6 +106,7 @@ For code entry points:
 
 - Keep every change surgical and directly tied to the task. Avoid drive-by cleanup, broad renames, formatting churn, speculative abstractions, and architectural refactors unless the task explicitly asks for them.
 - Do not add code comments. Use clear names and simple code instead. Add a comment only when it is essential (a constraint or workaround the code cannot show) or a linter or tool requires it (`//go:` directives, sqlc `-- name:`, `// @vitest-environment`), and keep it to one short line.
+  - (LADO fork) Two comments stay: the `LADO fork` mark with its short reason where fork code hooks into an upstream file, because the next upstream sync finds the hooks by it, and the header that says which rule in `docs/LJY-PRD` a fork-only file implements.
 - Follow existing Go package boundaries. CLI code should call daemon HTTP routes through shared CLI client helpers; it should not open SQLite, spawn runtimes, or call adapters directly.
 - Keep Cobra commands in the relevant command file; when a command's tests clear the testing policy keep bar below, table-test them in the style of `backend/internal/cli/*_test.go`.
 - Mirror existing response/request DTOs in the CLI instead of importing HTTP controller packages into CLI code, unless the package already establishes that dependency.
@@ -129,6 +130,7 @@ Default to **`Tests kept: none`** when verification proof is enough:
 - **Avoid one-test file sprawl:** Extend an existing test file when a test clears the keep bar instead of creating a new `*_test.go` or `*.test.ts(x)` file. In Vitest, every file pays environment/setup/import boot overhead; add `// @vitest-environment node` at the top of any pure-logic `.test.ts` file that does not touch the DOM.
 - **Prefer real boundaries over heavy mocks:** For multi-step backend flows, prefer real-daemon tests in `backend/e2e/` over wiring fake runtime/workspace/store stubs. Do not add new tests for frozen historical SQLite migrations beyond current-schema and upgrade invariants.
 - **CI visibility:** The `changes` job runs `scripts/ci-test-delta.mjs` on PRs to report net test files, lines, and cases so reviewers can apply this keep bar.
+- **(LADO fork)** Tests that an approved LADO plan or `docs/LJY-PRD` asks for stay, and so do the tests that pin a fork hook in an upstream file: the next upstream sync is the regression they catch.
 
 ## Hard rules and boundaries
 
