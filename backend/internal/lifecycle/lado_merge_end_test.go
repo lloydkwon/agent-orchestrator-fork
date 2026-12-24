@@ -75,7 +75,7 @@ func TestLadoSessionsEndOnMergeWhateverHoldsAPlainOne(t *testing.T) {
 			})
 			t.Run(path+"/"+name+"/plain", func(t *testing.T) {
 				terminator, id, m := run(t, newFakeStore(), "", h)
-				defer func() { terminator.holds = false; m.deferredWG.Wait() }()
+				defer func() { terminator.holds.Store(false); m.deferredWG.Wait() }()
 				if h.holdsPlain {
 					terminator.wantNotEnded(t)
 					return
@@ -87,7 +87,7 @@ func TestLadoSessionsEndOnMergeWhateverHoldsAPlainOne(t *testing.T) {
 }
 
 func applyHolder(m *Manager, terminator *signalingTerminator, settingOff, runs bool) {
-	terminator.holds = runs
+	terminator.holds.Store(runs)
 	m.SetArchiveOnMergeEnabled(func(context.Context) bool { return !settingOff })
 }
 

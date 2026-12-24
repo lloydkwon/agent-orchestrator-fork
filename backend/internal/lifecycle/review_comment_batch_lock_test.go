@@ -130,5 +130,5 @@ func TestReviewCommentBatch_ConcurrentObservationsOfOnePRSendOnce(t *testing.T) 
 	if len(sent) != 1 {
 		t.Fatalf("sent %d messages for one PR's batch, want 1: %q", len(sent), sent)
 	}
-	assertContainsAll(t, sent[0], "The following 3 unresolved review comment(s)")
+	assertContainsAll(t, sent[0], "3 updates on ", batchComment(1).Body, batchComment(2).Body, batchComment(3).Body)
 }

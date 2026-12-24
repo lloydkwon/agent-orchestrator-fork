@@ -534,6 +534,7 @@ func newSecureBridge(t *testing.T, info mobilebridge.TailscaleInfo, target func(
 		ClearServe:  func() error { return nil },
 		QueryTS:     func() mobilebridge.TailscaleInfo { return info },
 		ServeTarget: target,
+		ServeRoutes: func() []mobilebridge.TailscaleServeRoute { return nil },
 	}
 }
 

@@ -616,6 +616,8 @@ func (b *BridgeService) AdvertisedEndpoints() []mobilebridge.Endpoint {
 	if st.UseTailscale || !st.LoopbackOnly {
 		if sp := b.securePairingStatus(st.SecurePairing, st.Enabled && b.LAN.Running()); sp.Active {
 			secureHost = sp.Host
+		} else if st.SecurePairing {
+			served = withoutManagedServeRoute(served)
 		}
 	}
 	return mobilebridge.Endpoints(mobilebridge.EndpointInputs{
@@ -633,6 +635,19 @@ func (b *BridgeService) serveRoutes() []mobilebridge.TailscaleServeRoute {
 		return b.ServeRoutes()
 	}
 	return b.serveRouteCache.Routes(context.Background())
+}
+
+// withoutManagedServeRoute drops the :443 site Use Tailscale publishes itself:
+// while its own check has not passed, it is not advertised as someone's
+// hand-made route either (#108).
+func withoutManagedServeRoute(routes []mobilebridge.TailscaleServeRoute) []mobilebridge.TailscaleServeRoute {
+	kept := make([]mobilebridge.TailscaleServeRoute, 0, len(routes))
+	for _, r := range routes {
+		if r.Port != mobilebridge.SecureServePort {
+			kept = append(kept, r)
+		}
+	}
+	return kept
 }
 
 // tunnel reads the current connector without resolving one.

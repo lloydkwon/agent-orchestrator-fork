@@ -52,8 +52,8 @@ type EndpointInputs struct {
 	Tunnel *TunnelEndpoint
 }
 
-// secureServePort is the port Tailscale Serve exposes HTTPS on.
-const secureServePort = 443
+// SecureServePort is the port Tailscale Serve exposes HTTPS on.
+const SecureServePort = 443
 
 // Endpoints builds the candidate list the phone races.
 //
@@ -71,7 +71,7 @@ func Endpoints(in EndpointInputs) []Endpoint {
 		out = append(out, Endpoint{Kind: KindLAN, Host: h, Port: in.Port})
 	}
 	if in.SecureHost != "" {
-		out = append(out, Endpoint{Kind: KindTailscale, Host: in.SecureHost, Port: secureServePort, Secure: true})
+		out = append(out, Endpoint{Kind: KindTailscale, Host: in.SecureHost, Port: SecureServePort, Secure: true})
 	}
 	for _, h := range in.TailscaleHosts {
 		out = append(out, Endpoint{Kind: KindTailscale, Host: h, Port: in.Port})
@@ -82,7 +82,7 @@ func Endpoints(in EndpointInputs) []Endpoint {
 	// therefore be named here, or the phone drops it the first time another
 	// route wins a race and goes offline once the quick tunnel rotates.
 	for _, r := range in.TailscaleServe {
-		if r.Host == in.SecureHost && r.Port == secureServePort {
+		if r.Host == in.SecureHost && r.Port == SecureServePort {
 			continue
 		}
 		if r.TargetPort == in.Port {

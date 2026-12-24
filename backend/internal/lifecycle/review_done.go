@@ -101,8 +101,7 @@ func (m *Manager) DeliverReviewDoneNotices(ctx context.Context, id domain.Sessio
 	if !ok || m.guard == nil {
 		return nil
 	}
-	m.reviewNoticeMu.Lock()
-	defer m.reviewNoticeMu.Unlock()
+	defer m.lockReviewNotices(id)() // LADO fork: per session (#108)
 
 	rec, ok, err := m.store.GetSession(ctx, id)
 	if err != nil || !ok {

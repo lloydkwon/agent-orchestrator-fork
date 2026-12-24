@@ -169,3 +169,11 @@ func reviewThreadResolveInstructions(prNumber int) string {
 		"If the command fails (for example because AO tracks the same number in more than one repository), do not try another tool to resolve the thread; "+
 		"report it with `ao report --needs-input --note \"<PR URL> <thread id...>: <error>\"`.", number)
 }
+
+// lockReviewNotices takes the lock that keeps the submit path, the sweep and a
+// feedback batch from sending one session's "review done" notice twice.
+// Upstream holds one lock for every session across the paste, so a pane that
+// hangs stops every other session's review feedback (#80, #108).
+func (m *Manager) lockReviewNotices(id domain.SessionID) func() {
+	return m.react.lockKey("review-notice:" + string(id))
+}

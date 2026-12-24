@@ -40,6 +40,9 @@ func newTailscaleLab(t *testing.T) *tailscaleLab {
 		ServeTarget:        func() int { return 3011 },
 		ApplyServe:         func(port int) error { lab.applied = append(lab.applied, port); return nil },
 		ClearServe:         func() error { lab.cleared++; return nil },
+		ServeRoutes: func() []mobilebridge.TailscaleServeRoute {
+			return []mobilebridge.TailscaleServeRoute{{Host: tsUp.Name, Port: 443, TargetPort: 3011}}
+		},
 		ProbeTailscale: func(link string) error {
 			lab.mu.Lock()
 			defer lab.mu.Unlock()
