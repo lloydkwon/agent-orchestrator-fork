@@ -9527,6 +9527,12 @@ html[data-new-desktop-ui]:not([data-window-translucent="true"]):not([data-theme=
 	--color-bg-terminal: var(--ao-opaque-center);
 }
 
+/* LADO fork: the owner's Ghostty theme keeps its page colour on the panel, so terminals keep Ghostty's background. */
+html[data-new-desktop-ui][data-style-theme="terminal-look"]:not([data-window-translucent="true"]):not([data-theme="light"]) {
+	--ao-opaque-frame: var(--sidebar);
+	--ao-opaque-center: var(--background);
+}
+
 html[data-new-desktop-ui]:not([data-window-translucent="true"]):not([data-theme="light"]) body {
 	--sidebar: var(--ao-opaque-frame);
 	--color-bg-sidebar: var(--ao-opaque-frame);
