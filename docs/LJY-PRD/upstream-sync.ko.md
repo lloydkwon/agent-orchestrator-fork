@@ -166,6 +166,8 @@ git config --get-regexp '^remote\.inc\.'
    - vitest 의 날짜 시험은 시간대도 본다. `TZ=UTC` 를 함께 준다. 전체를 조각으로 나눌 때는 **한 조각씩 차례로** 돌리고 `go test` 와 겹치지 않게 한다. v0.16.2 에서 네 조각을 동시에 돌려 프로세스 64개가 약 23.6GB 를 썼고, 같은 메모리 상한 안에 있던 앱과 데몬이 함께 꺼졌다.
    - 디자인 규칙(`design-system-guard.test.ts`, v0.16 부터)은 `src/renderer` 전부를 훑고 예외 목록이 없다. LADO 화면이 걸리면 시험을 고치지 않고 `DESIGN.md` 의 표에 있는 클래스로 바꾼다.
    - `npm run lint` 는 go test 와 golangci-lint 를 이어 돌아 어느 쪽이 실패했는지 가리기 어렵다. 나눠 돈다.
+   - **앱 빌드 단계도 돌린다: `cd frontend && npm run build:acp-runtime`.** 원본이 `claude-agent-acp` 를 올리면 포크의 어댑터 패치(`patchClaudeBackgroundTaskReport`)가 자리를 잃어 빌드가 멈춘다. 이 단계를 도는 CI 는 끈 배포용 워크플로뿐이라 PR 의 CI 는 초록인데 설치본 빌드만 실패한다. v0.16.2 에서 그랬다. 이어서 개발 앱을 한 번 띄운다.
+   - `go vet -race ./...` 도 돌린다. 원본은 옛 마이그레이션 시험을 `//go:build !race` 로 경쟁 검사에서 빼서, 그 파일의 도우미를 쓰는 포크 시험이 CI 의 `storage-race` 에서만 컴파일되지 않을 수 있다(`lado_race_helpers_test.go`).
 
 8. **PR 을 연다.**
    - PR 설명 머리말의 변경 수는 원본에서 온 변경을 세지 않는다. 셈 방법은 `.agents/skills/pr-description/SKILL.md` 의 «Upstream sync PRs» 절이다.
@@ -514,6 +516,7 @@ v0.16.2 에서 원본 변경에 맞춘 LADO 기능(결정은 이슈 #108 의 계
 - 원본의 새 규칙 셋을 따른다: 모든 명령의 `--json`(`cli/lado_json.go`), 디자인 토큰, 넓어진 `internal/errors` lint. `AGENTS.md` 의 «주석 금지»·«시험은 기본으로 남기지 않음» 에는 `(LADO fork)` 예외를 달았다.
 - 훅 유실 점검에서 새로 찾은 것: 4,000자가 넘는 리뷰 묶음이 worktree 에 파일로 남아 LADO 검증이 `worktree_dirty` 로 기다리던 것, SSH 포트가 있는 GitLab 원격을 다른 저장소로 보던 것, 새 화면(빠른 상세 창)의 병합 버튼과 `lado/` 파일 표시, 원본이 옮긴 터미널 바탕색.
 - 채팅 리뷰어의 제출: 원본이 `claude-agent-acp` 를 0.118.0 으로 올려 권한 요청에 종류(`kind`)와 도구 이름이 빠진다. 리뷰어의 권한 정책은 명령 실행만 허용하므로 제출이 모두 거절된다. 원본이 v0.16.2 뒤에 고친 부분을 미리 옮겼다(§6).
+- 백그라운드 작업 보고(💻 표시와 멈춤 감시가 쓴다): 새 `claude-agent-acp` 는 자기 작업 목록에 포그라운드 호출도 담는다. 포크 패치가 그 목록 대신 원본이 따로 관리하는 백그라운드 목록(`aoBackgroundLive`)을 읽게 바꿨다.
 - i18n: 원본이 지운 키 251개 가운데 우리 코드가 쓰는 3개(`confirm.closeEsc`, `inspector.unresolvedCount`, `usage.view.windows`)를 남겼다. `ko.json` 에서 두 쪽이 다르게 바꾼 키는 15개다.
 
 ## 확인 기록
