@@ -1,8 +1,9 @@
 package domain
 
 import (
-	"errors"
 	"time"
+
+	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 )
 
 // NotificationType identifies a user-facing notification kind persisted for the dashboard.
@@ -21,13 +22,15 @@ const (
 	NotificationReviewCompleted NotificationType = "review_completed"
 	// NotificationReviewChangesRequested means an AO reviewer found changes to make.
 	NotificationReviewChangesRequested NotificationType = "review_changes_requested"
+	// NotificationOrchestratorMessage is a V2 orchestrator's message to the user: a tell or a digest.
+	NotificationOrchestratorMessage NotificationType = "orchestrator_message"
 )
 
 // Valid reports whether t is one of the v1 notification kinds.
 func (t NotificationType) Valid() bool {
 	switch t {
 	case NotificationNeedsInput, NotificationReadyToMerge, NotificationPRMerged, NotificationPRClosedUnmerged,
-		NotificationReviewCompleted, NotificationReviewChangesRequested:
+		NotificationReviewCompleted, NotificationReviewChangesRequested, NotificationOrchestratorMessage:
 		return true
 	default:
 		return false
@@ -105,6 +108,9 @@ type NotificationRecord struct {
 	// SourceKey identifies the durable transition that produced a terminal
 	// notification. It is internal dedupe metadata and is not exposed over HTTP.
 	SourceKey string
+
+	ChatRequestID        string    `json:"-"`
+	ChatRequestSessionID SessionID `json:"-"`
 }
 
 // Resolved reports whether the issue behind this notification is closed.

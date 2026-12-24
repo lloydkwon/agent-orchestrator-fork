@@ -98,6 +98,7 @@ export function NewTaskNavigator() {
 			return;
 		}
 		if (prompt) writeNewChatPrompt(hostId, prompt);
+		useUiStore.setState((state) => ({ newChatResetNonce: state.newChatResetNonce + 1 }));
 		void navigate({
 			to: "/new",
 			search: {

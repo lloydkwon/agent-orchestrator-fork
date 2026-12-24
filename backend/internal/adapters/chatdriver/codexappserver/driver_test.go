@@ -21,6 +21,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/chatdriver/codexappserver/codexproto"
 	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/chatdriver/persistenthost"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/errors/errorstest"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
@@ -132,7 +133,7 @@ func newTestDriver(t *testing.T) (*Driver, *scriptedServer) {
 		t:        t,
 		toClient: serverWrites,
 		responses: map[string]string{
-			"initialize":     `{"userAgent":"ao/test","codexHome":"/tmp/.codex"}`,
+			"initialize":     `{"userAgent":"ao/0.164.0","codexHome":"/tmp/.codex"}`,
 			"model/list":     `{"data":[{"id":"gpt-test","displayName":"GPT Test","isDefault":true}]}`,
 			"thread/start":   `{"thread":{"id":"thread-1"},"model":"gpt-test","cwd":"/tmp/ws"}`,
 			"turn/start":     `{"turn":{"id":"turn-1","status":"inProgress","items":[]}}`,
@@ -250,13 +251,13 @@ func TestStartCompletesHandshakeAndOpensThread(t *testing.T) {
 
 	start := srv.awaitFrame(func(f frame) bool { return f.Method == "thread/start" })
 	var params struct {
-		Cwd                   string            `json:"cwd"`
-		ApprovalPolicy        string            `json:"approvalPolicy"`
-		Sandbox               string            `json:"sandbox"`
-		DeveloperInstructions string            `json:"developerInstructions"`
-		Model                 string            `json:"model"`
-		Config                map[string]string `json:"config"`
-		Ephemeral             bool              `json:"ephemeral"`
+		Cwd                   string         `json:"cwd"`
+		ApprovalPolicy        string         `json:"approvalPolicy"`
+		Sandbox               string         `json:"sandbox"`
+		DeveloperInstructions string         `json:"developerInstructions"`
+		Model                 string         `json:"model"`
+		Config                map[string]any `json:"config"`
+		Ephemeral             bool           `json:"ephemeral"`
 	}
 	if err := json.Unmarshal(start.Params, &params); err != nil {
 		t.Fatalf("thread/start params: %v", err)
@@ -841,32 +842,30 @@ func TestNestedThreadDoesNotReplaceRootActiveTurn(t *testing.T) {
 // Resume must not quietly become a fresh thread: that would present unrelated
 // history as continuous.
 func TestResumeFailureDoesNotFallBackToStart(t *testing.T) {
-	d, srv := newTestDriver(t)
-	srv.mu.Lock()
-	delete(srv.responses, "thread/resume")
-	srv.mu.Unlock()
-
-	// Answer thread/resume with an error instead.
-	go func() {
-		f := srv.awaitFrame(func(f frame) bool { return f.Method == "thread/resume" })
-		srv.push(`{"id":` + string(*f.ID) + `,"error":{"code":-32602,"message":"unknown thread"}}`)
-	}()
-
-	_, err := d.Resume(context.Background(), ports.ChatResumeConfig{
-		SessionID:              "ao-1",
-		ProviderConversationID: "thread-gone",
-		WorkspacePath:          "/tmp/ws",
-	})
-	if !errors.Is(err, ports.ErrChatResumeFailed) {
-		t.Fatalf("err = %v, want ErrChatResumeFailed", err)
-	}
-
-	srv.mu.Lock()
-	defer srv.mu.Unlock()
-	for _, f := range srv.seen {
-		if f.Method == "thread/start" {
-			t.Fatal("driver fell back to thread/start after a failed resume")
-		}
+	const threadID = "019b1234-5678-7000-8000-000000000001"
+	for _, tc := range []struct {
+		name, message string
+		code          int
+		want          error
+	}{
+		{"unknown thread", "unknown thread", -32602, ports.ErrChatResumeFailed},
+		{"active writer", "thread " + threadID + " already has an active writer", -32600, ports.ErrSessionOpenElsewhere},
+		{"other invalid request", "invalid thread id", -32600, ports.ErrChatResumeFailed},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d, srv := newTestDriver(t)
+			srv.replyError("thread/resume", tc.code, tc.message)
+			_, err := d.Resume(context.Background(), ports.ChatResumeConfig{
+				SessionID: "ao-1", ProviderConversationID: threadID, WorkspacePath: t.TempDir(),
+				FreshIfMissing: true,
+			})
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("resume = %v, want %v", err, tc.want)
+			}
+			if srv.sentMethod("thread/start") {
+				t.Fatal("driver fell back to thread/start after a failed resume")
+			}
+		})
 	}
 }
 
@@ -887,11 +886,11 @@ func TestResumeReappliesWorkspaceAndStandingInstructions(t *testing.T) {
 
 	resume := srv.awaitFrame(func(f frame) bool { return f.Method == "thread/resume" })
 	var params struct {
-		ThreadID              string            `json:"threadId"`
-		Cwd                   string            `json:"cwd"`
-		Model                 string            `json:"model"`
-		Config                map[string]string `json:"config"`
-		DeveloperInstructions string            `json:"developerInstructions"`
+		ThreadID              string         `json:"threadId"`
+		Cwd                   string         `json:"cwd"`
+		Model                 string         `json:"model"`
+		Config                map[string]any `json:"config"`
+		DeveloperInstructions string         `json:"developerInstructions"`
 	}
 	if err := json.Unmarshal(resume.Params, &params); err != nil {
 		t.Fatalf("thread/resume params: %v", err)
@@ -903,7 +902,7 @@ func TestResumeReappliesWorkspaceAndStandingInstructions(t *testing.T) {
 		t.Fatalf("thread resume model = %q, want selected-resume-model", params.Model)
 	}
 	if params.Config["model_reasoning_effort"] != "high" {
-		t.Fatalf("thread resume effort config = %q, want high", params.Config["model_reasoning_effort"])
+		t.Fatalf("thread resume effort config = %v, want high", params.Config["model_reasoning_effort"])
 	}
 	var rawParams map[string]json.RawMessage
 	if err := json.Unmarshal(resume.Params, &rawParams); err != nil {
@@ -982,6 +981,35 @@ func TestProbeAcceptsNewerCodexVersion(t *testing.T) {
 
 	if _, err := d.Probe(context.Background()); err != nil {
 		t.Fatalf("Probe: %v", err)
+	}
+}
+
+// A reopened chat is not probed first, and a chat joining a shared app-server is
+// refused a second initialize.
+func TestAsyncCompactionIsOnOnlyWhereCodexSurvivesAFailedSummary(t *testing.T) {
+	for version, want := range map[string]bool{"0.163.0": false, "0.164.0": true} {
+		t.Run(version, func(t *testing.T) {
+			d, srv := newTestDriver(t)
+			srv.respondTo("initialize", `{"userAgent":"agent-orchestrator/`+version+` (Mac OS 27.0.1; arm64)"}`)
+			resumed, err := d.Resume(context.Background(), ports.ChatResumeConfig{SessionID: "ao-1", WorkspacePath: "/tmp/ws", ProviderConversationID: "thread-1"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = resumed.Close() }()
+			resume := srv.awaitFrame(func(f frame) bool { return f.Method == "thread/resume" })
+			if got := strings.Contains(string(resume.Params), `"features.async_compaction":true`); got != want {
+				t.Fatalf("async_compaction sent = %v, want %v: %s", got, want, resume.Params)
+			}
+
+			srv.replyError("initialize", -32600, "Already initialized")
+			joined := &conversation{conn: resumed.(*conversation).conn}
+			if fresh, err := d.initializeIfNeeded(context.Background(), joined); err != nil || fresh {
+				t.Fatalf("fresh = %v, err = %v", fresh, err)
+			}
+			if joined.asyncCompaction != want {
+				t.Fatalf("chat on a shared app-server: async compaction = %v, want %v", joined.asyncCompaction, want)
+			}
+		})
 	}
 }
 
@@ -1622,7 +1650,14 @@ func TestCompactionReportsWhatItReclaimed(t *testing.T) {
 	srv.push(`{"method":"thread/tokenUsage/updated","params":{"threadId":"thread-1","turnId":"compact-turn","tokenUsage":{"total":{"totalTokens":15650},"last":{"totalTokens":4632},"modelContextWindow":258400}}}`)
 	srv.push(`{"method":"item/completed","params":{"item":{"type":"contextCompaction","id":"cc-1"},"threadId":"thread-1","turnId":"compact-turn"}}`)
 
+	running := nextEvent(t, conv.Events(), ports.ChatEventCompacted)
+	if running.ActivityStatus != domain.ActivityStatusRunning || running.ProviderItemID != "cc-1" {
+		t.Fatalf("first compaction event = %q on %q, want running on cc-1", running.ActivityStatus, running.ProviderItemID)
+	}
 	ev := nextEvent(t, conv.Events(), ports.ChatEventCompacted)
+	if ev.ActivityStatus == domain.ActivityStatusRunning {
+		t.Fatal("the compaction never settled")
+	}
 	if ev.ProviderItemID != "cc-1" {
 		t.Errorf("provider item id = %q, want cc-1", ev.ProviderItemID)
 	}
@@ -1666,6 +1701,115 @@ func TestCompactionIsReportedOncePerTurn(t *testing.T) {
 	srv.push(`{"method":"turn/completed","params":{"threadId":"thread-1","turn":{"id":"compact-turn","status":"completed","items":[]}}}`)
 
 	nextEvent(t, conv.Events(), ports.ChatEventCompacted)
+	for {
+		ev, ok := <-conv.Events()
+		if !ok {
+			t.Fatal("stream closed before the marker arrived")
+		}
+		if ev.Kind == ports.ChatEventCompacted {
+			t.Fatal("one compaction was reported twice")
+		}
+		if ev.Kind == ports.ChatEventTurnCompleted {
+			return
+		}
+	}
+}
+
+// A compaction Codex runs inside a long turn reclaims from where the context
+// stood when it started, not from where the turn started.
+func TestMidTurnCompactionReclaimsFromItsOwnStart(t *testing.T) {
+	d, srv := newTestDriver(t)
+	conv, err := d.Start(context.Background(), ports.ChatStartConfig{WorkspacePath: "/tmp/ws"})
+	if err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	defer func() { _ = conv.Close() }()
+
+	srv.push(`{"method":"thread/tokenUsage/updated","params":{"threadId":"thread-1","turnId":"turn-1","tokenUsage":{"total":{"totalTokens":50000},"last":{"totalTokens":50000},"modelContextWindow":258400}}}`)
+	srv.push(`{"method":"turn/started","params":{"threadId":"thread-1","turn":{"id":"turn-1","status":"inProgress","items":[]}}}`)
+	srv.push(`{"method":"thread/tokenUsage/updated","params":{"threadId":"thread-1","turnId":"turn-1","tokenUsage":{"total":{"totalTokens":240000},"last":{"totalTokens":240000},"modelContextWindow":258400}}}`)
+	srv.push(`{"method":"item/started","params":{"item":{"type":"contextCompaction","id":"cc-1"},"threadId":"thread-1","turnId":"turn-1"}}`)
+	srv.push(`{"method":"thread/tokenUsage/updated","params":{"threadId":"thread-1","turnId":"turn-1","tokenUsage":{"total":{"totalTokens":240000},"last":{"totalTokens":30000},"modelContextWindow":258400}}}`)
+	srv.push(`{"method":"item/completed","params":{"item":{"type":"contextCompaction","id":"cc-1"},"threadId":"thread-1","turnId":"turn-1"}}`)
+
+	nextEvent(t, conv.Events(), ports.ChatEventCompacted) // running
+	ev := nextEvent(t, conv.Events(), ports.ChatEventCompacted)
+	var detail struct {
+		TokensBefore    int64 `json:"tokensBefore"`
+		TokensReclaimed int64 `json:"tokensReclaimed"`
+	}
+	if err := json.Unmarshal(ev.Detail, &detail); err != nil {
+		t.Fatalf("compaction detail: %v", err)
+	}
+	if detail.TokensBefore != 240000 || detail.TokensReclaimed != 210000 {
+		t.Fatalf("detail = %+v, want 240000 before and 210000 reclaimed", detail)
+	}
+}
+
+// A compaction still under way when its turn ends normally never said how it
+// went: its row says so, rather than settling as a finished compaction.
+func TestCompactionTheTurnLeftOpenSaysNoResult(t *testing.T) {
+	d, srv := newTestDriver(t)
+	conv, err := d.Start(context.Background(), ports.ChatStartConfig{WorkspacePath: "/tmp/ws"})
+	if err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	defer func() { _ = conv.Close() }()
+
+	srv.push(`{"method":"turn/started","params":{"threadId":"thread-1","turn":{"id":"turn-1","status":"inProgress","items":[]}}}`)
+	srv.push(`{"method":"item/started","params":{"item":{"type":"contextCompaction","id":"cc-1"},"threadId":"thread-1","turnId":"turn-1"}}`)
+	srv.push(`{"method":"turn/completed","params":{"threadId":"thread-1","turn":{"id":"turn-1","status":"completed","items":[]}}}`)
+
+	nextEvent(t, conv.Events(), ports.ChatEventCompacted) // running
+	settled := nextEvent(t, conv.Events(), ports.ChatEventCompacted)
+	if settled.ProviderItemID != "cc-1" || settled.ActivityStatus != domain.ActivityStatusFailed || settled.Summary != "No result reported" {
+		t.Fatalf("settled = %q %q on %q, want cc-1 failed with \"No result reported\"", settled.ActivityStatus, settled.Summary, settled.ProviderItemID)
+	}
+}
+
+// The deprecated notification can arrive after its turn ended and settled the
+// row as unreported. It settles that same row, rather than adding a second.
+func TestLateDeprecatedCompactedNotificationSettlesTheEndedRow(t *testing.T) {
+	d, srv := newTestDriver(t)
+	conv, err := d.Start(context.Background(), ports.ChatStartConfig{WorkspacePath: "/tmp/ws"})
+	if err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	defer func() { _ = conv.Close() }()
+
+	srv.push(`{"method":"turn/started","params":{"threadId":"thread-1","turn":{"id":"turn-1","status":"inProgress","items":[]}}}`)
+	srv.push(`{"method":"item/started","params":{"item":{"type":"contextCompaction","id":"cc-1"},"threadId":"thread-1","turnId":"turn-1"}}`)
+	srv.push(`{"method":"turn/completed","params":{"threadId":"thread-1","turn":{"id":"turn-1","status":"completed","items":[]}}}`)
+	srv.push(`{"method":"thread/compacted","params":{"threadId":"thread-1","turnId":"turn-1"}}`)
+
+	nextEvent(t, conv.Events(), ports.ChatEventCompacted) // running
+	nextEvent(t, conv.Events(), ports.ChatEventCompacted) // no result reported
+	late := nextEvent(t, conv.Events(), ports.ChatEventCompacted)
+	if late.ProviderItemID != "cc-1" || late.ActivityStatus == domain.ActivityStatusFailed {
+		t.Fatalf("late notice = %q on %q, want cc-1 settled as compacted", late.ActivityStatus, late.ProviderItemID)
+	}
+}
+
+// The deprecated notification names no item. It settles the compaction under
+// way, so its running row does not stay running beside a second, settled row.
+func TestDeprecatedCompactedNotificationSettlesTheRunningItem(t *testing.T) {
+	d, srv := newTestDriver(t)
+	conv, err := d.Start(context.Background(), ports.ChatStartConfig{WorkspacePath: "/tmp/ws"})
+	if err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	defer func() { _ = conv.Close() }()
+
+	srv.push(`{"method":"item/started","params":{"item":{"type":"contextCompaction","id":"cc-1"},"threadId":"thread-1","turnId":"compact-turn"}}`)
+	srv.push(`{"method":"thread/compacted","params":{"threadId":"thread-1","turnId":"compact-turn"}}`)
+	srv.push(`{"method":"item/completed","params":{"item":{"type":"contextCompaction","id":"cc-1"},"threadId":"thread-1","turnId":"compact-turn"}}`)
+	srv.push(`{"method":"turn/completed","params":{"threadId":"thread-1","turn":{"id":"compact-turn","status":"completed","items":[]}}}`)
+
+	nextEvent(t, conv.Events(), ports.ChatEventCompacted) // running
+	settled := nextEvent(t, conv.Events(), ports.ChatEventCompacted)
+	if settled.ProviderItemID != "cc-1" || settled.ActivityStatus == domain.ActivityStatusRunning {
+		t.Fatalf("settled = %q on %q, want cc-1 settled", settled.ActivityStatus, settled.ProviderItemID)
+	}
 	for {
 		ev, ok := <-conv.Events()
 		if !ok {
@@ -1772,6 +1916,24 @@ func TestReconnectMissingHostNeverLaunchesProvider(t *testing.T) {
 	}
 }
 
+func TestPooledBrowserCapabilityIsLocalToAOServer(t *testing.T) {
+	env := map[string]string{"AO_SESSION_ID": "chat"}
+	servers := []ports.ChatMCPServerConfig{
+		{Name: "ao", Type: "stdio", Env: env},
+		{Name: "other", Type: "stdio", Env: env},
+	}
+	c := conversation{shellEnv: map[string]string{"AO_BROWSER_CAPABILITY": "prepared"}}
+	config := c.threadConfig("", servers)["mcp_servers"].(map[string]any)
+	local := config["ao"].(map[string]any)["env"].(map[string]string)
+	other := config["other"].(map[string]any)["env"].(map[string]string)
+	if local["AO_BROWSER_CAPABILITY"] != "prepared" || local["AO_SESSION_ID"] != "chat" {
+		t.Fatal("missing browser capability or session ID")
+	}
+	if other["AO_BROWSER_CAPABILITY"] != "" || env["AO_BROWSER_CAPABILITY"] != "" {
+		t.Fatal("browser capability escaped into another server or the saved config")
+	}
+}
+
 func TestStartAndResumePassAOToolServersInThreadConfig(t *testing.T) {
 	servers := []ports.ChatMCPServerConfig{{
 		Name: "ao", Type: "stdio", Command: "/opt/ao/bin/ao", Args: []string{"mcp"},
@@ -1781,8 +1943,8 @@ func TestStartAndResumePassAOToolServersInThreadConfig(t *testing.T) {
 	}}
 	// Only AO's own server is pre-approved, and given time for a
 	// computer-use batch.
-	want := `{"mcp_servers":{"ao":{"args":["mcp"],"command":"/opt/ao/bin/ao",` +
-		`"default_tools_approval_mode":"approve","env":{"AO_SESSION_ID":"ao-1"},"tool_timeout_sec":150},` +
+	want := `{"features.async_compaction":true,"mcp_servers":{"ao":{"args":["mcp"],"command":"/opt/ao/bin/ao",` +
+		`"default_tools_approval_mode":"approve","env":{"AO_SESSION_ID":"ao-1"},"env_vars":["AO_BROWSER_CAPABILITY","AO_AGENT_BROWSER_URL"],"tool_timeout_sec":210},` +
 		`"docs":{"url":"http://127.0.0.1:9/mcp"}},"model_reasoning_effort":"high"}`
 	for _, method := range []string{"thread/start", "thread/resume"} {
 		t.Run(method, func(t *testing.T) {
@@ -1863,4 +2025,12 @@ func TestCodexResumedThreadKeepsTheUsersConfiguredServiceTier(t *testing.T) {
 	if tier, ok := params["serviceTier"]; ok {
 		t.Fatalf("serviceTier = %s, want it left to the user's config", tier)
 	}
+}
+
+func TestFailureOriginStack(t *testing.T) {
+	_, err := (&AccountFactory{}).Open(t.Context(), ports.CodexAccountContext{})
+	errorstest.RequireOriginStack(t, err, "adapters/chatdriver/codexappserver")
+	errorstest.RequireStackless(t, errConversationClosed)
+	errorstest.RequireStackless(t, errCodexUsageLimitExceeded)
+	errorstest.RequireStackless(t, ErrConnClosed)
 }

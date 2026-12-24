@@ -8,7 +8,6 @@ package codex
 
 import (
 	"context"
-	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -27,6 +26,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/agent/binaryutil"
 	"github.com/aoagents/agent-orchestrator/backend/internal/agentlaunch"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 	aoprocess "github.com/aoagents/agent-orchestrator/backend/internal/process"
 	"github.com/aoagents/agent-orchestrator/backend/pkg/agentruntime"
@@ -138,6 +138,9 @@ func (p *Plugin) GetLaunchCommand(ctx context.Context, cfg ports.LaunchConfig) (
 		return nil, err
 	}
 	appendFastTierFlag(&providerArgs, cfg.Config.Launch)
+	if err := appendEndpointFlags(&providerArgs, cfg.Env, cfg.DataDir); err != nil {
+		return nil, err
+	}
 	return agentruntime.BuildLaunchCommand(agentruntime.LaunchConfig{
 		Harness:          agentruntime.HarnessCodex,
 		Binary:           binary,
@@ -181,6 +184,9 @@ func (p *Plugin) GetRestoreCommand(ctx context.Context, cfg ports.RestoreConfig)
 		return nil, false, err
 	}
 	appendFastTierFlag(&providerArgs, cfg.Config.Launch)
+	if err := appendEndpointFlags(&providerArgs, cfg.Env, cfg.DataDir); err != nil {
+		return nil, false, err
+	}
 	return agentruntime.BuildRestoreCommand(agentruntime.RestoreConfig{
 		Harness:          agentruntime.HarnessCodex,
 		Binary:           binary,
@@ -272,7 +278,7 @@ func (p *Plugin) NativeConversationExists(
 	if codexHome == "" {
 		home, err := os.UserHomeDir()
 		if err != nil {
-			return false, fmt.Errorf("codex: resolve rollout root: %w", err)
+			return false, errors.Errorf("codex: resolve rollout root: %w", err)
 		}
 		codexHome = filepath.Join(home, ".codex")
 	}
@@ -308,7 +314,7 @@ func (p *Plugin) NativeConversationExists(
 		return false, nil
 	}
 	if err != nil {
-		return false, fmt.Errorf("codex: inspect rollout root %s: %w", sessionsDir, err)
+		return false, errors.Errorf("codex: inspect rollout root %s: %w", sessionsDir, err)
 	}
 	return found, nil
 }
@@ -511,7 +517,7 @@ func ResolveCodexBinary(ctx context.Context) (string, error) {
 			}
 		}
 
-		return "", fmt.Errorf("codex: %w", ports.ErrAgentBinaryNotFound)
+		return "", errors.Errorf("codex: %w", ports.ErrAgentBinaryNotFound)
 	}
 
 	if path, err := exec.LookPath("codex"); err == nil && path != "" {
@@ -546,7 +552,7 @@ func ResolveCodexBinary(ctx context.Context) (string, error) {
 		}
 	}
 
-	return "", fmt.Errorf("codex: %w", ports.ErrAgentBinaryNotFound)
+	return "", errors.Errorf("codex: %w", ports.ErrAgentBinaryNotFound)
 }
 
 // resolveNativeWindowsCodex unwraps an npm command shim, including AO's managed

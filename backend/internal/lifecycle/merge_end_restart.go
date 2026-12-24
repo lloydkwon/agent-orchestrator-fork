@@ -70,8 +70,8 @@ func (m *Manager) EndMergedSessionsAfterRestart(ctx context.Context) error {
 	return nil
 }
 
-// MergeEndOwed reports whether a session is owed its end on merge: it is set
-// to end on merge and live, at least one PR merged and none is open, and its
+// MergeEndOwed reports whether a session is owed its end on merge: LADO started
+// it, it is set to end on merge and live, at least one PR merged and none is open, and its
 // current launch had its first signal before its last PR closed.
 func (m *Manager) MergeEndOwed(ctx context.Context, id domain.SessionID) (bool, error) {
 	rec, ok, err := m.store.GetSession(ctx, id)
@@ -87,6 +87,9 @@ func (m *Manager) MergeEndOwed(ctx context.Context, id domain.SessionID) (bool, 
 // mergeEndOwedRecord is MergeEndOwed for a session already read. A closing
 // time it does not know never makes a session owed.
 func (m *Manager) mergeEndOwedRecord(ctx context.Context, rec domain.SessionRecord) (bool, error) {
+	if !domain.IsLadoWorkerClientRequestID(rec.ClientRequestID) {
+		return false, nil // upstream's ArchiveMergedWorkers looks after the others
+	}
 	if !rec.TerminateOnPRMerge || rec.IsTerminated || rec.FirstSignalAt.IsZero() {
 		return false, nil
 	}

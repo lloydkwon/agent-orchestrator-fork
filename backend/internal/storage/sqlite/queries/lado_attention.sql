@@ -16,3 +16,16 @@ WHERE t.project_id = sqlc.arg(project_id)
   AND n.resolved_at IS NULL
   AND s.is_terminated = 0
 ORDER BY n.created_at, e.session_id;
+
+-- name: ListIdleLadoAwaitSessions :many
+-- LADO fork: the sessions whose open needs_input row the LADO watch raised for a
+-- worker idle after asking its owner. The watch resolves that row itself while
+-- the worker stays idle, so restart reconciliation leaves these sessions alone.
+SELECT DISTINCT n.session_id
+FROM notifications n
+JOIN sessions s ON s.id = n.session_id
+WHERE n.type = 'needs_input'
+  AND n.resolved_at IS NULL
+  AND n.source_key LIKE 'lado-await:%'
+  AND s.is_terminated = 0
+  AND s.activity_state = 'idle';

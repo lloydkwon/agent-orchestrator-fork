@@ -11,6 +11,11 @@ import ArrowDown from "lucide-react-native/icons/arrow-down";
 import ArrowUp from "lucide-react-native/icons/arrow-up";
 import ArrowUpFromLine from "lucide-react-native/icons/arrow-up-from-line";
 import ArrowRight from "lucide-react-native/icons/arrow-right";
+import ChevronLeft from "lucide-react-native/icons/chevron-left";
+import Ellipsis from "lucide-react-native/icons/ellipsis";
+import GalleryHorizontal from "lucide-react-native/icons/gallery-horizontal";
+import House from "lucide-react-native/icons/house";
+import Square from "lucide-react-native/icons/square";
 import ClipboardCheck from "lucide-react-native/icons/clipboard-check";
 import Check from "lucide-react-native/icons/check";
 import CircleCheck from "lucide-react-native/icons/circle-check";
@@ -21,6 +26,7 @@ import CornerDownRight from "lucide-react-native/icons/corner-down-right";
 import Delete from "lucide-react-native/icons/delete";
 import Disc from "lucide-react-native/icons/disc";
 import CloudDownload from "lucide-react-native/icons/cloud-download";
+import Download from "lucide-react-native/icons/download";
 import PenLine from "lucide-react-native/icons/pen-line";
 import File from "lucide-react-native/icons/file";
 import FileText from "lucide-react-native/icons/file-text";
@@ -104,6 +110,11 @@ export const glyphs = {
 	"arrow-up": ArrowUp,
 	"arrow-up-from-line": ArrowUpFromLine,
 	"arrow-right": ArrowRight,
+	"chevron-left": ChevronLeft,
+	"gallery-horizontal": GalleryHorizontal,
+	"more-horizontal": Ellipsis,
+	"home": House,
+	"square": Square,
 	"bar-chart": ChartBar,
 	"check": Check,
 	"check-circle": CircleCheck,
@@ -115,6 +126,7 @@ export const glyphs = {
 	"corner-down-right": CornerDownRight,
 	"delete": Delete,
 	"disc": Disc,
+	"download": Download,
 	"download-cloud": CloudDownload,
 	"edit-3": PenLine,
 	"external-link": ExternalLink,

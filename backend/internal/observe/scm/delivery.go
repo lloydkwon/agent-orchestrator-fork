@@ -192,16 +192,33 @@ func (e *deliveryEvents) note(prKey string, ev deliveryEvent) {
 	e.byKey[prKey] = ev
 }
 
-func (e *deliveryEvents) failed(session domain.SessionID, prKey, prURL string, err error) {
-	e.note(prKey, deliveryEvent{outcome: deliveryOutcomeFailed, session: session, prURL: prURL, err: err})
+// deliveryNote is where one observation's reaction outcome goes: a poll's
+// events under the PR's key. A session refresh between polls has none, so its
+// failure is logged at once and its next poll counts.
+type deliveryNote struct {
+	events *deliveryEvents
+	prKey  string
 }
 
-func (e *deliveryEvents) delivered(session domain.SessionID, prKey, prURL string) {
-	e.note(prKey, deliveryEvent{outcome: deliveryOutcomeDelivered, session: session, prURL: prURL})
+// failed reports whether a poll counts the failure.
+func (n deliveryNote) failed(session domain.SessionID, prURL string, err error) bool {
+	return n.note(deliveryEvent{outcome: deliveryOutcomeFailed, session: session, prURL: prURL, err: err})
 }
 
-func (e *deliveryEvents) noReaction(session domain.SessionID, prKey, prURL string) {
-	e.note(prKey, deliveryEvent{outcome: deliveryOutcomeNoReaction, session: session, prURL: prURL})
+func (n deliveryNote) delivered(session domain.SessionID, prURL string) {
+	n.note(deliveryEvent{outcome: deliveryOutcomeDelivered, session: session, prURL: prURL})
+}
+
+func (n deliveryNote) noReaction(session domain.SessionID, prURL string) {
+	n.note(deliveryEvent{outcome: deliveryOutcomeNoReaction, session: session, prURL: prURL})
+}
+
+func (n deliveryNote) note(ev deliveryEvent) bool {
+	if n.events == nil {
+		return false
+	}
+	n.events.note(n.prKey, ev)
+	return true
 }
 
 // recordDeliveries counts the outcomes events noted, in keys order, once the

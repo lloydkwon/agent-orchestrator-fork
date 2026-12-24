@@ -16,6 +16,7 @@ import { ipcMain } from "electron";
 import { randomUUID } from "node:crypto";
 import { getCloudAccessToken } from "./cloud-auth";
 import { ExpectedIpcError } from "./main-error-capture";
+import { withAppOrigin } from "./fetch-origin";
 import { isUnreachableFetchError } from "./network-unreachable";
 import { sameControlPlaneUrl, type ControlPlaneUrlResolver } from "./cloud-control-plane-url";
 import {
@@ -39,6 +40,13 @@ export function cloudCpStreamChannel(streamId: string): string {
 
 /** Only CP API paths may be proxied; anything else is rejected before fetch. */
 const API_PREFIX = "/api/cloud/v1";
+
+/**
+ * Routes the control plane serves to anyone (security: [] in the contract):
+ * read without a token, so they work signed out and a token is never sent
+ * where none is needed. GET only.
+ */
+const PUBLIC_READ_ROUTES = [`${API_PREFIX}/public/free-cloud`, `${API_PREFIX}/public/plans`];
 
 /** The share link routes, read-only through this proxy. */
 const SHARE_LINKS_ROUTE = "/me/artifact-shares";
@@ -290,7 +298,14 @@ function withoutHostTokens(body: string): string {
 	return JSON.stringify(record);
 }
 
-function buildHeaders(requested: Record<string, string> | undefined, token: string): Headers {
+/** A GET of a public route: no token is read or sent for it. */
+function isPublicRead(url: string, method: string): boolean {
+	if (method.toUpperCase() !== "GET") return false;
+	const { pathname } = new URL(url);
+	return PUBLIC_READ_ROUTES.some((route) => pathname.endsWith(route));
+}
+
+function buildHeaders(requested: Record<string, string> | undefined, token: string | undefined): Headers {
 	const headers = new Headers();
 	for (const [name, value] of Object.entries(requested ?? {})) {
 		const lower = name.toLowerCase();
@@ -299,7 +314,7 @@ function buildHeaders(requested: Record<string, string> | undefined, token: stri
 		if (lower === "authorization" || lower === "cookie" || lower === "host") continue;
 		headers.set(name, value);
 	}
-	headers.set("Authorization", `Bearer ${token}`);
+	if (token !== undefined) headers.set("Authorization", `Bearer ${token}`);
 	return headers;
 }
 
@@ -363,7 +378,7 @@ export function createCloudCpProxy(getDataDir: () => string, options: CloudCpPro
 			return await fetchImpl(input, init);
 		} catch (error) {
 			if (isUnreachableFetchError(error)) throw new ExpectedIpcError((error as Error).message, { cause: error });
-			throw error;
+			throw withAppOrigin(error);
 		}
 	};
 
@@ -429,13 +444,15 @@ export function createCloudCpProxy(getDataDir: () => string, options: CloudCpPro
 		const valid = validateInit(init);
 		const url = await pinnedTargetUrl(valid, options.controlPlaneUrl);
 		const redact = internal?.hostTokens !== true && isAccountHostsUrl(url);
-		const token = await getCloudAccessToken(getDataDir());
+		// A public route is read signed out too, and never carries the token.
+		const publicRead = isPublicRead(url, valid.method);
+		const token = publicRead ? undefined : await getCloudAccessToken(getDataDir());
 		// 401-shaped without touching the network, so the renderer client's
 		// standard auth-error path handles signed-out exactly like a server 401.
-		if (token === null || token === "") return unauthorizedResponse();
+		if (!publicRead && (token === null || token === undefined || token === "")) return unauthorizedResponse();
 		const response = await doFetch(url, {
 			method: valid.method.toUpperCase(),
-			headers: buildHeaders(valid.headers, token),
+			headers: buildHeaders(valid.headers, token ?? undefined),
 			body: valid.body,
 			signal: internal?.signal,
 		});
@@ -443,7 +460,12 @@ export function createCloudCpProxy(getDataDir: () => string, options: CloudCpPro
 		response.headers.forEach((value, key) => {
 			headers[key] = value;
 		});
-		const body = await response.text();
+		let body: string;
+		try {
+			body = await response.text();
+		} catch (error) {
+			throw withAppOrigin(error);
+		}
 		return { status: response.status, headers, body: redact ? withoutHostTokens(body) : body };
 	}
 

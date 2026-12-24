@@ -22,7 +22,7 @@ import (
 // and GitLab providers via a multi Provider dispatcher. Missing credentials
 // for one provider do not prevent the other from starting; the observer is
 // disabled only when no provider has usable credentials.
-func startSCMObserver(ctx context.Context, store *sqlite.Store, lcm *lifecycle.Manager, branchStates scmobserve.BranchStateReconciler, deliveryAlerts scmobserve.DeliveryAlerter, gitlabCfg config.GitLabConfig, reviewRefresher *scmReviewRefresher, logger *slog.Logger) <-chan struct{} {
+func startSCMObserver(ctx context.Context, store *sqlite.Store, lcm *lifecycle.Manager, branchStates scmobserve.BranchStateReconciler, deliveryAlerts scmobserve.DeliveryAlerter, gitlabCfg config.GitLabConfig, reviewRefresher *scmReviewRefresher, telemetry ports.EventSink, logger *slog.Logger) <-chan struct{} {
 	var named []scmmulti.NamedProvider
 
 	ghProvider, ghErr := newGitHubSCMProvider(logger)
@@ -46,6 +46,7 @@ func startSCMObserver(ctx context.Context, store *sqlite.Store, lcm *lifecycle.M
 	provider := scmmulti.New(named...)
 	cfg := scmObserverConfig(store, provider, branchStates, logger)
 	cfg.DeliveryAlerts = deliveryAlerts
+	cfg.Telemetry = telemetry
 	observer := scmobserve.New(provider, store, lcm, cfg)
 	lcm.SetReviewThreadReader(observer)
 	reviewRefresher.Bind(observer)

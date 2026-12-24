@@ -41,12 +41,14 @@ const (
 
 // server message types.
 const (
-	msgOpened   = "opened"
-	msgExited   = "exited"
-	msgError    = "error"
-	msgSnapshot = "snapshot" // ch "sessions"
-	msgPong     = "pong"     // ch "system"
-	msgCommand  = "command"  // ch "panes"
+	msgOpened = "opened"
+	// msgReplayEnd separates replayed history from live output, once per attach.
+	msgReplayEnd = "replay-end"
+	msgExited    = "exited"
+	msgError     = "error"
+	msgSnapshot  = "snapshot" // ch "sessions"
+	msgPong      = "pong"     // ch "system"
+	msgCommand   = "command"  // ch "panes"
 	// msgResize is reused as a SERVER frame too: the daemon pushes the shared
 	// PTY's authoritative grid (Cols/Rows) to every attached client so followers
 	// render the exact grid the PTY is using instead of their own fitted size.
@@ -83,6 +85,8 @@ type clientMsg struct {
 	// Role is the client's role for a terminal "open" (see roleSecondary). Empty
 	// means primary.
 	Role string `json:"role,omitempty"`
+	// Attach numbers an "open"; echoed so a reopened pane can drop stale frames.
+	Attach uint64 `json:"attach,omitempty"`
 	// SessionID and Layout are a ch "panes" / type "layout" report; a null
 	// Layout means the window no longer shows the session.
 	SessionID string          `json:"sessionId,omitempty"`
@@ -106,8 +110,12 @@ type serverMsg struct {
 	// see roleDriver). A primary renders that grid as given while it is set and
 	// keeps reporting its own fitted size, so the PTY returns to it once the
 	// driver leaves.
-	Driven  bool           `json:"driven,omitempty"`
-	Error   string         `json:"error,omitempty"`
+	Driven bool   `json:"driven,omitempty"`
+	Error  string `json:"error,omitempty"`
+	// ReplayBoundary on "opened" promises a "replay-end" after the attach replay.
+	ReplayBoundary bool `json:"replayBoundary,omitempty"`
+	// Attach echoes the "open" frame's Attach on "opened" and "replay-end".
+	Attach  uint64         `json:"attach,omitempty"`
 	Session *sessionUpdate `json:"session,omitempty"`
 	// Agents is the ch "shell-agents" snapshot, already JSON-encoded.
 	Agents json.RawMessage `json:"agents,omitempty"`

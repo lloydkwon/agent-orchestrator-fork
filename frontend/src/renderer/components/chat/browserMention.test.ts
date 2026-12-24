@@ -24,8 +24,8 @@ describe("rankBrowserMentions", () => {
 
 	it("marks rows as mentions that send their sentence", () => {
 		const [row] = rankBrowserMentions("browser:gif");
-		expect(row).toMatchObject({ kind: "mention", value: "browser:gif", label: "@browser:gif" });
-		expect(row?.wire).toBe(BROWSER_MENTIONS.find((mention) => mention.value === "browser:gif")?.text);
+		expect(row).toMatchObject({ value: "browser:gif", label: "@browser:gif", browser: { kind: "mention", value: "browser:gif", label: "@browser:gif" } });
+		expect(row?.browser?.wire).toBe(BROWSER_MENTIONS.find((mention) => mention.value === "browser:gif")?.text);
 	});
 });
 

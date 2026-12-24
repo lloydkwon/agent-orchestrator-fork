@@ -67,6 +67,20 @@ describe("createMobileTelemetry", () => {
 		expect(captures[0].props?.$process_person_profile).toBe(false);
 	});
 
+	// One flag per running experiment, so PostHog can split any event by it;
+	// an id the registry doesn't know is never sent.
+	it("marks every event with the experiments running", () => {
+		const { client, captures } = fakeClient();
+		let running = ["sample", "not-registered"];
+		const t = createMobileTelemetry(client, {}, { experiments: () => running });
+		t.capture(MOBILE_EVENTS.paired, { method: "qr" });
+		running = [];
+		t.capture(MOBILE_EVENTS.paired, { method: "qr" });
+		expect(captures[0].props).toMatchObject({ experiment_sample: true });
+		expect(captures[0].props).not.toHaveProperty("experiment_not-registered");
+		expect(Object.keys(captures[1].props ?? {}).filter((key) => key.startsWith("experiment_"))).toEqual([]);
+	});
+
 	it("drops an event named in the build-time kill switch", () => {
 		const { client, captures } = fakeClient();
 		const t = createMobileTelemetry(client, {}, { disabledEvents: [MOBILE_EVENTS.connected] });
@@ -190,6 +204,21 @@ describe("createMobileTelemetry", () => {
 			t.adoptDesktopIdentity({ distinctId: "ins_abc", isSignedIn: false, optedOut: false });
 			t.capture(MOBILE_EVENTS.paired, { method: "qr" });
 			expect(captures.at(-1)?.props).toHaveProperty("is_signed_in", false);
+		});
+
+		it("stamps the paired daemon's version and drops it on unpair or an odd value", () => {
+			const { client, captures } = fakeClient();
+			const t = createMobileTelemetry(client, {});
+			t.adoptDesktopIdentity({ distinctId: "ins_abc", optedOut: false, daemonVersion: "1.9.0", lifetimeSessions: 12 });
+			t.capture(MOBILE_EVENTS.paired, { method: "qr" });
+			expect(captures.at(-1)?.props).toMatchObject({ paired_daemon_version: "1.9.0", lifetime_sessions: 12 });
+			t.adoptDesktopIdentity({ distinctId: "ins_abc", optedOut: false, daemonVersion: "/Users/alice build" });
+			t.capture(MOBILE_EVENTS.paired, { method: "qr" });
+			expect(captures.at(-1)?.props).not.toHaveProperty("paired_daemon_version");
+			t.adoptDesktopIdentity({ distinctId: "ins_abc", optedOut: false, daemonVersion: "1.9.0" });
+			t.adoptDesktopIdentity(null);
+			t.capture(MOBILE_EVENTS.paired, { method: "qr" });
+			expect(captures.at(-1)?.props).not.toHaveProperty("paired_daemon_version");
 		});
 
 		it("restores paired attribution after an incomplete identity refresh", () => {

@@ -7,6 +7,12 @@ package lifecycle
 // agent's activity comes to rest. The memory does not survive a daemon
 // restart: at startup merge_end_restart.go finds the same sessions again from
 // stored facts (LADO fork, #60).
+//
+// Only sessions LADO starts (domain.IsLadoWorkerClientRequestID) end here since
+// #108. Upstream archives every other merged worker (archiveMerged in
+// manager.go) and holds it back for a pin, the Archive on merge setting, use
+// after the merge or a running background command, without a limit: a LADO run
+// held that way would keep its concurrency slot after its PR merged.
 
 import (
 	"context"
@@ -95,4 +101,52 @@ func (m *Manager) endSessionDeferredAtMerge(ctx context.Context, id domain.Sessi
 		}
 		slog.Default().Debug("lifecycle: checked a merged session once its agent stopped", "session", id)
 	}()
+}
+
+// endLadoSessionAfterMerge ends a session LADO started and reports whether id
+// is one; every other session is upstream's to archive.
+func (m *Manager) endLadoSessionAfterMerge(ctx context.Context, id domain.SessionID) (bool, error) {
+	rec, ok, err := m.store.GetSession(ctx, id)
+	if err != nil || !ok || !domain.IsLadoWorkerClientRequestID(rec.ClientRequestID) {
+		return false, err
+	}
+	return true, m.endSessionAfterMerge(ctx, id)
+}
+
+// endSessionAfterMerge ends a session set to end on merge once its PR set is
+// complete: at least one PR merged and none open.
+func (m *Manager) endSessionAfterMerge(ctx context.Context, id domain.SessionID) error {
+	rec, ok, err := m.store.GetSession(ctx, id)
+	if err != nil || !ok {
+		return err
+	}
+	if rec.IsTerminated || !rec.TerminateOnPRMerge {
+		return nil
+	}
+	// A merge must not race the still-working agent (#2879). A session whose
+	// agent is still ActivityActive is genuinely mid-climb: with one PR merged
+	// it is very likely raising the next PR in the same session, and
+	// flag-terminating it now (#2811's flag-only lane) would drop it from the
+	// SCM observer roster — the follow-up PR would never be attributed,
+	// enriched, or nudged alert. Defer the completed-session teardown until the
+	// agent has actually quiesced. The is_terminated / needs-input dead-session
+	// gates that the rest of reactions.go consults (see ApplyRuntimeObservation)
+	// still bound this lane; only the "sessionComplete reads PR rows" bar must
+	// additionally wait on genuine agent quiescence.
+	//
+	// LADO fork (#48): the observer acknowledges this observation and does not
+	// deliver the still-merged PR again, so the deferred end is remembered and
+	// tried when the agent's activity comes to rest (merge_end_deferred.go).
+	if rec.Activity.State == domain.ActivityActive {
+		m.deferMergeEnd(ctx, rec)
+		return nil
+	}
+	done, err := m.sessionComplete(ctx, id)
+	if err != nil {
+		return err
+	}
+	if done {
+		return m.terminateCompletedSession(ctx, id)
+	}
+	return nil
 }

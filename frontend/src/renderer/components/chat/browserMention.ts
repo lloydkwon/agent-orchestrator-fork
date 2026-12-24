@@ -8,7 +8,7 @@
  * also says what to do when the tools are missing.
  */
 
-import { scoreMatch, type Suggestion } from "./composerSuggest";
+import { score, type Suggestion } from "./composerSuggest";
 
 /** Whether this chat's controller started with Claude in Chrome, and why not. */
 export interface BrowserMentionState {
@@ -27,6 +27,9 @@ export interface BrowserMention {
 	detail: string;
 	text: string;
 }
+
+/** The chip a picked row becomes: it shows `label` and sends `wire`. */
+export type BrowserMentionChip = { kind: "mention"; value: string; label: string; wire: string };
 
 const COMMON =
 	"(Claude in Chrome: use the claude-in-chrome skill and its mcp__claude-in-chrome__* tools; call tabs_context_mcp first and work in a new tab. If those tools are missing or no browser is connected, stop and tell me to open Chrome with the Claude extension signed in to the same claude.ai account as this agent, then reconnect at https://clau.de/chrome/reconnect.)";
@@ -90,16 +93,16 @@ export function rankBrowserMentions(query: string): Suggestion[] {
 	const rows = needle === "" ? BROWSER_MENTIONS.slice(0, 1) : BROWSER_MENTIONS;
 	return rows
 		.flatMap((mention, index) => {
-			const rank = scoreMatch(mention.value, needle, 0);
+			const rank = score(mention.value, needle, 0);
 			return rank === null ? [] : [{ mention, index, rank }];
 		})
 		.sort((a, b) => a.rank - b.rank || a.index - b.index)
 		.map(({ mention }) => ({
-			kind: "mention" as const,
 			value: mention.value,
 			label: mention.chip,
 			detail: mention.detail,
-			wire: mention.text,
+			icon: { kind: "browser" as const },
+			browser: { kind: "mention" as const, value: mention.value, label: mention.chip, wire: mention.text },
 		}));
 }
 
