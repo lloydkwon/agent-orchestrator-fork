@@ -288,15 +288,17 @@ func setLadoTempDir(ctx context.Context, conn *sql.Conn, dir string) (func(conte
 		_, err := conn.ExecContext(ctx, `PRAGMA temp_store_directory = '`+strings.ReplaceAll(to, `'`, `''`)+`'`)
 		return err
 	}
-	if err := set(ctx, dir); err != nil {
-		return nil, fmt.Errorf("set temporary folder: %w", err)
-	}
-	return func(ctx context.Context) error {
+	restore := func(ctx context.Context) error {
 		if err := set(ctx, previous); err != nil {
 			return fmt.Errorf("restore temporary folder: %w", err)
 		}
 		return nil
-	}, nil
+	}
+	if err := set(ctx, dir); err != nil {
+		// SQLite may have taken the folder before ctx ended the call.
+		return nil, errors.Join(fmt.Errorf("set temporary folder: %w", err), restore(context.WithoutCancel(ctx)))
+	}
+	return restore, nil
 }
 
 // ladoDBQuerier is the part of *sql.DB and *sql.Conn the pragmas need.

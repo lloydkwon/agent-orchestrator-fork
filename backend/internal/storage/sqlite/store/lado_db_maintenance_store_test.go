@@ -3,14 +3,17 @@ package store_test
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"errors"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite/store"
 )
 
 // fill writes rows of 8 KiB text each.
@@ -289,5 +292,73 @@ func TestCompactLadoDBStopsAndTimesOut(t *testing.T) {
 	}
 	if got := f.dbSize(t).AutoVacuum; got != domain.LadoAutoVacuumIncremental {
 		t.Fatalf("auto_vacuum = %d", got)
+	}
+}
+
+// lateStopConnector opens connections on which SQLite takes statement and the
+// caller still gets the end of its context back, because stop comes in between.
+type lateStopConnector struct {
+	base           driver.Driver
+	dsn, statement string
+	stop           context.CancelFunc
+}
+
+func (c lateStopConnector) Driver() driver.Driver { return c.base }
+
+func (c lateStopConnector) Connect(context.Context) (driver.Conn, error) {
+	conn, err := c.base.Open(c.dsn)
+	if err != nil {
+		return nil, err
+	}
+	return lateStopConn{conn.(sqliteTestConn), c}, nil
+}
+
+type sqliteTestConn interface {
+	driver.Conn
+	driver.ExecerContext
+	driver.QueryerContext
+}
+
+type lateStopConn struct {
+	sqliteTestConn
+	connector lateStopConnector
+}
+
+func (c lateStopConn) ExecContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Result, error) {
+	result, err := c.sqliteTestConn.ExecContext(ctx, query, args)
+	if err != nil || query != c.connector.statement {
+		return result, err
+	}
+	c.connector.stop()
+	return nil, ctx.Err()
+}
+
+// A stop that comes when SQLite has already taken the temporary folder puts the
+// old one back too: the setting is the process's, and the folder is removed
+// (agent-orchestrator-fork#110).
+func TestCompactLadoDBStoppedWhileSettingTheTemporaryFolder(t *testing.T) {
+	f := newRetentionFixture(t)
+	data, previous := t.TempDir(), t.TempDir()
+	f.exec(t, `PRAGMA temp_store_directory = '`+previous+`'`)
+	t.Cleanup(func() { _, _ = f.raw.Exec(`PRAGMA temp_store_directory = ''`) })
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	writer := sql.OpenDB(lateStopConnector{
+		base:      f.raw.Driver(),
+		dsn:       "file:" + f.path(t),
+		statement: `PRAGMA temp_store_directory = '` + filepath.Join(data, "lado-compact") + `'`,
+		stop:      stop,
+	})
+	defer func() { _ = writer.Close() }()
+
+	_, err := store.NewStore(writer, f.raw).CompactLadoDB(ctx, data)
+	if !errors.Is(err, context.Canceled) || strings.Contains(err.Error(), "restore") {
+		t.Fatalf("compact = %v, want only %v", err, context.Canceled)
+	}
+	if dir := f.tempDir(t); dir != previous {
+		t.Fatalf("temp_store_directory = %q, want %q", dir, previous)
+	}
+	if result, err := f.s.CompactLadoDB(context.Background(), data); err != nil || !result.Vacuumed {
+		t.Fatalf("the next compact = %+v, %v", result, err)
 	}
 }
