@@ -6,6 +6,7 @@ import {
 	ladoCheckCommandProblemText,
 	ladoErrorText,
 	ladoMergeBlockerText,
+	ladoModelRefusalText,
 	ladoPlanProblemText,
 	ladoPlanWaitingText,
 	ladoPolicyProblemText,
@@ -272,6 +273,17 @@ describe("LADO queue errors and reasons", () => {
 		);
 		expect(ladoErrorText(en, new LadoApiError(daemon, "LADO_PROJECT_ID_INVALID"))).toBe(en("lado.error.projectNotFound"));
 		expect(ladoErrorText(en, new LadoApiError(daemon, "LADO_QUEUE_LOAD_FAILED"))).toBe(en("lado.error.internal"));
+	});
+
+	it("says a run's model is fixed when the daemon refused a model change (#111)", () => {
+		const refused = (details: Record<string, unknown>) => ({ code: "LADO_EXECUTION_FIXED", message: "The daemon's English text", details });
+		const texts = APP_LOCALES.map((locale) => ladoModelRefusalText(createFullAppI18n(locale).t, refused({ sessionId: "demo-7", change: "model" })));
+		expect(texts[APP_LOCALES.indexOf("en")]).toBe("This worker runs an approved task, so its model can't change. It keeps the model the task started with.");
+		expect(new Set(texts).size).toBe(APP_LOCALES.length);
+		const en = createFullAppI18n("en").t;
+		for (const other of [refused({ sessionId: "demo-7" }), { ...refused({ change: "model" }), code: "LADO_APPROVAL_ABOVE_CEILING" }, new Error("boom"), undefined]) {
+			expect(ladoModelRefusalText(en, other)).toBeUndefined();
+		}
 	});
 
 	// LADO_EXECUTION_FIXED also refuses restoring a run LADO stopped for good

@@ -8,9 +8,11 @@ package chat
 
 import (
 	"context"
+	"maps"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
+	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apierr"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
@@ -104,6 +106,54 @@ func (s *Service) clampLadoTurnSettings(ctx context.Context, id domain.SessionID
 	}
 	settings.Model, settings.ReasoningEffort, settings.ApprovalMode = turn.Model, turn.Effort, turn.Approval
 	return settings, nil
+}
+
+// authorizeLadoModelChange asks the gate before a session moves to another
+// model (#111). An empty model, the provider's default, is another model.
+func (s *Service) authorizeLadoModelChange(ctx context.Context, id domain.SessionID, current, requested string) error {
+	if s.workGate == nil || current == requested {
+		return nil
+	}
+	return ladoModelRefusal(s.workGate.AuthorizeExecutionChange(ctx, id))
+}
+
+// authorizeLadoConfigModel asks the gate about a config option that picks a
+// model, before the provider applies it. It compares with the option's own
+// current value, since the controller's model can still be empty.
+func (s *Service) authorizeLadoConfigModel(ctx context.Context, id domain.SessionID, configurer ports.ChatConfigOptionController, configID string, value ports.ChatConfigOptionValue) error {
+	if s.workGate == nil {
+		return nil
+	}
+	options, err := configurer.ListConfigOptions(ctx)
+	if err != nil {
+		if configID != "model" {
+			return nil
+		}
+		return ladoModelRefusal(s.workGate.AuthorizeExecutionChange(ctx, id))
+	}
+	for _, option := range options {
+		if option.ID == configID && (option.ID == "model" || option.Category == "model") {
+			return s.authorizeLadoModelChange(ctx, id, option.Current.Select, value.Select)
+		}
+	}
+	return nil
+}
+
+// ladoModelRefusal names the model in the gate's LADO_EXECUTION_FIXED, whose
+// own words are about the agent and interface. Other errors pass as they are.
+func ladoModelRefusal(err error) error {
+	var refusal *apierr.Error
+	if !errors.As(err, &refusal) || refusal.Code != "LADO_EXECUTION_FIXED" {
+		return err
+	}
+	details := maps.Clone(refusal.Details)
+	if details == nil {
+		details = map[string]any{}
+	}
+	details["change"] = "model"
+	named := apierr.Conflict(refusal.Code, "This session runs an approved LADO task: its model stays as LADO started it.", details)
+	named.Cause = err
+	return named
 }
 
 // authorizeLadoConfigOption asks the gate about a config option that selects

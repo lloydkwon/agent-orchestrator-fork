@@ -9642,5 +9642,6 @@
 	"lado.error.orchestratorV2Unsupported": "여기서는 오케스트레이터 V2를 쓸 수 없습니다. LADO는 V1만 지원합니다.",
 	"lado.error.sessionNotMovable": "이 컴퓨터에서 하는 LADO 작업의 세션이라 다른 컴퓨터로 옮길 수 없습니다. 작업·계획·규칙은 이 컴퓨터에 있습니다.",
 	"lado.error.projectAddRepoBlocked": "LADO 모드가 켜져 있어 이 방법으로는 저장소를 더할 수 없습니다. 프로젝트 폴더가 옮겨지기 때문입니다. 프로젝트의 LADO 설정에서 저장소를 연결하세요.",
-	"lado.error.projectRootMoved": "LADO 모드를 켤 수 없습니다. 이 프로젝트의 폴더가 Orchestrator가 관리하는 폴더로 옮겨졌습니다. 저장소 폴더를 따로 프로젝트로 등록하고 거기서 LADO를 켜세요."
+	"lado.error.projectRootMoved": "LADO 모드를 켤 수 없습니다. 이 프로젝트의 폴더가 Orchestrator가 관리하는 폴더로 옮겨졌습니다. 저장소 폴더를 따로 프로젝트로 등록하고 거기서 LADO를 켜세요.",
+	"lado.error.modelFixed": "승인한 작업을 실행하는 워커라 모델을 바꿀 수 없습니다. 작업을 시작할 때 정한 모델을 그대로 씁니다."
 }

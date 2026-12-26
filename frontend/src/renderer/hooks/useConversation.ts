@@ -39,6 +39,7 @@ import { resumeAgentError, resumeOpenElsewhere } from "./useCanResumeAgent";
 import { useRestoreSession } from "./useRestoreSession";
 import type { WorkspaceSummary } from "../types/workspace";
 import { ladoClaudeChromeSessionQueryKey } from "../lib/lado-chrome";
+import { useLadoModelRefusal } from "./useLadoModelRefusal"; // LADO fork (#111)
 import { projectMemoQueryRoot } from "./useProjectMemo";
 import { recordDirectWorkerInteraction } from "../lib/session-management-telemetry";
 import { chatControllerSettled } from "../../../../packages/shared/chat/conversation-refresh";
@@ -1896,6 +1897,7 @@ export function useConversationCommands(
 	// The picker stays usable while a pick is being saved, so picks can overlap. Each is
 	// written after the one before it, and only the newest one's answer is kept.
 	const settingsWrites = useRef({ queue: Promise.resolve() as Promise<unknown>, latest: 0 });
+	const ladoRefusal = useLadoModelRefusal(sessionId); // LADO fork (#111)
 	const setSnapshotSettings = (targetSessionId: string, settings: TurnSettings) =>
 		queryClient.setQueryData<InfiniteData<ConversationSnapshot>>(conversationQueryKey(targetSessionId, hostId), (current) =>
 			current ? {
@@ -1909,8 +1911,10 @@ export function useConversationCommands(
 		// Shown at once, so the next pick builds on this one rather than on the saved settings.
 		onMutate: async ({ targetSessionId, settings }: { targetSessionId: string; settings: TurnSettings }) => {
 			await queryClient.cancelQueries({ queryKey: conversationQueryKey(targetSessionId, hostId) });
+			const previous = queryClient.getQueryData<InfiniteData<ConversationSnapshot>>(conversationQueryKey(targetSessionId, hostId))?.pages[0]?.settings;
+			ladoRefusal.clear(); // LADO fork (#111)
 			setSnapshotSettings(targetSessionId, settings);
-			return { write: ++settingsWrites.current.latest };
+			return { write: ++settingsWrites.current.latest, previous };
 		},
 		mutationFn: async ({ targetSessionId, settings }: { targetSessionId: string; settings: TurnSettings }) => {
 			const write = settingsWrites.current.queue.then(async () => {
@@ -1929,7 +1933,10 @@ export function useConversationCommands(
 			settingsWrites.current.queue = write.catch(() => undefined);
 			return write;
 		},
-		onError: (_error, { targetSessionId }, context) => {
+		onError: (error, { targetSessionId }, context) => {
+			// LADO fork (#111): the refused model leaves the picker before the refresh lands.
+			const refused = ladoRefusal.record(error, targetSessionId);
+			if (refused && context?.previous && context.write === settingsWrites.current.latest) setSnapshotSettings(targetSessionId, context.previous);
 			if (context?.write === settingsWrites.current.latest) refreshSessionInBackground(targetSessionId);
 		},
 		// Confirm from the daemon's response before enabling Remember. A background
@@ -2524,15 +2531,13 @@ export function useConversationCommands(
 		error:
 			sendError ||
 			resolve.error ||
-			(interruptTargetsCurrentSession && interrupt.error) ||
-			chooseSettings.error
+			(interruptTargetsCurrentSession && interrupt.error)
 				? apiErrorMessage(
 							sendError ??
 							resolve.error ??
-							(interruptTargetsCurrentSession ? interrupt.error : undefined) ??
-							chooseSettings.error,
+							(interruptTargetsCurrentSession ? interrupt.error : undefined),
 					)
-				: undefined,
+				: ladoRefusal.message(chooseSettings.error), // LADO fork (#111)
 	};
 }
 
@@ -2688,6 +2693,7 @@ export function useConversationConfigOptions(sessionId: string | undefined, enab
 	// Set once a "not running" answer has asked for a fresh snapshot, so a poll that
 	// keeps getting it does not reload the conversation every time.
 	const snapshotRefreshed = useRef(false);
+	const ladoRefusal = useLadoModelRefusal(sessionId); // LADO fork (#111)
 	const readEnabled = Boolean(sessionId) && enabled;
 	// Turned off means the snapshot caught up, so each enabled period starts fresh.
 	// Reset on turning on too: a read still in flight when it turned off can answer
@@ -2737,11 +2743,13 @@ export function useConversationConfigOptions(sessionId: string | undefined, enab
 			setWriting(true);
 			await queryClient.cancelQueries({ queryKey });
 			const previous = queryClient.getQueryData<ChatConfigOption[]>(queryKey);
+			ladoRefusal.clear(); // LADO fork (#111)
 			queryClient.setQueryData<ChatConfigOption[]>(queryKey, previous?.map((option) => option.id !== optionId ? option
 				: "value" in value ? { ...option, currentValue: value.value } : { ...option, currentBoolean: value.enabled }));
 			return { previous, write: ++writes.current.latest, controllerEpoch: conversationProviderCatalogEpoch(queryClient, sessionUiKey(sessionId as string, hostId)) };
 		},
-		onError: (_error, { optionId }, context) => {
+		onError: (error, { optionId }, context) => {
+			ladoRefusal.record(error, sessionId); // LADO fork (#111)
 			// A switch since the pick replaced the list; the old agent's must not come back.
 			if (!context?.previous || context.controllerEpoch !== conversationProviderCatalogEpoch(queryClient, sessionUiKey(sessionId as string, hostId))) return;
 			if (context.write === writes.current.latest) {
@@ -2835,7 +2843,7 @@ export function useConversationConfigOptions(sessionId: string | undefined, enab
 		setOption: async (optionId: string, value: ChatConfigOptionValue) =>
 			(await mutation.mutateAsync({ optionId, value })).options,
 		pending: mutation.isPending,
-		error: mutation.error || readError ? apiErrorMessage(mutation.error ?? readError) : undefined,
+		error: ladoRefusal.message(mutation.error ?? readError), // LADO fork (#111)
 	};
 }
 
