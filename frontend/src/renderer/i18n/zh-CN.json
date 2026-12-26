@@ -9624,5 +9624,6 @@
 	"lado.error.orchestratorV2Unsupported": "此处无法使用编排器 V2：LADO 仅支持 V1。",
 	"lado.error.sessionNotMovable": "此会话属于这台电脑上的 LADO 工作，无法移动到其他电脑。其任务、计划和规则都保留在这里。",
 	"lado.error.projectAddRepoBlocked": "LADO 模式已开启，无法以这种方式添加仓库，因为这会移动项目文件夹。请在项目的 LADO 设置中连接仓库。",
-	"lado.error.projectRootMoved": "无法开启 LADO 模式：Orchestrator 已将此项目移到自己管理的文件夹。请将仓库文件夹注册为单独的项目，并在那里开启 LADO。"
+	"lado.error.projectRootMoved": "无法开启 LADO 模式：Orchestrator 已将此项目移到自己管理的文件夹。请将仓库文件夹注册为单独的项目，并在那里开启 LADO。",
+	"lado.error.modelFixed": "此 worker 运行的是已批准的任务，因此无法更改模型。它会继续使用任务开始时的模型。"
 }
