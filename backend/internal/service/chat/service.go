@@ -3325,6 +3325,10 @@ func (s *Service) SetConfigOption(
 			return nil, err
 		}
 	}
+	// LADO fork: an execution keeps its approved model (lado_gate.go).
+	if err := s.authorizeLadoConfigModel(ctx, id, configurer, configID, value); err != nil {
+		return nil, err
+	}
 	previous := controller.Settings()
 	aoAutoApprove := record.Harness == domain.HarnessAgy && configID == "mode" && value.Select == agyAOApprovalChoice
 	var options []ports.ChatConfigOption
@@ -3575,6 +3579,10 @@ func (s *Service) SetTurnSettings(
 	}
 	defer release()
 	defer controller.settingsGate.unlock()
+	// LADO fork: an execution keeps its approved model (lado_gate.go).
+	if err := s.authorizeLadoModelChange(ctx, id, controller.Settings().Model, settings.Model); err != nil {
+		return domain.ConversationSettings{}, err
+	}
 	return s.setTurnSettingsLocked(ctx, controller, domain.SessionConversationOwner(id), settings)
 }
 

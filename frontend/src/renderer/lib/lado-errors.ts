@@ -7,8 +7,10 @@
 import { agentLabel } from "@aoagents/product-ui";
 import type { TFunction } from "i18next";
 import type { MessageKey } from "../i18n/messages";
+import { apiErrorCode, apiErrorDetails } from "./api-client";
 import {
 	LadoApiError,
+	ladoError,
 	type LadoChangeKind,
 	type LadoConnectionCheck,
 	type LadoKnowledgeImportSkipReason,
@@ -359,6 +361,7 @@ function errorKey(code: string, details: Record<string, unknown> | undefined): M
 	if (code === "LADO_EXECUTION_FIXED" && typeof details?.reason === "string") {
 		return restoreKeys[details.reason] ?? errorKeys[code];
 	}
+	if (code === "LADO_EXECUTION_FIXED" && details?.change === "model") return "lado.error.modelFixed";
 	// An adoption LADO could not record puts back what it removed; what it
 	// could not put back the developer restores from the adoption.
 	if (code === "LADO_SETUP_ADOPTION_FAILED" && Array.isArray(details?.putBackFailed) && details.putBackFailed.length > 0) {
@@ -488,6 +491,12 @@ export function ladoErrorText(t: TFunction, error: unknown, fallback: LadoErrorK
 		return key ? t(key, detailValues(t, error.code, error.details)).trim() : error.message;
 	}
 	return t(fallback);
+}
+
+/** Why a run's model stays as approved, when the daemon refused a model change with error (#111). */
+export function ladoModelRefusalText(t: TFunction, error: unknown): string | undefined {
+	if (apiErrorCode(error) !== "LADO_EXECUTION_FIXED" || apiErrorDetails(error)?.change !== "model") return undefined;
+	return ladoErrorText(t, ladoError(error, ""));
 }
 
 // The codes that lead a queue entry's error and say all there is to say, so

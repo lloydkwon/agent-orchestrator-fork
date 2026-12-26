@@ -9950,5 +9950,6 @@
 	"lado.error.orchestratorV2Unsupported": "Orchestrator V2 no está disponible aquí: LADO solo admite Orchestrator V1.",
 	"lado.error.sessionNotMovable": "Esta sesión pertenece a un trabajo de LADO en este equipo y no se puede mover a otro. Su tarea, plan y reglas se quedan aquí.",
 	"lado.error.projectAddRepoBlocked": "El modo LADO está activado, así que no se puede añadir un repositorio de esta forma: se movería la carpeta del proyecto. Conéctalo en los ajustes de LADO del proyecto.",
-	"lado.error.projectRootMoved": "No se puede activar el modo LADO: Orchestrator movió este proyecto a una carpeta propia. Registra la carpeta del repositorio como otro proyecto y activa LADO allí."
+	"lado.error.projectRootMoved": "No se puede activar el modo LADO: Orchestrator movió este proyecto a una carpeta propia. Registra la carpeta del repositorio como otro proyecto y activa LADO allí.",
+	"lado.error.modelFixed": "Este worker ejecuta una tarea aprobada, así que su modelo no se puede cambiar. Mantiene el modelo con el que empezó la tarea."
 }

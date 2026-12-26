@@ -9642,5 +9642,6 @@
 	"lado.error.orchestratorV2Unsupported": "Orchestrator V2 ist hier nicht verfügbar: LADO unterstützt nur Orchestrator V1.",
 	"lado.error.sessionNotMovable": "Diese Sitzung gehört zu einer LADO-Arbeit auf diesem Computer und kann nicht auf einen anderen verschoben werden. Aufgabe, Plan und Regeln bleiben hier.",
 	"lado.error.projectAddRepoBlocked": "Der LADO-Modus ist aktiv, daher kann hier kein Repository hinzugefügt werden: Der Projektordner würde dabei verschoben. Verbinden Sie es in den LADO-Einstellungen des Projekts.",
-	"lado.error.projectRootMoved": "Der LADO-Modus kann nicht aktiviert werden: Orchestrator hat dieses Projekt in einen eigenen Ordner verschoben. Registrieren Sie den Repository-Ordner als separates Projekt und aktivieren Sie LADO dort."
+	"lado.error.projectRootMoved": "Der LADO-Modus kann nicht aktiviert werden: Orchestrator hat dieses Projekt in einen eigenen Ordner verschoben. Registrieren Sie den Repository-Ordner als separates Projekt und aktivieren Sie LADO dort.",
+	"lado.error.modelFixed": "Dieser Worker führt eine freigegebene Aufgabe aus, daher lässt sich sein Modell nicht ändern. Er behält das Modell, mit dem die Aufgabe gestartet wurde."
 }

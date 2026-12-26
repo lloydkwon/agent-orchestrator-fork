@@ -10,8 +10,10 @@ import (
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apierr"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 	chatsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/chat"
+	"github.com/aoagents/agent-orchestrator/backend/internal/service/ladogate"
 )
 
 // ladoRecordingGate records what the chat service asks the LADO gate. It
@@ -311,5 +313,250 @@ func TestLadoReadOnlySessionStartsReadOnly(t *testing.T) {
 			t.Fatalf("read-only %v: provider started with ReadOnly %v", readOnly, started.ReadOnly)
 		}
 		svc.StopAll(context.Background())
+	}
+}
+
+// ladoModelConversation offers a model and an effort option, as Claude Code's
+// provider does, and records every option that reaches the provider.
+type ladoModelConversation struct {
+	*fakeConversation
+	mu      sync.Mutex
+	modelID string
+	current map[string]string
+	applied []string
+	listErr error
+}
+
+func (c *ladoModelConversation) ListConfigOptions(context.Context) ([]ports.ChatConfigOption, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.listErr != nil {
+		return nil, c.listErr
+	}
+	return []ports.ChatConfigOption{
+		{
+			ID: c.modelID, Category: "model", Type: ports.ChatConfigOptionSelect,
+			Current: ports.ChatConfigOptionValue{Select: c.current[c.modelID]},
+			Choices: []ports.ChatConfigOptionChoice{{Value: "default"}, {Value: "opus"}, {Value: "sonnet"}},
+		},
+		{
+			ID: "effort", Category: "thought_level", Type: ports.ChatConfigOptionSelect,
+			Current: ports.ChatConfigOptionValue{Select: c.current["effort"]},
+			Choices: []ports.ChatConfigOptionChoice{{Value: "low"}, {Value: "high"}},
+		},
+	}, nil
+}
+
+func (c *ladoModelConversation) SetConfigOption(ctx context.Context, id string, value ports.ChatConfigOptionValue) ([]ports.ChatConfigOption, error) {
+	c.mu.Lock()
+	c.applied = append(c.applied, id+":"+value.Select)
+	c.current[id] = value.Select
+	c.mu.Unlock()
+	return c.ListConfigOptions(ctx)
+}
+
+func (c *ladoModelConversation) appliedOptions() []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return append([]string(nil), c.applied...)
+}
+
+func (c *ladoModelConversation) failCatalog(err error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.listErr = err
+}
+
+type ladoModelPolicies map[string]domain.LadoEntryPolicy
+
+func (p ladoModelPolicies) LadoEntryPolicyByClientRequest(_ context.Context, id string) (domain.LadoEntryPolicy, bool, error) {
+	policy, ok := p[id]
+	return policy, ok, nil
+}
+
+const ladoModelSession = domain.SessionID("p1-2")
+
+type ladoModelFixture struct {
+	svc  *chatsvc.Service
+	conv *ladoModelConversation
+	// started is how many options the provider had taken before the test.
+	started int
+	stored  func() domain.ConversationSettings
+}
+
+func (f ladoModelFixture) sent() []string { return f.conv.appliedOptions()[f.started:] }
+
+// startLadoModelSession runs a Claude Code Chat on opus behind LADO's own
+// gate, for the kind of session clientRequestID and kind make it.
+func startLadoModelSession(t *testing.T, kind domain.SessionKind, clientRequestID, modelOptionID string) ladoModelFixture {
+	t.Helper()
+	st := openStore(t)
+	ctx := context.Background()
+	if _, err := st.CreateSession(ctx, domain.SessionRecord{
+		ID: ladoModelSession, ProjectID: testProject, Kind: kind, Harness: domain.HarnessClaudeCode,
+		Mode: domain.SessionModeChat, ClientRequestID: clientRequestID, CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
+	}); err != nil {
+		t.Fatalf("seed session: %v", err)
+	}
+	conv := &ladoModelConversation{
+		fakeConversation: newFakeConversation(), modelID: modelOptionID,
+		current: map[string]string{modelOptionID: "opus", "effort": "high"},
+	}
+	svc := chatsvc.New(chatsvc.Options{
+		Store: st, Sessions: st,
+		Drivers: fakeRegistry{driver: fakeDriver{conv: conv}},
+		Log:     slog.New(slog.DiscardHandler),
+		NewID:   func() string { return "lado-model-id" },
+	})
+	t.Cleanup(func() { _ = svc.Stop(ctx, ladoModelSession) })
+	if _, err := svc.Start(ctx, chatsvc.StartConfig{
+		SessionID: ladoModelSession, ProjectID: testProject, Harness: domain.HarnessClaudeCode, WorkspacePath: t.TempDir(),
+		Model: "opus", Effort: "high", Permissions: domain.PermissionModeAuto,
+	}); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	policies := ladoModelPolicies{"lado:entry-1/1": {Ceiling: domain.PermissionModeAuto}}
+	svc.SetWorkGate(ladogate.New(st, st, st, policies, st))
+	return ladoModelFixture{svc: svc, conv: conv, started: len(conv.appliedOptions()), stored: func() domain.ConversationSettings {
+		conversation, err := st.ConversationForSession(ctx, ladoModelSession)
+		if err != nil {
+			t.Fatalf("ConversationForSession: %v", err)
+		}
+		return conversation.Settings
+	}}
+}
+
+func startLadoModelExecution(t *testing.T) ladoModelFixture {
+	t.Helper()
+	return startLadoModelSession(t, domain.KindWorker, "lado:entry-1/1", "model")
+}
+
+func requireLadoModelRefusal(t *testing.T, err error) {
+	t.Helper()
+	var refusal *apierr.Error
+	if !errors.As(err, &refusal) || refusal.Kind != apierr.KindConflict || refusal.Code != "LADO_EXECUTION_FIXED" {
+		t.Fatalf("error = %v, want a 409 LADO_EXECUTION_FIXED", err)
+	}
+	if want := map[string]any{"sessionId": string(ladoModelSession), "change": "model"}; !reflect.DeepEqual(refusal.Details, want) {
+		t.Fatalf("details = %v, want %v", refusal.Details, want)
+	}
+}
+
+// Every LADO session keeps the model it was started with on both of the
+// chat's ways to change it (#111); other sessions change it as upstream.
+func TestLadoSessionsKeepTheirModel(t *testing.T) {
+	sessions := []struct {
+		name            string
+		kind            domain.SessionKind
+		clientRequestID string
+		fixed           bool
+	}{
+		{"execution", domain.KindWorker, "lado:entry-1/1", true},
+		{"plan worker", domain.KindWorker, domain.LadoPlanWorkerClientRequestID("req-1", domain.LadoPlanRoleDesigner, 1), true},
+		{"gardener", domain.KindWorker, domain.LadoGardenerClientRequestID(testProject, "run-1", 1), true},
+		{"plain worker", domain.KindWorker, "", false},
+		{"orchestrator", domain.KindOrchestrator, "", false},
+	}
+	routes := []struct {
+		name string
+		pick func(*chatsvc.Service) error
+	}{
+		{"turn settings", func(svc *chatsvc.Service) error {
+			_, err := svc.SetTurnSettings(context.Background(), ladoModelSession, domain.ConversationSettings{
+				Model: "sonnet", ReasoningEffort: "high", ApprovalMode: domain.PermissionModeAuto,
+			})
+			return err
+		}},
+		{"config option", func(svc *chatsvc.Service) error {
+			_, err := svc.SetConfigOption(context.Background(), ladoModelSession, "model", ports.ChatConfigOptionValue{Select: "sonnet"})
+			return err
+		}},
+	}
+	for _, session := range sessions {
+		for _, route := range routes {
+			t.Run(session.name+"/"+route.name, func(t *testing.T) {
+				f := startLadoModelSession(t, session.kind, session.clientRequestID, "model")
+				before := f.stored()
+				err := route.pick(f.svc)
+				if !session.fixed {
+					if err != nil || f.stored().Model != "sonnet" {
+						t.Fatalf("model = %q (%v), want sonnet", f.stored().Model, err)
+					}
+					return
+				}
+				requireLadoModelRefusal(t, err)
+				if got := f.stored(); got != before || got.Model != "opus" {
+					t.Fatalf("stored settings = %+v after a refusal, want %+v", got, before)
+				}
+				if sent := f.sent(); len(sent) != 0 {
+					t.Fatalf("provider received %v after a refusal, want nothing", sent)
+				}
+			})
+		}
+	}
+}
+
+func TestLadoExecutionTurnSettingsKeepTheModel(t *testing.T) {
+	f := startLadoModelExecution(t)
+	ctx := context.Background()
+	before := f.stored()
+	_, err := f.svc.SetTurnSettings(ctx, ladoModelSession, domain.ConversationSettings{ReasoningEffort: "low"})
+	requireLadoModelRefusal(t, err)
+	if got := f.stored(); got != before {
+		t.Fatalf("stored settings = %+v after a refusal, want %+v", got, before)
+	}
+
+	want := domain.ConversationSettings{Model: "opus", ReasoningEffort: "low", ApprovalMode: domain.PermissionModeAuto}
+	got, err := f.svc.SetTurnSettings(ctx, ladoModelSession, domain.ConversationSettings{
+		Model: "opus", ReasoningEffort: "low", ApprovalMode: domain.PermissionModeBypassPermissions,
+	})
+	if err != nil || got != want || f.stored() != want {
+		t.Fatalf("an effort change = %+v (%v), stored %+v; want %+v", got, err, f.stored(), want)
+	}
+}
+
+func TestLadoExecutionConfigOptionsKeepTheModel(t *testing.T) {
+	ctx := context.Background()
+	pick := func(f ladoModelFixture, option, value string) error {
+		_, err := f.svc.SetConfigOption(ctx, ladoModelSession, option, ports.ChatConfigOptionValue{Select: value})
+		return err
+	}
+	t.Run("the current model and another effort pass", func(t *testing.T) {
+		f := startLadoModelExecution(t)
+		for _, option := range [][2]string{{"model", "opus"}, {"effort", "low"}} {
+			if err := pick(f, option[0], option[1]); err != nil {
+				t.Fatalf("pick %v: %v", option, err)
+			}
+		}
+		if sent, want := f.sent(), []string{"model:opus", "effort:low"}; !reflect.DeepEqual(sent, want) {
+			t.Fatalf("provider received %v, want %v", sent, want)
+		}
+	})
+	t.Run("a model option under another id is refused", func(t *testing.T) {
+		f := startLadoModelSession(t, domain.KindWorker, "lado:entry-1/1", "llm")
+		requireLadoModelRefusal(t, pick(f, "llm", "sonnet"))
+		if sent := f.sent(); len(sent) != 0 {
+			t.Fatalf("provider received %v after a refusal, want nothing", sent)
+		}
+	})
+	t.Run("an unreadable catalog refuses the model", func(t *testing.T) {
+		f := startLadoModelExecution(t)
+		f.conv.failCatalog(errors.New("catalog unavailable"))
+		requireLadoModelRefusal(t, pick(f, "model", "opus"))
+		if sent := f.sent(); len(sent) != 0 {
+			t.Fatalf("provider received %v after a refusal, want nothing", sent)
+		}
+	})
+}
+
+// A gate that cannot decide refuses with its own error, not as a fixed model.
+func TestLadoModelChangePassesOtherGateErrors(t *testing.T) {
+	h := newHarness(t)
+	unreadable := errors.New("LADO gate: database is locked")
+	h.svc.SetWorkGate(&ladoRecordingGate{changeErr: unreadable})
+	_, err := h.svc.SetTurnSettings(context.Background(), testSession, domain.ConversationSettings{Model: "gpt-5.4"})
+	var refusal *apierr.Error
+	if !errors.Is(err, unreadable) || errors.As(err, &refusal) {
+		t.Fatalf("SetTurnSettings error = %v, want the gate's own", err)
 	}
 }
