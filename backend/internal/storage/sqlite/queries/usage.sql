@@ -156,6 +156,13 @@ SELECT CAST(EXISTS (
               WHERE source.binding_id = ub.id
                 AND source.state = 'error'
                 AND source.last_error_code IN ('artifact_missing', 'source_read_failed')
+                -- LADO fork (issue #224): a source that ingestion gave up on
+                -- after repeated missing failures no longer asks for discovery.
+                AND NOT (
+                    source.last_error_code = 'artifact_missing'
+                    AND source.next_retry_at IS NULL
+                    AND source.failure_count >= sqlc.arg(give_up_failures)
+                )
                 AND source.id = (
                     SELECT latest.id
                     FROM usage_sources latest
@@ -184,6 +191,25 @@ SELECT CAST(EXISTS (
             AND ub.harness = 'pi'
       )
 ) AS INTEGER);
+
+-- name: ListGivenUpUsageSources :many
+-- LADO fork (issue #224): the latest generation of every source that ingestion
+-- stopped retrying because its transcript stayed missing. The reconcile pass
+-- checks only these paths for a returning file, without reading sessions.
+SELECT us.*
+FROM usage_sources us
+WHERE us.last_error_code = 'artifact_missing'
+  AND us.next_retry_at IS NULL
+  AND us.failure_count >= sqlc.arg(give_up_failures)
+  AND us.id = (
+      SELECT latest.id
+      FROM usage_sources latest
+      WHERE latest.binding_id = us.binding_id
+        AND latest.artifact_path = us.artifact_path
+      ORDER BY latest.generation DESC, latest.id DESC
+      LIMIT 1
+  )
+ORDER BY us.id;
 
 -- name: ListLatestRetiredCodexReplacementClaimsByPath :many
 SELECT us.*

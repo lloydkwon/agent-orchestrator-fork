@@ -6570,6 +6570,20 @@ func (m *Manager) restoreAllSession(ctx context.Context, rec domain.SessionRecor
 	if len(rows) == 0 {
 		return
 	}
+	// LADO (#224): the session list leaves a terminated row's prompt bodies
+	// out, and the relaunch needs them. Reread only a session being restored.
+	if rec.Metadata.PromptsOmitted {
+		full, found, err := m.store.GetSession(ctx, rec.ID)
+		if err != nil || !found {
+			if err == nil {
+				err = errors.Errorf("session %s not found", rec.ID)
+			}
+			m.logger.Error("restore-all: reread session failed", "sessionID", rec.ID, "error", err)
+			captureBackgroundFault(ctx, err, "boot_restore", "restore_workspace")
+			return
+		}
+		rec = full
+	}
 	recreated := false
 	for _, row := range rows {
 		path := row.WorktreePath

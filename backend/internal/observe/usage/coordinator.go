@@ -464,7 +464,9 @@ func (c *Coordinator) run(ctx context.Context) {
 			}
 			state.running = false
 			if ctx.Err() == nil {
-				c.logIngestion(changed, completed.sourceID, completed.err)
+				// LADO fork (issue #224): a missing transcript warns on its
+				// first failure and when ingestion gives up, not on each retry.
+				c.ladoLogIngestion(changed, completed.sourceID, completed.result, completed.err)
 			}
 			if completed.result.RetryAt != nil {
 				scheduleRetry(completed.sourceID, *completed.result.RetryAt)

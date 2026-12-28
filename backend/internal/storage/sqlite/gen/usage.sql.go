@@ -542,6 +542,13 @@ SELECT CAST(EXISTS (
               WHERE source.binding_id = ub.id
                 AND source.state = 'error'
                 AND source.last_error_code IN ('artifact_missing', 'source_read_failed')
+                -- LADO fork (issue #224): a source that ingestion gave up on
+                -- after repeated missing failures no longer asks for discovery.
+                AND NOT (
+                    source.last_error_code = 'artifact_missing'
+                    AND source.next_retry_at IS NULL
+                    AND source.failure_count >= ?1
+                )
                 AND source.id = (
                     SELECT latest.id
                     FROM usage_sources latest
@@ -575,8 +582,8 @@ SELECT CAST(EXISTS (
 // Only bindings that ListUsageDiscoveryBindings would revisit count. A settled
 // binding with a missing transcript is never rediscovered, so counting it kept
 // discovery pending, and retrying, for as long as its session lived.
-func (q *Queries) HasPendingUsageDiscovery(ctx context.Context) (int64, error) {
-	row := q.db.QueryRowContext(ctx, hasPendingUsageDiscovery)
+func (q *Queries) HasPendingUsageDiscovery(ctx context.Context, giveUpFailures int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, hasPendingUsageDiscovery, giveUpFailures)
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -876,6 +883,66 @@ func (q *Queries) ListFinalizingUsageSourceIDs(ctx context.Context) ([]int64, er
 			return nil, err
 		}
 		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listGivenUpUsageSources = `-- name: ListGivenUpUsageSources :many
+SELECT us.id, us.binding_id, us.kind, us.native_session_id, us.subagent_id, us.artifact_path, us.file_identity, us.generation, us.byte_offset, us.parser_state_json, us.state, us.failure_count, us.anomaly_count, us.next_retry_at, us.last_error_code, us.updated_at
+FROM usage_sources us
+WHERE us.last_error_code = 'artifact_missing'
+  AND us.next_retry_at IS NULL
+  AND us.failure_count >= ?1
+  AND us.id = (
+      SELECT latest.id
+      FROM usage_sources latest
+      WHERE latest.binding_id = us.binding_id
+        AND latest.artifact_path = us.artifact_path
+      ORDER BY latest.generation DESC, latest.id DESC
+      LIMIT 1
+  )
+ORDER BY us.id
+`
+
+// LADO fork (issue #224): the latest generation of every source that ingestion
+// stopped retrying because its transcript stayed missing. The reconcile pass
+// checks only these paths for a returning file, without reading sessions.
+func (q *Queries) ListGivenUpUsageSources(ctx context.Context, giveUpFailures int64) ([]UsageSource, error) {
+	rows, err := q.db.QueryContext(ctx, listGivenUpUsageSources, giveUpFailures)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []UsageSource{}
+	for rows.Next() {
+		var i UsageSource
+		if err := rows.Scan(
+			&i.ID,
+			&i.BindingID,
+			&i.Kind,
+			&i.NativeSessionID,
+			&i.SubagentID,
+			&i.ArtifactPath,
+			&i.FileIdentity,
+			&i.Generation,
+			&i.ByteOffset,
+			&i.ParserStateJson,
+			&i.State,
+			&i.FailureCount,
+			&i.AnomalyCount,
+			&i.NextRetryAt,
+			&i.LastErrorCode,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

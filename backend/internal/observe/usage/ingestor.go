@@ -35,6 +35,7 @@ type ingestorStore interface {
 	HasOpenUsageAttribution(context.Context, int64) (bool, error)
 	MarkUsageSourceState(context.Context, int64, domain.UsageSourceState, string, *time.Time, time.Time) (bool, error)
 	MarkUsageSourceFailure(context.Context, int64, int64, string, time.Time, time.Time) (bool, error)
+	MarkUsageSourceGivenUp(context.Context, int64, domain.UsageSourceState, int64, time.Time) (bool, error)
 	ReplaceUsageSource(context.Context, int64, string, domain.UsageSourceRecord, time.Time) (domain.UsageSourceRecord, error)
 	CompleteUsageBindingIfSettled(context.Context, int64, time.Time) (bool, error)
 	UpdateUsageBindingState(context.Context, int64, domain.UsageBindingState, string, time.Time) (bool, error)
@@ -64,6 +65,11 @@ type IngestResult struct {
 	ReconcilePath       string
 	RetryAt             *time.Time
 	ReplacementSourceID int64
+	// MissingRetry marks a repeated missing-transcript failure that the
+	// coordinator logs at debug; GaveUp marks the attempt that stopped
+	// retrying it (LADO fork, issue #224).
+	MissingRetry bool
+	GaveUp       bool
 }
 
 // Ingestor incrementally processes registered transcript files when a usage
@@ -147,12 +153,12 @@ func (i *Ingestor) Ingest(ctx context.Context, sourceID int64) (IngestResult, er
 	}
 	file, err := i.openTranscript(source.Source.ArtifactPath) //nolint:gosec // path was validated at registration.
 	if err != nil {
-		return i.retrySource(ctx, source.Source, domain.UsageErrorArtifactMissing, now, nil)
+		return i.ladoMissingSource(ctx, source, now)
 	}
 	defer func() { _ = file.Close() }()
 	info, err := file.Stat()
 	if err != nil || !info.Mode().IsRegular() {
-		return i.retrySource(ctx, source.Source, domain.UsageErrorArtifactMissing, now, nil)
+		return i.ladoMissingSource(ctx, source, now)
 	}
 	if err := ctx.Err(); err != nil {
 		return result, err

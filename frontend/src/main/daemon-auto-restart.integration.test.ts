@@ -13,6 +13,7 @@ import { daemonExitReason } from "../shared/daemon-exit-reason";
 import { bundledDaemonMissingMessage } from "../shared/daemon-launch";
 import { childStdioDrained } from "./child-stdio-drained";
 import { finishUpdateQuit } from "./update-quit";
+import { ladoPersistentDaemonEnv } from "./lado-daemon-log";
 import { browserDaemonOwnershipDecision, browserRuntimeRecoveryDecision, keepAliveForReplacement, portHolderPidToReplace, shouldReplaceDaemonForStartup } from "../shared/daemon-takeover";
 
 const source = ts.createSourceFile("main.ts", readFileSync(new URL("../main.ts", import.meta.url), "utf8"), ts.ScriptTarget.Latest, true);
@@ -87,6 +88,8 @@ function setup(platform: "linux" | "win32" = "linux") {
 	const planDaemonSpawnIsolation = vi.fn(async (): Promise<unknown> => ({ kind: "unchanged", reason: "disabled" }));
 	const applyDaemonOomScoreAdj = vi.fn(() => 300);
 	const openSync = vi.fn(() => 73);
+	// LADO fork (issue #224): capping touches the real file system, so it is a spy here.
+	const ladoCapDaemonLog = vi.fn((_logPath: string, _options?: unknown) => "kept");
 	let updateRestart = false;
 	let quitEventHeld = Promise.resolve();
 	const quitTelemetry = { begin: vi.fn(), finish: vi.fn((_result: string) => quitEventHeld) };
@@ -94,7 +97,7 @@ function setup(platform: "linux" | "win32" = "linux") {
 	const context = vm.createContext({
 		lifecycleLog, planDaemonSpawnIsolation, applyDaemonOomScoreAdj,
 		console, Date, AbortSignal, fetch, setTimeout, clearTimeout, setInterval, clearInterval, Buffer, path,
-		openSync, closeSync: vi.fn(),
+		openSync, closeSync: vi.fn(), ladoCapDaemonLog, ladoPersistentDaemonEnv,
 		process: { env, platform, resourcesPath: "/owned/lab", kill },
 		os: { homedir: () => "/owned/home" }, app, ipcMain: { handle: (name: string, handler: () => unknown) => ipc.set(name, handler) },
 		browserQuitRequested: false, daemonOutput: "", supervisorLink: { dispose: supervisorDisposed }, appRunId: "test-app",
@@ -131,7 +134,7 @@ function setup(platform: "linux" | "win32" = "linux") {
 	});
 	vm.runInContext(`${controller}\nfunction setDaemonStatus(status) { daemonStatus = status; }`, context);
 	return {
-		read, unlink, spawn, children, replace, lifecycleLog, planDaemonSpawnIsolation, applyDaemonOomScoreAdj, openSync, inspect, direct, probe, readProcessStartMs, kill, supervisorDisposed, establishSupervisorLink, daemonEnv, env,
+		read, unlink, spawn, children, replace, lifecycleLog, planDaemonSpawnIsolation, applyDaemonOomScoreAdj, openSync, ladoCapDaemonLog, inspect, direct, probe, readProcessStartMs, kill, supervisorDisposed, establishSupervisorLink, daemonEnv, env,
 		fetch, app,
 		enableQuitCleanup() {
 			vm.runInContext('browserCleanupComplete = false; daemonStatus = { state: "ready", port: 3001 };', context);
@@ -592,7 +595,29 @@ describe("main.ts daemon lifecycle wiring with controlled I/O", () => {
 		held.resolve({ kind: "unchanged", reason: "disabled" });
 		await starting;
 		expect(h.openSync).not.toHaveBeenCalled();
+		expect(h.ladoCapDaemonLog).not.toHaveBeenCalled();
 		expect(h.spawn).not.toHaveBeenCalled();
+	});
+
+	// LADO fork (issue #224): the appended keep-alive log stays within its cap.
+	it("caps the keep-alive log before opening it and keeps slog off the persistent daemon's stderr", async () => {
+		const h = setup();
+		h.env.AO_KEEP_DAEMON = "1";
+		await h.start();
+		const logPath = path.join("/owned/home", ".ao", "daemon.log");
+		expect(h.ladoCapDaemonLog).toHaveBeenCalledTimes(1);
+		expect(h.ladoCapDaemonLog).toHaveBeenCalledWith(logPath, expect.anything());
+		expect(h.openSync).toHaveBeenCalledWith(logPath, "a");
+		expect(h.ladoCapDaemonLog.mock.invocationCallOrder[0]).toBeLessThan(h.openSync.mock.invocationCallOrder[0]);
+		expect(h.spawn.mock.calls[0][2].env).toMatchObject({ AO_OWNER: "persistent", AO_LADO_STDERR_LOG: "crash" });
+	});
+
+	it("leaves the log and the environment alone for an app-owned daemon", async () => {
+		const h = setup();
+		await h.start();
+		expect(h.spawn).toHaveBeenCalledTimes(1);
+		expect(h.ladoCapDaemonLog).not.toHaveBeenCalled();
+		expect(h.spawn.mock.calls[0][2].env).toEqual({ AO_OWNER: "app" });
 	});
 
 	it("does not spawn from a normal start when quit proceeds during isolation planning", async () => {

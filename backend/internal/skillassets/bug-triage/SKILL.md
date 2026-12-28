@@ -97,8 +97,10 @@ Collect only what helps explain this symptom:
 | Harness install, login/auth, or models | Harness Health diagnostics and that harness's cached readiness, install job, and advisory (below) |
 
 Locate logs for the affected process rather than assuming `~/.ao/daemon.log` is current.
-The daemon logs to `$AO_DATA_DIR/daemon.log`; that older file only covers keep-alive
-launches. Record missing evidence instead of enabling logging just to create it.
+The daemon logs to `$AO_DATA_DIR/daemon.log`; that older file only takes a keep-alive
+daemon's stderr, which now holds just its early startup lines and Go panics or fatal
+signals (it is capped at 16MiB, with the previous part in `daemon.log.1`). Record
+missing evidence instead of enabling logging just to create it.
 
 ### Harness, login, auth, install, and model problems
 

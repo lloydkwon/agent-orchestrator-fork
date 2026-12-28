@@ -276,6 +276,13 @@ type SessionLatestMessageReader interface {
 	SessionLatestMessages(ctx context.Context, ids []domain.SessionID) (map[domain.SessionID]string, error)
 }
 
+// SessionLatestUserPromptReader (LADO, #224) reads the stored latest user
+// prompt of terminated sessions, which a session list leaves out. The
+// controller finds it on its LatestMessages reader, so no extra wiring.
+type SessionLatestUserPromptReader interface {
+	SessionLatestUserPrompts(ctx context.Context, ids []domain.SessionID) (map[domain.SessionID]string, error)
+}
+
 // Register mounts the session routes on the supplied router.
 func (c *SessionsController) Register(r chi.Router) {
 	r.Get("/sessions", c.list)
@@ -410,7 +417,7 @@ func (c *SessionsController) list(w http.ResponseWriter, r *http.Request) {
 		envelope.WriteError(w, r, err)
 		return
 	}
-	views, err := c.withReadStates(r, c.withLatestMessages(r, sessionViews(r, c.HostID, page.Sessions)))
+	views, err := c.withReadStates(r, c.withOmittedPrompts(r, c.withLatestMessages(r, sessionViews(r, c.HostID, page.Sessions))))
 	if err != nil {
 		envelope.WriteError(w, r, err)
 		return
@@ -3399,7 +3406,7 @@ func (c *SessionsController) listOrchestrators(w http.ResponseWriter, r *http.Re
 		return
 	}
 	// The same latest line and read state as the sessions list: clients list orchestrators from here.
-	views, err := c.withReadStates(r, c.withLatestMessages(r, sessionViews(r, c.HostID, sessions)))
+	views, err := c.withReadStates(r, c.withOmittedPrompts(r, c.withLatestMessages(r, sessionViews(r, c.HostID, sessions))))
 	if err != nil {
 		envelope.WriteError(w, r, err)
 		return
@@ -3808,6 +3815,40 @@ func (c *SessionsController) withLatestMessages(r *http.Request, views []Session
 			if line := latestMessageLine(text); line != "" || text == "" {
 				views[i].LatestMessage = line
 			}
+		}
+	}
+	return views
+}
+
+// withOmittedPrompts gives a listed terminated session the latestMessage its
+// single read shows. The list leaves such a session's latest user prompt out,
+// so a row still without a line after its transcript and assistant update is
+// filled from one batch read of the stored prompts. Best-effort, like
+// withLatestMessages.
+func (c *SessionsController) withOmittedPrompts(r *http.Request, views []SessionView) []SessionView {
+	reader, ok := c.LatestMessages.(SessionLatestUserPromptReader)
+	if !ok || len(views) == 0 {
+		return views
+	}
+	var ids []domain.SessionID
+	for _, v := range views {
+		if v.LatestMessage == "" && v.Metadata.PromptsOmitted {
+			ids = append(ids, v.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return views
+	}
+	texts, err := reader.SessionLatestUserPrompts(r.Context(), ids)
+	if err != nil {
+		return views
+	}
+	for i := range views {
+		if views[i].LatestMessage != "" || !views[i].Metadata.PromptsOmitted {
+			continue
+		}
+		if text, ok := texts[views[i].ID]; ok {
+			views[i].LatestMessage = latestMessageLine(text)
 		}
 	}
 	return views

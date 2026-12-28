@@ -206,6 +206,68 @@ func TestSettledBindingWithMissingSourceStopsDiscovery(t *testing.T) {
 	}
 }
 
+// TestGivenUpMissingSourceStopsDiscoveryAndIsListedForRecheck catches a
+// source whose transcript stayed missing keeping discovery pending, which made
+// the coordinator re-read every session on each retry (LADO fork, issue #224).
+// A missing source that has not failed enough times still counts.
+func TestGivenUpMissingSourceStopsDiscoveryAndIsListedForRecheck(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	sess := seedUsageSession(t, s, domain.HarnessCodex)
+	now := time.Unix(1700000000, 0).UTC()
+	source := seedUsageSource(t, s, sess, now)
+	if _, err := s.MarkUsageSourceFailure(
+		ctx, source.ID, domain.UsageMissingSourceGiveUpFailures-1, domain.UsageErrorArtifactMissing,
+		now.Add(5*time.Minute), now,
+	); err != nil {
+		t.Fatalf("mark source missing: %v", err)
+	}
+	pending, err := s.HasPendingUsageDiscovery(ctx)
+	mustNoError(t, err)
+	if !pending {
+		t.Fatal("missing source still being retried did not request discovery")
+	}
+	givenUp, err := s.ListGivenUpUsageSources(ctx)
+	mustNoError(t, err)
+	if len(givenUp) != 0 {
+		t.Fatalf("given-up sources before giving up = %+v, want none", givenUp)
+	}
+
+	if _, err := s.MarkUsageSourceGivenUp(
+		ctx, source.ID, domain.UsageSourceError, domain.UsageMissingSourceGiveUpFailures, now.Add(time.Hour),
+	); err != nil {
+		t.Fatalf("give up source: %v", err)
+	}
+	pending, err = s.HasPendingUsageDiscovery(ctx)
+	mustNoError(t, err)
+	if pending {
+		t.Fatal("given-up missing source kept discovery pending")
+	}
+	got, ok, err := s.GetUsageSourceForIngestion(ctx, source.ID)
+	mustNoError(t, err)
+	if !ok || got.Source.NextRetryAt != nil ||
+		got.Source.FailureCount != domain.UsageMissingSourceGiveUpFailures ||
+		got.Source.LastErrorCode != domain.UsageErrorArtifactMissing ||
+		got.Source.State != domain.UsageSourceError || !domain.UsageSourceGaveUp(got.Source) {
+		t.Fatalf("given-up source = %+v, want error/artifact_missing, no retry, %d failures",
+			got.Source, domain.UsageMissingSourceGiveUpFailures)
+	}
+	givenUp, err = s.ListGivenUpUsageSources(ctx)
+	mustNoError(t, err)
+	if len(givenUp) != 1 || givenUp[0].ID != source.ID {
+		t.Fatalf("given-up sources = %+v, want source %d", givenUp, source.ID)
+	}
+
+	if _, err := s.ReactivateUsageSource(ctx, source.ID, now.Add(2*time.Hour)); err != nil {
+		t.Fatalf("reactivate source: %v", err)
+	}
+	givenUp, err = s.ListGivenUpUsageSources(ctx)
+	mustNoError(t, err)
+	if len(givenUp) != 0 {
+		t.Fatalf("given-up sources after reactivation = %+v, want none", givenUp)
+	}
+}
+
 func TestListLatestRetiredCodexReplacementClaimsByPath(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()

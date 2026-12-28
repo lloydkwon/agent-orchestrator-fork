@@ -457,7 +457,7 @@ WHERE id = ? AND is_task_preparation = 1`, id)
 func (s *Store) UpdateSession(ctx context.Context, rec domain.SessionRecord) error {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-	if source := rec.Metadata.ImportSource; source == nil || !source.Adopted {
+	if source := rec.Metadata.ImportSource; (source == nil || !source.Adopted) && !ladoNeedsStoredPrompts(rec) {
 		return s.qw.UpdateSession(ctx, recordToUpdate(rec))
 	}
 	return s.inTx(ctx, "update session", func(q *gen.Queries) error { return updateSessionRow(ctx, q, rec) })
@@ -466,6 +466,10 @@ func (s *Store) UpdateSession(ctx context.Context, rec domain.SessionRecord) err
 // updateSessionRow writes the general session state plus, once, an import's
 // adoption. Other import facts change only through SetSessionImportWorkspace.
 func updateSessionRow(ctx context.Context, q *gen.Queries, rec domain.SessionRecord) error {
+	rec, err := ladoKeepStoredPrompts(ctx, q, rec)
+	if err != nil {
+		return err
+	}
 	if err := q.UpdateSession(ctx, recordToUpdate(rec)); err != nil {
 		return err
 	}
@@ -1325,7 +1329,8 @@ func (s *Store) GetSessionByAutomationRunID(ctx context.Context, id domain.Autom
 	return rowToRecord(gen.GetSessionRow(row)), true, nil
 }
 
-// ListSessions returns every session in a project, ordered by num.
+// ListSessions returns every session in a project, ordered by num. A
+// terminated session comes without its prompt bodies (PromptsOmitted).
 func (s *Store) ListSessions(ctx context.Context, project domain.ProjectID) ([]domain.SessionRecord, error) {
 	rows, err := s.qr.ListSessionsByProject(ctx, optionalProjectID(project))
 	if err != nil {
@@ -1334,7 +1339,8 @@ func (s *Store) ListSessions(ctx context.Context, project domain.ProjectID) ([]d
 	return mapListSessionsByProjectRows(rows), nil
 }
 
-// ListAllSessions returns every session across all projects.
+// ListAllSessions returns every session across all projects. A terminated
+// session comes without its prompt bodies (PromptsOmitted); GetSession reads them.
 func (s *Store) ListAllSessions(ctx context.Context) ([]domain.SessionRecord, error) {
 	rows, err := s.qr.ListAllSessions(ctx)
 	if err != nil {
@@ -1642,11 +1648,11 @@ func getSessionRowToRecord(row gen.GetSessionRow) domain.SessionRecord {
 }
 
 func listSessionsByProjectRowToRecord(row gen.ListSessionsByProjectRow) domain.SessionRecord {
-	return rowToRecord(gen.GetSessionRow(row))
+	return ladoMarkPromptsOmitted(rowToRecord(gen.GetSessionRow(row)))
 }
 
 func listAllSessionsRowToRecord(row gen.ListAllSessionsRow) domain.SessionRecord {
-	return rowToRecord(gen.GetSessionRow(row))
+	return ladoMarkPromptsOmitted(rowToRecord(gen.GetSessionRow(row)))
 }
 
 func recordToInsert(rec domain.SessionRecord, num int64) gen.InsertSessionParams {

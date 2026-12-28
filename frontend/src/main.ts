@@ -327,6 +327,7 @@ import { createLadoDesktop, registerLadoDesktopIpc } from "./main/lado-desktop";
 // LADO fork: plan approvals confirmed and signed here (ADR 0002).
 import { registerLadoPresenceIpc } from "./main/lado-presence";
 import { showAttachedMessageBox } from "./main/attached-message-box";
+import { ladoCapDaemonLog, ladoPersistentDaemonEnv } from "./main/lado-daemon-log";
 import { planDaemonScope, raiseOomScoreAdj, type DaemonScopePlan } from "./main/linux-daemon-scope";
 import { createLifecycleLog, linuxProcessContext, markRunStarted, observeUnhandledRejections, type LifecycleRecord } from "./main/lifecycle-log";
 import { planDaemonAutoRestart, daemonExitWasUngraceful } from "./main/daemon-auto-restart";
@@ -3187,6 +3188,8 @@ async function startDaemonInner(startEpoch: number, autoRestartIntent: DaemonAut
 	let stdio: "pipe" | "ignore" | ["pipe", number | "ignore", number | "ignore"] = "pipe";
 	if (keep) {
 		const logPath = path.join(os.homedir(), ".ao", "daemon.log");
+		// LADO fork (issue #224): keep the appended log within 16MiB plus one .1.
+		ladoCapDaemonLog(logPath, { warn: (message) => console.warn(message) });
 		try {
 			keepDaemonLogFd = openSync(logPath, "a");
 			stdio = ["pipe", keepDaemonLogFd, keepDaemonLogFd];
@@ -3212,7 +3215,8 @@ async function startDaemonInner(startEpoch: number, autoRestartIntent: DaemonAut
 	try {
 		child = spawn(spawnLaunch.command, spawnLaunch.args, {
 			cwd: launch.cwd,
-			env: daemonEnv(keep),
+			// LADO fork (issue #224): a persistent daemon logs to its own capped file only.
+			env: keep ? ladoPersistentDaemonEnv(daemonEnv(keep)) : daemonEnv(keep),
 			shell: launch.shell,
 			detached: true,
 			// Hide the daemon's console on a Windows GUI launch (no flashing terminal).
