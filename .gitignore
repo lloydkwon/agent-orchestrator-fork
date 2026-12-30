@@ -108,3 +108,7 @@ pnpm-lock.yaml
 
 /frontend/wake-helper/
 /frontend/dictation-helper/
+
+# LADO fork (#114): Claude Code's per-checkout settings. Orchestrator writes its hooks there in a worktree and
+# ignores it only there; the fork's docs name the path (docs/LJY-PRD/HARNESS.md), which doc-links checks.
+.claude/settings.local.json
