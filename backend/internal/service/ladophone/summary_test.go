@@ -359,3 +359,97 @@ func TestIntegrationSummaryReadFiles(t *testing.T) {
 		}
 	}
 }
+
+// #120: checks the base branch's rules do not require do not stop LADO's
+// merge, so the approval names those that failed and those that still run,
+// right after the count of items, in the desktop's words. A head without
+// such a check has neither line.
+func TestIntegrationSummaryOptionalChecks(t *testing.T) {
+	check := func(name, status string, required bool) domain.LadoVerifyCheck {
+		return domain.LadoVerifyCheck{Name: name, Status: status, Required: required}
+	}
+	required := func(checks ...domain.LadoVerifyCheck) domain.LadoVerifyItem {
+		return mustItem(t, domain.LadoVerifyRequiredChecks, domain.LadoVerifyPass, "", domain.LadoRequiredChecksDetails{Required: []string{"build"}, RulesetRead: true, Checks: checks})
+	}
+	pr := domain.LadoExecutionPR{URL: testPRURL, Number: 7, HeadSHA: testHead, TargetBranch: "main"}
+	view := ladoqueue.ExecutionView{Execution: domain.LadoExecution{SessionID: "s", PR: pr}, Task: domain.LadoTask{Issue: domain.LadoObservedIssue{Title: "버그"}}}
+	linesOf := func(items ...domain.LadoVerifyItem) []string {
+		t.Helper()
+		sum := integrationSummary(view, []domain.LadoExecutionTrackedPR{{PR: pr}}, []ladoverify.ApprovePRResult{verifiedRecord(t, "s", testPRURL, testHead, items...)})
+		return sum.Lines[1:]
+	}
+	const (
+		head       = "head: cccccccccccc"
+		failedTail = ". 이 검사는 병합을 막지 않습니다."
+		runTail    = ". LADO는 이 검사를 기다리지 않고 병합합니다."
+	)
+
+	// Both lines come before the SQL files and the things to confirm.
+	db := mustItem(t, domain.LadoVerifyDBChanges, domain.LadoVerifyPass, "", domain.LadoDBChangesDetails{Files: []domain.LadoDBChangeFileRef{{Path: "db/1.sql", BlobSHA: "b1", Phase: domain.LadoDBChangePreMerge}}})
+	outside := mustItem(t, domain.LadoVerifyPaths, domain.LadoVerifyConfirm, domain.LadoCodeOutsidePlan, domain.LadoPathsDetails{OutsidePlan: []string{"docs/a.md"}, OutsideCount: 1})
+	both := required(check("build", "passed", true), check("lint", "passed", false), check("live-feeds", "cancelled", false),
+		check("npm audit", "failed", false), check("slow", "in_progress", false), check("skipped", "skipped", false))
+	want := []string{head, "검증 항목 3개 중 2개 통과",
+		"필수가 아닌 검사 실패 (2): live-feeds, npm audit" + failedTail,
+		"필수가 아닌 검사 진행 중 (1): slow" + runTail,
+		"병합 전 SQL: db/1.sql", "계획 밖 변경 경로 (1): docs/a.md"}
+	if got := linesOf(both, outside, db); !slices.Equal(got, want) {
+		t.Fatalf("lines =\n%q\nwant\n%q", got, want)
+	}
+
+	for _, c := range []struct {
+		name string
+		item domain.LadoVerifyItem
+		want []string
+	}{
+		{"only failed", required(check("build", "passed", true), check("audit", "failed", false)),
+			[]string{"필수가 아닌 검사 실패 (1): audit" + failedTail}},
+		{"only running", required(check("build", "passed", true), check("b", "queued", false), check("a", "unknown", false)),
+			[]string{"필수가 아닌 검사 진행 중 (2): a, b" + runTail}},
+		{"more than three, a long name and unsafe characters", required(check("d", "failed", false), check("b\u202e\nx", "failed", false),
+			check("a"+strings.Repeat("가", 130), "failed", false), check("c", "failed", false), check("build", "passed", true)),
+			[]string{"필수가 아닌 검사 실패 (4): a" + strings.Repeat("가", 119) + "…, b x, c, …" + failedTail}},
+		{"every optional check passed", required(check("build", "passed", true), check("lint", "passed", false), check("docs", "skipped", false)), nil},
+		{"only required checks", required(check("build", "passed", true)), nil},
+		{"rules that name no check count every check", mustItem(t, domain.LadoVerifyRequiredChecks, domain.LadoVerifyFail, domain.LadoCodeChecksFailed,
+			domain.LadoRequiredChecksDetails{RulesetRead: true, Checks: []domain.LadoVerifyCheck{check("build", "failed", true), check("slow", "queued", true)}}), nil},
+		{"no details", mustItem(t, domain.LadoVerifyRequiredChecks, domain.LadoVerifyPass, "", nil), nil},
+	} {
+		got := linesOf(c.item)
+		if len(got) < 2 || got[0] != head || !slices.Equal(got[2:], c.want) {
+			t.Errorf("%s: lines = %q, want %q after the head and the count", c.name, got, c.want)
+		}
+		for _, line := range got {
+			for _, r := range line {
+				if unsafeRune(r) {
+					t.Errorf("%s: %q keeps %U", c.name, line, r)
+				}
+			}
+		}
+	}
+
+	// A record without the item, and one whose item cannot be read, have
+	// neither line.
+	if got := linesOf(outside); !slices.Equal(got, []string{head, "검증 항목 1개 중 0개 통과", "계획 밖 변경 경로 (1): docs/a.md"}) {
+		t.Errorf("record without required_checks = %q", got)
+	}
+	broken := domain.LadoVerifyItem{Kind: domain.LadoVerifyRequiredChecks, Outcome: domain.LadoVerifyPass, Details: []byte(`{"checks":7}`)}
+	if got := linesOf(broken); !slices.Equal(got, []string{head, "검증 항목 1개 중 1개 통과"}) {
+		t.Errorf("record with unreadable required_checks = %q", got)
+	}
+
+	// With several PRs the lines stay under the PR whose head they are of.
+	pr2 := domain.LadoExecutionPR{URL: "https://github.com/acme/api/pull/3", Number: 3, HeadSHA: strings.Repeat("e", 40), TargetBranch: "dev"}
+	many := integrationSummary(view, []domain.LadoExecutionTrackedPR{{PR: pr, Repo: "app"}, {PR: pr2, Repo: "api"}}, []ladoverify.ApprovePRResult{
+		verifiedRecord(t, "s", testPRURL, testHead, required(check("build", "passed", true))),
+		verifiedRecord(t, "s", pr2.URL, pr2.HeadSHA, required(check("build", "passed", true), check("audit", "failed", false))),
+	})
+	wantMany := []string{
+		"작업: 버그", "",
+		"app의 PR #7 → main", head, "검증 항목 1개 중 1개 통과", "",
+		"api의 PR #3 → dev", "head: eeeeeeeeeeee", "검증 항목 1개 중 1개 통과", "필수가 아닌 검사 실패 (1): audit" + failedTail,
+	}
+	if !slices.Equal(many.Lines, wantMany) {
+		t.Errorf("two PRs:\n%q\nwant\n%q", many.Lines, wantMany)
+	}
+}

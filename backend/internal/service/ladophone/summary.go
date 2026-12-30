@@ -184,8 +184,9 @@ func integrationSummary(view ladoqueue.ExecutionView, prs []domain.LadoExecution
 }
 
 // headLines are a head's lines: the head, how many of its items passed, the
-// SQL files it names, the files a person reads by change kind (#96) and one
-// line for each item to confirm.
+// checks that are not required and did not pass (#120), the SQL files it
+// names, the files a person reads by change kind (#96) and one line for each
+// item to confirm.
 func headLines(v domain.LadoVerification) []string {
 	passed, total := 0, 0
 	for _, item := range v.Items {
@@ -198,12 +199,34 @@ func headLines(v domain.LadoVerification) []string {
 		}
 	}
 	lines := []string{"head: " + short(strings.ToLower(v.HeadSHA), 12), fmt.Sprintf("검증 항목 %d개 중 %d개 통과", total, passed)}
+	lines = append(lines, optionalCheckLines(v)...)
 	lines = append(lines, dbFileLines(v)...)
 	lines = append(lines, readFileLines(v)...)
 	for _, item := range v.Items {
 		if item.Outcome == domain.LadoVerifyConfirm {
 			lines = append(lines, confirmLines(item, v.ProtectionError)...)
 		}
+	}
+	return lines
+}
+
+// optionalCheckLines name the checks a head's required_checks item did not
+// count as required (#120), as the desktop's confirmation does
+// (lado.presence.integration.optionalChecksFailed and optionalChecksRunning):
+// those that failed, and those that still run, which LADO's merge does not
+// wait for. A head without such a check has neither line.
+func optionalCheckLines(v domain.LadoVerification) []string {
+	d, ok, err := v.RequiredChecks()
+	if !ok || err != nil {
+		return nil
+	}
+	failed, running := d.OptionalChecks()
+	var lines []string
+	if len(failed) > 0 {
+		lines = append(lines, fmt.Sprintf("필수가 아닌 검사 실패 (%d): %s. 이 검사는 병합을 막지 않습니다.", len(failed), examples(failed, len(failed))))
+	}
+	if len(running) > 0 {
+		lines = append(lines, fmt.Sprintf("필수가 아닌 검사 진행 중 (%d): %s. LADO는 이 검사를 기다리지 않고 병합합니다.", len(running), examples(running, len(running))))
 	}
 	return lines
 }
