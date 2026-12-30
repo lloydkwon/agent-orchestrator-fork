@@ -167,24 +167,11 @@ func (s *Service) ladoPRApprovals(ctx context.Context, pr domain.PullRequest, he
 // one the approval was given against, computes the head's record again and
 // revokes the approval if the record turned base_overlap.
 func (s *Service) approvedBaseHolds(ctx context.Context, pr domain.PullRequest, head string, approval domain.LadoIntegrationApproval) error {
-	exec, ok, err := s.deps.Store.LadoExecution(ctx, approval.ExecutionSessionID)
-	switch {
-	case err != nil:
-		return s.mergeGateFailed(pr, head, err)
-	case !ok:
-		return s.mergeGateFailed(pr, head, fmt.Errorf("execution %s not found", approval.ExecutionSessionID))
-	}
-	// The record is of the PR and head the approval holds for, whatever PR
-	// the execution's session has now.
-	exec.PR.URL, exec.PR.HeadSHA, exec.PR.Merged, exec.PR.Closed = approval.PRURL, head, false, false
-	exec.PR.TargetBranch = cmp.Or(approval.TargetBranch, pr.TargetBranch, exec.PR.TargetBranch)
-	if pr.Number != 0 {
-		exec.PR.Number = pr.Number
-	}
-	in, err := s.headInputs(ctx, exec, false)
+	in, err := s.approvedInputs(ctx, pr, head, approval)
 	if err != nil {
 		return s.mergeGateFailed(pr, head, err)
 	}
+	exec := in.exec
 	if err := s.fetchBranch(ctx, in.dir, in.baseRemote, in.target); err != nil {
 		return s.mergeGateFailed(pr, head, fmt.Errorf("fetch the target branch: %s", redactedErrorLine(err)))
 	}
@@ -210,6 +197,27 @@ func (s *Service) approvedBaseHolds(ctx context.Context, pr domain.PullRequest, 
 		return integrationRevoked()
 	}
 	return nil
+}
+
+// approvedInputs reads the inputs of the PR and head the approval holds for,
+// into its branch, whatever PR the execution's session has now: its
+// repository and the branch it merges into are those the head was verified
+// for. approvedBaseHolds and the required checks of a merge (requiredci.go)
+// share it.
+func (s *Service) approvedInputs(ctx context.Context, pr domain.PullRequest, head string, approval domain.LadoIntegrationApproval) (headInputs, error) {
+	exec, ok, err := s.deps.Store.LadoExecution(ctx, approval.ExecutionSessionID)
+	switch {
+	case err != nil:
+		return headInputs{}, err
+	case !ok:
+		return headInputs{}, fmt.Errorf("execution %s not found", approval.ExecutionSessionID)
+	}
+	exec.PR.URL, exec.PR.HeadSHA, exec.PR.Merged, exec.PR.Closed = approval.PRURL, head, false, false
+	exec.PR.TargetBranch = cmp.Or(approval.TargetBranch, pr.TargetBranch, exec.PR.TargetBranch)
+	if pr.Number != 0 {
+		exec.PR.Number = pr.Number
+	}
+	return s.headInputs(ctx, exec, false)
 }
 
 // mergeOrderHolds refuses the merge of an approved PR while a PR the
