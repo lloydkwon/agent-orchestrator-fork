@@ -183,6 +183,15 @@ describe("NewChatPage", () => {
 		expect(h.launch).not.toHaveBeenCalled();
 	});
 
+	it("keeps Home in place when it hands a project in LADO mode over", () => {
+		h.ladoMode = true;
+		useUiStore.setState({ newTaskRequest: null });
+		render(<QueryClientProvider client={new QueryClient()}><NewChatPage home projectId="proj-1" /></QueryClientProvider>);
+		expect(h.navigate).toHaveBeenCalledWith({ to: "/", search: { host: undefined }, replace: true });
+		expect(h.navigate).not.toHaveBeenCalledWith(expect.objectContaining({ to: "/new" }));
+		expect(useUiStore.getState().newTaskRequest).toMatchObject({ projectId: "proj-1" });
+	});
+
 	it("stays the new chat page for a project not in LADO mode", () => {
 		useUiStore.setState({ newTaskRequest: null });
 		renderPage();

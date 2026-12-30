@@ -367,9 +367,9 @@ export function NewChatPage({ projectId, hostId, report, home = false }: { proje
 	useEffect(() => {
 		if (!task.lado.mode) return;
 		const prompt = readChatSessionDraft(draftScope).composer.text.trim();
-		void navigate({ to: "/new", search: { host: hostId }, replace: true });
+		void navigate({ to: pagePath, search: { host: hostId }, replace: true });
 		useUiStore.getState().requestNewTask(projectId, hostId, prompt ? { prompt } : undefined);
-	}, [draftScope, hostId, navigate, projectId, task.lado.mode]);
+	}, [draftScope, hostId, navigate, pagePath, projectId, task.lado.mode]);
 
 	useEffect(
 		() => scheduleAfterPaint(() => {
