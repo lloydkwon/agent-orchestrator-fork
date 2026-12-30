@@ -386,9 +386,10 @@ type ladoModelFixture struct {
 
 func (f ladoModelFixture) sent() []string { return f.conv.appliedOptions()[f.started:] }
 
-// startLadoModelSession runs a Claude Code Chat on opus behind LADO's own
-// gate, for the kind of session clientRequestID and kind make it.
-func startLadoModelSession(t *testing.T, kind domain.SessionKind, clientRequestID, modelOptionID string) ladoModelFixture {
+// startLadoGatedChat runs a Claude Code Chat on opus for conv behind LADO's own
+// gate, for the kind of session clientRequestID and kind make it. It returns
+// the service and a read of the stored settings.
+func startLadoGatedChat(t *testing.T, kind domain.SessionKind, clientRequestID string, conv ports.ChatConversation) (*chatsvc.Service, func() domain.ConversationSettings) {
 	t.Helper()
 	st := openStore(t)
 	ctx := context.Background()
@@ -397,10 +398,6 @@ func startLadoModelSession(t *testing.T, kind domain.SessionKind, clientRequestI
 		Mode: domain.SessionModeChat, ClientRequestID: clientRequestID, CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
 	}); err != nil {
 		t.Fatalf("seed session: %v", err)
-	}
-	conv := &ladoModelConversation{
-		fakeConversation: newFakeConversation(), modelID: modelOptionID,
-		current: map[string]string{modelOptionID: "opus", "effort": "high"},
 	}
 	svc := chatsvc.New(chatsvc.Options{
 		Store: st, Sessions: st,
@@ -417,13 +414,24 @@ func startLadoModelSession(t *testing.T, kind domain.SessionKind, clientRequestI
 	}
 	policies := ladoModelPolicies{"lado:entry-1/1": {Ceiling: domain.PermissionModeAuto}}
 	svc.SetWorkGate(ladogate.New(st, st, st, policies, st))
-	return ladoModelFixture{svc: svc, conv: conv, started: len(conv.appliedOptions()), stored: func() domain.ConversationSettings {
+	return svc, func() domain.ConversationSettings {
 		conversation, err := st.ConversationForSession(ctx, ladoModelSession)
 		if err != nil {
 			t.Fatalf("ConversationForSession: %v", err)
 		}
 		return conversation.Settings
-	}}
+	}
+}
+
+// startLadoModelSession runs that Chat with a model and an effort option.
+func startLadoModelSession(t *testing.T, kind domain.SessionKind, clientRequestID, modelOptionID string) ladoModelFixture {
+	t.Helper()
+	conv := &ladoModelConversation{
+		fakeConversation: newFakeConversation(), modelID: modelOptionID,
+		current: map[string]string{modelOptionID: "opus", "effort": "high"},
+	}
+	svc, stored := startLadoGatedChat(t, kind, clientRequestID, conv)
+	return ladoModelFixture{svc: svc, conv: conv, started: len(conv.appliedOptions()), stored: stored}
 }
 
 func startLadoModelExecution(t *testing.T) ladoModelFixture {
@@ -433,30 +441,44 @@ func startLadoModelExecution(t *testing.T) ladoModelFixture {
 
 func requireLadoModelRefusal(t *testing.T, err error) {
 	t.Helper()
+	requireLadoFixed(t, err, "model")
+}
+
+// requireLadoFixed wants the gate's refusal naming change, or no change at all
+// when change is empty.
+func requireLadoFixed(t *testing.T, err error, change string) {
+	t.Helper()
 	var refusal *apierr.Error
 	if !errors.As(err, &refusal) || refusal.Kind != apierr.KindConflict || refusal.Code != "LADO_EXECUTION_FIXED" {
 		t.Fatalf("error = %v, want a 409 LADO_EXECUTION_FIXED", err)
 	}
-	if want := map[string]any{"sessionId": string(ladoModelSession), "change": "model"}; !reflect.DeepEqual(refusal.Details, want) {
+	want := map[string]any{"sessionId": string(ladoModelSession)}
+	if change != "" {
+		want["change"] = change
+	}
+	if !reflect.DeepEqual(refusal.Details, want) {
 		t.Fatalf("details = %v, want %v", refusal.Details, want)
 	}
+}
+
+// ladoFixedSessions are the sessions LADO starts, which keep what they were
+// started with, beside the ones a person or the orchestrator starts.
+var ladoFixedSessions = []struct {
+	name            string
+	kind            domain.SessionKind
+	clientRequestID string
+	fixed           bool
+}{
+	{"execution", domain.KindWorker, "lado:entry-1/1", true},
+	{"plan worker", domain.KindWorker, domain.LadoPlanWorkerClientRequestID("req-1", domain.LadoPlanRoleDesigner, 1), true},
+	{"gardener", domain.KindWorker, domain.LadoGardenerClientRequestID(testProject, "run-1", 1), true},
+	{"plain worker", domain.KindWorker, "", false},
+	{"orchestrator", domain.KindOrchestrator, "", false},
 }
 
 // Every LADO session keeps the model it was started with on both of the
 // chat's ways to change it (#111); other sessions change it as upstream.
 func TestLadoSessionsKeepTheirModel(t *testing.T) {
-	sessions := []struct {
-		name            string
-		kind            domain.SessionKind
-		clientRequestID string
-		fixed           bool
-	}{
-		{"execution", domain.KindWorker, "lado:entry-1/1", true},
-		{"plan worker", domain.KindWorker, domain.LadoPlanWorkerClientRequestID("req-1", domain.LadoPlanRoleDesigner, 1), true},
-		{"gardener", domain.KindWorker, domain.LadoGardenerClientRequestID(testProject, "run-1", 1), true},
-		{"plain worker", domain.KindWorker, "", false},
-		{"orchestrator", domain.KindOrchestrator, "", false},
-	}
 	routes := []struct {
 		name string
 		pick func(*chatsvc.Service) error
@@ -472,7 +494,7 @@ func TestLadoSessionsKeepTheirModel(t *testing.T) {
 			return err
 		}},
 	}
-	for _, session := range sessions {
+	for _, session := range ladoFixedSessions {
 		for _, route := range routes {
 			t.Run(session.name+"/"+route.name, func(t *testing.T) {
 				f := startLadoModelSession(t, session.kind, session.clientRequestID, "model")
@@ -558,5 +580,82 @@ func TestLadoModelChangePassesOtherGateErrors(t *testing.T) {
 	var refusal *apierr.Error
 	if !errors.Is(err, unreadable) || errors.As(err, &refusal) {
 		t.Fatalf("SetTurnSettings error = %v, want the gate's own", err)
+	}
+}
+
+func ladoFixedRefusal(err error) bool {
+	var refusal *apierr.Error
+	return errors.As(err, &refusal) && refusal.Code == "LADO_EXECUTION_FIXED"
+}
+
+// Switch-and-continue sets a running turn's agent, model and approval past
+// the checks of #111, so a LADO session refuses it before anything changes
+// (#114), whichever of them the request names.
+func TestLadoSessionsRefuseSwitchAndContinue(t *testing.T) {
+	requests := map[string]chatsvc.SwitchAndContinueRequest{
+		"another model":  {Model: "sonnet"},
+		"another effort": {Model: "opus", ReasoningEffort: "low"},
+		"another agent":  {TargetHarness: domain.HarnessCodex},
+		"bypass":         {Model: "opus", PermissionMode: domain.PermissionModeBypassPermissions},
+	}
+	for _, session := range ladoFixedSessions {
+		for name, request := range requests {
+			t.Run(session.name+"/"+name, func(t *testing.T) {
+				f := startLadoModelSession(t, session.kind, session.clientRequestID, "model")
+				before := f.stored()
+				request.ExpectedTurnID, request.IdempotencyKey = "turn-1", "switch-1"
+				_, err := f.svc.SwitchAndContinue(context.Background(), ladoModelSession, request)
+				if !session.fixed {
+					if ladoFixedRefusal(err) {
+						t.Fatalf("error = %v, want upstream's own answer", err)
+					}
+					return
+				}
+				requireLadoFixed(t, err, "")
+				if got := f.stored(); got != before {
+					t.Fatalf("stored settings = %+v after a refusal, want %+v", got, before)
+				}
+				if sent := f.sent(); len(sent) != 0 {
+					t.Fatalf("provider received %v after a refusal, want nothing", sent)
+				}
+			})
+		}
+	}
+}
+
+// A goal keeps the agent working on its own, so a LADO session starts and
+// resumes none (#114). It can still pause, read and clear one.
+func TestLadoSessionsTakeNoGoal(t *testing.T) {
+	ctx := context.Background()
+	for _, session := range ladoFixedSessions {
+		t.Run(session.name, func(t *testing.T) {
+			conv := &goalConversation{fakeConversation: newFakeConversation()}
+			svc, _ := startLadoGatedChat(t, session.kind, session.clientRequestID, conv)
+			_, startErr := svc.StartGoal(ctx, ladoModelSession, "Ship the release", nil)
+			_, resumeErr := svc.SetGoalStatus(ctx, ladoModelSession, ports.ChatGoalActive)
+			if session.fixed {
+				requireLadoFixed(t, startErr, "goal")
+				requireLadoFixed(t, resumeErr, "goal")
+				if conv.objective != "" || len(conv.statuses) != 0 {
+					t.Fatalf("the agent got objective %q and statuses %v after a refusal, want nothing", conv.objective, conv.statuses)
+				}
+			} else if startErr != nil || resumeErr != nil || conv.objective != "Ship the release" {
+				t.Fatalf("start = %v, resume = %v, objective %q; want upstream's goal", startErr, resumeErr, conv.objective)
+			}
+
+			asked := len(conv.statuses)
+			if _, err := svc.SetGoalStatus(ctx, ladoModelSession, ports.ChatGoalPaused); err != nil {
+				t.Fatalf("pause: %v", err)
+			}
+			if _, err := svc.Goal(ctx, ladoModelSession); err != nil {
+				t.Fatalf("read: %v", err)
+			}
+			if err := svc.ClearGoal(ctx, ladoModelSession); err != nil {
+				t.Fatalf("clear: %v", err)
+			}
+			if got := conv.statuses[asked:]; len(got) != 1 || got[0] != ports.ChatGoalPaused || conv.cleared != 1 {
+				t.Fatalf("the agent saw statuses %v and %d clears, want one pause and one clear", got, conv.cleared)
+			}
+		})
 	}
 }

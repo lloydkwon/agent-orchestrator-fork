@@ -269,6 +269,10 @@ func (s *Service) AutoSpawnPauses(ctx context.Context, project domain.ProjectRec
 // spawnUnlessAutoPaused runs spawn, refusing an automatic start whose project
 // launch configuration is paused, and keeps the breaker's counts.
 func (s *Service) spawnUnlessAutoPaused(ctx context.Context, cfg ports.SpawnConfig, spawn func(context.Context) (domain.Session, int, int, error)) (domain.Session, int, int, error) {
+	// LADO fork (#114): LADO retries and fails its own starts (ladoqueue), and nobody can start a LADO worker by hand to end a pause.
+	if domain.IsLadoWorkerClientRequestID(cfg.ClientRequestID) {
+		return spawn(ctx)
+	}
 	var attempt *autoSpawnAttempt
 	if cfg.ProjectID != "" && s.store != nil {
 		project, ok, err := s.store.GetProject(ctx, string(cfg.ProjectID))

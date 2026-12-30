@@ -67,7 +67,8 @@ func (s *Service) authorizeLadoMessage(ctx context.Context, id domain.SessionID,
 // authorizeLadoExecutionChange asks the gate before a provider switch: a LADO
 // execution keeps the agent and the settings it was approved with. #63 moved it
 // here from the session manager's SwitchAgent, which upstream replaced with
-// this switch.
+// this switch. Switch-and-continue asks it too (#114): it sets a running
+// turn's agent, model and approval without SetTurnSettings' checks.
 func (s *Service) authorizeLadoExecutionChange(ctx context.Context, id domain.SessionID) error {
 	if s.workGate == nil {
 		return nil
@@ -139,9 +140,22 @@ func (s *Service) authorizeLadoConfigModel(ctx context.Context, id domain.Sessio
 	return nil
 }
 
+// authorizeLadoGoal asks the gate before a goal starts or resumes (#114): with
+// one the agent keeps working on its own, past the turns LADO approved and
+// watches. Pausing, clearing and reading a goal start no work and stay open.
+func (s *Service) authorizeLadoGoal(ctx context.Context, id domain.SessionID) error {
+	return ladoNamedRefusal(s.authorizeLadoExecutionChange(ctx, id), "goal",
+		"This session runs an approved LADO task: it takes no goal of its own.")
+}
+
 // ladoModelRefusal names the model in the gate's LADO_EXECUTION_FIXED, whose
 // own words are about the agent and interface. Other errors pass as they are.
 func ladoModelRefusal(err error) error {
+	return ladoNamedRefusal(err, "model", "This session runs an approved LADO task: its model stays as LADO started it.")
+}
+
+// ladoNamedRefusal says which change the gate's LADO_EXECUTION_FIXED refused.
+func ladoNamedRefusal(err error, change, message string) error {
 	var refusal *apierr.Error
 	if !errors.As(err, &refusal) || refusal.Code != "LADO_EXECUTION_FIXED" {
 		return err
@@ -150,8 +164,8 @@ func ladoModelRefusal(err error) error {
 	if details == nil {
 		details = map[string]any{}
 	}
-	details["change"] = "model"
-	named := apierr.Conflict(refusal.Code, "This session runs an approved LADO task: its model stays as LADO started it.", details)
+	details["change"] = change
+	named := apierr.Conflict(refusal.Code, message, details)
 	named.Cause = err
 	return named
 }

@@ -302,6 +302,9 @@ func (m *Manager) earlyAgentFor(ctx context.Context, id domain.SessionID, cfg po
 // canStartTaskAgentEarly is false for a project whose Setup puts files in the
 // worktree on send: an agent already running would have missed them.
 func (m *Manager) canStartTaskAgentEarly(ctx context.Context, project domain.ProjectRecord, cfg *ports.SpawnConfig) bool {
+	if m.ladoHoldsEarlyAgent(ctx, project) { // LADO fork (#114): lado_gate.go
+		return false
+	}
 	switch effectiveHarness(cfg.Harness, cfg.Kind, project.Config) {
 	case domain.HarnessClaudeCode, domain.HarnessCodex:
 	default:

@@ -79,6 +79,22 @@ func (m *Manager) authorizeLadoSpawn(ctx context.Context, cfg ports.SpawnConfig)
 	return m.workGate.AuthorizeSpawn(ctx, cfg)
 }
 
+// ladoHoldsEarlyAgent reports whether a prepared task's agent waits for the
+// send (#114): in a LADO project the gate answers at the spawn, and an agent
+// started ahead of it would run there unasked. The gate answers through an
+// optional method, so the worker gate's port stays as it is; a project it
+// cannot read waits too.
+func (m *Manager) ladoHoldsEarlyAgent(ctx context.Context, project domain.ProjectRecord) bool {
+	gate, ok := m.workGate.(interface {
+		LadoModeProject(context.Context, domain.ProjectID) (bool, error)
+	})
+	if !ok {
+		return false
+	}
+	on, err := gate.LadoModeProject(ctx, domain.ProjectID(project.ID))
+	return on || err != nil
+}
+
 // authorizeLadoExecutionChange asks the gate before an agent switch or an
 // interface transition of a session.
 func (m *Manager) authorizeLadoExecutionChange(ctx context.Context, id domain.SessionID) error {

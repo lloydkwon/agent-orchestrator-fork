@@ -67,6 +67,10 @@ func (s *Service) StartGoal(ctx context.Context, id domain.SessionID, objective 
 	if tokenBudget != nil && *tokenBudget <= 0 {
 		return ports.ChatGoal{}, ErrGoalBudgetInvalid
 	}
+	// LADO fork (#114): a LADO session takes no goal; lado_gate.go.
+	if err := s.authorizeLadoGoal(ctx, id); err != nil {
+		return ports.ChatGoal{}, err
+	}
 	keeper, release, err := s.goalKeeper(ctx, id)
 	if err != nil {
 		return ports.ChatGoal{}, err
@@ -80,6 +84,12 @@ func (s *Service) StartGoal(ctx context.Context, id domain.SessionID, objective 
 func (s *Service) SetGoalStatus(ctx context.Context, id domain.SessionID, status ports.ChatGoalStatus) (ports.ChatGoal, error) {
 	if status != ports.ChatGoalActive && status != ports.ChatGoalPaused {
 		return ports.ChatGoal{}, ErrGoalStatusInvalid
+	}
+	// LADO fork (#114): a LADO session resumes no goal, and may pause one; lado_gate.go.
+	if status == ports.ChatGoalActive {
+		if err := s.authorizeLadoGoal(ctx, id); err != nil {
+			return ports.ChatGoal{}, err
+		}
 	}
 	keeper, release, err := s.goalKeeper(ctx, id)
 	if err != nil {

@@ -53,6 +53,10 @@ func (s *Service) SwitchAndContinue(
 	id domain.SessionID,
 	req SwitchAndContinueRequest,
 ) (SwitchAndContinueResult, error) {
+	// LADO fork (#114): a LADO session's turn runs as approved; lado_gate.go.
+	if err := s.authorizeLadoExecutionChange(ctx, id); err != nil {
+		return SwitchAndContinueResult{}, err
+	}
 	key := strings.TrimSpace(req.IdempotencyKey)
 	if key == "" {
 		return SwitchAndContinueResult{}, apierr.Invalid("INVALID_IDEMPOTENCY_KEY", "idempotencyKey is required", nil)

@@ -401,6 +401,13 @@ func aboveCeiling(mode, ceiling domain.PermissionMode) bool {
 	return rank == 0 || rank > domain.LadoPermissionRank(ceiling)
 }
 
+// LadoModeProject reports whether a project is in LADO mode, for the session
+// manager's early agent of a prepared task (#114), which would start before a
+// spawn asks AuthorizeSpawn.
+func (g *Gate) LadoModeProject(ctx context.Context, projectID domain.ProjectID) (bool, error) {
+	return g.ladoMode(ctx, projectID)
+}
+
 func (g *Gate) ladoMode(ctx context.Context, projectID domain.ProjectID) (bool, error) {
 	settings, err := g.settings.LadoProjectSettings(ctx, projectID)
 	if err != nil {

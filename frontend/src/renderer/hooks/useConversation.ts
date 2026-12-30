@@ -44,6 +44,7 @@ import { markSessionArchived, workspaceQueryKey, workspaceQueryKeyForHost, works
 import { resumeAgentError, resumeInFlight, resumeOpenElsewhere } from "./useCanResumeAgent";
 import { useRestoreSession } from "./useRestoreSession";
 import { ladoClaudeChromeSessionQueryKey } from "../lib/lado-chrome";
+import { ladoSwitchRefusalText } from "../lib/lado-errors"; // LADO fork (#114)
 import { useLadoModelRefusal } from "./useLadoModelRefusal"; // LADO fork (#111)
 import { projectMemoQueryRoot } from "./useProjectMemo";
 import { useLatestCallback } from "./useStable";
@@ -3672,7 +3673,7 @@ export function useConversationCommands(
 		switchAndContinuePending: switchAndContinue.isPending && switchAndContinue.variables?.targetSessionId === sessionId,
 		switchAndContinueError:
 			switchAndContinue.variables?.targetSessionId === sessionId && switchAndContinue.error
-				? apiErrorMessage(switchAndContinue.error)
+				? ladoSwitchRefusalText(appI18n.t, switchAndContinue.error) ?? apiErrorMessage(switchAndContinue.error) // LADO fork (#114)
 				: undefined,
 		resetSwitchAndContinueError,
 		switchAndContinue: (
