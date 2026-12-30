@@ -78,9 +78,10 @@ func (s *Service) authorizeLadoExecutionChange(ctx context.Context, id domain.Se
 
 // ladoMessageOrigin reads who sent a message. A named sender session wins, as
 // in the session manager: the conversation routes mark every request human and
-// carry the CLI's sender separately.
+// carry the CLI's sender separately, as a session of this computer or of
+// another one (--host, #114).
 func ladoMessageOrigin(msg ports.ChatUserMessage) ports.SendOrigin {
-	if msg.SenderSessionID != "" {
+	if msg.SenderSessionID != "" || msg.SenderHost.SessionID != "" {
 		return ports.SendOriginSession
 	}
 	switch msg.Origin {

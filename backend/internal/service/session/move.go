@@ -415,6 +415,9 @@ func (s *Service) ImportMove(ctx context.Context, in MoveImportInput) (MoveImpor
 	if !found {
 		return MoveImportOutcome{}, apierr.NotFound("PROJECT_NOT_FOUND", "Project not found")
 	}
+	if err := s.authorizeLadoMoveHere(ctx, in.ProjectID, in.MoveID); err != nil { // LADO fork (#114): lado_move.go
+		return MoveImportOutcome{}, err
+	}
 	notice := moveWIPNotice(m)
 	switch {
 	case len(m.Repositories) > 0:

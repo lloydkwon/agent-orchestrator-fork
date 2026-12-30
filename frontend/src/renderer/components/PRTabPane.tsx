@@ -190,7 +190,7 @@ const SideLoading = () => <Skeleton aria-hidden="true" className="my-1 h-4 w-32 
  * (pull-request-actions, not a guest, who asks the owner from the card).
  */
 function PRTabMergeAction({ access, hostId, lado, pr, session }: { access: { writes: boolean }; hostId?: string; lado: LadoPRMerge; pr: SessionPRSummary; session: WorkspaceSession }) {
-	// LADO fork (#31): AO's merge is offered only for a pull request LADO does not track.
+	// LADO fork (#31, #114): AO's merge, and its bypass (noBypass), only for a pull request LADO does not track.
 	const canMerge = lado.aoMergeAllowed && prCanMerge(pr, { noChecks: prHasNoChecks(pr) }) && Boolean(pr.url && pr.headSha);
 	if (session.cloud) {
 		const route = prMergeRoute(pr);
@@ -201,7 +201,7 @@ function PRTabMergeAction({ access, hostId, lado, pr, session }: { access: { wri
 	return (
 		<div className="flex max-w-full shrink-0 flex-col items-stretch gap-1">
 			<LadoPRMergeButton lado={lado} number={pr.number} />
-			<PRActionButton canMerge={canMerge} cloud={session.cloud} hostId={hostId} pr={pr} sessionId={session.id} />
+			<PRActionButton canMerge={canMerge} cloud={session.cloud} hostId={hostId} noBypass={!lado.aoMergeAllowed} pr={pr} sessionId={session.id} />
 			{lado.error ? <p className="m-0 text-xs text-error" role="alert">{lado.error}</p> : null}
 		</div>
 	);

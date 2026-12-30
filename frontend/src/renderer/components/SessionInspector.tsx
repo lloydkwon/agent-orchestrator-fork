@@ -2168,7 +2168,7 @@ export function PRSummaryCard({
 	// Labels, reviewers and checks on the card come from the PR's details.
 	usePRDetailsLoad(pr, sessionId, hostId, !cloudOrgId);
 	const presentation = prCardPresentation(pr, { noChecks });
-	// LADO fork (#31): a LADO run's pull request merges through LADO, not AO.
+	// LADO fork (#31, #114): a LADO run's pull request merges through LADO, not AO, nor past its rules (noBypass).
 	const lado = useLadoPRMerge(ladoProjectId, sessionId, pr.url, Boolean(cloudOrgId));
 	const canMerge = lado.aoMergeAllowed && prCanMerge(pr, { noChecks }) && Boolean(pr.url && pr.headSha);
 	const mergeOutsideAO = cloudMergeOutsideAO(pr, canMerge, cloudOrgId);
@@ -2311,7 +2311,7 @@ export function PRSummaryCard({
 			{/* One button for everything on this PR, at the foot of its card: the branch's next git step, then the PR's own. */}
 			{!cloudOrgId && !guest && pr.state !== "merged" ? (
 				<div className={cn("pt-2 pb-2", !work?.hasRows && !elsewhere && "border-t border-(--color-border-settings-input)")}>
-					<PRActionButton canMerge={canMerge} git={work?.git} hostId={hostId} pr={pr} sessionId={sessionId} />
+					<PRActionButton canMerge={canMerge} git={work?.git} hostId={hostId} noBypass={!lado.aoMergeAllowed} pr={pr} sessionId={sessionId} />
 				</div>
 			) : cloudOrgId && !guest && pr.state !== "merged" && work?.git ? (
 				<div className={cn("pt-2 pb-2", !work.hasRows && !elsewhere && "border-t border-(--color-border-settings-input)")}>

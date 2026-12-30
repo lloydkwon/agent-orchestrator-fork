@@ -73,44 +73,53 @@ func (g *ladoRecordingGate) AuthorizeProjectTransfer(context.Context, domain.Pro
 func TestLadoGateRefusesAnotherSessionsMessageBeforeDelivery(t *testing.T) {
 	refusal := errors.New("refused by LADO")
 	// The conversation routes mark every request human and carry the CLI's
-	// sender separately (httpd/controllers/conversation_steer.go).
-	fromOrchestrator := ports.ChatUserMessage{
-		Text: "rebase now", ClientMessageID: "lado-1", Origin: domain.MessageOriginHuman,
-		SenderSessionID: "p1-orchestrator-1",
+	// sender separately (httpd/controllers/conversation_steer.go): a session of
+	// this computer, or with --host one of another computer (#114).
+	senders := map[string]ports.ChatUserMessage{
+		"a session here": {
+			Text: "rebase now", ClientMessageID: "lado-1", Origin: domain.MessageOriginHuman,
+			SenderSessionID: "p1-orchestrator-1",
+		},
+		"a session on another computer": {
+			Text: "rebase now", ClientMessageID: "lado-1", Origin: domain.MessageOriginHuman,
+			SenderDisplayName: "codex on laptop", SenderHost: domain.SenderHost{HostID: "host-a", SessionID: "lap-3"},
+		},
 	}
 	paths := []struct {
 		name    string
-		deliver func(*harness) error
+		deliver func(*harness, ports.ChatUserMessage) error
 	}{
-		{"send", func(h *harness) error {
-			_, err := h.svc.Send(context.Background(), testSession, fromOrchestrator)
+		{"send", func(h *harness, msg ports.ChatUserMessage) error {
+			_, err := h.svc.Send(context.Background(), testSession, msg)
 			return err
 		}},
-		{"steer", func(h *harness) error {
-			_, err := h.svc.Steer(context.Background(), testSession, fromOrchestrator)
+		{"steer", func(h *harness, msg ports.ChatUserMessage) error {
+			_, err := h.svc.Steer(context.Background(), testSession, msg)
 			return err
 		}},
-		{"steer or send", func(h *harness) error {
-			_, err := h.svc.SteerOrSend(context.Background(), testSession, fromOrchestrator, false)
+		{"steer or send", func(h *harness, msg ports.ChatUserMessage) error {
+			_, err := h.svc.SteerOrSend(context.Background(), testSession, msg, false)
 			return err
 		}},
 	}
-	for _, path := range paths {
-		t.Run(path.name, func(t *testing.T) {
-			h := newHarness(t)
-			gate := &ladoRecordingGate{err: refusal}
-			h.svc.SetWorkGate(gate)
+	for sender, msg := range senders {
+		for _, path := range paths {
+			t.Run(sender+"/"+path.name, func(t *testing.T) {
+				h := newHarness(t)
+				gate := &ladoRecordingGate{err: refusal}
+				h.svc.SetWorkGate(gate)
 
-			if err := path.deliver(h); !errors.Is(err, refusal) {
-				t.Fatalf("error = %v, want the gate's refusal", err)
-			}
-			if want := []ports.SendOrigin{ports.SendOriginSession}; !reflect.DeepEqual(gate.origins, want) {
-				t.Fatalf("gate saw %v, want %v", gate.origins, want)
-			}
-			if calls := h.conv.sendCallCount(); calls != 0 {
-				t.Fatalf("provider received %d sends, want none", calls)
-			}
-		})
+				if err := path.deliver(h, msg); !errors.Is(err, refusal) {
+					t.Fatalf("error = %v, want the gate's refusal", err)
+				}
+				if want := []ports.SendOrigin{ports.SendOriginSession}; !reflect.DeepEqual(gate.origins, want) {
+					t.Fatalf("gate saw %v, want %v", gate.origins, want)
+				}
+				if calls := h.conv.sendCallCount(); calls != 0 {
+					t.Fatalf("provider received %d sends, want none", calls)
+				}
+			})
+		}
 	}
 }
 

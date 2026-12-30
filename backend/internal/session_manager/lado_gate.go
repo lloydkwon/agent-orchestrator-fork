@@ -113,6 +113,13 @@ func (m *Manager) authorizeLadoRestore(ctx context.Context, id domain.SessionID)
 	return m.workGate.AuthorizeRestore(ctx, id)
 }
 
+// AuthorizeMoveHere asks the gate, before a session that moves here has a
+// branch placed in the project's repositories, what Spawn asks once it has
+// (#114).
+func (m *Manager) AuthorizeMoveHere(ctx context.Context, projectID domain.ProjectID, moveID string) error {
+	return m.authorizeLadoSpawn(ctx, ports.SpawnConfig{ProjectID: projectID, Kind: domain.KindWorker, ClientRequestID: moveID, MovedHere: true})
+}
+
 // AuthorizeTransfer asks the gate before a session moves to another computer
 // or to Orchestrator Cloud.
 func (m *Manager) AuthorizeTransfer(ctx context.Context, id domain.SessionID) error {
@@ -150,10 +157,12 @@ func (m *Manager) authorizeLadoSend(ctx context.Context, id domain.SessionID, me
 // ladoSendOrigin reads who sent a message from its delivery facts. A named
 // sender session wins over every other fact, so a message from another session
 // cannot pass as a person's or as a report relay. `ao send` names its session
-// whenever it runs inside one (cli/send.go).
+// whenever it runs inside one (cli/send.go): on this computer as the sender
+// session, and from another computer (--host, #114) as the sender host's
+// session, which arrives marked user-authored.
 func ladoSendOrigin(message string, options ports.MessageDeliveryOptions) ports.SendOrigin {
 	switch {
-	case options.SenderSessionID != "":
+	case options.SenderSessionID != "", options.SenderHost.SessionID != "":
 		return ports.SendOriginSession
 	case options.AuthoredByUser:
 		return ports.SendOriginHuman

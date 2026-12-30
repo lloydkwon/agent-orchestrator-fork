@@ -2856,6 +2856,37 @@ describe("SessionInspector PR section", () => {
       expect(screen.queryByTestId("lado-pr-merge")).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Merge PR #7" })).not.toBeInTheDocument();
     });
+
+    // #114: v0.16.3's action button offers Bypass and merge for a PR its rules
+    // block, which is how AO's merge reads every pull request LADO holds.
+    const blockedPR = { ...readyPR, ci: { ...readyPR.ci, state: "failing" } } as SessionPRSummary;
+    const tabSession = session([pr(7, "open", { url: blockedPR.url })]);
+    it.each([
+      ["the PR card", "LADO tracks", <SessionInspector key="card" session={tabSession} />, true],
+      ["the PR card", "LADO does not track", <SessionInspector key="card" session={tabSession} />, false],
+      ["the PR tab", "LADO tracks", <PRTabPane key="tab" session={tabSession} url={blockedPR.url} />, true],
+      ["the PR tab", "LADO does not track", <PRTabPane key="tab" session={tabSession} url={blockedPR.url} />, false],
+    ] as const)("on %s, a blocked pull request %s merges past its rules only outside LADO", async (_where, _whose, view, tracked) => {
+      const run = tracked ? ladoRun({ headApproved: false }, "integration_pending") : null;
+      const respond = commonGetsResponder();
+      const answers: Record<string, unknown> = {
+        "/api/v1/prs/{id}/merge-access": { canMergeAsAdmin: true },
+        "/api/v1/lado/executions/{sessionId}": run,
+        "/api/v1/sessions/{sessionId}/pr": { prs: [blockedPR], linkedPrs: [] },
+      };
+      getMock.mockImplementation(async (path: string) => path in answers ? { data: answers[path], error: undefined } : respond(path));
+      const { queryClient } = renderWithQuery(view, undefined, (client) => seedPRSummaries(client, [blockedPR], run));
+      await ladoLookupSettled(queryClient);
+      await userEvent.click(await screen.findByRole("button", { name: "More actions for PR #7" }));
+      const menu = within(await screen.findByRole("menu"));
+      if (!tracked) {
+        expect(await menu.findByRole("menuitem", { name: "Bypass and merge" })).toBeInTheDocument();
+        return;
+      }
+      await waitFor(() => expect(queryClient.isFetching({ queryKey: ["pr-merge-access"] })).toBe(0));
+      expect(menu.queryByRole("menuitem", { name: "Bypass and merge" })).not.toBeInTheDocument();
+      expect(getMock).not.toHaveBeenCalledWith("/api/v1/prs/{id}/merge-access", expect.anything());
+    });
   });
 
   it("uses the state chip as the single merged-state indicator", () => {

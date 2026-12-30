@@ -82,6 +82,8 @@ func TestLadoSendOriginReadsTheDeliveryFacts(t *testing.T) {
 		{"person", "make it blue", ports.MessageDeliveryOptions{AuthoredByUser: true}, ports.SendOriginHuman},
 		{"another session", "make it blue", ports.MessageDeliveryOptions{SenderSessionID: "mer-orchestrator-1"}, ports.SendOriginSession},
 		{"session that also claims a person", "make it blue", ports.MessageDeliveryOptions{SenderSessionID: "mer-orchestrator-1", AuthoredByUser: true}, ports.SendOriginSession},
+		{"session on another computer", "make it blue", ports.MessageDeliveryOptions{AuthoredByUser: true, SenderDisplayName: "codex on laptop", SenderHost: domain.SenderHost{HostID: "host-a", SessionID: "lap-3"}}, ports.SendOriginSession},
+		{"person on another computer", "make it blue", ports.MessageDeliveryOptions{AuthoredByUser: true, SenderDisplayName: "ao send on laptop"}, ports.SendOriginHuman},
 		{"report relay", report, ports.MessageDeliveryOptions{}, ports.SendOriginCoordination},
 		{"session sending a report envelope", report, ports.MessageDeliveryOptions{SenderSessionID: "mer-orchestrator-1"}, ports.SendOriginSession},
 		{"no sender facts", "CI failed on your PR", ports.MessageDeliveryOptions{}, ports.SendOriginDaemon},

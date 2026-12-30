@@ -335,9 +335,11 @@ export function usePRDequeue(pr: SessionPRSummary, sessionId: string, hostId?: s
  * branch steps, the merge method and Close. Merge stays visible while the PR
  * isn't ready, greyed out with the reason.
  */
-export function PRActionButton({ canMerge, cloud, git, hostId, pr, sessionId }: {
+export function PRActionButton({ canMerge, cloud, git, hostId, noBypass = false, pr, sessionId }: {
 	/** Readiness allows merging, fenced to the head commit the card shows. */
 	canMerge: boolean;
+	/** LADO fork (#114): LADO holds this PR's merge, so nothing here merges it past its branch's rules. */
+	noBypass?: boolean;
 	/** An AO Cloud session's PR, written through its control plane. */
 	cloud?: WorkspaceSession["cloud"];
 	/** The branch's git step, when this is the PR the branch updates. */
@@ -366,7 +368,8 @@ export function PRActionButton({ canMerge, cloud, git, hostId, pr, sessionId }: 
 	const { canBypass } = usePRMergeAccess(
 		pr,
 		hostId,
-		!cloud
+		!noBypass
+			&& !cloud
 			&& pr.state === "open"
 			&& !queued
 			&& !landing
