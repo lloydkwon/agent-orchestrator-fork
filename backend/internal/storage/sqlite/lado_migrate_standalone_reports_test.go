@@ -22,7 +22,7 @@ func reportProjectNotNull(t *testing.T, db *sql.DB) int {
 // column another way, so 0027 only ever runs on the schema before it.
 func TestLadoMigrate0027StandaloneReports(t *testing.T) {
 	ctx := context.Background()
-	db := openLadoInspection(t, forkMainDatabaseCopy(t))
+	db := openLadoInspection(t, forkMainDatabaseCopy(t, forkBeforeV0162))
 	if got := reportProjectNotNull(t, db); got != 0 {
 		t.Fatalf("reports.project_id notnull = %d after migrating, want 0", got)
 	}
