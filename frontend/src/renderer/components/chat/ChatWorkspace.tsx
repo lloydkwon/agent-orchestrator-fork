@@ -1030,7 +1030,7 @@ export function ChatWorkspace(props: ChatWorkspaceProps) {
 				aria-label="Chat"
 				className="cursor-chat-surface flex h-full min-h-0 flex-col [font-size:var(--chat-font-size)]"
 				data-session-mode={snapshot.mode}
-				style={{ "--chat-font-size": `${CHAT_FONT_SIZE_DEFAULT}px` } as CSSProperties}
+				style={{ "--chat-font-size": `${chatFontSize}px` } as CSSProperties}
 			/>
 		);
 	}

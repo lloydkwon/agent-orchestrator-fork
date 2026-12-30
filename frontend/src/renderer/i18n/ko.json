@@ -7897,7 +7897,6 @@
 	"lado.task.runDirectly": "계획 검토 없이 바로 진행",
 	"lado.task.runDirectlyHint": "계획 워커와 검수 없이 이슈 내용을 그대로 계획으로 쓰고, 곧바로 승인을 묻습니다.",
 	"lado.task.runDirectlyFailed": "이슈와 작업은 만들었지만 바로 진행하지 못했습니다: {{reason}}",
-	"lado.task.creatingIssue": "이슈 만드는 중…",
 	"lado.connect.source": "저장소 연결",
 	"lado.connect.sourceDescription": "액세스 토큰과 SSH로 연결해 이슈 기반으로 작업합니다",
 	"lado.connect.title": "저장소 연결",

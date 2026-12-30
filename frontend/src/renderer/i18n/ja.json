@@ -7897,7 +7897,6 @@
 	"lado.task.runDirectly": "計画レビューなしで実行",
 	"lado.task.runDirectlyHint": "計画ワーカーとレビューを通さず Issue の内容をそのまま計画にし、すぐに承認を求めます。",
 	"lado.task.runDirectlyFailed": "Issue とタスクは作成しましたが、まだ実行できませんでした: {{reason}}",
-	"lado.task.creatingIssue": "Issue を作成中…",
 	"lado.connect.source": "リポジトリを接続",
 	"lado.connect.sourceDescription": "アクセストークンと SSH で接続し、Issue から作業します",
 	"lado.connect.title": "リポジトリを接続",

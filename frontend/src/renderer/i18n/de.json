@@ -7897,7 +7897,6 @@
 	"lado.task.runDirectly": "Ohne Planprüfung ausführen",
 	"lado.task.runDirectlyHint": "LADO nimmt das Issue ohne Plan-Worker und Prüfung als Plan und fragt sofort nach der Freigabe.",
 	"lado.task.runDirectlyFailed": "Issue und Aufgabe wurden erstellt, aber die Aufgabe konnte noch nicht starten: {{reason}}",
-	"lado.task.creatingIssue": "Issue wird erstellt…",
 	"lado.connect.source": "Repository verbinden",
 	"lado.connect.sourceDescription": "Arbeite aus seinen Issues, mit Zugriffstoken und SSH",
 	"lado.connect.title": "Repository verbinden",

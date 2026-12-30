@@ -8176,7 +8176,6 @@
 	"lado.task.runDirectly": "Lancer sans revue du plan",
 	"lado.task.runDirectlyHint": "LADO utilise l’issue comme plan, sans agent de planification ni revue, et demande aussitôt votre approbation.",
 	"lado.task.runDirectlyFailed": "L’issue et la tâche ont été créées, mais la tâche n’a pas encore pu démarrer : {{reason}}",
-	"lado.task.creatingIssue": "Création de l’issue…",
 	"lado.connect.source": "Connecter un dépôt",
 	"lado.connect.sourceDescription": "Travaillez à partir de ses issues, avec un jeton d’accès et SSH",
 	"lado.connect.title": "Connecter un dépôt",

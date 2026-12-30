@@ -109,7 +109,6 @@ vi.mock("../lib/api-client", () => ({
 	apiErrorCode: (error: { code?: string }) => error?.code,
 	apiErrorDetails: (error: { details?: Record<string, unknown> }) => error?.details,
 	apiErrorMessage: (error: { message?: string }, fallback = "err") => error?.message ?? fallback,
-	apiErrorDetails: () => undefined,
 }));
 
 vi.mock("../lib/host-clients", () => ({

@@ -8176,7 +8176,6 @@
 	"lado.task.runDirectly": "Ejecutar sin revisar el plan",
 	"lado.task.runDirectlyHint": "LADO usa la issue como plan, sin trabajador de planes ni revisión, y te pide aprobarlo enseguida.",
 	"lado.task.runDirectlyFailed": "Se crearon la issue y la tarea, pero la tarea aún no pudo ejecutarse: {{reason}}",
-	"lado.task.creatingIssue": "Creando issue…",
 	"lado.connect.source": "Conectar un repositorio",
 	"lado.connect.sourceDescription": "Trabaja desde sus issues, con un token de acceso y SSH",
 	"lado.connect.title": "Conectar un repositorio",

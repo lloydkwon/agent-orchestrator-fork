@@ -43,7 +43,6 @@ import { isMissingWorkspaceError, knownMissingWorkspace, recordWorkspaceResult, 
 import { markSessionArchived, workspaceQueryKey, workspaceQueryKeyForHost, workspaceQueryOptions } from "./useWorkspaceQuery";
 import { resumeAgentError, resumeInFlight, resumeOpenElsewhere } from "./useCanResumeAgent";
 import { useRestoreSession } from "./useRestoreSession";
-import type { WorkspaceSummary } from "../types/workspace";
 import { ladoClaudeChromeSessionQueryKey } from "../lib/lado-chrome";
 import { useLadoModelRefusal } from "./useLadoModelRefusal"; // LADO fork (#111)
 import { projectMemoQueryRoot } from "./useProjectMemo";

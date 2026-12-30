@@ -767,8 +767,9 @@ function itemDetail(t: TFunction, item: LadoVerifyItem, verification: LadoVerifi
 		case "change_kinds":
 			if (code && code !== "change_kind_unplanned") return fallback;
 			return changeKindsDetail(t, details);
+		default:
+			return fallback;
 	}
-	return fallback;
 }
 
 /**

@@ -8447,7 +8447,6 @@
 	"lado.task.runDirectly": "Run without plan review",
 	"lado.task.runDirectlyHint": "LADO uses the issue as the plan, with no plan worker or review, and asks you to approve it right away.",
 	"lado.task.runDirectlyFailed": "The issue and task were created, but the task could not run yet: {{reason}}",
-	"lado.task.creatingIssue": "Creating issue…",
 	"lado.connect.source": "Connect a repository",
 	"lado.connect.sourceDescription": "Work from its issues, with an access token and SSH",
 	"lado.connect.title": "Connect a repository",

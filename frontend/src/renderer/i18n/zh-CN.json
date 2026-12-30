@@ -7879,7 +7879,6 @@
 	"lado.task.runDirectly": "跳过计划审阅直接运行",
 	"lado.task.runDirectlyHint": "LADO 不经计划工作者和审阅，直接把 Issue 内容作为计划，并立即请求批准。",
 	"lado.task.runDirectlyFailed": "Issue 和任务已创建，但任务暂时无法运行：{{reason}}",
-	"lado.task.creatingIssue": "正在创建 Issue…",
 	"lado.connect.source": "连接仓库",
 	"lado.connect.sourceDescription": "使用访问令牌和 SSH 连接，并基于 Issue 工作",
 	"lado.connect.title": "连接仓库",
