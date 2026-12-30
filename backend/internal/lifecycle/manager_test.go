@@ -5121,7 +5121,7 @@ func TestMarkTerminated_FromIdleResolvesNeedsInputNotification(t *testing.T) {
 	if err := m.MarkTerminated(ctx, "lado-1"); err != nil {
 		t.Fatal(err)
 	}
-	if len(sink.resolutions) != 1 || sink.resolutions[0].Type != domain.NotificationNeedsInput {
+	if len(sink.resolutions) != 2 || sink.resolutions[0].Type != domain.NotificationNeedsInput || sink.resolutions[0].SessionID != "lado-1" {
 		t.Fatalf("resolutions = %+v", sink.resolutions)
 	}
 }

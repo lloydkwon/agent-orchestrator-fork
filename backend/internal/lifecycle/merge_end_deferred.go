@@ -146,7 +146,7 @@ func (m *Manager) endSessionAfterMerge(ctx context.Context, id domain.SessionID)
 		return err
 	}
 	if done {
-		return m.terminateCompletedSession(ctx, id)
+		return m.terminateCompletedSession(ctx, id, rec.ControllerOwner())
 	}
 	return nil
 }

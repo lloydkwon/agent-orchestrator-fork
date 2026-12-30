@@ -159,14 +159,15 @@ func TestStartupRestoreSkipsSessionsThatWereAlreadyStopped(t *testing.T) {
 func TestStartupRestoreDoesNotActOnAFailedProbe(t *testing.T) {
 	m, st, rt, ws := newLifecycleManager()
 	restored := enableStartupRestore(m, true)
-	rt.aliveErr = ports.ErrRuntimeUnavailable
+	probeErr := errors.New("probe failed")
+	rt.aliveErr = probeErr
 	rec := deadTUISession("mer-tui", domain.ActivityActive)
 	st.sessions[rec.ID] = rec
 
 	err := m.checkSessionHealth(context.Background(), rec)
 
-	if !errors.Is(err, ports.ErrRuntimeUnavailable) {
-		t.Fatalf("error=%v, want runtime unavailable", err)
+	if !errors.Is(err, probeErr) {
+		t.Fatalf("error=%v, want the probe's error", err)
 	}
 	if st.sessions[rec.ID].Activity.State != domain.ActivityActive || rt.created != 0 || len(ws.restoreConfigs) != 0 || len(restored.restored) != 0 {
 		t.Fatal("확인이 실패했는데 세션을 바꾸거나 띄웠다")

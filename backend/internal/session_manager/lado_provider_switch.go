@@ -35,11 +35,7 @@ func (m *Manager) LadoChatSwitchTarget(ctx context.Context, id domain.SessionID,
 		if err != nil {
 			return cfg, fmt.Errorf("LADO switch target %s: %w", id, err)
 		}
-		launch, err := m.launchSourceFor(ctx, rec, project)
-		if err != nil {
-			return cfg, fmt.Errorf("LADO switch target %s: %w", id, err)
-		}
-		prompt, err := m.launchSystemPrompt(withLadoPromptHarness(ctx, harness), rec, launch, true)
+		prompt, err := m.launchSystemPrompt(withLadoPromptHarness(ctx, harness), rec, launchSource{env: project.Config.Env}, true)
 		if err != nil {
 			return cfg, fmt.Errorf("LADO switch target %s: system prompt: %w", id, err)
 		}

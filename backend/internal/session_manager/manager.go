@@ -4897,6 +4897,12 @@ func (m *Manager) exitAgent(ctx context.Context, id domain.SessionID, stopTurn, 
 	if err != nil {
 		return domain.SessionRecord{}, errors.Errorf("exit agent %s: %w", id, err)
 	}
+	if !cancelRestart {
+		return exited, nil
+	}
+	if err := m.cancelRestart(id); err != nil {
+		return exited, errors.Errorf("exit agent %s: cancel restart: %w", id, err)
+	}
 	return exited, nil
 }
 
@@ -4923,12 +4929,6 @@ func (m *Manager) stopAgentKeepingSession(ctx context.Context, rec domain.Sessio
 	}
 	if exited.Activity.State != domain.ActivityExited {
 		return domain.SessionRecord{}, ErrSwitchSourceStopUnconfirmed
-	}
-	if !cancelRestart {
-		return exited, nil
-	}
-	if err := m.cancelRestart(id); err != nil {
-		return exited, errors.Errorf("exit agent %s: cancel restart: %w", id, err)
 	}
 	return exited, nil
 }

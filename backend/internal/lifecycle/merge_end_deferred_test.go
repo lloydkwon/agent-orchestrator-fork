@@ -31,7 +31,7 @@ func newSignalingTerminator() *signalingTerminator {
 	return &signalingTerminator{killed: make(chan domain.SessionID, 4)}
 }
 
-func (t *signalingTerminator) Kill(_ context.Context, id domain.SessionID) (bool, error) {
+func (t *signalingTerminator) KillMerged(_ context.Context, id domain.SessionID, _ domain.SessionControllerOwner) (bool, error) {
 	t.killed <- id
 	return true, nil
 }

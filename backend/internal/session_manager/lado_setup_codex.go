@@ -32,10 +32,9 @@ func (m *Manager) chatMCPServers(ctx context.Context, rec domain.SessionRecord, 
 	return m.withLadoChatServers(ctx, rec, harness, m.sessionMCPServers(ctx, harness, rec.ProjectID, workspace, env))
 }
 
-// chatMCPServersWithoutConnectors is chatMCPServers for the launches upstream
+// chatMCPServersWithoutConnectors is chatMCPServers for the launch upstream
 // gives AO's own server and no connectors: the target of a cold provider
-// switch (chat_cold_switch.go) and a bot session (bot_spawn.go,
-// bot_lifecycle.go).
+// switch (chat_cold_switch.go).
 func (m *Manager) chatMCPServersWithoutConnectors(ctx context.Context, rec domain.SessionRecord, harness domain.AgentHarness, env map[string]string) ([]ports.ChatMCPServerConfig, error) {
 	m.markLadoChatEnv(ctx, rec, harness, env)
 	return m.withLadoChatServers(ctx, rec, harness, m.aoMCPServers(ctx, harness, env))

@@ -50,7 +50,7 @@ func TestMovesAskTheLadoGateFirst(t *testing.T) {
 			return err
 		},
 		"preview for the cloud": func(ctx context.Context, s *Service) error {
-			_, err := s.PreviewMove(ctx, "mer-1")
+			_, err := s.PreviewMove(ctx, "mer-1", false)
 			return err
 		},
 		"export to the cloud": func(ctx context.Context, s *Service) error {
