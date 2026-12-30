@@ -3,8 +3,10 @@ package sessionmanager
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
@@ -202,7 +204,7 @@ func TestStartupRestoreAsksTheWorkGate(t *testing.T) {
 func TestStartupRestoreFailureLeavesSessionResumable(t *testing.T) {
 	m, st, rt, ws := newLifecycleManager()
 	restored := enableStartupRestore(m, true)
-	rt.createErr = errors.New("tmux is not on PATH")
+	rt.createErr = errors.New("the pty-host did not start")
 	st.sessions["mer-tui"] = deadTUISession("mer-tui", domain.ActivityActive)
 
 	if err := m.Reconcile(context.Background()); err != nil {
@@ -340,5 +342,135 @@ func TestStartupRestoreDoesNotReportASessionItEnded(t *testing.T) {
 
 	if len(restored.restored) != 0 {
 		t.Fatalf("끝낸 세션을 다시 띄웠다고 알렸다: %v", restored.restored)
+	}
+}
+
+// quitSweepAsks 는 원본의 «종료 뒤 재개» sweep 이 보낸 «이어서 하라» 글의 수다.
+func quitSweepAsks(messenger *fakeMessenger) int {
+	asks := 0
+	for _, msg := range messenger.msgs {
+		if strings.Contains(msg, "Pick up where you left off") {
+			asks++
+		}
+	}
+	return asks
+}
+
+// #114 결정 8: 원본 v0.16.3 은 턴이 끊긴 세션을 표지 파일에 적어 두고 sweep 이
+// 다시 켜 «이어서 하라»를 보낸다(resume_after_quit.go). 재부팅 뒤 시작 점검이
+// 먼저 켠 세션은 한 번만 켜진다. LADO 가 시작한 세션은 표지에 오르지 않아
+// 원본의 글을 받지 않고(라도 감시의 글만 받는다), 사람의 세션은 원본의 글을
+// 한 번 받는다.
+func TestRebootStartsAnInterruptedSessionOnceAndAsksItOnce(t *testing.T) {
+	for name, tc := range map[string]struct {
+		requestID string
+		lado      bool
+	}{
+		"LADO 실행 워커": {domain.LadoClientRequestID("entry-1", 1), true},
+		"LADO 계획 워커": {domain.LadoPlanWorkerClientRequestID("request-1", domain.LadoPlanRoleDesigner, 1), true},
+		"사람의 세션":     {"", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			st := newFakeStore()
+			st.projects["mer"] = domain.ProjectRecord{ID: "mer", Config: testRoleAgents()}
+			rt, messenger := &fakeRuntime{}, &fakeMessenger{}
+			m := New(Deps{
+				Runtime: rt, Agents: fakeAgents{}, Workspace: &fakeWorkspace{}, Store: st, Messenger: messenger,
+				Lifecycle: &fakeLCM{store: st}, DataDir: t.TempDir(),
+				LookPath: func(string) (string, error) { return "/bin/true", nil },
+			})
+			restored := enableStartupRestore(m, true)
+			rec := deadTUISession("mer-busy", domain.ActivityActive)
+			rec.ClientRequestID = tc.requestID
+			rec.Activity.LastActivityAt = time.Now().Add(-time.Hour)
+			st.sessions[rec.ID] = rec
+
+			if err := m.NoteInterruptedWork(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if got := resumeMarked(t, m, rec.ID); got == tc.lado {
+				t.Fatalf("원본의 재개 표지 = %v, LADO 가 시작한 세션(%v)만 표지가 없어야 한다", got, tc.lado)
+			}
+			if err := m.Reconcile(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if interrupted, ok := restored.restored[rec.ID]; rt.created != 1 || !ok || !interrupted {
+				t.Fatalf("시작 점검이 한 번 켜고 끊긴 턴으로 알려야 한다: runtimes=%d restored=%v", rt.created, restored.restored)
+			}
+
+			settle := func(state domain.ActivityState) {
+				after := pastStartupGate(st.sessions[rec.ID])
+				after.Activity.State = state
+				st.sessions[rec.ID] = after
+			}
+			settle(domain.ActivityIdle)
+			for range 2 {
+				if err := m.ResumeAfterQuit(ctx); err != nil {
+					t.Fatal(err)
+				}
+			}
+			want := 1
+			if tc.lado {
+				want = 0
+			}
+			if got := quitSweepAsks(messenger); got != want {
+				t.Fatalf("원본의 «이어서 하라» = %d번, want %d번: %q", got, want, messenger.msgs)
+			}
+
+			// 다시 켠 에이전트가 또 멈춰도 sweep 이 한 번 더 켜지 않는다.
+			settle(domain.ActivityExited)
+			for range 2 {
+				if err := m.ResumeAfterQuit(ctx); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if rt.created != 1 || quitSweepAsks(messenger) != want || resumeMarked(t, m, rec.ID) {
+				t.Fatalf("한 번만 켜고 한 번만 물어야 한다: runtimes=%d asks=%d marker=%v", rt.created, quitSweepAsks(messenger), resumeMarked(t, m, rec.ID))
+			}
+		})
+	}
+}
+
+// #114 결정 8: 완전히 끌 때 일하던 LADO 세션은 표지에 오르지 않고, 표지가
+// 있어도 sweep 이 켜거나 묻지 않는다. LADO 가 멈춰 둔 실행(마감이 지났거나
+// PR 이 병합돼 닫을 차례)을 sweep 은 LADO 에 묻지 않고 켜기 때문이다.
+func TestQuitSweepLeavesALadoSessionStopped(t *testing.T) {
+	ctx := context.Background()
+	requestID := domain.LadoClientRequestID("entry-1", 1)
+
+	quitting, store, runtime, _ := newManager()
+	quitting.dataDir = t.TempDir()
+	store.sessions["mer-1"] = domain.SessionRecord{
+		ID: "mer-1", ProjectID: "mer", Kind: domain.KindWorker, Harness: domain.HarnessCodex, ClientRequestID: requestID,
+		Activity: domain.Activity{State: domain.ActivityActive},
+		Metadata: domain.SessionMetadata{WorkspacePath: "/ws/mer-1", RuntimeHandleID: "pane-mer-1", RuntimeLaunchID: "launch-current"},
+	}
+	runtime.aliveByHandle = map[string]bool{"pane-mer-1": true}
+	quitting.SetShellTerminalCloser(&fakeShellTerminalCloser{})
+	if err := quitting.StopAgentsForQuit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if resumeMarked(t, quitting, "mer-1") {
+		t.Fatal("끌 때 일하던 LADO 세션이 원본의 재개 표지에 올랐다")
+	}
+
+	m, st, messenger := crashedResumeManager(t, func(rec *domain.SessionRecord) {
+		rec.ClientRequestID = requestID
+		rec.Activity = domain.Activity{State: domain.ActivityExited, LastActivityAt: time.Now().Add(-time.Hour)}
+	})
+	if err := m.NoteInterruptedWork(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.noteResumeAfterQuit("mer-1"); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := m.ResumeAfterQuit(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := st.sessions["mer-1"].Activity.State; got != domain.ActivityExited || len(messenger.msgs) != 0 || resumeMarked(t, m, "mer-1") {
+		t.Fatalf("sweep 이 LADO 세션을 건드렸다: state=%q msgs=%q marker=%v", got, messenger.msgs, resumeMarked(t, m, "mer-1"))
 	}
 }

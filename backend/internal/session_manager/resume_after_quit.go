@@ -204,7 +204,7 @@ func (m *Manager) NoteInterruptedWork(ctx context.Context) error {
 		if rec.IsTerminated || rec.IsTaskPreparation {
 			continue
 		}
-		if rec.Activity.State == domain.ActivityActive {
+		if rec.Activity.State == domain.ActivityActive && !ladoOwnsRestart(rec) { // LADO fork (#114): lado_startup_restore.go
 			if since := now.Sub(rec.Activity.LastActivityAt); rec.Activity.LastActivityAt.IsZero() || since > interruptedFor {
 				m.logResume("skipped: interrupted turn too old to resume", "sessionID", rec.ID, "lastActivityAt", rec.Activity.LastActivityAt)
 			} else if _, statErr := os.Stat(m.resumeAfterQuitPath(rec.ID)); errors.Is(statErr, os.ErrNotExist) {
@@ -259,7 +259,7 @@ func (m *Manager) resumeAfterQuitSession(ctx context.Context, id domain.SessionI
 	if err != nil {
 		return err
 	}
-	if !ok || rec.IsTerminated {
+	if !ok || rec.IsTerminated || ladoOwnsRestart(rec) { // LADO fork (#114): lado_startup_restore.go
 		m.clearResumeAfterQuit(id)
 		return nil
 	}

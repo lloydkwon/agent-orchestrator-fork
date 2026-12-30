@@ -40,7 +40,7 @@ func (m *Manager) StopAgentsForQuit(ctx context.Context) error {
 				m.clearStartAfterRestart(rec.ID)
 			}
 			// A session not mid-turn now drops a marker an earlier quit left.
-			if rec.Activity.State == domain.ActivityActive {
+			if rec.Activity.State == domain.ActivityActive && !ladoOwnsRestart(rec) { // LADO fork (#114): lado_startup_restore.go
 				if err := m.noteResumeAfterQuit(rec.ID); err != nil && m.logger != nil {
 					m.logger.Warn("record a session to resume after quit", "sessionID", rec.ID, "error", err)
 				}

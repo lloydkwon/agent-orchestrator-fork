@@ -4200,7 +4200,8 @@ func (m *Manager) kill(ctx context.Context, id domain.SessionID, cleanup killCle
 	if err != nil {
 		return KillResult{}, errors.Errorf("kill %s: %w", id, err)
 	}
-	if !ok || (expectedOwner != nil && (rec.ControllerOwner() != *expectedOwner || rec.IsPinned || rec.MidTurnForMergeArchive() || m.chatStartPending(rec))) {
+	// LADO fork (#114): a pin or an open prompt does not hold a LADO session (lado_merge_end.go).
+	if !ok || (expectedOwner != nil && (rec.ControllerOwner() != *expectedOwner || !ladoEndsOnMergeUnheld(rec) && (rec.IsPinned || rec.MidTurnForMergeArchive()) || m.chatStartPending(rec))) {
 		return KillResult{}, nil
 	}
 	m.markEndingByHand(id)

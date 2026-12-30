@@ -56,6 +56,23 @@ func TestLadoSessionsEndOnMergeWhateverHoldsAPlainOne(t *testing.T) {
 			signalFrom(t, m, id, domain.SessionModeTUI, domain.ActivityIdle, "stop")
 			return terminator, id, m
 		},
+		// Upstream v0.16.3 archives a merged worker the moment its finished
+		// turn asks for input, before any merge is reported (#114).
+		"a finished turn asks for input": func(t *testing.T, st *fakeStore, request string, h holder) (*signalingTerminator, domain.SessionID, *Manager) {
+			id := seed(st, request, h, domain.ActivityIdle)
+			rec := st.sessions[id]
+			rec.Metadata.ConversationCheckpointState = domain.ConversationCheckpointComplete
+			rec.Metadata.LatestAssistantUpdateAt = rec.Activity.LastActivityAt
+			st.sessions[id] = rec
+			m, terminator := restart(st, nil)
+			applyHolder(m, terminator, h.settingOff, h.runs)
+			signalFrom(t, m, id, domain.SessionModeTUI, domain.ActivityWaitingInput, "notification")
+			if request != "" {
+				terminator.wantNotEnded(t)
+				observeMerge(t, m, id)
+			}
+			return terminator, id, m
+		},
 		"after a daemon restart": func(t *testing.T, st *fakeStore, request string, h holder) (*signalingTerminator, domain.SessionID, *Manager) {
 			id := seed(st, request, h, domain.ActivityIdle)
 			m, terminator := restart(st, nil)
