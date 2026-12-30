@@ -294,10 +294,9 @@ export function RunsSection({ titleHidden }: { titleHidden?: boolean }) {
 					<SettingsRow label={t("lado.runs.reviewPatterns")} description={t("lado.runs.reviewPatternsHint")}>
 						<Button
 							type="button"
-							variant="ghost"
+							variant="quiet"
 							size="sm"
 							aria-label={t("lado.runs.reviewPatterns")}
-							className="text-settings-muted hover:text-settings-label"
 							disabled={update.isPending || !shown.planReview.skip}
 							onClick={() => setPatterns((current) => ({ key: current.key + 1, open: true }))}
 						>

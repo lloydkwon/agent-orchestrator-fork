@@ -31,7 +31,7 @@ export function LadoCardLogIncident({ count, className }: { count?: number; clas
 	const label = count === undefined ? t("lado.card.logIncidentNoCount") : t("lado.card.logIncident", { count });
 	return (
 		<span
-			className={cn("inline-flex min-w-0 shrink items-center gap-1 font-sans text-caption font-medium text-[var(--color-status-exited)]", className)}
+			className={cn("inline-flex min-w-0 shrink items-center gap-1 font-sans text-caption font-medium text-status-exited", className)}
 			title={t("lado.card.logIncidentHint")}
 			data-testid="lado-card-log-incident"
 		>
@@ -57,7 +57,7 @@ export function LadoTaskLogIncident({ projectId, task }: { projectId: string; ta
 	}
 	const ignored = setIgnored.isPending && setIgnored.variables ? setIgnored.variables.ignored : fingerprint.ignored;
 	return (
-		<div className="flex flex-col gap-2 rounded-md border border-[var(--color-status-exited)] px-3 py-2.5" data-testid="lado-task-log-incident">
+		<div className="flex flex-col gap-2 rounded-md border border-status-exited px-3 py-2.5" data-testid="lado-task-log-incident">
 			<div className="flex min-w-0 items-center gap-2">
 				<LadoCardLogIncident count={fingerprint.count} className="text-xs" />
 				<Button
@@ -72,7 +72,7 @@ export function LadoTaskLogIncident({ projectId, task }: { projectId: string; ta
 					<span className="text-control">{ignored ? t("lado.logIncident.unignore") : t("lado.logIncident.ignore")}</span>
 				</Button>
 			</div>
-			<dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-caption leading-4">
+			<dl className="grid grid-cols-lado-facts gap-x-3 gap-y-1 text-caption leading-4">
 				<dt className="text-settings-muted">{t("lado.logIncident.service")}</dt>
 				<dd className="truncate font-mono text-foreground">{fingerprint.service}</dd>
 				<dt className="text-settings-muted">{t("lado.logIncident.exception")}</dt>

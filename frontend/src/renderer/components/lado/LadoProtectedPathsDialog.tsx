@@ -17,12 +17,11 @@ import { LadoRuleImpactDialog } from "./LadoRuleImpactDialog";
 import {
 	Dialog,
 	DialogContent,
-	DialogTitle,
 	settingsDialogBodyClass,
-	settingsDialogContentClass,
 	settingsDialogFooterClass,
 	settingsDialogHeaderClass,
 } from "../ui/dialog";
+import { LadoDialogTitle } from "./LadoDialogTitle";
 
 /** The most paths the rule holds (domain.LadoProtectedPathsMax). */
 const MAX_PROTECTED_PATHS = 50;
@@ -159,7 +158,7 @@ export function LadoProtectedPathsDialog({
 				<DialogContent
 					showCloseButton={false}
 					aria-describedby={undefined}
-					className={settingsDialogContentClass}
+					size="settings"
 					data-testid="lado-protected-paths"
 					onOpenAutoFocus={(event) => {
 						event.preventDefault();
@@ -168,7 +167,7 @@ export function LadoProtectedPathsDialog({
 					onCloseAutoFocus={restoreFocusOnClose}
 				>
 					<div className={cn(settingsDialogHeaderClass, "border-b-0 p-5")}>
-						<DialogTitle className="settings-dialog-title text-base">{t("lado.protectedPaths.title")}</DialogTitle>
+						<LadoDialogTitle>{t("lado.protectedPaths.title")}</LadoDialogTitle>
 					</div>
 					<form className="flex min-h-0 flex-1 flex-col" onSubmit={submit}>
 						{/* The div scrolls; a fieldset as the scroll container spills under the footer. */}

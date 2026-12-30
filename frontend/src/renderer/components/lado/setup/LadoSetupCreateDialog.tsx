@@ -21,9 +21,10 @@ import {
 import { cn } from "../../../lib/utils";
 import { SettingsOptionMenu } from "../../settings/SettingsOptionMenu";
 import { Button } from "../../ui/button";
-import { Dialog, DialogContent, DialogTitle, settingsDialogBodyClass, settingsDialogFooterClass, settingsDialogHeaderClass } from "../../ui/dialog";
+import { Dialog, DialogContent, settingsDialogBodyClass, settingsDialogFooterClass, settingsDialogHeaderClass } from "../../ui/dialog";
+import { LadoDialogTitle } from "../LadoDialogTitle";
 import { LadoRuleImpactDialog } from "../LadoRuleImpactDialog";
-import { LadoSetupChangeReview, LadoSetupContentField, ladoSetupContentValue, ladoSetupWideDialogClass } from "./LadoSetupContent";
+import { LadoSetupChangeReview, LadoSetupContentField, ladoSetupContentValue } from "./LadoSetupContent";
 import { ladoSetupCreatableKinds, ladoSetupTools } from "./lado-setup-view";
 
 type Kind = LadoSetupCreateInput["kind"];
@@ -159,7 +160,7 @@ export function LadoSetupCreateDialog({ open, onOpenChange }: { open: boolean; o
 			<DialogContent
 				showCloseButton={false}
 				aria-describedby={undefined}
-				className={ladoSetupWideDialogClass}
+				size="settings-wide"
 				data-testid="lado-setup-create"
 				onOpenAutoFocus={(event) => {
 					event.preventDefault();
@@ -168,7 +169,7 @@ export function LadoSetupCreateDialog({ open, onOpenChange }: { open: boolean; o
 				onCloseAutoFocus={restoreFocusOnClose}
 			>
 				<div className={cn(settingsDialogHeaderClass, "border-b-0 p-5")}>
-					<DialogTitle className="settings-dialog-title text-base">{t("lado.setup.create.title")}</DialogTitle>
+					<LadoDialogTitle>{t("lado.setup.create.title")}</LadoDialogTitle>
 				</div>
 				<div className={cn(settingsDialogBodyClass, "min-w-0 gap-(--size-settings-section-inner-gap) px-5 pt-0 pb-4")}>
 					{reviewing && preview.data ? (

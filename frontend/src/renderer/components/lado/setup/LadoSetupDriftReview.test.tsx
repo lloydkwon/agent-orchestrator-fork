@@ -150,7 +150,7 @@ describe("LadoSetupDriftReview", () => {
 		await within(dialog).findByTestId("pierre-diff");
 		const revert = within(dialog).getByRole("button", { name: "Revert to version 3" });
 		// Reverting throws the hand edits away.
-		expect(revert).toHaveClass("text-destructive");
+		expect(revert).toHaveClass("hover:text-destructive");
 		await user.click(revert);
 
 		await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());

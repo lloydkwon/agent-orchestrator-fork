@@ -166,7 +166,7 @@ test("approved tasks wait in the Queued lane", async () => {
 	const state = within(queued).getByTestId("lado-task-state");
 	expect(state).toHaveTextContent("Queued");
 	// Approved and in line: nothing waits for the human.
-	expect(state.previousElementSibling).toHaveClass("bg-[var(--color-status-ready)]");
+	expect(state.previousElementSibling).toHaveClass("bg-status-ready");
 	// Nothing tried yet and nothing to wait for: no second line.
 	expect(within(queued).queryByTestId("lado-task-reason")).not.toBeInTheDocument();
 	expect(within(screen.getByTestId("lado-plan-lane")).queryByText("Ship it")).not.toBeInTheDocument();
@@ -188,7 +188,7 @@ test("shows rules that need review and blocked tasks in the Plan review lane", a
 		const state = within(card).getByTestId("lado-task-state");
 		expect(state, title).toHaveTextContent(label);
 		// One dot and one line, in the needs-you color: the human acts next.
-		expect(state.previousElementSibling, title).toHaveClass("bg-[var(--color-status-needs-you)]");
+		expect(state.previousElementSibling, title).toHaveClass("bg-status-needs-you");
 	}
 	const queued = screen.getByTestId("lado-queued-lane");
 	expect(within(queued).getAllByTestId("lado-task-card").map((card) => card.getAttribute("data-task-id"))).toEqual(["lado-task-approved"]);
@@ -214,13 +214,13 @@ test("a starting task stays in Queued in the working color, and a failed run com
 	const queued = await screen.findByTestId("lado-queued-lane");
 	const starting = (await within(queued).findByText("Starting", { selector: "span.font-semibold" })).closest("[data-testid='lado-task-card']") as HTMLElement;
 	expect(within(starting).getByTestId("lado-task-state")).toHaveTextContent("Starting");
-	expect(within(starting).getByTestId("lado-task-state").previousElementSibling).toHaveClass("bg-[var(--color-status-working)]");
+	expect(within(starting).getByTestId("lado-task-state").previousElementSibling).toHaveClass("bg-status-working");
 	expect(within(starting).getByTestId("lado-task-reason")).toHaveTextContent("Attempt 2 of 3");
 
 	const review = screen.getByTestId("lado-plan-review-lane");
 	const failed = within(review).getByText("Timed out").closest("[data-testid='lado-task-card']") as HTMLElement;
 	expect(within(failed).getByTestId("lado-task-state")).toHaveTextContent("Failed");
-	expect(within(failed).getByTestId("lado-task-state").previousElementSibling).toHaveClass("bg-[var(--color-status-needs-you)]");
+	expect(within(failed).getByTestId("lado-task-state").previousElementSibling).toHaveClass("bg-status-needs-you");
 	expect(within(failed).getByTestId("lado-task-reason")).toHaveTextContent("Stopped at the maximum run time");
 });
 
@@ -338,7 +338,7 @@ test("the second line says why an approval needs the human again", async () => {
 	for (const [name, , , label, line] of cases) {
 		const card = within(lane).getByText(name).closest("[data-testid='lado-task-card']") as HTMLElement;
 		expect(within(card).getByTestId("lado-task-state"), name).toHaveTextContent(label);
-		expect(within(card).getByTestId("lado-task-state").previousElementSibling, name).toHaveClass("bg-[var(--color-status-needs-you)]");
+		expect(within(card).getByTestId("lado-task-state").previousElementSibling, name).toHaveClass("bg-status-needs-you");
 		if (line) expect(within(card).getByTestId("lado-task-reason"), name).toHaveTextContent(line);
 		else expect(within(card).queryByTestId("lado-task-reason"), name).not.toBeInTheDocument();
 	}
@@ -385,7 +385,7 @@ test("shows plan requested for a task whose rules need review", async () => {
 		const card = within(lane).getByText(title).closest("[data-testid='lado-task-card']") as HTMLElement;
 		const state = within(card).getByTestId("lado-task-state");
 		expect(state, title).toHaveTextContent("Plan requested");
-		expect(state.previousElementSibling, title).toHaveClass("bg-[var(--color-status-idle)]");
+		expect(state.previousElementSibling, title).toHaveClass("bg-status-idle");
 	}
 });
 
@@ -749,7 +749,7 @@ test("an open log task has a red edge and says how often the error came", async 
 	const lane = await screen.findByTestId("lado-plan-lane");
 	const card = (await within(lane).findByText("NullPointerException in api")).closest("[data-testid='lado-task-card']") as HTMLElement;
 	expect(card).toHaveAttribute("data-log-incident", "true");
-	expect(card).toHaveClass("border-[var(--color-status-exited)]");
+	expect(card).toHaveClass("border-status-exited");
 	expect(await within(card).findByTestId("lado-card-log-incident")).toHaveTextContent("Production error · 7×");
 	expect(logWatch.fetchLadoLogIncidents).toHaveBeenCalledWith("demo");
 
@@ -880,13 +880,13 @@ test("a task's production SQL marks its card: red for SQL a merge left out, ambe
 	const cardOf = async (title: string) => (await screen.findByText(title)).closest("[data-testid='lado-task-card']") as HTMLElement;
 	const merged = await cardOf("Merged outside");
 	await waitFor(() => expect(merged).toHaveAttribute("data-db-change", "merged_unapplied"));
-	expect(merged).toHaveClass("border-[var(--color-status-exited)]");
+	expect(merged).toHaveClass("border-status-exited");
 	const badge = within(merged).getByTestId("lado-card-db-change");
 	expect(badge).toHaveTextContent("SQL not applied");
 	expect(badge).toHaveAttribute("title", "merged without SQL");
 
 	const after = await cardOf("After deploy");
-	expect(after).toHaveClass("border-[var(--color-status-in-review)]");
+	expect(after).toHaveClass("border-status-in-review");
 	expect(within(after).getByTestId("lado-card-db-change")).toHaveTextContent("After-deploy SQL left");
 
 	const failed = await cardOf("Failed SQL");

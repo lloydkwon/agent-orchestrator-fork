@@ -8,6 +8,7 @@ package daemon
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -81,6 +82,12 @@ type ladoRepoClients struct {
 
 	mu     sync.Mutex
 	cached map[string]ports.LadoRepoClient
+}
+
+// ladoIssueGone reports that a client's error is a tracker's answer that the
+// issue does not exist, for the services that may not import the trackers.
+func ladoIssueGone(err error) bool {
+	return errors.Is(err, trackergithub.ErrNotFound) || errors.Is(err, trackergitlab.ErrNotFound)
 }
 
 func newLadoRepoClients(gitlab config.GitLabConfig) *ladoRepoClients {

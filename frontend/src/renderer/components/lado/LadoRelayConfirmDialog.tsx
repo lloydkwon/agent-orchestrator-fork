@@ -22,12 +22,11 @@ import {
 	DialogClose,
 	DialogContent,
 	DialogDescription,
-	DialogTitle,
 	settingsDialogBodyClass,
-	settingsDialogContentClass,
 	settingsDialogFooterClass,
 	settingsDialogHeaderClass,
 } from "../ui/dialog";
+import { LadoDialogTitle } from "./LadoDialogTitle";
 import { roleKeys } from "./LadoTaskTimings";
 
 /** "acme/demo#41" from "github:acme/demo#41" or "gitlab:group/app#41@gitlab.example.com". */
@@ -66,7 +65,7 @@ export function LadoRelayConfirmDialog({ taskId, relayId, onClose }: { taskId: s
 			<DialogContent
 				data-dialog-layout="confirm"
 				showCloseButton={false}
-				className={cn(settingsDialogContentClass, "w-[min(560px,calc(100vw-24px))]")}
+				size="settings" className="max-w-140"
 				onClick={(event) => event.stopPropagation()}
 				onCloseAutoFocus={restoreFocusOnClose}
 				data-testid="lado-relay-confirm"
@@ -76,8 +75,10 @@ export function LadoRelayConfirmDialog({ taskId, relayId, onClose }: { taskId: s
 				</DialogClose>
 
 				<div data-slot="dialog-header" data-dialog-header="" className={cn(settingsDialogHeaderClass, "border-b-0 p-5 pr-12")}>
-					<DialogTitle className="settings-dialog-title text-base">{t("lado.relayConfirm.title")}</DialogTitle>
-					<DialogDescription className="text-control leading-5 text-settings-muted">{t("lado.relayConfirm.description")}</DialogDescription>
+					<LadoDialogTitle>{t("lado.relayConfirm.title")}</LadoDialogTitle>
+					<DialogDescription asChild>
+						<p className="text-control leading-5 text-settings-muted">{t("lado.relayConfirm.description")}</p>
+					</DialogDescription>
 				</div>
 
 				<div data-slot="dialog-body" className={cn(settingsDialogBodyClass, "gap-3 px-5 pt-0 pb-3")}>
@@ -157,14 +158,14 @@ function RelayFacts({ detail }: { detail: LadoRelayDetail }) {
 			</Fact>
 			<Fact label={t("lado.relayConfirm.evidence")}>
 				<blockquote
-					className="whitespace-pre-wrap break-words border-l-2 border-[var(--color-border-settings-dialog)] pl-2 text-muted-foreground"
+					className="whitespace-pre-wrap break-words border-l-2 border-(--color-border-settings-dialog) pl-2 text-muted-foreground"
 					data-testid="lado-relay-confirm-evidence"
 				>
 					{relay.evidence}
 				</blockquote>
 			</Fact>
 			{relay.outsidePlan ? (
-				<div className="flex flex-col gap-0.5 text-caption leading-4 text-[var(--color-status-in-review)]" data-testid="lado-relay-confirm-outside-plan">
+				<div className="flex flex-col gap-0.5 text-caption leading-4 text-status-in-review" data-testid="lado-relay-confirm-outside-plan">
 					<p>{t("lado.relayConfirm.outsidePlan")}</p>
 					{relay.outsidePlanReasons.length > 0 ? (
 						<ul className="list-disc pl-4">

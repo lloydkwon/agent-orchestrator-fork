@@ -26,9 +26,9 @@ type Severity = LadoPolicyProblem["severity"];
 // Blocking takes the needs-you color, a warning the caution color; each also
 // says its severity in words.
 const severityDotClass: Record<Severity, string> = {
-	blocking: "bg-[var(--color-status-needs-you)]",
-	warning: "bg-[var(--color-status-in-review)]",
-	info: "bg-[var(--color-status-idle)]",
+	blocking: "bg-status-needs-you",
+	warning: "bg-status-in-review",
+	info: "bg-status-idle",
 };
 
 const severityKeys: Record<Severity, MessageKey> = {
@@ -127,7 +127,7 @@ function ProblemList({ effective }: { effective: LadoEffective }) {
 					data-testid="lado-policy-problem"
 					data-severity={problem.severity}
 				>
-					<span className={cn("size-1.5 shrink-0 translate-y-[-1px] rounded-full", severityDotClass[problem.severity])} aria-hidden="true" />
+					<span className={cn("size-1.5 shrink-0 -translate-y-px rounded-full", severityDotClass[problem.severity])} aria-hidden="true" />
 					<span className="min-w-0 text-foreground">
 						<span className="font-medium">{t(severityKeys[problem.severity])}</span>
 						<span className="text-muted-foreground"> · </span>
@@ -251,8 +251,8 @@ function ComparisonLine({ tone, text }: { tone: "ready" | "attention"; text: str
 		<p className="flex min-w-0 items-baseline gap-2 text-caption leading-4 text-foreground" data-testid="lado-approval-rules" data-tone={tone}>
 			<span
 				className={cn(
-					"size-1.5 shrink-0 translate-y-[-1px] rounded-full",
-					tone === "ready" ? "bg-[var(--color-status-ready)]" : "bg-[var(--color-status-needs-you)]",
+					"size-1.5 shrink-0 -translate-y-px rounded-full",
+					tone === "ready" ? "bg-status-ready" : "bg-status-needs-you",
 				)}
 				aria-hidden="true"
 			/>

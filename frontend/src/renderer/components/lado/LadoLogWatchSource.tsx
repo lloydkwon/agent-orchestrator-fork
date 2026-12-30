@@ -41,11 +41,11 @@ const stateKeys = {
 } as const satisfies Record<LadoLogSourceState, string>;
 
 const stateDotClass: Record<LadoLogSourceState, string> = {
-	off: "bg-[var(--color-status-idle)]",
-	connecting: "bg-[var(--color-status-working)]",
-	watching: "bg-[var(--color-status-ready)]",
-	backoff: "bg-[var(--color-status-needs-you)]",
-	error: "bg-[var(--color-status-exited)]",
+	off: "bg-status-idle",
+	connecting: "bg-status-working",
+	watching: "bg-status-ready",
+	backoff: "bg-status-needs-you",
+	error: "bg-status-exited",
 };
 
 const kindKeys = {
@@ -131,13 +131,12 @@ export function LadoLogWatchSource({
 				</div>
 				<Button
 					type="button"
-					variant="ghost"
+					variant="destructive-ghost"
 					size="icon-sm"
 					aria-label={t("lado.logWatch.removeSource", { name })}
 					title={t("lado.logWatch.removeSource", { name })}
 					disabled={busy}
 					onClick={onRemove}
-					className="size-7 shrink-0 p-0 text-settings-muted hover:text-destructive"
 				>
 					<Trash2 className="size-icon-sm" aria-hidden="true" />
 				</Button>
@@ -177,7 +176,7 @@ export function LadoLogWatchSource({
 				)}
 			</div>
 			{!source.tls ? (
-				<p className="flex items-start gap-1.5 text-caption leading-4 text-[var(--color-status-needs-you)]" data-testid="lado-log-watch-insecure">
+				<p className="flex items-start gap-1.5 text-caption leading-4 text-status-needs-you" data-testid="lado-log-watch-insecure">
 					<ShieldAlert className="mt-px size-icon-sm shrink-0" aria-hidden="true" />
 					<span>{t("lado.logWatch.insecure")}</span>
 				</p>
@@ -202,7 +201,7 @@ export function LadoLogWatchSource({
 									disabled={busy}
 									onValueChange={(kind) => patchTarget(target.key, { kind: kind as LadoLogTargetKind })}
 								>
-									<SelectTrigger size="sm" className="w-36 shrink-0 px-2.5 text-xs" aria-label={t("lado.logWatch.targetKind", { number: targetNumber })}>
+									<SelectTrigger size="sm" className="w-36 shrink-0" aria-label={t("lado.logWatch.targetKind", { number: targetNumber })}>
 										<SelectValue />
 									</SelectTrigger>
 									<SelectContent>
@@ -261,13 +260,12 @@ export function LadoLogWatchSource({
 								/>
 								<Button
 									type="button"
-									variant="ghost"
+									variant="destructive-ghost"
 									size="icon-sm"
 									aria-label={t("lado.logWatch.removeTarget", { number: targetNumber })}
 									title={t("lado.logWatch.removeTarget", { number: targetNumber })}
 									disabled={busy}
 									onClick={() => patch({ targets: source.targets.filter((candidate) => candidate.key !== target.key) })}
-									className="size-7 shrink-0 p-0 text-settings-muted hover:text-destructive"
 								>
 									<Trash2 className="size-icon-sm" aria-hidden="true" />
 								</Button>
@@ -282,7 +280,7 @@ export function LadoLogWatchSource({
 									>
 										<SelectTrigger
 											size="sm"
-											className="w-56 max-w-full min-w-0 px-2.5 text-xs"
+											className="w-56 max-w-full min-w-0"
 											aria-label={t("lado.logWatch.targetRepository", { number: targetNumber })}
 										>
 											<SelectValue />
@@ -304,7 +302,7 @@ export function LadoLogWatchSource({
 							) : null}
 							{ladoLogTargetNeedsRepository(watch, source, target, repositories.length) ? (
 								<p
-									className="pl-1 text-caption leading-4 text-[var(--color-status-needs-you)]"
+									className="pl-1 text-caption leading-4 text-status-needs-you"
 									data-testid="lado-log-watch-target-repository-required"
 								>
 									{t("lado.logWatch.targetRepositoryRequired")}
@@ -322,9 +320,9 @@ export function LadoLogWatchSource({
 				<div className="flex items-center justify-between gap-2">
 					<Button
 						type="button"
-						variant="ghost"
+						variant="quiet"
 						size="sm"
-						className="-ml-2.5 text-settings-muted hover:text-settings-label"
+						className="-ml-2.5"
 						disabled={busy || source.targets.length >= LADO_LOG_MAX_TARGETS}
 						onClick={addTarget}
 					>
@@ -374,7 +372,7 @@ function SourceTLS({ projectId, source, busy }: { projectId: string; source: Lad
 	);
 	return (
 		<div className="flex flex-col gap-1.5" data-testid="lado-log-watch-tls">
-			<p className={cn("text-caption leading-4", stored.ca ? "text-settings-muted" : "text-[var(--color-status-needs-you)]")}>
+			<p className={cn("text-caption leading-4", stored.ca ? "text-settings-muted" : "text-status-needs-you")}>
 				{stored.ca ? t("lado.logWatch.tlsStored", { files: storedText }) : t("lado.logWatch.tlsNeedsCA")}
 			</p>
 			<div className="flex min-w-0 items-center gap-2">
@@ -400,9 +398,8 @@ function SourceTLS({ projectId, source, busy }: { projectId: string; source: Lad
 				{stored.ca || stored.cert || stored.key ? (
 					<Button
 						type="button"
-						variant="ghost"
+						variant="destructive-ghost"
 						size="sm"
-						className="text-settings-muted hover:text-destructive"
 						disabled={working}
 						onClick={() => deleteTLS.mutate(source.id)}
 					>

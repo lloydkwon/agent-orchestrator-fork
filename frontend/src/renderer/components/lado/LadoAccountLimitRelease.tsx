@@ -23,12 +23,11 @@ import {
 	DialogContent,
 	DialogDescription,
 	DialogOverlay,
-	DialogTitle,
 	settingsDialogBodyClass,
-	settingsDialogContentClass,
 	settingsDialogFooterClass,
 	settingsDialogHeaderClass,
 } from "../ui/dialog";
+import { LadoDialogTitle } from "./LadoDialogTitle";
 import { ladoOpenPlanWorker } from "./lado-task-status";
 
 /**
@@ -74,9 +73,9 @@ export function LadoAccountLimitRelease({ className }: { className?: string }) {
 			{active.length > 0 ? (
 				<Button
 					type="button"
-					variant="ghost"
-					size="sm"
-					className={cn("h-6 shrink-0 px-2 text-muted-foreground hover:text-foreground", className)}
+					variant="quiet"
+					size="xs"
+					className={cn("shrink-0", className)}
 					data-testid="lado-account-limit-release"
 					onClick={(event) => {
 						// The button sits on a card that opens the task.
@@ -115,7 +114,7 @@ function ReleaseDialog({
 		<Dialog open={open} onOpenChange={close}>
 			<DialogContent
 				showCloseButton={false}
-				className={cn(settingsDialogContentClass, "w-[min(460px,calc(100vw-24px))]")}
+				size="settings" className="max-w-115"
 				data-testid="lado-account-limit-dialog"
 				onClick={stop}
 				onCloseAutoFocus={restoreFocusOnClose}
@@ -125,7 +124,7 @@ function ReleaseDialog({
 					<CloseButton floating disabled={busy} aria-label={t("confirm.close")} />
 				</DialogClose>
 				<div className={cn(settingsDialogHeaderClass, "border-b-0 p-5 pr-12")}>
-					<DialogTitle className="settings-dialog-title text-base">{t("lado.accountLimit.title")}</DialogTitle>
+					<LadoDialogTitle>{t("lado.accountLimit.title")}</LadoDialogTitle>
 					<DialogDescription asChild>
 						<div className="text-control leading-5 text-settings-muted">{t("lado.accountLimit.description")}</div>
 					</DialogDescription>
@@ -134,7 +133,7 @@ function ReleaseDialog({
 					{active.length === 0 ? (
 						<p className="text-control text-settings-muted" role="status">{t("lado.accountLimit.none")}</p>
 					) : (
-						<ul className="flex flex-col divide-y divide-[var(--color-border-settings-dialog)] overflow-hidden rounded-md bg-surface">
+						<ul className="flex flex-col divide-y divide-(--color-border-settings-dialog) overflow-hidden rounded-md bg-surface">
 							{active.map((limit) => {
 								const account = ladoAccountLimitLabel(limit, t);
 								const reset = formatResetTime(limit.resetAt, i18n.language);
@@ -156,7 +155,6 @@ function ReleaseDialog({
 										<Button
 											type="button"
 											variant="primary"
-											className="h-8 shrink-0 rounded-lg px-4 text-sm"
 											aria-label={t("lado.accountLimit.releaseLabel", { account })}
 											disabled={busy}
 											aria-busy={busy && release.variables?.accountKey === limit.accountKey}
@@ -185,7 +183,7 @@ function ReleaseDialog({
 				</div>
 				<div className={cn(settingsDialogFooterClass, "gap-2 border-t-0 p-4 pt-1")}>
 					<DialogClose asChild>
-						<Button type="button" variant="secondary" className="h-8 rounded-lg px-4 text-sm" disabled={busy}>
+						<Button type="button" variant="secondary" disabled={busy}>
 							{t("common.close")}
 						</Button>
 					</DialogClose>

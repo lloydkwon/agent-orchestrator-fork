@@ -209,7 +209,7 @@ test("a worker's card says the instructions to it that wait for the developer, c
 	expect(within(mine).getByTestId("lado-card-relays-count")).toHaveTextContent("2");
 	expect(mine).toHaveAccessibleName("Instructions awaiting you: 2. Click to send or reject.");
 	// The needs-you color: the developer's turn.
-	expect(mine.querySelector("[aria-hidden='true']")).toHaveClass("bg-[var(--color-status-needs-you)]");
+	expect(mine.querySelector("[aria-hidden='true']")).toHaveClass("bg-status-needs-you");
 	// The one whose deadline comes first opens.
 	expect(mine).toHaveAttribute("data-relay-id", "lado-relay-early");
 
@@ -368,7 +368,7 @@ test("a part worker's card, which no task names, says the instructions to it tha
 	expect(mark).toHaveTextContent("Instruction awaits you");
 	expect(within(mark).getByTestId("lado-card-relays-count")).toHaveTextContent("2");
 	expect(mark).toHaveAccessibleName("Instructions awaiting you: 2. Click to send or reject.");
-	expect(mark.querySelector("[aria-hidden='true']")).toHaveClass("bg-[var(--color-status-needs-you)]");
+	expect(mark.querySelector("[aria-hidden='true']")).toHaveClass("bg-status-needs-you");
 	expect(mark).toHaveAttribute("data-relay-id", "lado-relay-part-early");
 	// Only the mark: the run's plan, rules and PR stage stay on its own card.
 	expect(line).toHaveTextContent(/^LADO/);

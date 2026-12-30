@@ -19,7 +19,6 @@ import { cn } from "../../../lib/utils";
 import { useUiStore } from "../../../stores/ui-store";
 import { AO_PIERRE_SURFACE_CSS } from "../../diffs/pierreTheme";
 import { MarkdownEditor } from "../../MarkdownEditor";
-import { settingsDialogContentClass } from "../../ui/dialog";
 import {
 	ladoSetupConflictsBySeverity,
 	ladoSetupFolderContent,
@@ -29,12 +28,6 @@ import {
 	ladoSetupSeverityKeys,
 	ladoSetupSize,
 } from "./lado-setup-view";
-
-/** The setup dialogs that show content are wide enough for an editor and a diff. */
-export const ladoSetupWideDialogClass = cn(
-	settingsDialogContentClass,
-	"w-[min(var(--size-settings-dialog-wide),calc(100vw-var(--space-8)))]",
-);
 
 const codeTheme = EditorView.theme(
 	{
@@ -286,7 +279,7 @@ function ConflictLines({ label, conflicts }: { label: string; conflicts: readonl
 					data-testid="lado-setup-change-conflict"
 					data-code={conflict.code}
 				>
-					<span className={cn("size-1.5 shrink-0 translate-y-[-1px] rounded-full", ladoSetupSeverityDotClass[conflict.severity])} aria-hidden="true" />
+					<span className={cn("size-1.5 shrink-0 -translate-y-px rounded-full", ladoSetupSeverityDotClass[conflict.severity])} aria-hidden="true" />
 					<span className="min-w-0 text-foreground">
 						<span className="font-medium">{t(ladoSetupSeverityKeys[conflict.severity])}</span>
 						<span className="text-muted-foreground"> · </span>

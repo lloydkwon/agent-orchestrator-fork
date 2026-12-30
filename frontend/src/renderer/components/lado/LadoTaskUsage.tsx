@@ -16,7 +16,6 @@ import { ladoErrorText } from "../../lib/lado-errors";
 import { ladoAlertText, ladoCostText, ladoTokensText } from "../../lib/lado-usage";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { LadoAccountLimitRelease } from "./LadoAccountLimitRelease";
 import { ladoDurationText, roleKeys } from "./LadoTaskTimings";
 
@@ -60,12 +59,12 @@ function Summary({ summary }: { summary: LadoTaskUsageSummary }) {
 				<h4 className="text-xs font-semibold text-foreground">{t("lado.usage.summary")}</h4>
 				<span className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground" data-testid="lado-usage-end">
 					{summary.inProgress ? (
-						<span className="size-1.5 rounded-full bg-[var(--color-status-working)]" aria-hidden="true" />
+						<span className="size-1.5 rounded-full bg-status-working" aria-hidden="true" />
 					) : null}
 					{t(endKeys[summary.endReason])}
 				</span>
 			</div>
-			<dl className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-[var(--color-border-settings-dialog)] bg-[var(--color-border-settings-dialog)] sm:grid-cols-4">
+			<dl className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-(--color-border-settings-dialog) bg-(--color-border-settings-dialog) sm:grid-cols-4">
 				<Stat label={t("lado.usage.cost")} value={ladoCostText(totals.costNanos, locale)} testId="lado-usage-cost" />
 				<Stat
 					label={t("lado.usage.tokens")}
@@ -123,9 +122,9 @@ function Alerts({ projectId, taskId }: { projectId: string; taskId: string }) {
 				{unseen.length > 1 ? (
 					<Button
 						type="button"
-						variant="ghost"
-						size="sm"
-						className="ml-auto h-6 px-2 text-muted-foreground hover:text-foreground"
+						variant="quiet"
+						size="xs"
+						className="ml-auto"
 						disabled={markSeen.isPending}
 						onClick={() => markSeen.mutate(unseen)}
 					>
@@ -140,7 +139,7 @@ function Alerts({ projectId, taskId }: { projectId: string; taskId: string }) {
 			) : alerts.data.length === 0 ? (
 				<p className="text-xs text-muted-foreground">{t("lado.usage.noAlerts")}</p>
 			) : (
-				<ul className="flex flex-col divide-y divide-[var(--color-border-settings-dialog)] overflow-hidden rounded-md border border-[var(--color-border-settings-dialog)]">
+				<ul className="flex flex-col divide-y divide-(--color-border-settings-dialog) overflow-hidden rounded-md border border-(--color-border-settings-dialog)">
 					{alerts.data.map((alert) => (
 						<AlertRow
 							key={alert.id}
@@ -185,7 +184,7 @@ function AlertRow({
 			data-seen={seen}
 		>
 			<span
-				className={cn("size-1.5 shrink-0 rounded-full", seen ? "bg-[var(--color-status-idle)]" : "bg-[var(--color-status-in-review)]")}
+				className={cn("size-1.5 shrink-0 rounded-full", seen ? "bg-status-idle" : "bg-status-in-review")}
 				aria-hidden="true"
 			/>
 			<span className={cn("min-w-0 flex-1 truncate", seen ? "text-muted-foreground" : "text-foreground")} title={text}>
@@ -199,9 +198,9 @@ function AlertRow({
 			{seen ? null : (
 				<Button
 					type="button"
-					variant="ghost"
-					size="sm"
-					className="h-6 shrink-0 px-2 text-muted-foreground hover:text-foreground"
+					variant="quiet"
+					size="xs"
+					className="shrink-0"
 					aria-label={t("lado.usage.alertSeenLabel", { alert: text })}
 					disabled={busy}
 					onClick={onSeen}
@@ -213,6 +212,9 @@ function AlertRow({
 	);
 }
 
+const usageHeadClass = "h-8 px-2 text-left align-middle text-caption font-medium whitespace-nowrap text-foreground";
+const usageCellClass = "px-2 py-1.5 align-middle whitespace-nowrap";
+
 function Sessions({ sessions }: { sessions: LadoSessionUsage[] }) {
 	const { t } = useTranslation();
 	return (
@@ -221,26 +223,28 @@ function Sessions({ sessions }: { sessions: LadoSessionUsage[] }) {
 			{sessions.length === 0 ? (
 				<p className="text-xs text-muted-foreground">{t("lado.timings.noSessions")}</p>
 			) : (
-				<div className="overflow-hidden rounded-md border border-[var(--color-border-settings-dialog)]">
-					<Table className="text-xs">
-						<TableHeader>
-							<TableRow>
-								<TableHead className="h-8 px-3 text-caption">{t("lado.usage.column.role")}</TableHead>
-								<TableHead className="h-8 px-2 text-caption">{t("lado.usage.column.part")}</TableHead>
-								<TableHead className="h-8 px-2 text-right text-caption">{t("lado.usage.column.attempt")}</TableHead>
-								<TableHead className="h-8 px-2 text-right text-caption">{t("lado.usage.column.cost")}</TableHead>
-								<TableHead className="h-8 px-2 text-right text-caption">{t("lado.usage.column.tokens")}</TableHead>
-								<TableHead className="h-8 px-2 text-right text-caption">{t("lado.usage.column.subagents")}</TableHead>
-								<TableHead className="h-8 px-2 text-right text-caption">{t("lado.usage.column.context")}</TableHead>
-								<TableHead className="h-8 px-3 text-right text-caption">{t("lado.usage.column.compactions")}</TableHead>
-							</TableRow>
-						</TableHeader>
-						<TableBody>
-							{sessions.map((session) => (
-								<SessionRow key={session.sessionId} session={session} t={t} />
-							))}
-						</TableBody>
-					</Table>
+				<div className="overflow-hidden rounded-md border border-(--color-border-settings-dialog)">
+					<div className="relative w-full overflow-x-auto">
+						<table className="w-full caption-bottom text-xs">
+							<thead>
+								<tr className="border-b">
+									<th scope="col" className={cn(usageHeadClass, "px-3")}>{t("lado.usage.column.role")}</th>
+									<th scope="col" className={usageHeadClass}>{t("lado.usage.column.part")}</th>
+									<th scope="col" className={cn(usageHeadClass, "text-right")}>{t("lado.usage.column.attempt")}</th>
+									<th scope="col" className={cn(usageHeadClass, "text-right")}>{t("lado.usage.column.cost")}</th>
+									<th scope="col" className={cn(usageHeadClass, "text-right")}>{t("lado.usage.column.tokens")}</th>
+									<th scope="col" className={cn(usageHeadClass, "text-right")}>{t("lado.usage.column.subagents")}</th>
+									<th scope="col" className={cn(usageHeadClass, "text-right")}>{t("lado.usage.column.context")}</th>
+									<th scope="col" className={cn(usageHeadClass, "px-3 text-right")}>{t("lado.usage.column.compactions")}</th>
+								</tr>
+							</thead>
+							<tbody>
+								{sessions.map((session) => (
+									<SessionRow key={session.sessionId} session={session} t={t} />
+								))}
+							</tbody>
+						</table>
+					</div>
 				</div>
 			)}
 		</section>
@@ -261,8 +265,13 @@ function SessionRow({ session, t }: { session: LadoSessionUsage; t: TFunction })
 				: ladoTokensText(session.contextUsed, locale)
 			: "–";
 	return (
-		<TableRow data-testid="lado-session-usage" data-session-id={session.sessionId} data-role={session.role}>
-			<TableCell className="px-3 py-1.5">
+		<tr
+			className="border-b transition-colors last:border-0 hover:bg-muted/50"
+			data-testid="lado-session-usage"
+			data-session-id={session.sessionId}
+			data-role={session.role}
+		>
+			<td className={cn(usageCellClass, "px-3")}>
 				<span className="flex min-w-0 flex-col">
 					<span className="flex items-baseline gap-1.5">
 						<span className="font-medium text-foreground">{t(roleKeys[session.role])}</span>
@@ -276,16 +285,16 @@ function SessionRow({ session, t }: { session: LadoSessionUsage; t: TFunction })
 					</span>
 					<span className="max-w-48 truncate font-mono text-caption text-passive" title={session.sessionId}>{session.sessionId}</span>
 				</span>
-			</TableCell>
-			<TableCell className="px-2 py-1.5 font-mono text-caption text-muted-foreground">{session.partId || "–"}</TableCell>
-			<TableCell className="px-2 py-1.5 text-right tabular-nums text-muted-foreground">{session.attempt > 0 ? session.attempt : "–"}</TableCell>
-			<TableCell className="px-2 py-1.5 text-right tabular-nums text-foreground">{ladoCostText(totals.costNanos, locale)}</TableCell>
-			<TableCell className="px-2 py-1.5 text-right tabular-nums text-muted-foreground">{ladoTokensText(tokenTotal(totals), locale)}</TableCell>
-			<TableCell className="px-2 py-1.5 text-right tabular-nums text-muted-foreground">{ladoCostText(totals.subagentCostNanos, locale)}</TableCell>
-			<TableCell className="px-2 py-1.5 text-right tabular-nums text-muted-foreground">{context}</TableCell>
-			<TableCell className="px-3 py-1.5 text-right tabular-nums text-muted-foreground" data-testid="lado-session-compactions">
+			</td>
+			<td className={cn(usageCellClass, "font-mono text-caption text-muted-foreground")}>{session.partId || "–"}</td>
+			<td className={cn(usageCellClass, "text-right tabular-nums text-muted-foreground")}>{session.attempt > 0 ? session.attempt : "–"}</td>
+			<td className={cn(usageCellClass, "text-right tabular-nums text-foreground")}>{ladoCostText(totals.costNanos, locale)}</td>
+			<td className={cn(usageCellClass, "text-right tabular-nums text-muted-foreground")}>{ladoTokensText(tokenTotal(totals), locale)}</td>
+			<td className={cn(usageCellClass, "text-right tabular-nums text-muted-foreground")}>{ladoCostText(totals.subagentCostNanos, locale)}</td>
+			<td className={cn(usageCellClass, "text-right tabular-nums text-muted-foreground")}>{context}</td>
+			<td className={cn(usageCellClass, "px-3 text-right tabular-nums text-muted-foreground")} data-testid="lado-session-compactions">
 				{session.compactions}
-			</TableCell>
-		</TableRow>
+			</td>
+		</tr>
 	);
 }

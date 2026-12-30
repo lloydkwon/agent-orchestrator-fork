@@ -120,9 +120,8 @@ export function LadoKnowledgeGarden({ projectId, garden }: { projectId: string; 
 			action={
 				<Button
 					type="button"
-					variant="ghost"
+					variant="quiet"
 					size="sm"
-					className="text-settings-muted hover:text-settings-label"
 					disabled={request.isPending || Boolean(active) || modeOff}
 					title={modeOff ? t("lado.knowledge.garden.needsLadoMode") : undefined}
 					data-testid="lado-knowledge-garden-run"
@@ -292,7 +291,7 @@ function RunRow({ label, run, testId }: { label: string; run: LadoKnowledgeGarde
 						{" · "}
 						{t(triggerKeys[run.trigger])}
 						{" · "}
-						<span className={cn(failed && "text-[var(--color-status-needs-you)]")}>{t(stateKeys[run.state])}</span>
+						<span className={cn(failed && "text-status-needs-you")}>{t(stateKeys[run.state])}</span>
 						{failed && run.failureCode ? (
 							<span title={run.failureDetail || undefined}>
 								{" — "}

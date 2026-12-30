@@ -264,7 +264,7 @@ test("a plan worker's request shows where it stands and opens its sessions", asy
 	// Only the state is announced; the sessions are controls beside it.
 	const status = within(line).getByRole("status");
 	expect(status).toHaveTextContent("Plan worker writing · Reviewing the draft");
-	expect(line.querySelector("span.rounded-full")).toHaveClass("bg-[var(--color-status-working)]");
+	expect(line.querySelector("span.rounded-full")).toHaveClass("bg-status-working");
 	expect(within(dialog).queryByText("Waiting for the orchestrator's plan…")).not.toBeInTheDocument();
 	// The status line says a plan is on its way; nothing asks for one.
 	expect(within(dialog).queryByText("No plan yet. Request one, and a read-only plan worker writes it.")).not.toBeInTheDocument();
@@ -285,7 +285,7 @@ test("a plan worker waiting for its turn says why, with no session yet", async (
 
 	const line = await within(dialog).findByTestId("lado-plan-worker");
 	expect(line).toHaveTextContent("Waiting for a plan worker · Memory is tight");
-	expect(line.querySelector("span.rounded-full")).toHaveClass("bg-[var(--color-status-idle)]");
+	expect(line.querySelector("span.rounded-full")).toHaveClass("bg-status-idle");
 	expect(within(line).queryByRole("button")).not.toBeInTheDocument();
 });
 
@@ -359,7 +359,7 @@ test("shows a plan worker's review: what it took, the findings and how the plan 
 		"C2majorNo rollback stepNot addressed",
 		"C3minorName the helperNo answer",
 	]);
-	expect(within(rows[1]).getByText("Not addressed")).toHaveClass("text-[var(--color-status-in-review)]");
+	expect(within(rows[1]).getByText("Not addressed")).toHaveClass("text-status-in-review");
 	expect(within(rows[0]).getByText("Addressed")).toHaveClass("text-muted-foreground");
 });
 
@@ -391,7 +391,7 @@ test("a skipped or failed review says so", async () => {
 	expect(within(review).getByTestId("lado-plan-metrics")).toHaveTextContent(/^Design 5 min \/ Review 90 min$/);
 	const warning = within(review).getByTestId("lado-plan-review-failed");
 	expect(warning).toHaveTextContent("The review failed, also on its second try");
-	expect(warning).toHaveClass("text-[var(--color-status-in-review)]");
+	expect(warning).toHaveClass("text-status-in-review");
 	expect(warning).toHaveAttribute("title", "no findings within 45m0s");
 });
 
@@ -609,7 +609,7 @@ test("a running task shows its run with the session and PR, from the project's t
 
 	const run = await within(dialog).findByTestId("lado-run-status");
 	expect(run).toHaveTextContent("Running");
-	expect(run.querySelector("span.rounded-full")).toHaveClass("bg-[var(--color-status-working)]");
+	expect(run.querySelector("span.rounded-full")).toHaveClass("bg-status-working");
 	expect(within(run).getByRole("link", { name: "Open PR #45" })).toHaveAttribute("href", "https://github.com/acme/demo/pull/45");
 	expect(within(run).getByText("PR #45")).toBeInTheDocument();
 	// The live region reads the run's state; the session and the PR are controls, not status text.
@@ -637,7 +637,7 @@ test("a failed run says why and can be approved again", async () => {
 	const run = await within(dialog).findByTestId("lado-run-status");
 	expect(run).toHaveTextContent("Failed");
 	expect(run).toHaveTextContent("Stopped at the maximum run time");
-	expect(run.querySelector("span.rounded-full")).toHaveClass("bg-[var(--color-status-needs-you)]");
+	expect(run.querySelector("span.rounded-full")).toHaveClass("bg-status-needs-you");
 	expect(within(run).getByRole("button", { name: "Open session" })).toBeInTheDocument();
 	expect(within(dialog).queryByText("Approved")).not.toBeInTheDocument();
 	const approve = within(dialog).getByRole("button", { name: "Approve plan" });
@@ -731,7 +731,7 @@ test("a starting task shows that LADO starts its worker", async () => {
 
 	const queue = await within(dialog).findByTestId("lado-queue-status");
 	expect(queue).toHaveTextContent("Starting");
-	expect(queue.querySelector("span.rounded-full")).toHaveClass("bg-[var(--color-status-working)]");
+	expect(queue.querySelector("span.rounded-full")).toHaveClass("bg-status-working");
 	expect(within(dialog).queryByRole("button", { name: "Approve plan" })).not.toBeInTheDocument();
 	expect(within(dialog).queryByTestId("lado-run-status")).not.toBeInTheDocument();
 });
@@ -788,7 +788,7 @@ test("a task whose PR LADO verifies says what it waits for, and offers no decisi
 
 	const run = await within(dialog).findByTestId("lado-run-status");
 	expect(within(run).getByRole("status")).toHaveTextContent("Validating · Waiting for required checks");
-	expect(run.querySelector("span.rounded-full")).toHaveClass("bg-[var(--color-status-validating)]");
+	expect(run.querySelector("span.rounded-full")).toHaveClass("bg-(--color-status-validating)");
 	expect(within(run).getByRole("link", { name: "Open PR #45" })).toBeInTheDocument();
 	for (const name of ["Approve integration…", /^Merge/, "Approve plan"]) expect(within(dialog).queryByRole("button", { name })).not.toBeInTheDocument();
 	expect(within(dialog).getByText("Approved")).toBeInTheDocument();
@@ -896,7 +896,7 @@ test("a head waiting for its integration approval is approved from the footer; a
 
 	const run = await within(dialog).findByTestId("lado-run-status");
 	expect(within(run).getByRole("status")).toHaveTextContent(/^Integration pending$/);
-	expect(run.querySelector("span.rounded-full")).toHaveClass("bg-[var(--color-status-needs-you)]");
+	expect(run.querySelector("span.rounded-full")).toHaveClass("bg-status-needs-you");
 	expect(within(run).queryByRole("button", { name: /^Merge/ })).not.toBeInTheDocument();
 	const approve = within(run).getByRole("button", { name: "Approve integration…" });
 	// The decision is a control, not status text.
@@ -927,10 +927,10 @@ test("an approved head merges from the footer, and one LADO could not post a sta
 
 	const run = await within(dialog).findByTestId("lado-run-status");
 	expect(within(run).getByRole("status")).toHaveTextContent(/^Integrating$/);
-	expect(run.querySelector("span.rounded-full")).toHaveClass("bg-[var(--color-status-ready)]");
+	expect(run.querySelector("span.rounded-full")).toHaveClass("bg-status-ready");
 	const line = within(run).getByTestId("lado-run-not-posted");
 	expect(line).toHaveTextContent("LADO could not post the integration status yet");
-	expect(line).toHaveClass("text-[var(--color-status-in-review)]");
+	expect(line).toHaveClass("text-status-in-review");
 	expect(within(run).getByRole("status")).not.toContainElement(line);
 	expect(within(run).queryByRole("button", { name: "Approve integration…" })).not.toBeInTheDocument();
 	fireEvent.click(within(run).getByRole("button", { name: "Merge…" }));
@@ -980,7 +980,7 @@ test("work merged without an integration approval says so and takes no decision"
 
 	const run = await within(dialog).findByTestId("lado-run-status");
 	expect(within(run).getByRole("status")).toHaveTextContent("Completed · Merged without an integration approval");
-	expect(run.querySelector("span.rounded-full")).toHaveClass("bg-[var(--color-status-needs-you)]");
+	expect(run.querySelector("span.rounded-full")).toHaveClass("bg-status-needs-you");
 	for (const name of ["Approve integration…", /^Merge/]) expect(within(run).queryByRole("button", { name })).not.toBeInTheDocument();
 });
 

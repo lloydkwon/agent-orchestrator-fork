@@ -29,12 +29,11 @@ import { Checkbox } from "../../ui/checkbox";
 import {
 	Dialog,
 	DialogContent,
-	DialogTitle,
 	settingsDialogBodyClass,
-	settingsDialogContentClass,
 	settingsDialogFooterClass,
 	settingsDialogHeaderClass,
 } from "../../ui/dialog";
+import { LadoDialogTitle } from "../LadoDialogTitle";
 import {
 	ladoSetupAdoptable,
 	ladoSetupConflictsBySeverity,
@@ -211,7 +210,7 @@ export function LadoSetupAdoptDialog({
 			<DialogContent
 				showCloseButton={false}
 				aria-describedby={undefined}
-				className={settingsDialogContentClass}
+				size="settings"
 				data-testid="lado-setup-adopt"
 				onOpenAutoFocus={(event) => {
 					if (!firstRef.current) return;
@@ -221,7 +220,7 @@ export function LadoSetupAdoptDialog({
 				onCloseAutoFocus={restoreFocusOnClose}
 			>
 				<div className={cn(settingsDialogHeaderClass, "border-b-0 p-5")}>
-					<DialogTitle className="settings-dialog-title text-base">{t("lado.setup.adopt.title")}</DialogTitle>
+					<LadoDialogTitle>{t("lado.setup.adopt.title")}</LadoDialogTitle>
 				</div>
 				{outcome?.kind === "adopted" ? (
 					<AdoptedReport outcome={outcome} />
@@ -326,7 +325,7 @@ export function LadoSetupAdoptDialog({
 							{(shown?.warnings ?? [])
 								.filter((code) => code !== DIRECT_USE_STOPS)
 								.map((code) => (
-									<p key={code} className="text-caption leading-4 text-[var(--color-status-in-review)]">
+									<p key={code} className="text-caption leading-4 text-status-in-review">
 										{ladoSetupWarningText(t, code)}
 									</p>
 								))}
@@ -387,7 +386,7 @@ function Part({ title, action, children }: { title: string; action?: ReactNode; 
 function CheckAgain({ onClick }: { onClick: () => void }) {
 	const { t } = useTranslation();
 	return (
-		<Button type="button" variant="ghost" size="sm" className="shrink-0 text-settings-muted hover:text-settings-label" onClick={onClick}>
+		<Button type="button" variant="quiet" size="sm" className="shrink-0" onClick={onClick}>
 			<span className="text-control">{t("lado.setup.adopt.checkAgain")}</span>
 		</Button>
 	);
@@ -481,7 +480,7 @@ function PreviewConflict({ conflict, inventory }: { conflict: LadoSetupConflict;
 			data-severity={conflict.severity}
 			data-tone={tone}
 		>
-			<span className={cn("size-1.5 shrink-0 translate-y-[-1px] rounded-full", ladoSetupSeverityDotClass[tone])} aria-hidden="true" />
+			<span className={cn("size-1.5 shrink-0 -translate-y-px rounded-full", ladoSetupSeverityDotClass[tone])} aria-hidden="true" />
 			<span className="min-w-0 text-settings-label">
 				<span className="font-medium">{stops ? t("lado.setup.adopt.stopsAdoption") : t(ladoSetupSeverityKeys[conflict.severity])}</span>
 				<span className="text-settings-muted"> · </span>
@@ -516,7 +515,7 @@ function CodexInstructionsNote({ candidates, requested }: { candidates: LadoSetu
 	return (
 		<div className="flex flex-col gap-1" data-testid="lado-setup-adopt-codex-note">
 			{notes.map((note) => (
-				<p key={note} className="text-caption leading-4 text-[var(--color-status-in-review)]">
+				<p key={note} className="text-caption leading-4 text-status-in-review">
 					{note}
 				</p>
 			))}
@@ -557,7 +556,7 @@ function AdoptedReport({ outcome }: { outcome: Extract<Outcome, { kind: "adopted
 			{result.warnings
 				.filter((code) => code !== DIRECT_USE_STOPS)
 				.map((code) => (
-					<p key={code} className="text-caption leading-4 text-[var(--color-status-in-review)]">
+					<p key={code} className="text-caption leading-4 text-status-in-review">
 						{ladoSetupWarningText(t, code)}
 					</p>
 				))}

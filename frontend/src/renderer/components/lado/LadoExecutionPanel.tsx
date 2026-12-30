@@ -73,7 +73,7 @@ function ExecutionSnapshot({ execution, projectId }: { execution: LadoExecution;
 	return (
 		<InspectorSection title={t("lado.run.title")}>
 			<div className="flex flex-col gap-2.5" data-testid="lado-execution-panel">
-				<dl className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 gap-y-1.5 text-sm">
+				<dl className="grid grid-cols-lado-facts items-baseline gap-x-4 gap-y-1.5 text-sm">
 					<Fact label={t("lado.run.agent")}>
 						{agentLabel(snapshot.agent)}
 						{snapshot.model ? (

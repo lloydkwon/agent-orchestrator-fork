@@ -517,6 +517,15 @@ html[data-modal-handoff] .dialog-overlay,
 	grid-template-columns: var(--size-notification-icon) minmax(0, 1fr) auto;
 }
 
+/* LADO fork (#114): the label and value columns of LADO's fact lists, and its timing rows. */
+@utility grid-cols-lado-facts {
+	grid-template-columns: auto minmax(0, 1fr);
+}
+
+@utility grid-cols-lado-timing {
+	grid-template-columns: minmax(0, 1fr) auto minmax(4.5rem, auto);
+}
+
 @utility max-w-inspector-status-chip {
 	max-width: var(--size-inspector-status-chip-max);
 }

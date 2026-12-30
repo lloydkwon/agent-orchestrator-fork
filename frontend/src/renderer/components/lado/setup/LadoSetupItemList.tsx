@@ -312,7 +312,7 @@ function EntryRow({
 							) : null}
 							<DropdownMenuSeparator />
 							<DropdownMenuItem
-								className="text-destructive focus:text-destructive [&_svg]:text-destructive focus:[&_svg]:text-destructive"
+								variant="destructive"
 								onSelect={onDelete}
 							>
 								<Trash2 aria-hidden="true" />

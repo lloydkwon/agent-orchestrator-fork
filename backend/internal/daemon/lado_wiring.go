@@ -146,7 +146,7 @@ func wireLadoWork(ctx context.Context, cfg config.Config, store *sqlite.Store, p
 	if err := rules.EnsureBuiltins(ctx); err != nil {
 		log.Error("LADO could not seed its built-in rules", "err", err)
 	}
-	deps := ladotask.Deps{Store: store, Projects: store, Clients: clients, Log: log, Blobs: blobs, Policy: rules, DataDir: cfg.DataDir, AccountLimits: watch.watch}
+	deps := ladotask.Deps{Store: store, Projects: store, Clients: clients, IssueGone: ladoIssueGone, Log: log, Blobs: blobs, Policy: rules, DataDir: cfg.DataDir, AccountLimits: watch.watch}
 	if work.preflight != nil {
 		deps.Preflight = work.preflight
 	}

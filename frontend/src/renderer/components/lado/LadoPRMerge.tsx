@@ -42,11 +42,11 @@ export function LadoPRMergeButton({ lado, number }: { lado: LadoPRMerge; number:
 	return (
 		<Button
 			aria-label={t("pr.merge.actionFor", { number })}
-			className="gap-1 bg-success px-2 text-xs text-background hover:bg-success/80"
 			disabled={merge.isPending || queued}
 			onClick={() => merge.mutate({ url: pr.url, headSha: pr.headSha ?? "" })}
 			size="sm"
 			type="button"
+			variant="go"
 			data-testid="lado-pr-merge"
 		>
 			{merge.isPending ? (

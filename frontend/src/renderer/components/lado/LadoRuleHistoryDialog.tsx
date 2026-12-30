@@ -17,11 +17,10 @@ import {
 	Dialog,
 	DialogClose,
 	DialogContent,
-	DialogTitle,
 	settingsDialogBodyClass,
-	settingsDialogContentClass,
 	settingsDialogHeaderClass,
 } from "../ui/dialog";
+import { LadoDialogTitle } from "./LadoDialogTitle";
 import { Button } from "../ui/button";
 import { CloseButton } from "../ui/close-button";
 import { Pressable } from "../ui/pressable";
@@ -77,7 +76,7 @@ export function LadoRuleHistoryDialog({
 			<DialogContent
 				showCloseButton={false}
 				aria-describedby={undefined}
-				className={settingsDialogContentClass}
+				size="settings"
 				data-testid="lado-rule-history"
 				onCloseAutoFocus={restoreFocusOnClose}
 			>
@@ -85,9 +84,9 @@ export function LadoRuleHistoryDialog({
 					<CloseButton floating aria-label={t("common.close")} />
 				</DialogClose>
 				<div className={cn(settingsDialogHeaderClass, "border-b-0 p-5 pr-12")}>
-					<DialogTitle className="settings-dialog-title text-base">
+					<LadoDialogTitle>
 						{t("lado.rules.history.title", { name: rule ? ladoRuleName(t, rule.id, rule.name) : "" })}
-					</DialogTitle>
+					</LadoDialogTitle>
 				</div>
 				<div className={cn(settingsDialogBodyClass, "px-5 pt-0 pb-5")}>
 					{detail.isPending ? (
@@ -151,9 +150,8 @@ export function LadoRuleHistoryDialog({
 								<div className="flex justify-end">
 									<Button
 										type="button"
-										variant="ghost"
+										variant="quiet"
 										size="sm"
-										className="text-settings-muted hover:text-settings-label"
 										onClick={() => onRestore(shown)}
 									>
 										{t("lado.rules.history.restore")}

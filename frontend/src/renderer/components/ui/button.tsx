@@ -54,6 +54,8 @@ const buttonVariants = cva(
 				media: "border-0 text-foreground [background-color:color-mix(in_oklch,var(--solid-secondary,var(--secondary))_75%,transparent)] hover:[background-color:var(--solid-secondary,var(--secondary))] focus-visible:[background-color:var(--solid-secondary,var(--secondary))] active:[background-color:color-mix(in_oklch,var(--foreground)_10%,var(--solid-secondary,var(--secondary)))]",
 				/** Danger fill for irreversible actions. */
 				destructive: "button-raised button-classic button-emphasis [--button-color:var(--color-danger-strong)] text-white",
+				// LADO fork (#114): the merge green as a variant, so LADO's merge button passes no class the design lint cannot read.
+				go: "button-raised button-classic button-classic-contrast button-emphasis [--button-color:var(--color-success)] text-on-foreground",
 				/** Quiet action with a red-tinted hover pill — remove, delete, kill. */
 				"destructive-ghost": `border-0 text-muted-foreground hover:text-destructive focus-visible:text-destructive active:text-destructive ${GHOST_PILL_CLASS} before:bg-destructive/12 active:before:bg-destructive/20 aria-pressed:before:bg-destructive/20 data-[state=open]:before:bg-destructive/20 data-[active=true]:before:bg-destructive/20`,
 				/** Inline text action. Inherits color and font size; ignores size. */

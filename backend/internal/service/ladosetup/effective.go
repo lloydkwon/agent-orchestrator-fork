@@ -40,7 +40,7 @@ const enabledPluginsKey = "enabledPlugins"
 // none, gets no items. A change in the scope is applied to what the store
 // holds first, so a dry run resolves the setup as the change would leave it.
 func (s *Service) EffectiveSetup(ctx context.Context, in ladopolicy.SetupScope) (ladopolicy.SetupResolution, error) {
-	_, aoSum, err := CurrentAOSystem()
+	_, aoSum, err := s.AOSystem()
 	if err != nil {
 		return ladopolicy.SetupResolution{}, err
 	}

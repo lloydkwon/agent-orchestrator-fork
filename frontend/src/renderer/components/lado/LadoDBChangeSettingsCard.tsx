@@ -183,10 +183,10 @@ function RepoSettings({ projectId, repo, named }: { projectId: string; repo: Lad
 				<>
 					<div className="settings-content-row flex flex-col gap-3" data-testid="lado-db-changes-repo" data-repo={repo.repo}>
 						<p
-							className="flex items-start gap-1.5 rounded-md bg-[var(--color-bg-settings-input)] px-2.5 py-2 text-caption leading-4 text-settings-label"
+							className="flex items-start gap-1.5 rounded-md bg-(--color-bg-settings-input) px-2.5 py-2 text-caption leading-4 text-settings-label"
 							role="note"
 						>
-							<ShieldAlert className="mt-px size-icon-sm shrink-0 text-[var(--color-status-needs-you)]" aria-hidden="true" />
+							<ShieldAlert className="mt-px size-icon-sm shrink-0 text-status-needs-you" aria-hidden="true" />
 							<span>{t("lado.dbChanges.warning")}</span>
 						</p>
 						<div className="flex flex-col gap-1">
@@ -254,7 +254,7 @@ function RepoSettings({ projectId, repo, named }: { projectId: string; repo: Lad
 			{dirty || error || missing.length > 0 ? (
 				<div className="settings-content-row flex flex-col gap-2">
 					{missing.length > 0 && !dirty ? (
-						<p className="text-caption leading-4 text-[var(--color-status-needs-you)]" role="status" data-testid="lado-db-changes-missing">
+						<p className="text-caption leading-4 text-status-needs-you" role="status" data-testid="lado-db-changes-missing">
 							{t("lado.dbChanges.secretsMissing", { names: missing.join(", ") })}
 						</p>
 					) : null}
@@ -347,13 +347,12 @@ function SecretRows({
 							</div>
 							<Button
 								type="button"
-								variant="ghost"
+								variant="destructive-ghost"
 								size="icon-sm"
 								aria-label={removeLabel}
 								title={removeLabel}
 								disabled={busy}
 								onClick={() => onChange(draft.secrets.filter((entry) => entry.key !== secret.key))}
-								className="size-7 shrink-0 p-0 text-settings-muted hover:text-destructive"
 							>
 								<Trash2 className="size-icon-sm" aria-hidden="true" />
 							</Button>
@@ -365,9 +364,9 @@ function SecretRows({
 			<div className="flex items-center gap-2">
 				<Button
 					type="button"
-					variant="ghost"
+					variant="quiet"
 					size="sm"
-					className="-ml-2.5 text-settings-muted hover:text-settings-label"
+					className="-ml-2.5"
 					disabled={busy || atLimit}
 					onClick={() => onChange([...draft.secrets, { key: ladoDBChangeSecretKey(), name: "", value: "" }])}
 				>

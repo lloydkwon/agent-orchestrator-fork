@@ -72,7 +72,7 @@ describe("LadoProjectProtectionCard", () => {
 		expect(ready).toHaveTextContent(/^acme\/demo · mainProtected$/);
 		expect(within(ready).getByText("acme/demo")).toHaveClass("font-mono");
 		expect(within(ready).getByText("main")).toHaveClass("font-mono");
-		expect(ready.querySelector("[aria-hidden='true'].rounded-full")).toHaveClass("bg-[var(--color-status-ready)]");
+		expect(ready.querySelector("[aria-hidden='true'].rounded-full")).toHaveClass("bg-status-ready");
 
 		const open = rowOf("acme/api · develop");
 		expect(within(open).getByText("Not protected")).toBeInTheDocument();
@@ -81,7 +81,7 @@ describe("LadoProjectProtectionCard", () => {
 				"Missing: Pull requests required, lado/integration required, Force pushes blocked, Deletion blocked",
 			),
 		).toBeInTheDocument();
-		expect(open.querySelector("[aria-hidden='true'].rounded-full")).toHaveClass("bg-[var(--color-status-in-review)]");
+		expect(open.querySelector("[aria-hidden='true'].rounded-full")).toHaveClass("bg-status-in-review");
 
 		const unreadable = rowOf("acme/web · main");
 		expect(within(unreadable).getByText("Could not check")).toBeInTheDocument();

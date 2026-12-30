@@ -24,12 +24,11 @@ import { Button } from "../ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogTitle,
 	settingsDialogBodyClass,
-	settingsDialogContentClass,
 	settingsDialogFooterClass,
 	settingsDialogHeaderClass,
 } from "../ui/dialog";
+import { LadoDialogTitle } from "./LadoDialogTitle";
 import { Input } from "../ui/input";
 import { LadoKnowledgeArchive } from "./LadoKnowledgeArchive";
 import { LadoKnowledgeGarden } from "./LadoKnowledgeGarden";
@@ -140,10 +139,9 @@ function ImportButton({ label, disabled, onClick }: { label: string; disabled: b
 	return (
 		<Button
 			type="button"
-			variant="ghost"
+			variant="quiet"
 			size="sm"
 			aria-label={label}
-			className="text-settings-muted hover:text-settings-label"
 			disabled={disabled}
 			onClick={onClick}
 		>
@@ -185,9 +183,8 @@ function KnowledgeRows({ projectId, knowledge }: { projectId: string; knowledge:
 						<SettingsRow label={t("lado.knowledge.moreNotes", { count: notes.length - shown.length })}>
 							<Button
 								type="button"
-								variant="ghost"
+								variant="quiet"
 								size="sm"
-								className="text-settings-muted hover:text-settings-label"
 								onClick={() => setShowAll(true)}
 							>
 								<span className="text-sm">{t("lado.knowledge.showAll")}</span>
@@ -211,9 +208,8 @@ function CopyPathButton({ path }: { path: string }) {
 	return (
 		<Button
 			type="button"
-			variant="ghost"
+			variant="quiet"
 			size="sm"
-			className="text-settings-muted hover:text-settings-label"
 			aria-label={t("lado.knowledge.copyPath")}
 			onClick={() => void copy()}
 		>
@@ -247,7 +243,7 @@ function NoteRow({ note }: { note: LadoKnowledgeNote }) {
 						aria-hidden="true"
 						className={cn(
 							"size-1.5 shrink-0 rounded-full",
-							note.state === "stale" ? "bg-[var(--color-status-in-review)]" : "bg-[var(--color-status-ready)]",
+							note.state === "stale" ? "bg-status-in-review" : "bg-status-ready",
 						)}
 					/>
 				)}
@@ -268,7 +264,7 @@ function ForeignRow({ projectId, knowledge }: { projectId: string; knowledge: La
 				data-testid="lado-knowledge-foreign"
 				label={
 					<span className="flex items-center gap-1.5">
-						<span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-[var(--color-status-in-review)]" />
+						<span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-status-in-review" />
 						{t("lado.knowledge.foreign")}
 					</span>
 				}
@@ -283,9 +279,8 @@ function ForeignRow({ projectId, knowledge }: { projectId: string; knowledge: La
 			>
 				<Button
 					type="button"
-					variant="ghost"
+					variant="quiet"
 					size="sm"
-					className="text-settings-muted hover:text-settings-label"
 					disabled={claim.isPending}
 					onClick={() => {
 						claim.reset();
@@ -389,7 +384,7 @@ function KnowledgeImportDialog({
 			<DialogContent
 				showCloseButton={false}
 				aria-describedby={hintId}
-				className={settingsDialogContentClass}
+				size="settings"
 				data-testid="lado-knowledge-import-dialog"
 				onOpenAutoFocus={(event) => {
 					// The path is the one field to fill; the folder dialog keeps Radix's first focus.
@@ -400,7 +395,7 @@ function KnowledgeImportDialog({
 				onCloseAutoFocus={restoreFocusOnClose}
 			>
 				<div className={cn(settingsDialogHeaderClass, "border-b-0 p-5")}>
-					<DialogTitle className="settings-dialog-title text-base">{title}</DialogTitle>
+					<LadoDialogTitle>{title}</LadoDialogTitle>
 				</div>
 				<form className="flex min-h-0 flex-1 flex-col" onSubmit={submit}>
 					<div className={cn(settingsDialogBodyClass, "min-w-0 gap-1.5 px-5 pt-0 pb-4")}>
@@ -451,7 +446,6 @@ function KnowledgeImportDialog({
 											setPath(event.target.value);
 											if (importer.error) importer.reset();
 										}}
-										className="settings-field-control"
 									/>
 								</div>
 							</>

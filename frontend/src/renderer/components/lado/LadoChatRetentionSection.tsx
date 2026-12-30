@@ -380,10 +380,9 @@ function RowButton({
 	return (
 		<Button
 			type="button"
-			variant="ghost"
+			variant={destructive ? "destructive-ghost" : "quiet"}
 			size="sm"
 			aria-label={label}
-			className={destructive ? "text-destructive" : "text-settings-muted hover:text-settings-label"}
 			disabled={disabled}
 			onClick={onClick}
 		>

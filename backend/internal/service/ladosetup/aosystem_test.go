@@ -23,9 +23,10 @@ import (
 // TestAOSystemHashFollowsAOSources checks that the AO system layer holds
 // what AO's code installs, and that each input changes its hash.
 func TestAOSystemHashFollowsAOSources(t *testing.T) {
-	layer, sum, err := CurrentAOSystem()
+	svc := New(Deps{AOHooks: adapterAOHooks()})
+	layer, sum, err := svc.AOSystem()
 	if err != nil {
-		t.Fatalf("CurrentAOSystem: %v", err)
+		t.Fatalf("AOSystem: %v", err)
 	}
 
 	// Claude Code: the hooks AO writes into a session's workspace.
@@ -103,12 +104,12 @@ func TestAOSystemHashFollowsAOSources(t *testing.T) {
 	}
 
 	if want, err := layer.SHA256(); err != nil || sum != want {
-		t.Errorf("CurrentAOSystem sha256 %s, the layer hashes to %s (%v)", sum, want, err)
+		t.Errorf("AOSystem sha256 %s, the layer hashes to %s (%v)", sum, want, err)
 	}
-	// A caller cannot change the layer the daemon computed once.
+	// A caller cannot change the layer the service answers with.
 	layer.ClaudeHookEvents[0] = "Changed"
-	if again, sumAgain, err := CurrentAOSystem(); err != nil || sumAgain != sum || again.ClaudeHookEvents[0] == "Changed" {
-		t.Errorf("CurrentAOSystem changed after a caller edited its result: %s, %v", sumAgain, err)
+	if again, sumAgain, err := svc.AOSystem(); err != nil || sumAgain != sum || again.ClaudeHookEvents[0] == "Changed" {
+		t.Errorf("AOSystem changed after a caller edited its result: %s, %v", sumAgain, err)
 	}
 
 	// The canonical form: fields in order, events sorted without repeats.

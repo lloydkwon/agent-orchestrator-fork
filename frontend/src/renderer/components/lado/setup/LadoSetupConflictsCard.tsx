@@ -83,7 +83,7 @@ export function LadoSetupConflictsCard({ conflicts, inventory }: { conflicts: re
 								label={
 									<span className="flex min-w-0 items-baseline gap-2">
 										<span
-											className={cn("size-1.5 shrink-0 translate-y-[-1px] rounded-full", ladoSetupSeverityDotClass[conflict.severity])}
+											className={cn("size-1.5 shrink-0 -translate-y-px rounded-full", ladoSetupSeverityDotClass[conflict.severity])}
 											aria-hidden="true"
 										/>
 										<span className="min-w-0">
@@ -111,9 +111,8 @@ export function LadoSetupConflictsCard({ conflicts, inventory }: { conflicts: re
 										{item ? (
 											<Button
 												type="button"
-												variant="ghost"
+												variant="quiet"
 												size="sm"
-												className="text-settings-muted hover:text-settings-label"
 												aria-label={t("lado.setup.conflicts.editLabel", { name: item.name })}
 												onClick={() => open("edit", item.itemId)}
 											>
@@ -123,9 +122,8 @@ export function LadoSetupConflictsCard({ conflicts, inventory }: { conflicts: re
 										{canTurnOff && item ? (
 											<Button
 												type="button"
-												variant="ghost"
+												variant="quiet"
 												size="sm"
-												className="text-settings-muted hover:text-settings-label"
 												aria-label={t("lado.setup.conflicts.turnOffLabel", { name: item.name })}
 												disabled={busy}
 												onClick={() =>
@@ -138,9 +136,8 @@ export function LadoSetupConflictsCard({ conflicts, inventory }: { conflicts: re
 										{canAccept ? (
 											<Button
 												type="button"
-												variant="ghost"
+												variant="quiet"
 												size="sm"
-												className="text-settings-muted hover:text-settings-label"
 												aria-label={t("lado.setup.conflicts.acceptLabel", { name: item?.name ?? "" })}
 												disabled={busy}
 												onClick={() =>
@@ -156,9 +153,8 @@ export function LadoSetupConflictsCard({ conflicts, inventory }: { conflicts: re
 										{canRevoke ? (
 											<Button
 												type="button"
-												variant="ghost"
+												variant="quiet"
 												size="sm"
-												className="text-settings-muted hover:text-settings-label"
 												aria-label={t("lado.setup.conflicts.revokeLabel", { name: item?.name ?? target })}
 												disabled={busy}
 												onClick={() => run(key, { op: "revoke", acceptanceId: conflict.acceptanceId })}

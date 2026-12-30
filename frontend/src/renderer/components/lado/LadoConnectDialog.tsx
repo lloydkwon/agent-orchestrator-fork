@@ -6,8 +6,8 @@
 // belong to.
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { ChevronLeft, Folder, FolderTree, KeyRound, Link2 } from "@/components/app-icons";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type AppIcon, ChevronLeft, Folder, FolderTree, KeyRound, Link2 } from "@/components/app-icons";
+import { type FormEvent, type InputHTMLAttributes, type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useWorkspaceQuery, workspaceQueryKey } from "../../hooks/useWorkspaceQuery";
 import { aoBridge } from "../../lib/bridge";
@@ -25,8 +25,6 @@ import { joinCloneDestination, LAST_CLONE_DESTINATION_KEY, repositoryNameFromGit
 import { Button } from "../ui/button";
 import { CloseButton } from "../ui/close-button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
-import { Input } from "../ui/input";
-import { Label } from "../ui/label";
 import { Pressable } from "../ui/pressable";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 
@@ -36,8 +34,9 @@ const EMPTY_INPUTS: ConnectionInputs = { url: "", token: "", sshKeyPath: "" };
 
 const PLACEMENTS: readonly LadoClonePlacement[] = ["standalone", "new_workspace", "workspace"];
 
-const fieldLabelClass = "text-control font-semibold text-[var(--color-text-import-title)]";
-const helpClass = "text-pretty text-xs leading-5 text-[var(--color-text-import-muted)]";
+const fieldLabelClass = "text-control font-semibold text-(--color-text-import-title)";
+const inputLabelClass = `flex items-center gap-2 select-none ${fieldLabelClass}`;
+const helpClass = "text-pretty text-xs leading-5 text-(--color-text-import-muted)";
 const problemClass = "text-pretty text-xs leading-5 text-destructive";
 
 function initialDestination(): string {
@@ -233,14 +232,14 @@ export function LadoConnectDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={(next) => !next && !busy && onClose()}>
-			<DialogContent showCloseButton={false} className="max-h-[min(720px,calc(100svh-24px))] w-[min(560px,calc(100vw-24px))] max-w-none gap-0 overflow-hidden p-0">
+			<DialogContent showCloseButton={false} size="settings" className="max-w-140">
 				<div className="relative flex shrink-0 items-center gap-3 px-4 pt-3">
 					<Button type="button" variant="outline" size="icon" aria-label={t("lado.connect.back")} disabled={busy} onClick={onBack}>
 						<ChevronLeft className="size-icon-md" aria-hidden="true" />
 					</Button>
 					<div className="min-w-0 flex-1">
-						<DialogTitle className="text-balance text-heading-sm font-semibold text-[var(--color-text-import-title)]">
-							{t("lado.connect.title")}
+						<DialogTitle asChild>
+							<h2 className="text-balance text-heading-sm">{t("lado.connect.title")}</h2>
 						</DialogTitle>
 						<DialogDescription className="sr-only">{t("lado.connect.description")}</DialogDescription>
 					</div>
@@ -256,50 +255,44 @@ export function LadoConnectDialog({
 						) : null}
 
 						<div className="space-y-2">
-							<Label htmlFor="ladoConnectUrl" className={fieldLabelClass}>
+							<label htmlFor="ladoConnectUrl" className={inputLabelClass}>
 								{t("lado.connect.url")}
-							</Label>
-							<div className="relative">
-								<Link2 className="pointer-events-none absolute left-3 top-1/2 size-icon-md -translate-y-1/2 text-[var(--color-text-import-muted)]" aria-hidden="true" />
-								<Input
-									id="ladoConnectUrl"
-									autoFocus
-									autoCapitalize="none"
-									autoComplete="off"
-									aria-invalid={urlError ? true : undefined}
-									aria-describedby={urlError ? "ladoConnectUrlError" : undefined}
-									className="bg-[var(--color-bg-import-card)] pl-10 font-mono text-control"
-									disabled={busy}
-									placeholder={t("lado.connect.urlPlaceholder")}
-									spellCheck={false}
-									value={inputs.url}
-									onChange={(event) => update({ url: event.target.value })}
-								/>
-							</div>
+							</label>
+							<ConnectField
+								icon={Link2}
+								id="ladoConnectUrl"
+								autoFocus
+								autoCapitalize="none"
+								autoComplete="off"
+								aria-invalid={urlError ? true : undefined}
+								aria-describedby={urlError ? "ladoConnectUrlError" : undefined}
+								disabled={busy}
+								placeholder={t("lado.connect.urlPlaceholder")}
+								spellCheck={false}
+								value={inputs.url}
+								onChange={(event) => update({ url: event.target.value })}
+							/>
 							{urlError ? (
 								<p id="ladoConnectUrlError" className={problemClass} role="alert">{urlError}</p>
 							) : null}
 						</div>
 
 						<div className="space-y-2">
-							<Label htmlFor="ladoConnectToken" className={fieldLabelClass}>
+							<label htmlFor="ladoConnectToken" className={inputLabelClass}>
 								{t("lado.connect.token")}
-							</Label>
-							<div className="relative">
-								<KeyRound className="pointer-events-none absolute left-3 top-1/2 size-icon-md -translate-y-1/2 text-[var(--color-text-import-muted)]" aria-hidden="true" />
-								<Input
-									id="ladoConnectToken"
-									type="password"
-									autoComplete="off"
-									aria-invalid={tokenProblem ? true : undefined}
-									aria-describedby="ladoConnectTokenHelp"
-									className="bg-[var(--color-bg-import-card)] pl-10 font-mono text-control"
-									disabled={busy}
-									spellCheck={false}
-									value={inputs.token}
-									onChange={(event) => update({ token: event.target.value })}
-								/>
-							</div>
+							</label>
+							<ConnectField
+								icon={KeyRound}
+								id="ladoConnectToken"
+								type="password"
+								autoComplete="off"
+								aria-invalid={tokenProblem ? true : undefined}
+								aria-describedby="ladoConnectTokenHelp"
+								disabled={busy}
+								spellCheck={false}
+								value={inputs.token}
+								onChange={(event) => update({ token: event.target.value })}
+							/>
 							{tokenProblem ? (
 								<CheckProblem id="ladoConnectTokenHelp" problem={tokenProblem} />
 							) : (
@@ -312,16 +305,15 @@ export function LadoConnectDialog({
 						</div>
 
 						<div className="space-y-2">
-							<Label htmlFor="ladoConnectKey" className={fieldLabelClass}>
+							<label htmlFor="ladoConnectKey" className={inputLabelClass}>
 								{t("lado.connect.sshKey")}
-							</Label>
-							<Input
+							</label>
+							<ConnectField
 								id="ladoConnectKey"
 								autoCapitalize="none"
 								autoComplete="off"
 								aria-invalid={sshProblem ? true : undefined}
 								aria-describedby="ladoConnectKeyHelp"
-								className="bg-[var(--color-bg-import-card)] font-mono text-control"
 								disabled={busy}
 								placeholder={t("lado.connect.sshKeyPlaceholder")}
 								spellCheck={false}
@@ -341,7 +333,7 @@ export function LadoConnectDialog({
 								{notOk.map((permission) => (
 									<p
 										key={permission.name}
-										className={permission.status === "missing" ? "text-destructive" : "text-[var(--color-text-import-muted)]"}
+										className={permission.status === "missing" ? "text-destructive" : "text-(--color-text-import-muted)"}
 										title={permission.detail}
 									>
 										{t(permission.status === "missing" ? "lado.connect.permissionMissing" : "lado.connect.permissionUnverified", {
@@ -350,7 +342,7 @@ export function LadoConnectDialog({
 									</p>
 								))}
 								{check.project ? (
-									<p className="text-[var(--color-text-import-muted)]">
+									<p className="text-(--color-text-import-muted)">
 										{check.project.repository
 											? t("lado.connect.linksToWorkspaceRepository", { name: check.project.name, repository: check.project.repository })
 											: t("lado.connect.linksTo", { name: check.project.name })}
@@ -398,70 +390,63 @@ export function LadoConnectDialog({
 
 						{needsPlacement && placement === "new_workspace" ? (
 							<div className="space-y-2">
-								<Label htmlFor="ladoConnectWorkspaceName" className={fieldLabelClass}>
+								<label htmlFor="ladoConnectWorkspaceName" className={inputLabelClass}>
 									{t("lado.connect.workspaceName")}
-								</Label>
-								<div className="relative">
-									<FolderTree className="pointer-events-none absolute left-3 top-1/2 size-icon-md -translate-y-1/2 text-[var(--color-text-import-muted)]" aria-hidden="true" />
-									<Input
-										id="ladoConnectWorkspaceName"
-										autoCapitalize="none"
-										autoComplete="off"
-										className="bg-[var(--color-bg-import-card)] pl-10 font-mono text-control"
-										disabled={busy}
-										placeholder={t("lado.connect.workspaceNamePlaceholder")}
-										spellCheck={false}
-										value={workspaceName}
-										onChange={(event) => setWorkspaceName(event.target.value)}
-									/>
-								</div>
+								</label>
+								<ConnectField
+									icon={FolderTree}
+									id="ladoConnectWorkspaceName"
+									autoCapitalize="none"
+									autoComplete="off"
+									disabled={busy}
+									placeholder={t("lado.connect.workspaceNamePlaceholder")}
+									spellCheck={false}
+									value={workspaceName}
+									onChange={(event) => setWorkspaceName(event.target.value)}
+								/>
 							</div>
 						) : null}
 
 						{needsPlacement && placement !== "workspace" ? (
 							<div className="space-y-2">
-								<Label htmlFor="ladoConnectDestination" className={fieldLabelClass}>
+								<label htmlFor="ladoConnectDestination" className={inputLabelClass}>
 									{placement === "new_workspace" ? t("lado.connect.workspaceParent") : t("lado.connect.destination")}
-								</Label>
-								<div className="flex h-control-form items-center overflow-hidden rounded-md border border-transparent bg-[var(--color-bg-import-card)] text-control text-foreground">
-									<div className="relative min-w-0 flex-1">
-										<Folder className="pointer-events-none absolute left-3 top-1/2 size-icon-md -translate-y-1/2 text-[var(--color-text-import-muted)]" aria-hidden="true" />
-										<Input
-											id="ladoConnectDestination"
-											className="border-transparent bg-transparent pl-10 font-mono text-control"
-											aria-describedby="ladoConnectPlacementHelp"
-											disabled={busy}
-											autoCapitalize="none"
-											autoComplete="off"
-											spellCheck={false}
-											value={destination}
-											onChange={(event) => setDestination(event.target.value)}
-										/>
-									</div>
+								</label>
+								<ConnectField
+									icon={Folder}
+									id="ladoConnectDestination"
+									aria-describedby="ladoConnectPlacementHelp"
+									disabled={busy}
+									autoCapitalize="none"
+									autoComplete="off"
+									spellCheck={false}
+									value={destination}
+									onChange={(event) => setDestination(event.target.value)}
+								>
 									<Pressable
 										aria-label={t("lado.connect.chooseDestination")}
-										className="flex h-full shrink-0 items-center border-l border-border/60 px-4 text-foreground outline-none transition-colors hover:bg-foreground/10 focus-visible:bg-foreground/10 disabled:pointer-events-none disabled:opacity-50"
+										className="flex h-full shrink-0 items-center border-l border-border/60 px-4 text-control text-foreground outline-none transition-colors hover:bg-foreground/10 focus-visible:bg-foreground/10 disabled:pointer-events-none disabled:opacity-50"
 										disabled={busy}
 										type="button"
 										onClick={() => void chooseDestination()}
 									>
 										{t("lado.connect.choose")}
 									</Pressable>
-								</div>
+								</ConnectField>
 							</div>
 						) : null}
 
 						{needsPlacement && placement === "workspace" && workspaces.length > 0 ? (
 							<div className="space-y-2">
-								<Label htmlFor="ladoConnectWorkspace" className={fieldLabelClass}>
+								<label htmlFor="ladoConnectWorkspace" className={inputLabelClass}>
 									{t("lado.connect.workspace")}
-								</Label>
+								</label>
 								<Select value={workspaceId} onValueChange={setWorkspaceId} disabled={busy}>
 									<SelectTrigger
 										id="ladoConnectWorkspace"
 										size="sm"
 										aria-describedby="ladoConnectPlacementHelp"
-										className="w-full bg-[var(--color-bg-import-card)] text-control"
+										className="w-full"
 									>
 										<SelectValue placeholder={t("lado.connect.chooseWorkspace")} />
 									</SelectTrigger>
@@ -494,13 +479,28 @@ export function LadoConnectDialog({
 	);
 }
 
+/** One field of the form: the app's self-styled field (`data-field`) draws the box around a leading icon, a bare input and what follows it. */
+function ConnectField({ icon: Icon, children, ...input }: InputHTMLAttributes<HTMLInputElement> & { icon?: AppIcon; children?: ReactNode }) {
+	return (
+		<div data-field="field" className="flex items-center overflow-hidden">
+			{Icon ? <Icon className="ml-3 size-icon-md shrink-0 text-(--color-text-import-muted)" aria-hidden="true" /> : null}
+			<input
+				type="text"
+				className="h-full min-w-0 flex-1 bg-transparent px-3 font-mono text-control text-foreground outline-none placeholder:text-muted-foreground disabled:opacity-50"
+				{...input}
+			/>
+			{children}
+		</div>
+	);
+}
+
 /** A failed check below its field: what to do, then what the tool printed. */
 function CheckProblem({ id, problem }: { id: string; problem: LadoCheckProblem }) {
 	return (
 		<div id={id} className="space-y-1" role="alert">
 			<p className={problemClass}>{problem.text}</p>
 			{problem.detail ? (
-				<p className="break-words font-mono text-caption leading-4 text-[var(--color-text-import-muted)]">{problem.detail}</p>
+				<p className="break-words font-mono text-caption leading-4 text-(--color-text-import-muted)">{problem.detail}</p>
 			) : null}
 		</div>
 	);

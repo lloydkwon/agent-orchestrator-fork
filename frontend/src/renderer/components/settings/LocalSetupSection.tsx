@@ -61,9 +61,8 @@ export function LocalSetupSection({ titleHidden }: { titleHidden?: boolean }) {
 				<div className="flex items-center gap-1">
 					<Button
 						type="button"
-						variant="ghost"
+						variant="quiet"
 						size="sm"
-						className="text-settings-muted hover:text-settings-label"
 						disabled={scan.isPending || inventory.isPending}
 						onClick={() => scan.mutate()}
 					>
@@ -73,9 +72,8 @@ export function LocalSetupSection({ titleHidden }: { titleHidden?: boolean }) {
 					{adoptable.length > 0 ? (
 						<Button
 							type="button"
-							variant="ghost"
+							variant="quiet"
 							size="sm"
-							className="text-settings-muted hover:text-settings-label"
 							disabled={adoptableHere.length === 0}
 							aria-describedby={unverified.length > 0 ? osLineId : undefined}
 							onClick={() => setAdopting((current) => ({ key: current.key + 1, open: true }))}
@@ -87,9 +85,8 @@ export function LocalSetupSection({ titleHidden }: { titleHidden?: boolean }) {
 					{data ? (
 						<Button
 							type="button"
-							variant="ghost"
+							variant="quiet"
 							size="sm"
-							className="text-settings-muted hover:text-settings-label"
 							// The daemon refuses new items where no tool's delivery was checked.
 							disabled={unverified.length === ladoSetupTools.length}
 							aria-describedby={unverified.length > 0 ? osLineId : undefined}
@@ -102,7 +99,7 @@ export function LocalSetupSection({ titleHidden }: { titleHidden?: boolean }) {
 				</div>
 			</div>
 			{data && unverified.length > 0 ? (
-				<p id={osLineId} className="text-caption leading-4 text-[var(--color-status-in-review)]" data-testid="lado-setup-os">
+				<p id={osLineId} className="text-caption leading-4 text-status-in-review" data-testid="lado-setup-os">
 					{t("lado.setup.section.osUnverified", { os: ladoSetupOSLabel(data.os) })}
 				</p>
 			) : null}

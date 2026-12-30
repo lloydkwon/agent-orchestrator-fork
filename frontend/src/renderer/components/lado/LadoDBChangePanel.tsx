@@ -48,11 +48,11 @@ const fileStatusKeys: Record<LadoDBChangeFileStatus, MessageKey> = {
 };
 
 const fileStatusDotClass: Record<LadoDBChangeFileStatus, string> = {
-	pending: "bg-[var(--color-status-idle)]",
-	applying: "bg-[var(--color-status-working)]",
-	applied: "bg-[var(--color-status-ready)]",
-	failed: "bg-[var(--color-status-exited)]",
-	interrupted: "bg-[var(--color-status-needs-you)]",
+	pending: "bg-status-idle",
+	applying: "bg-status-working",
+	applied: "bg-status-ready",
+	failed: "bg-status-exited",
+	interrupted: "bg-status-needs-you",
 };
 
 const actionKeys: Record<LadoDBChangeAction, MessageKey> = {
@@ -178,7 +178,7 @@ function PRChanges({
 				</div>
 			))}
 			{planned === false ? (
-				<p className="text-xs text-[var(--color-status-needs-you)]" data-testid="lado-db-change-unplanned">
+				<p className="text-xs text-status-needs-you" data-testid="lado-db-change-unplanned">
 					{t("lado.dbChange.unplanned")}
 				</p>
 			) : null}
@@ -191,7 +191,7 @@ function PRChanges({
 			) : null}
 			{pr.modified.length > 0 ? (
 				<div className="flex min-w-0 flex-col gap-0.5 text-xs" data-testid="lado-db-change-modified">
-					<p className="text-[var(--color-status-needs-you)]">{t("lado.dbChange.modified", { count: pr.modified.length })}</p>
+					<p className="text-status-needs-you">{t("lado.dbChange.modified", { count: pr.modified.length })}</p>
 					<ul className="flex flex-col">
 						{pr.modified.map((entry) => (
 							<li key={entry.path} className="truncate text-muted-foreground" title={entry.path}>
@@ -264,7 +264,7 @@ function FileRow({ sessionId, prUrl, file }: { sessionId: string; prUrl: string;
 				</p>
 			) : null}
 			{file.status === "interrupted" ? (
-				<p className="pl-3 text-xs text-[var(--color-status-needs-you)]">{t("lado.dbChange.interrupted")}</p>
+				<p className="pl-3 text-xs text-status-needs-you">{t("lado.dbChange.interrupted")}</p>
 			) : null}
 			{open ? (
 				content.isPending ? (

@@ -146,7 +146,7 @@ git config --get-regexp '^remote\.inc\.'
 
      `.github/actionlint.yaml` 은 우리 파일이다. actionlint v1.7.7 이 원본의 러너 이름 `macos-26-intel` 을 몰라서 `self-hosted-runner.labels` 로 적었다.
    - 이 구조 때문에 CI 검사 이름이 v0.15.8 동기화에서 바뀌었다: `chat-race`·`session-store-race`·`sqlite-race` → `storage-race`, `sqlc-drift`·`api-drift` → `codegen-drift`, Frontend 의 `test` → `frontend / typecheck`·`frontend / vitest` 등, 그리고 `ci-ok`. 필수 검사 `build-test`·`lado/integration` 의 이름은 그대로다. 원본이 gofmt·build·vet 를 `lint` 작업으로 옮겨서 `build-test` 가 `lint` 를 묶고, 그래서 golangci-lint 와 생성 파일 drift 실패도 병합을 막는다.
-   - 원본이 지운 우리 CI 파일(v0.15.8 에서는 `cloud-build-test` 작업, `.github/scripts/sqlite-race-shard.sh`, `.github/sqlite-race-weights.tsv`)은 다시 들이지 않는다. `cloud/` 는 원본이 비공개 저장소로 옮겼고, sqlite race 조각 나누기는 원본 `storage-race`(`.github/scripts/go-test-parallel.sh`)가 맡는다.
+   - 원본이 지운 우리 CI 파일(v0.15.8 에서는 `cloud-build-test` 작업과 `.github/` 아래의 `sqlite-race-shard.sh`·`sqlite-race-weights.tsv`)은 다시 들이지 않는다. `cloud/` 는 원본이 비공개 저장소로 옮겼고, sqlite race 조각 나누기는 원본 `storage-race`(`.github/scripts/go-test-parallel.sh`)가 맡는다.
 
 7. **시험을 돌린다.** 기준은 PR head 의 CI(`build-test`, `ci-ok`, `public-boundary`)이고, 로컬에서도 같은 명령을 돈다.
 

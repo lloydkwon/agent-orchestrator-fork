@@ -141,6 +141,9 @@ type Deps struct {
 	Store    Store
 	Projects Projects
 	Clients  ports.LadoRepoClients
+	// IssueGone reports that a client's error is the tracker's answer that
+	// the issue does not exist; nil takes no error for that answer.
+	IssueGone func(error) bool
 	// Clock stamps changes; nil uses time.Now.
 	Clock func() time.Time
 	// NewID returns a new unique id; nil uses uuid.NewString.
@@ -226,6 +229,9 @@ func New(deps Deps) *Service {
 	}
 	if deps.Log == nil {
 		deps.Log = slog.Default()
+	}
+	if deps.IssueGone == nil {
+		deps.IssueGone = func(error) bool { return false }
 	}
 	if deps.RefreshInterval <= 0 {
 		deps.RefreshInterval = defaultRefreshInterval

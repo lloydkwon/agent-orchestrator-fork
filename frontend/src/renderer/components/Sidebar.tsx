@@ -715,7 +715,7 @@ export function SessionStatusDot({ session, indicator }: {
 		return (
 			<span
 				aria-hidden="true"
-				className="relative z-[1] inline-flex w-5 shrink-0 items-center justify-center"
+				className="relative z-1 inline-flex w-5 shrink-0 items-center justify-center"
 			>
 				<span
 					className="text-xs leading-none"
@@ -3254,7 +3254,7 @@ const TWO_LINE_SESSION_ROW_CLASS =
 // 둘째 줄은 제목 글자 밑에서 시작한다: 상태 칸 20px + 제목과의 간격 6px(gap-1.5).
 // 시간·동작 버튼은 제목 줄에만 있으므로 둘째 줄은 그 자리를 비우지 않고 행 끝까지 쓴다.
 // 이 줄이 제목이 같은 세션을 가르는 정보이므로 passive 대비까지 낮추지 않는다(DESIGN.md «Text stack»).
-const SESSION_DETAIL_CLASS = "relative z-[1] w-full min-w-0 truncate pl-[26px] pr-2.5 text-xs leading-4 text-muted-foreground";
+const SESSION_DETAIL_CLASS = "relative z-1 w-full min-w-0 truncate pl-6.5 pr-2.5 text-xs leading-4 text-muted-foreground";
 
 /** LADO fork: 스크래치패드 세션 행의 둘째 줄. 프로젝트 세션은 제목이 일을 말해 주므로 붙이지 않는다. */
 function useSessionDetail(session: WorkspaceSession): string | undefined {

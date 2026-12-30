@@ -26,8 +26,8 @@ export function useLadoBoardDBChanges(
 
 /** The card's edge for a summary: red for SQL a merge left out, amber for after-deploy SQL; none otherwise. */
 export function ladoDBChangeBorderClass(summary: LadoDBChangeSummary | undefined): string | undefined {
-	if (summary?.state === "merged_unapplied") return "border-[var(--color-status-exited)]";
-	if (summary?.state === "after_deploy_pending") return "border-[var(--color-status-in-review)]";
+	if (summary?.state === "merged_unapplied") return "border-status-exited";
+	if (summary?.state === "after_deploy_pending") return "border-status-in-review";
 	return undefined;
 }
 
@@ -45,12 +45,12 @@ const stateKeys: Record<LadoDBChangeBoardState, MessageKey> = {
 // developer as caution, and what LADO does on its own stays quiet.
 const stateTextClass: Record<LadoDBChangeBoardState, string> = {
 	apply_waiting: "text-muted-foreground",
-	applying: "text-[var(--color-status-working)]",
-	apply_failed: "text-[var(--color-status-exited)]",
-	preflight_blocked: "text-[var(--color-status-in-review)]",
-	merge_failed: "text-[var(--color-status-exited)]",
-	after_deploy_pending: "text-[var(--color-status-in-review)]",
-	merged_unapplied: "text-[var(--color-status-exited)]",
+	applying: "text-status-working",
+	apply_failed: "text-status-exited",
+	preflight_blocked: "text-status-in-review",
+	merge_failed: "text-status-exited",
+	after_deploy_pending: "text-status-in-review",
+	merged_unapplied: "text-status-exited",
 };
 
 /** The card's mark: the state of the task's most urgent SQL, with the stop's reason as its hint. */

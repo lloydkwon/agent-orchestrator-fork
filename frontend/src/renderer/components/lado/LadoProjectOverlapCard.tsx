@@ -16,12 +16,11 @@ import { Button } from "../ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogTitle,
 	settingsDialogBodyClass,
-	settingsDialogContentClass,
 	settingsDialogFooterClass,
 	settingsDialogHeaderClass,
 } from "../ui/dialog";
+import { LadoDialogTitle } from "./LadoDialogTitle";
 import { Switch } from "../ui/switch";
 
 /** The most globs the daemon takes. */
@@ -78,10 +77,9 @@ export function LadoProjectOverlapCard({ projectId, settings }: { projectId: str
 			>
 				<Button
 					type="button"
-					variant="ghost"
+					variant="quiet"
 					size="sm"
 					aria-label={t("lado.project.overlapIgnore")}
-					className="text-settings-muted hover:text-settings-label"
 					disabled={update.isPending}
 					onClick={() => {
 						update.reset();
@@ -140,7 +138,7 @@ function OverlapIgnoreDialog({
 			<DialogContent
 				showCloseButton={false}
 				aria-describedby={undefined}
-				className={settingsDialogContentClass}
+				size="settings"
 				data-testid="lado-overlap-ignore"
 				onOpenAutoFocus={(event) => {
 					event.preventDefault();
@@ -149,7 +147,7 @@ function OverlapIgnoreDialog({
 				onCloseAutoFocus={restoreFocusOnClose}
 			>
 				<div className={cn(settingsDialogHeaderClass, "border-b-0 p-5")}>
-					<DialogTitle className="settings-dialog-title text-base">{t("lado.project.overlapIgnore")}</DialogTitle>
+					<LadoDialogTitle>{t("lado.project.overlapIgnore")}</LadoDialogTitle>
 				</div>
 				<form className="flex min-h-0 flex-1 flex-col" onSubmit={submit}>
 					{/* The div scrolls; a fieldset as the scroll container spills under the footer. */}

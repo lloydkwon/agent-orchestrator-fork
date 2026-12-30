@@ -14,12 +14,11 @@ import {
 	DialogClose,
 	DialogContent,
 	DialogDescription,
-	DialogTitle,
 	settingsDialogBodyClass,
-	settingsDialogContentClass,
 	settingsDialogFooterClass,
 	settingsDialogHeaderClass,
 } from "../ui/dialog";
+import { LadoDialogTitle } from "./LadoDialogTitle";
 
 export function LadoImportIssuesDialog({
 	open,
@@ -72,11 +71,11 @@ export function LadoImportIssuesDialog({
 	const grouped = (repositories.data?.length ?? 0) > 1;
 		return (
 		<Dialog open={open} onOpenChange={handleOpenChange}>
-			<DialogContent showCloseButton={false} className={cn(settingsDialogContentClass, "w-[min(520px,calc(100vw-24px))]")}>
+			<DialogContent showCloseButton={false} size="settings" className="max-w-130">
 				<div className={cn(settingsDialogHeaderClass, "border-b-0 p-5")}>
-					<DialogTitle className="settings-dialog-title text-base">{t("lado.import.title")}</DialogTitle>
-					<DialogDescription className="text-control leading-5 text-settings-muted">
-						{t("lado.import.description")}
+					<LadoDialogTitle>{t("lado.import.title")}</LadoDialogTitle>
+					<DialogDescription asChild>
+						<p className="text-control leading-5 text-settings-muted">{t("lado.import.description")}</p>
 					</DialogDescription>
 				</div>
 				<div className={cn(settingsDialogBodyClass, "px-5 pt-0 pb-3")}>
@@ -94,11 +93,11 @@ export function LadoImportIssuesDialog({
 							{list.length === 0 ? (
 								failures.length === 0 ? <p className="text-control text-settings-muted">{t("lado.import.empty")}</p> : null
 							) : (
-								<ul className="overflow-hidden rounded-md border border-[var(--color-border-settings-dialog)]" aria-label={t("lado.import.title")}>
+								<ul className="overflow-hidden rounded-md border border-(--color-border-settings-dialog)" aria-label={t("lado.import.title")}>
 									{groupByRepository(list).map(({ repository, issues: repositoryIssues }) => (
 										<Fragment key={repository.ref}>
 											{grouped ? (
-												<li className="flex items-baseline gap-2 border-b border-[var(--color-border-settings-dialog)] bg-muted/40 px-3 py-1.5 text-caption">
+												<li className="flex items-baseline gap-2 border-b border-(--color-border-settings-dialog) bg-muted/40 px-3 py-1.5 text-caption">
 													<span className="font-medium text-foreground">{repository.name}</span>
 													<span className="truncate font-mono text-muted-foreground">{repository.path}</span>
 												</li>
@@ -155,7 +154,7 @@ function IssueRow({
 }) {
 	const id = `lado-import-${issue.ref}`;
 	return (
-		<li className="border-b border-[var(--color-border-settings-dialog)] last:border-b-0">
+		<li className="border-b border-(--color-border-settings-dialog) last:border-b-0">
 			<label htmlFor={id} className="flex min-h-9 items-center gap-3 px-3 py-2 hover:bg-interactive-hover">
 				<Checkbox id={id} checked={checked} disabled={disabled} onCheckedChange={(next) => onCheckedChange(next === true)} />
 				<span className="shrink-0 font-mono text-caption tabular-nums text-muted-foreground">{`#${issue.number}`}</span>

@@ -71,9 +71,8 @@ export function LadoKnowledgeArchive({ projectId, archived }: { projectId: strin
 						>
 							<Button
 								type="button"
-								variant="ghost"
+								variant="quiet"
 								size="sm"
-								className="text-settings-muted hover:text-settings-label"
 								aria-label={t("lado.knowledge.restoreNote", { slug: note.slug })}
 								disabled={restore.isPending}
 								onClick={() => {

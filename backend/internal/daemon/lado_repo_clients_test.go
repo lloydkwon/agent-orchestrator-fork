@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/config"
@@ -86,5 +87,36 @@ func TestLadoRepoClientsPassBranchRulesAndStatus(t *testing.T) {
 	defer mu.Unlock()
 	if last := got[len(got)-1]; last != "POST /projects/group/project/statuses/"+sha+" Bearer tok-entered" {
 		t.Fatalf("last request = %q, want the GitLab status with the entered token", last)
+	}
+}
+
+func TestLadoIssueGoneKnowsEachTrackersMissingIssue(t *testing.T) {
+	ctx := context.Background()
+	var status atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(int(status.Load()))
+		_, _ = w.Write([]byte(`{"message":"refused"}`))
+	}))
+	t.Cleanup(srv.Close)
+	clients := newLadoRepoClients(config.GitLabConfig{})
+	clients.githubBaseURL = srv.URL
+	clients.gitlabBaseURL = srv.URL
+	for _, repo := range []domain.TrackerRepo{
+		{Provider: domain.TrackerProviderGitHub, Native: "acme/demo"},
+		{Provider: domain.TrackerProviderGitLab, Native: "group/project"},
+	} {
+		client, err := clients.ForRepo(ctx, repo, "tok-entered")
+		if err != nil {
+			t.Fatalf("ForRepo for %s: %v", repo.Provider, err)
+		}
+		issue := domain.TrackerID{Provider: repo.Provider, Native: repo.Native + "#1"}
+		status.Store(http.StatusNotFound)
+		if _, err := client.Get(ctx, issue); err == nil || !ladoIssueGone(err) {
+			t.Errorf("%s answered 404 for the issue: %v, want ladoIssueGone to know it", repo.Provider, err)
+		}
+		status.Store(http.StatusUnauthorized)
+		if _, err := client.Get(ctx, issue); err == nil || ladoIssueGone(err) {
+			t.Errorf("%s refused the token: %v, want an error ladoIssueGone does not take for a missing issue", repo.Provider, err)
+		}
 	}
 }

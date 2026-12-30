@@ -135,10 +135,9 @@ export function LadoProtectedRuleRow({
 						</span>
 						<Button
 							type="button"
-							variant="ghost"
+							variant="quiet"
 							size="sm"
 							aria-label={t("lado.protectedPaths.title")}
-							className="text-settings-muted hover:text-settings-label"
 							disabled={busy}
 							onClick={onEditPaths}
 						>
@@ -278,7 +277,7 @@ function LadoRuleMenu({ rule, name, busy, actions }: { rule: LadoRule; name: str
 				<>
 					<DropdownMenuSeparator />
 					<DropdownMenuItem
-						className="text-destructive focus:text-destructive [&_svg]:text-destructive focus:[&_svg]:text-destructive"
+						variant="destructive"
 						onSelect={actions.onDelete}
 					>
 						<Trash2 aria-hidden="true" />

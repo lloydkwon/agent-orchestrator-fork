@@ -203,9 +203,8 @@ export function LadoProjectRulesSection({ projectId }: { projectId: string }) {
 					action={
 						<Button
 							type="button"
-							variant="ghost"
+							variant="quiet"
 							size="sm"
-							className="text-settings-muted hover:text-settings-label"
 							onClick={() => setEditor((current) => ({ key: current.key + 1, open: true }))}
 						>
 							<Plus aria-hidden="true" />

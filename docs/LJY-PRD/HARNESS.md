@@ -23,7 +23,7 @@ In AO, "harness" means the agent adapter (`sessions.harness`, `domain.AgentHarne
 | AO system | What AO itself adds to every session: worktree hooks in `.claude/settings.local.json` (11 events calling `ao hooks claude-code <event>`, `adapters/agent/claudecode/hooks.go:11-16,42-54`); Codex hooks as `-c hooks.*` flags (`adapters/agent/codex/hooks.go:72-116`); AO's system prompt sections (`session_manager/prompt.go:74-145`); the `using-ao` skill (`skillassets/`); the `ao` MCP server in Chat (`session_manager/chat_spawn.go:345-373`); `AO_*` environment (`session_manager/manager.go:5970-6032`); workspace trust entries (`adapters/agent/claudecode/claudecode.go:236-252`) | No. Always on, shown read-only |
 | Protected gates | §14 | Owner only, with human-presence approval |
 | Task | Task-scope bindings | Yes |
-| Project | LADO project rules; AO's `AgentRules`, `AgentRulesFile`, `OrchestratorRules` (`domain/projectconfig.go:40-47`), shown as Project rules; adopted untracked project files; repo-tracked files (CLAUDE.md, AGENTS.md, `.claude/settings.json`, `.mcp.json`, `.claude/skills/`, `.claude/agents/`, `.agents/skills/`); LADO lists them to sessions (§9.4) | LADO rules and adopted items: yes. Repo-tracked files: through git (§9.5) |
+| Project | LADO project rules; AO's `AgentRules`, `AgentRulesFile`, `OrchestratorRules` (`domain/projectconfig.go:40-47`), shown as Project rules; adopted untracked project files; repo-tracked files (CLAUDE.md, AGENTS.md, `.claude/{settings.json,skills/,agents/}`, `.mcp.json`, `.agents/skills/`); LADO lists them to sessions (§9.4) | LADO rules and adopted items: yes. Repo-tracked files: through git (§9.5) |
 | Global | LADO global rules; adopted user-level setup | Yes |
 
 For ordinary rules the nearest explicit binding wins: Task over Project over Global. Protected gates are a floor that lower scopes cannot remove. The AO system layer is outside resolution: turning it off would break AO, so conflicts with it are reported (§10), not toggled.
@@ -228,7 +228,7 @@ AO resolves the user-level folders as `$CLAUDE_CONFIG_DIR` or `~/.claude` plus `
 | Plugins and marketplaces | `~/.claude/plugins/` | Yes, as one unit |
 | User MCP servers | The `mcpServers` key of `~/.claude.json` | Yes, that key only. The rest of the file is app state |
 | Untracked project files | `.claude/settings.local.json`, `CLAUDE.local.md` in a registered project's main checkout | Yes, Project |
-| Repo-tracked project files | `CLAUDE.md` in any directory, `.claude/settings.json`, `.claude/{skills,agents,commands}/`, `.mcp.json` | No. Read-only in LADO (§9.5) |
+| Repo-tracked project files | `CLAUDE.md` in any directory, `.claude/{settings.json,skills/,agents/,commands/}`, `.mcp.json` | No. Read-only in LADO (§9.5) |
 | Credentials, history, caches | `.credentials.json`, `projects/`, `sessions/`, `todos/`, `history.jsonl`, `file-history/`, `shell-snapshots/` and similar | Never |
 | Managed (organization) settings | OS policy location | Never; shown read-only |
 
@@ -258,7 +258,7 @@ Each inventory entry has its tool, kind, name, location (`claude_dir`, `claude_j
 |---|---|---|
 | Claude Code | Each top-level `*.md` (`instructions`); each key of `settings.json` (`setting`), where an `env` item leaves its login variables in place; each entry of `skills/`, `output-styles/` and `hooks/`, and each file under `agents/` and `commands/` at any depth; each user MCP server in the `mcpServers` of `~/.claude.json` | `.credentials.json` (`credentials`); login keys, and an `env` with only login variables (`login_key`); `plugins/` (`plugins_stay`); `projects/`, `sessions/`, history, caches and the rest of `~/.claude.json` (`app_state`); a linked `settings.json`, `~/.claude.json` or item folder (`symlink`, since adoption rewrites the file); a file LADO cannot read or hash (`unreadable`); anything else (`unknown_location`) |
 | Codex | `AGENTS.md` and `AGENTS.override.md` (`instructions`); each `[mcp_servers.<name>]` table whose name uses only `[A-Za-z0-9_-]` and which holds no literal secret (`mcp_server`) | `auth.json`, `secrets/` (`credentials`); `skills/`, `plugins/` (`no_tui_path`); `prompts/` (`deprecated`); `rules/` and the keys `projects`, `notice`, `hooks` and `skills` (`tool_state`); `model` and `model_reasoning_effort` (`ao_sets_per_session`); a server written as an inline table (`inline_table`), with a name a `-c` option would have to quote (`name_unsupported`), or with `env` values, `http_headers` or `bearer_token` (`literal_credentials`), which would land on a command line; sessions, logs and databases (`app_state`); anything else (`unknown_location`) |
-| Projects | None | Untracked `CLAUDE.local.md` and `.claude/settings.local.json` (`worktrees_do_not_load`); tracked `CLAUDE.md` and `AGENTS.md` at any depth, `.claude/settings.json`, `.claude/{skills,agents,commands}/`, `.mcp.json`, `.codex/` and `.agents/skills/` (`repo_tracked`, from `git ls-files` in the main checkout, 10 s per project) |
+| Projects | None | Untracked `CLAUDE.local.md` and `.claude/settings.local.json` (`worktrees_do_not_load`); tracked `CLAUDE.md` and `AGENTS.md` at any depth, `.claude/{settings.json,skills/,agents/,commands/}`, `.mcp.json`, `.codex/` and `.agents/skills/` (`repo_tracked`, from `git ls-files` in the main checkout, 10 s per project) |
 
 - An adoption moves an entry by default. Settings keys outside `hooks`, `permissions`, `env`, `model`, `modelSettings`, `statusLine`, `outputStyle`, `enabledPlugins`, `extraKnownMarketplaces` and `includeCoAuthoredBy` default to keep: LADO manages a copy and the original stays.
 - Discovery reads the files only. The app-server's `config/read` and Codex's other lists are not used; the probe used `config/read` once to measure the layers (§9.4).
@@ -454,7 +454,7 @@ Checks run at scan time, on every edit and at admission. Results appear in the e
 | Skill or command name taken | An adopted skill named `using-ao` | Blocking |
 | Reserved environment variables | Adopted `env` sets `AO_*`, `CLAUDE_CONFIG_DIR` or `CODEX_HOME` | Blocking |
 | Instructions against LADO prompt rules | User CLAUDE.md asks for English commits; a LADO rule asks for Korean | Warning, from an optional AI comparison that the owner confirms |
-| Project file against Global setup | Repo `.claude/settings.json` overrides an adopted Global setting | Info, with the tool's precedence explained |
+| Project file against Global setup | Repo `settings.json` (in `.claude/`) overrides an adopted Global setting | Info, with the tool's precedence explained |
 | Kind unsupported by the chosen agent | A Claude plugin for a Codex execution | Warning |
 
 To resolve a conflict, toggle the item off at a scope, edit it, or accept it. Accepted conflicts are recorded in the snapshot.
@@ -475,7 +475,7 @@ As built in step 7 (`conflicts.go`), the checks are deterministic and read only 
 | `LADO_SETUP_HOOK_ADDS_PROMPT_TEXT` | A `UserPromptSubmit` or `SessionStart` command hook | Warning |
 | `LADO_SETUP_DEFAULT_MODE_ABOVE_CEILING` | `permissions.defaultMode` above the permission ceiling | Warning |
 | `LADO_SETUP_HOOK_SHARES_AO_EVENT` | A hook on an event AO installs its own Claude Code hook on | Info: Claude runs both |
-| `LADO_SETUP_PROJECT_OVERRIDES` | The project's repository `.claude/settings.json` sets a top-level key a managed setting sets; the project's value wins | Info |
+| `LADO_SETUP_PROJECT_OVERRIDES` | The `settings.json` in the project repository's `.claude/` sets a top-level key a managed setting sets; the project's value wins | Info |
 | `LADO_SETUP_PLUGIN_HOOKS_UNREADABLE` | An enabled plugin whose hooks LADO could not read | Info |
 
 - **Blocking only for what is certain.** A blocking result stands for content that breaks what AO adds to every session, read from the item itself: a name AO uses, a variable AO sets, a deny rule on AO's own commands, a hook path that adoption left dangling. A hook is a script, though, and what it denies is only known when it runs, so the first table's "Hooks that block tools AO needs" became the warning `LADO_SETUP_HOOK_MAY_BLOCK_TOOLS`: its matcher reaches AO's tools, and the developer, who knows the script, can accept it. A deny that covers some `git` or `gh` commands is certain, but it is often deliberate (`Bash(git push --force:*)` counts too, since rules are read by prefix) and leaves AO itself working, so it is a warning as well. A warning blocks nothing; it stays in the problems until accepted.

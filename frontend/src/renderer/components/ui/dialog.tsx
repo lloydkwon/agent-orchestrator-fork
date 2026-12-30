@@ -57,6 +57,16 @@ export type DialogSurface = keyof typeof DIALOG_SURFACE;
 const DIALOG_SIZE = {
 	default: "",
 	artifact: "h-[min(52rem,calc(100svh_-_var(--size-toolbar)_-_var(--size-toolbar)_-_var(--space-8)))] max-h-none w-[min(72rem,calc(100vw-var(--space-8)))] max-w-none gap-0 overflow-hidden p-0",
+	// LADO fork (#114): the section preset as sizes, so a LADO dialog passes no class the design lint cannot read.
+	get settings() {
+		return settingsDialogContentClass;
+	},
+	get "settings-wide"() {
+		return `${settingsDialogContentClass} w-[min(var(--size-settings-dialog-wide),calc(100vw-var(--space-8)))]`;
+	},
+	get "lado-task"() {
+		return `${settingsDialogContentClass} h-[min(780px,calc(100svh-48px))] w-[min(1080px,calc(100vw-24px))]`;
+	},
 } as const;
 
 export type DialogSize = keyof typeof DIALOG_SIZE;
