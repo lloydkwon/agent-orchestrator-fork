@@ -1,7 +1,7 @@
 # LADO 15. The integration approval chooses between merging now and approving only, and LADO merges
 
 Date: 2026-11-30
-Status: Accepted. Decided in issue #31, which the developer ran without plan review on 2026-11-30 (the plan is the issue text). Design in TDD §7.1, §7.2 and §7.7. Amends [adr/0002](0002-human-presence-approval-channel.md), [adr/0003](0003-enforcement-points.md) and [adr/0013](0013-db-changes-with-integration-approval.md): LADO merges an approved head itself when the developer chooses so, and the Merge button of a LADO PR is LADO's.
+Status: Accepted. Decided in issue #31, which the developer ran without plan review on 2026-11-30 (the plan is the issue text). Design in TDD §7.1, §7.2 and §7.7. Amends [adr/0002](0002-human-presence-approval-channel.md), [adr/0003](0003-enforcement-points.md) and [adr/0013](0013-db-changes-with-integration-approval.md): LADO merges an approved head itself when the developer chooses so, and the Merge button of a LADO PR is LADO's. Amended 2026-12-31 by issue #120 (end of this record): the check before the merge judges CI by the required checks.
 
 ## Context
 
@@ -53,3 +53,35 @@ Facts checked before deciding:
 - The host's own merge button still merges an approved head, as before; LADO then settles it like any merge.
 - LADO recommends; it does not enforce an order between tasks. The developer's choice and the Merge button decide it.
 - Not built: a merge queue across tasks, and the recommendation for a project whose tasks run in another tool.
+
+## Amended 2026-12-31 (#120)
+
+Decided in issue #120, plan revision 1. Design in TDD §7.2.
+
+**What went wrong.** The verification that lets a head be approved counts only the checks the base branch's rules require (`RequiredContexts`, `EvaluateRequiredChecksCI`). The check before the merge above, and AO's merge behind it, judged CI by the host's summary of every check of the head. On 2026-12-30 PR 119 was approved with `build-test`, `ci-ok` and `lado/integration` passed, and LADO then held its merge back as `ci_failing`: two checks no rule requires had failed (an external release feed that returned 404, and a new security advisory), and GitHub called the PR mergeable but `UNSTABLE`, which AO reads as `not_mergeable`. The Merge button stopped the same way, and a person merged the PR on GitHub.
+
+**Decision.**
+
+- **One question to the merge gate, asked in both places.** Before they list what stops a PR, the check before the merge (`LadoMergeReadiness`) and AO's merge (`Merge`) ask the gate whether every required check passed (`ports.LadoRequiredChecks`, `RequiredChecksPassed`), through one function (`ladoMergeGate.requiredCI`). So one PR gets one answer, and a task with pre-merge SQL ([adr/0013](0013-db-changes-with-integration-approval.md)) cannot have its SQL applied by the first place and its merge refused for CI by the second.
+- **The verification's own rule.** The gate judges with the functions the verification uses, over the checks the host reports at that moment. It says yes only for a GitHub PR of LADO with an approval of that head, into the branch it merges into, that LADO has not revoked, whose rules name required checks that all passed or were skipped.
+- **Only a yes changes anything.** Then a failing or pending summary and GitHub's `unstable` no longer stop the merge. A required check that failed, still runs or is missing keeps the blockers as they were, and so does everything else: a conflict, a draft, requested changes, unresolved comments, a changed head, a revoked approval.
+- **LADO does not wait for a check that is not required.** Once the required checks passed, such a check's result cannot change the answer, so waiting would only delay the merge and end in the same merge.
+- **Rules that name no check, and rules LADO cannot read, change nothing.** With no names the summary already counts every check, as the verification does. Unread rules leave the merge stopped as `ci_failing`, and the verification section's protection item says the rules could not be read.
+- **The rules come from the verification's 10-minute cache.** A cached failure is read once more.
+- **The reasons a merge is held back keep their names.** `ci_failing` for an approved GitHub head now means that a required check failed, that a required check is not done while another check failed, or that LADO could not use the rules (no names, or unread). `ci_pending` means a required check is not done and none failed. `not_mergeable` no longer comes from `unstable` once the required checks passed.
+- **The developer sees the checks LADO passes by.** The integration approval (the desktop window and the phone summary) and the verification section name the checks that are not required and failed, and those still running with "LADO merges without waiting for them". It is a notice, not a confirm code: the verification record does not change.
+
+**Alternatives.**
+
+- **Replacing the summary with the gate's verdict.** A head whose optional check failed while a required check runs again would turn from `ci_failing` to `ci_pending`, which the check before the merge lets through, so pre-merge SQL would apply before the required check ended. A yes-or-no answer opens no such case.
+- **An admin merge or a branch protection bypass.** Not used: GitHub's rules still check the required checks once more at the merge.
+- **An error when the rules cannot be read.** The loop would report it as "could not check the approval" after 15 minutes of retries and the Merge button as a 503. Leaving the blockers shows `ci_failing` as before, and the reason is already on the verification section's protection item.
+- **A forced read of the rules at every question.** One pass of the loop asks twice (`Merge`, then `LadoMergeReadiness` after a refusal), so a PR it keeps looking at would send about 120 reads in 15 minutes, and a failed read would stay in the cache and turn other heads' records `protection_unknown`.
+- **Waiting for running checks that are not required.** Same merge, later, with a held merge whenever such a check is slow.
+
+**Consequences.**
+
+- Within 10 minutes after an approval the rules LADO judges by can be stale. If a required check is added in that time and fails, LADO attempts the merge and GitHub refuses it; for a task with pre-merge SQL the SQL may have applied by then.
+- LADO knows the required checks from the branch's rulesets only, as the verification does. A check that only a classic branch protection requires is not required to LADO. When such a check failed and the rulesets' checks passed, the gate says yes while GitHub keeps the PR `blocked`: the merge stops as `not_mergeable`, which does not stop the check before the merge unless it is a conflict. For a task with pre-merge SQL the SQL may have applied by then, where `ci_failing` stopped it before this change.
+- The merge needs every check of a required name to pass, while the verification sees the one row stored for that name. The merge is the stricter of the two.
+- Not changed: an admin merge, a stacked merge (`MergeStack` judges each layer by the summary), a PR LADO does not track, and GitLab's merge, whose summary already passes when only `allow_failure` jobs failed. GitLab's verification still counts such a job as failed, so that merge request is not approved in the first place; issue #122.

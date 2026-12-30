@@ -10248,5 +10248,9 @@
 	"lado.error.sessionNotMovable": "Esta sessão pertence a um trabalho do LADO neste computador e não pode ser movida para outro. A tarefa, o plano e as regras ficam aqui.",
 	"lado.error.projectAddRepoBlocked": "O modo LADO está ativado, então não é possível adicionar um repositório desta forma: a pasta do projeto seria movida. Conecte-o nas configurações do LADO do projeto.",
 	"lado.error.projectRootMoved": "Não é possível ativar o modo LADO: o Orchestrator moveu este projeto para uma pasta própria. Registre a pasta do repositório como outro projeto e ative o LADO nela.",
-	"lado.error.modelFixed": "Este worker executa uma tarefa aprovada, então o modelo não pode ser alterado. Ele mantém o modelo com que a tarefa começou."
+	"lado.error.modelFixed": "Este worker executa uma tarefa aprovada, então o modelo não pode ser alterado. Ele mantém o modelo com que a tarefa começou.",
+	"lado.presence.integration.optionalChecksFailed": "Verificações não obrigatórias que falharam ({{count}}): {{examples}}. Elas não bloqueiam o merge.",
+	"lado.presence.integration.optionalChecksRunning": "Verificações não obrigatórias ainda em execução ({{count}}): {{examples}}. O LADO faz o merge sem esperar por elas.",
+	"lado.verify.checks.optionalFailed": "Não obrigatórias, falharam: {{names}}",
+	"lado.verify.checks.optionalRunning": "Não obrigatórias, em execução: {{names}}"
 }

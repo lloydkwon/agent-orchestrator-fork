@@ -57,8 +57,14 @@ func seedLadoVerifyExecution(t *testing.T, store *sqlite.Store, cfg config.Confi
 // PRs in (#64); its session and start are the seed's.
 func seedLadoVerifyExecutionWith(t *testing.T, store *sqlite.Store, cfg config.Config, at time.Time, link domain.LadoExecution) domain.SessionID {
 	t.Helper()
+	return seedLadoVerifyExecutionAt(t, store, cfg, at, "https://gitlab.com/acme/demo.git", link)
+}
+
+// seedLadoVerifyExecutionAt is seedLadoVerifyExecutionWith for a project
+// whose repository has origin, such as one on GitHub (#120).
+func seedLadoVerifyExecutionAt(t *testing.T, store *sqlite.Store, cfg config.Config, at time.Time, origin string, link domain.LadoExecution) domain.SessionID {
+	t.Helper()
 	ctx := context.Background()
-	origin := "https://gitlab.com/acme/demo.git"
 	repo, err := domain.LadoTrackerRepoFromOrigin(origin)
 	if err != nil {
 		t.Fatalf("origin: %v", err)

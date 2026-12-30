@@ -9911,5 +9911,9 @@
 	"lado.error.sessionNotMovable": "Diese Sitzung gehört zu einer LADO-Arbeit auf diesem Computer und kann nicht auf einen anderen verschoben werden. Aufgabe, Plan und Regeln bleiben hier.",
 	"lado.error.projectAddRepoBlocked": "Der LADO-Modus ist aktiv, daher kann hier kein Repository hinzugefügt werden: Der Projektordner würde dabei verschoben. Verbinden Sie es in den LADO-Einstellungen des Projekts.",
 	"lado.error.projectRootMoved": "Der LADO-Modus kann nicht aktiviert werden: Orchestrator hat dieses Projekt in einen eigenen Ordner verschoben. Registrieren Sie den Repository-Ordner als separates Projekt und aktivieren Sie LADO dort.",
-	"lado.error.modelFixed": "Dieser Worker führt eine freigegebene Aufgabe aus, daher lässt sich sein Modell nicht ändern. Er behält das Modell, mit dem die Aufgabe gestartet wurde."
+	"lado.error.modelFixed": "Dieser Worker führt eine freigegebene Aufgabe aus, daher lässt sich sein Modell nicht ändern. Er behält das Modell, mit dem die Aufgabe gestartet wurde.",
+	"lado.presence.integration.optionalChecksFailed": "Nicht erforderliche Checks fehlgeschlagen ({{count}}): {{examples}}. Sie blockieren den Merge nicht.",
+	"lado.presence.integration.optionalChecksRunning": "Nicht erforderliche Checks laufen noch ({{count}}): {{examples}}. LADO merged, ohne auf sie zu warten.",
+	"lado.verify.checks.optionalFailed": "Nicht erforderlich, fehlgeschlagen: {{names}}",
+	"lado.verify.checks.optionalRunning": "Nicht erforderlich, läuft noch: {{names}}"
 }

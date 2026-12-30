@@ -351,7 +351,13 @@ func (s *ActionService) Merge(ctx context.Context, request MergeRequest) (MergeR
 	// provider refuses it when this account cannot bypass the branch's
 	// protection.
 	if !request.Admin {
-		if blockers := mergeBlockers(fresh, review, request.AllowNoChecks && s.noChecksSettled(ctx, repo, fresh)); len(blockers) > 0 {
+		// LADO fork, #120: a head approved in LADO is judged by the checks its
+		// base branch requires, not by the summary of every check.
+		judged, err := s.ladoMerge.requiredCI(ctx, tracked, fresh, expectedHead)
+		if err != nil {
+			return MergeResult{}, err
+		}
+		if blockers := mergeBlockers(judged, review, request.AllowNoChecks && s.noChecksSettled(ctx, repo, fresh)); len(blockers) > 0 {
 			// LADO fork, #21: only a GitLab head no pipeline runs for, approved
 			// in LADO, merges past a blocker.
 			if err := s.ladoMerge.waive(ctx, tracked, fresh.PR, expectedHead, blockers); err != nil {

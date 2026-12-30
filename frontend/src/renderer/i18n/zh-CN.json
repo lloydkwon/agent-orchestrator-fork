@@ -9893,5 +9893,9 @@
 	"lado.error.sessionNotMovable": "此会话属于这台电脑上的 LADO 工作，无法移动到其他电脑。其任务、计划和规则都保留在这里。",
 	"lado.error.projectAddRepoBlocked": "LADO 模式已开启，无法以这种方式添加仓库，因为这会移动项目文件夹。请在项目的 LADO 设置中连接仓库。",
 	"lado.error.projectRootMoved": "无法开启 LADO 模式：Orchestrator 已将此项目移到自己管理的文件夹。请将仓库文件夹注册为单独的项目，并在那里开启 LADO。",
-	"lado.error.modelFixed": "此 worker 运行的是已批准的任务，因此无法更改模型。它会继续使用任务开始时的模型。"
+	"lado.error.modelFixed": "此 worker 运行的是已批准的任务，因此无法更改模型。它会继续使用任务开始时的模型。",
+	"lado.presence.integration.optionalChecksFailed": "失败的非必需检查（{{count}}）：{{examples}}。这些检查不会阻止合并。",
+	"lado.presence.integration.optionalChecksRunning": "仍在运行的非必需检查（{{count}}）：{{examples}}。LADO 不会等待这些检查，直接合并。",
+	"lado.verify.checks.optionalFailed": "非必需检查失败：{{names}}",
+	"lado.verify.checks.optionalRunning": "非必需检查仍在运行：{{names}}"
 }

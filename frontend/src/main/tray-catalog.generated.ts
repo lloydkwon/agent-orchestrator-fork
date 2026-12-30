@@ -194,7 +194,9 @@ export const TRAY_MESSAGE_KEYS = [
 	"lado.presence.relay.outsidePlan",
 	"lado.presence.relay.confirmBy",
 	"lado.presence.relay.next",
-	"lado.presence.relay.send"
+	"lado.presence.relay.send",
+	"lado.presence.integration.optionalChecksFailed",
+	"lado.presence.integration.optionalChecksRunning"
 ] as const;
 
 export type TrayMessageKey = (typeof TRAY_MESSAGE_KEYS)[number];
@@ -393,7 +395,9 @@ export const trayCatalogs: Record<AppLocale, Record<TrayMessageKey, string> & Pa
 		"lado.presence.relay.outsidePlan": "May leave the approved plan:",
 		"lado.presence.relay.confirmBy": "Expires unconfirmed at {{time}}",
 		"lado.presence.relay.next": "LADO checks the worker again, then delivers this instruction as it is, marked as confirmed by you in the app.",
-		"lado.presence.relay.send": "Send"
+		"lado.presence.relay.send": "Send",
+		"lado.presence.integration.optionalChecksFailed": "Failed checks that are not required ({{count}}): {{examples}}. They do not block the merge.",
+		"lado.presence.integration.optionalChecksRunning": "Checks still running that are not required ({{count}}): {{examples}}. LADO merges without waiting for them."
 	},
 	"zh-CN": {
 		"tray.awakeActive": "保持唤醒：正在使此 Mac 保持唤醒",
@@ -588,7 +592,9 @@ export const trayCatalogs: Record<AppLocale, Record<TrayMessageKey, string> & Pa
 		"lado.presence.relay.outsidePlan": "可能超出已批准的计划：",
 		"lado.presence.relay.confirmBy": "确认期限：{{time}}",
 		"lado.presence.relay.next": "发送后，LADO 会再次检查工作者，然后附上“开发者已在应用中确认”原样送达此指示。",
-		"lado.presence.relay.send": "发送"
+		"lado.presence.relay.send": "发送",
+		"lado.presence.integration.optionalChecksFailed": "失败的非必需检查（{{count}}）：{{examples}}。这些检查不会阻止合并。",
+		"lado.presence.integration.optionalChecksRunning": "仍在运行的非必需检查（{{count}}）：{{examples}}。LADO 不会等待这些检查，直接合并。"
 	},
 	"ja": {
 		"tray.awakeActive": "スリープ防止：この Mac を起動状態に維持しています",
@@ -783,7 +789,9 @@ export const trayCatalogs: Record<AppLocale, Record<TrayMessageKey, string> & Pa
 		"lado.presence.relay.outsidePlan": "承認済みの計画の範囲外の可能性:",
 		"lado.presence.relay.confirmBy": "確認期限: {{time}}",
 		"lado.presence.relay.next": "送信すると、LADO はワーカーを再確認したうえで「開発者がアプリで確認済み」と付けてこの指示をそのまま届けます。",
-		"lado.presence.relay.send": "送信"
+		"lado.presence.relay.send": "送信",
+		"lado.presence.integration.optionalChecksFailed": "必須ではないチェックの失敗（{{count}}）: {{examples}}。これらのチェックはマージを妨げません。",
+		"lado.presence.integration.optionalChecksRunning": "必須ではないチェックが実行中（{{count}}）: {{examples}}。LADO はこれらのチェックを待たずにマージします。"
 	},
 	"ko": {
 		"tray.awakeActive": "잠자기 방지: 이 Mac을 깨어 있게 유지하는 중",
@@ -978,7 +986,9 @@ export const trayCatalogs: Record<AppLocale, Record<TrayMessageKey, string> & Pa
 		"lado.presence.relay.outsidePlan": "승인된 계획 밖일 수 있음:",
 		"lado.presence.relay.confirmBy": "확인 기한: {{time}}",
 		"lado.presence.relay.next": "보내면 LADO가 워커를 다시 확인한 뒤, «개발자가 앱에서 확인함»을 붙여 이 지시를 그대로 전달합니다.",
-		"lado.presence.relay.send": "보내기"
+		"lado.presence.relay.send": "보내기",
+		"lado.presence.integration.optionalChecksFailed": "필수가 아닌 검사 실패 ({{count}}): {{examples}}. 이 검사는 병합을 막지 않습니다.",
+		"lado.presence.integration.optionalChecksRunning": "필수가 아닌 검사 진행 중 ({{count}}): {{examples}}. LADO는 이 검사를 기다리지 않고 병합합니다."
 	},
 	"es": {
 		"tray.awakeActive": "Mantener despierto: este Mac se mantiene activo",
@@ -1174,6 +1184,8 @@ export const trayCatalogs: Record<AppLocale, Record<TrayMessageKey, string> & Pa
 		"lado.presence.relay.confirmBy": "Caduca sin confirmar a las {{time}}",
 		"lado.presence.relay.next": "LADO vuelve a comprobar el trabajador y entrega esta instrucción tal cual, marcada como confirmada por ti en la app.",
 		"lado.presence.relay.send": "Enviar",
+		"lado.presence.integration.optionalChecksFailed": "Comprobaciones no obligatorias que fallaron ({{count}}): {{examples}}. No bloquean la fusión.",
+		"lado.presence.integration.optionalChecksRunning": "Comprobaciones no obligatorias aún en curso ({{count}}): {{examples}}. LADO fusiona sin esperarlas.",
 		"tray.attentionTooltip_many": "{{count}} sesiones requieren atención"
 	},
 	"fr": {
@@ -1370,6 +1382,8 @@ export const trayCatalogs: Record<AppLocale, Record<TrayMessageKey, string> & Pa
 		"lado.presence.relay.confirmBy": "Expire sans confirmation à {{time}}",
 		"lado.presence.relay.next": "LADO vérifie à nouveau le worker, puis remet cette instruction telle quelle, marquée comme confirmée par vous dans l'app.",
 		"lado.presence.relay.send": "Envoyer",
+		"lado.presence.integration.optionalChecksFailed": "Vérifications non requises en échec ({{count}}) : {{examples}}. Elles ne bloquent pas la fusion.",
+		"lado.presence.integration.optionalChecksRunning": "Vérifications non requises encore en cours ({{count}}) : {{examples}}. LADO fusionne sans les attendre.",
 		"tray.attentionTooltip_many": "{{count}} sessions nécessitent votre attention"
 	},
 	"de": {
@@ -1565,7 +1579,9 @@ export const trayCatalogs: Record<AppLocale, Record<TrayMessageKey, string> & Pa
 		"lado.presence.relay.outsidePlan": "Kann den genehmigten Plan verlassen:",
 		"lado.presence.relay.confirmBy": "Läuft ohne Bestätigung um {{time}} ab",
 		"lado.presence.relay.next": "LADO prüft den Worker erneut und übermittelt diese Anweisung unverändert, markiert als von dir in der App bestätigt.",
-		"lado.presence.relay.send": "Senden"
+		"lado.presence.relay.send": "Senden",
+		"lado.presence.integration.optionalChecksFailed": "Nicht erforderliche Checks fehlgeschlagen ({{count}}): {{examples}}. Sie blockieren den Merge nicht.",
+		"lado.presence.integration.optionalChecksRunning": "Nicht erforderliche Checks laufen noch ({{count}}): {{examples}}. LADO merged, ohne auf sie zu warten."
 	},
 	"pt-BR": {
 		"tray.awakeActive": "Manter acordado: este Mac está sendo mantido acordado",
@@ -1761,6 +1777,8 @@ export const trayCatalogs: Record<AppLocale, Record<TrayMessageKey, string> & Pa
 		"lado.presence.relay.confirmBy": "Expira sem confirmação às {{time}}",
 		"lado.presence.relay.next": "O LADO verifica o worker de novo e entrega esta instrução como está, marcada como confirmada por você no app.",
 		"lado.presence.relay.send": "Enviar",
+		"lado.presence.integration.optionalChecksFailed": "Verificações não obrigatórias que falharam ({{count}}): {{examples}}. Elas não bloqueiam o merge.",
+		"lado.presence.integration.optionalChecksRunning": "Verificações não obrigatórias ainda em execução ({{count}}): {{examples}}. O LADO faz o merge sem esperar por elas.",
 		"tray.attentionTooltip_many": "{{count}} sessões precisam de atenção"
 	},
 	"ru": {
@@ -1957,6 +1975,8 @@ export const trayCatalogs: Record<AppLocale, Record<TrayMessageKey, string> & Pa
 		"lado.presence.relay.confirmBy": "Expires unconfirmed at {{time}}",
 		"lado.presence.relay.next": "LADO checks the worker again, then delivers this instruction as it is, marked as confirmed by you in the app.",
 		"lado.presence.relay.send": "Send",
+		"lado.presence.integration.optionalChecksFailed": "Необязательные проверки, завершившиеся ошибкой ({{count}}): {{examples}}. Они не блокируют слияние.",
+		"lado.presence.integration.optionalChecksRunning": "Необязательные проверки, которые ещё выполняются ({{count}}): {{examples}}. LADO выполняет слияние, не дожидаясь их.",
 		"tray.attentionTooltip_few": "{{count}} сессии требуют внимания",
 		"tray.attentionTooltip_many": "{{count}} сессий требуют внимания"
 	},
@@ -2153,6 +2173,8 @@ export const trayCatalogs: Record<AppLocale, Record<TrayMessageKey, string> & Pa
 		"lado.presence.relay.outsidePlan": "May leave the approved plan:",
 		"lado.presence.relay.confirmBy": "Expires unconfirmed at {{time}}",
 		"lado.presence.relay.next": "LADO checks the worker again, then delivers this instruction as it is, marked as confirmed by you in the app.",
-		"lado.presence.relay.send": "Send"
+		"lado.presence.relay.send": "Send",
+		"lado.presence.integration.optionalChecksFailed": "Zorunlu olmayan başarısız kontroller ({{count}}): {{examples}}. Birleştirmeyi engellemezler.",
+		"lado.presence.integration.optionalChecksRunning": "Zorunlu olmayan, hâlâ çalışan kontroller ({{count}}): {{examples}}. LADO onları beklemeden birleştirir."
 	}
 };

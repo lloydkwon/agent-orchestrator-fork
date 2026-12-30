@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -23,12 +24,22 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite/sqlitetest"
 )
 
+// dbChangeCI is a head's CI as its host reports it (#120): the summary of
+// every check, the checks, and the mergeability the host derives from them.
+type dbChangeCI struct {
+	summary      domain.CIState
+	mergeability domain.Mergeability
+	checks       []ports.SCMCheckObservation
+}
+
 // dbChangeSCM is the host of a database change task's merge request: it
-// answers the merge request at head with passing CI, its review threads,
-// and merges, refusing the first refusals merges as not mergeable.
+// answers the merge request at head with passing CI, or the CI it reports,
+// its review threads, and merges, refusing the first refusals merges as not
+// mergeable.
 type dbChangeSCM struct {
 	mu         sync.Mutex
 	head       string
+	ci         *dbChangeCI
 	unresolved bool
 	// reviewRequired is GitHub's mergeStateStatus BLOCKED with
 	// reviewDecision REVIEW_REQUIRED: a required approval is missing.
@@ -49,12 +60,24 @@ func (s *dbChangeSCM) FetchPullRequests(_ context.Context, refs []ports.SCMPRRef
 	if s.reviewRequired {
 		mergeability = ports.SCMMergeabilityObservation{State: string(domain.MergeBlocked), Blockers: []string{"review_required"}}
 	}
+	ci := ports.SCMCIObservation{Summary: string(domain.CIPassing), HeadSHA: s.head}
+	if s.ci != nil {
+		ci.Summary, ci.Checks = string(s.ci.summary), s.ci.checks
+		mergeability = ports.SCMMergeabilityObservation{State: string(s.ci.mergeability), Mergeable: s.ci.mergeability == domain.MergeMergeable}
+	}
 	return []ports.SCMObservation{{
 		Fetched:      true,
 		PR:           ports.SCMPRObservation{URL: refs[0].URL, Number: refs[0].Number, HeadSHA: s.head, TargetBranch: "main", State: state, Merged: s.merged},
-		CI:           ports.SCMCIObservation{Summary: string(domain.CIPassing), HeadSHA: s.head},
+		CI:           ci,
 		Mergeability: mergeability,
 	}}, nil
+}
+
+// reports makes the host report ci for the head.
+func (s *dbChangeSCM) reports(ci dbChangeCI) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.ci = &ci
 }
 
 func (s *dbChangeSCM) FetchReviewThreads(context.Context, ports.SCMPRRef) (ports.SCMReviewObservation, error) {
@@ -98,6 +121,7 @@ type dbChangeFixture struct {
 	db       *ladodbchange.Service
 	actions  *prsvc.ActionService
 	scm      *dbChangeSCM
+	rules    *ladoRulesAPI
 	worker   domain.SessionID
 	url      string
 	repoDir  string
@@ -117,13 +141,20 @@ type dbChangeFixture struct {
 // approved.
 func newDBChangeFixture(t *testing.T, on bool, files map[string]string) *dbChangeFixture {
 	t.Helper()
+	return newDBChangeFixtureOn(t, ladoGitLabHost(), on, files)
+}
+
+// newDBChangeFixtureOn is newDBChangeFixture with the project on host,
+// whose API is f.rules (#120).
+func newDBChangeFixtureOn(t *testing.T, host ladoMergeHost, on bool, files map[string]string) *dbChangeFixture {
+	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	useLadoStoredTokens(t, nil)
+	host.storeTokens(t)
 	cfg := config.Config{DataDir: t.TempDir(), StateDir: t.TempDir()}
 	store := sqlitetest.MustOpen(t)
 	f := &dbChangeFixture{ctx: ctx, store: store, at: time.Now().UTC().Truncate(time.Second)}
-	f.worker = seedLadoVerifyExecution(t, store, cfg, f.at)
+	f.worker = seedLadoVerifyExecutionAt(t, store, cfg, f.at, host.origin, domain.LadoExecution{})
 
 	f.repoDir, _ = ladoGateRepo(t)
 	commit := func(message string) {
@@ -152,19 +183,17 @@ func newDBChangeFixture(t *testing.T, on bool, files map[string]string) *dbChang
 	commit("Add the columns")
 	f.head = ladoGit(t, f.repoDir, "rev-parse", "HEAD")
 	ladoGit(t, f.repoDir, "checkout", "-q", "main")
-	if err := store.UpsertProject(ctx, domain.ProjectRecord{ID: "mer", Path: f.repoDir, RepoOriginURL: "https://gitlab.com/acme/demo.git", RegisteredAt: f.at}); err != nil {
+	if err := store.UpsertProject(ctx, domain.ProjectRecord{ID: "mer", Path: f.repoDir, RepoOriginURL: host.origin, RegisteredAt: f.at}); err != nil {
 		t.Fatalf("point the project at its repository: %v", err)
 	}
-	f.url = "https://gitlab.com/acme/demo/-/merge_requests/7"
-	if err := store.WriteSCMObservation(ctx, domain.PullRequest{
-		URL: f.url, SessionID: f.worker, Number: 7, HeadSHA: f.head, TargetBranch: "main", Title: "열을 더한다", UpdatedAt: f.at,
-		Provider: "gitlab", Host: "gitlab.com", Repo: "acme/demo", Mergeability: domain.MergeMergeable,
-	}, nil, nil, nil, nil, ports.ReviewWritePreserve); err != nil {
+	f.url = host.pr.URL
+	if err := store.WriteSCMObservation(ctx, host.pullRequest(f.worker, f.head, "열을 더한다", f.at), nil, nil, nil, nil, ports.ReviewWritePreserve); err != nil {
 		t.Fatalf("write the merge request: %v", err)
 	}
 
 	log := slog.New(slog.DiscardHandler)
 	lado := wireLadoWork(ctx, cfg, store, &recordingProjectCloner{}, ladoWorkDeps{}, log)
+	f.rules = newLadoRulesAPI(t, lado.clients)
 	f.scm = &dbChangeSCM{head: f.head}
 	f.actions = prsvc.NewActionService(prsvc.ActionDeps{Store: store, Reader: f.scm, Merger: f.scm})
 	installLadoMergeGate(f.actions, nil, lado.verify)
@@ -470,5 +499,67 @@ func TestLadoDBChangeMergerWithoutPRActions(t *testing.T) {
 	}
 	if heads := ladoDBChangeLiveHeads(nil); heads != nil {
 		t.Errorf("live heads without a reader = %v, want nil", heads)
+	}
+}
+
+// newGitHubDBChangeFixture is a database change fixture, its settings on and
+// its head adding one SQL file, on GitHub, whose main requires
+// ladoRequiredChecks and whose PR's host reports ci (#120).
+func newGitHubDBChangeFixture(t *testing.T, ci dbChangeCI) *dbChangeFixture {
+	t.Helper()
+	f := newDBChangeFixtureOn(t, ladoGitHubHost(), true, map[string]string{"db/002_add.sql": "ALTER TABLE users ADD email text;\n"})
+	f.rules.requires(ladoRequiredChecks()...)
+	f.scm.reports(ci)
+	return f
+}
+
+// #120: with pre-merge SQL, a GitHub PR whose required checks passed has its
+// SQL applied and then merges although checks no rule requires failed: the
+// preflight that lets the SQL run and the merge that follows give one answer.
+func TestLadoDBChangesMergeRequiredChecksApplyThenMerge(t *testing.T) {
+	f := newGitHubDBChangeFixture(t, ladoOptionalChecksFailedCI())
+	f.approved(t)
+	f.tick(t)
+	if got := f.applied(t); got != "ALTER TABLE users ADD email text;\n" {
+		t.Fatalf("applied = %q, want the head's file once", got)
+	}
+	if run := f.run(t); run.State != domain.LadoDBChangeRunDone || f.scm.mergeCount() != 1 {
+		t.Fatalf("the run is %s (%q) with %d merges, want done and one", run.State, run.Error, f.scm.mergeCount())
+	}
+}
+
+// #120: LADO applies no SQL for a PR whose merge could not follow. A required
+// check that failed, one that runs again beside a failed check no rule
+// requires, and rules LADO cannot read all stop the run as ci_failing before
+// any SQL and any merge.
+func TestLadoDBChangesMergeRequiredChecksStopBeforeAnySQL(t *testing.T) {
+	cases := []struct {
+		name        string
+		ci          dbChangeCI
+		rulesStatus int
+	}{
+		{name: "a required check failed", ci: ladoRequiredCheckFailedCI()},
+		{name: "a required check runs again", ci: ladoRequiredCheckRerunCI()},
+		{name: "rules LADO cannot read", ci: ladoOptionalChecksFailedCI(), rulesStatus: http.StatusInternalServerError},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			f := newGitHubDBChangeFixture(t, c.ci)
+			if c.rulesStatus != 0 {
+				f.rules.fails(c.rulesStatus)
+			}
+			f.approved(t)
+			f.tick(t)
+			run := f.run(t)
+			if run.State != domain.LadoDBChangeRunAwaitingHuman || !strings.Contains(run.Error, domain.MergeBlockerCIFailing) {
+				t.Fatalf("run = %s (%q), want awaiting_human for ci_failing", run.State, run.Error)
+			}
+			if got := f.applied(t); got != "" || f.scm.mergeCount() != 0 {
+				t.Fatalf("applied %q with %d merges, want no SQL and no merge", got, f.scm.mergeCount())
+			}
+			if reads := f.rules.reads(); len(reads) == 0 {
+				t.Fatal("LADO read no rules, want the gate to have judged the required checks")
+			}
+		})
 	}
 }

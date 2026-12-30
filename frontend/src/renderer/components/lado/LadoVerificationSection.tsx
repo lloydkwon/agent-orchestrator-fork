@@ -625,10 +625,18 @@ function itemDetail(t: TFunction, item: LadoVerifyItem, verification: LadoVerifi
 				const waiting = [...required.filter((check) => !passedCheck(check.status) && !failedCheck(check.status)).map((check) => check.name), ...unreported, ...ciRunNames("running")];
 				return waiting.length > 0 ? t("lado.verify.checks.waiting", { names: nameList(t, waiting) }) : fallback;
 			}
-			return t("lado.verify.checks.passed", {
-				passed: required.filter((check) => passedCheck(check.status)).length,
-				count: required.length + unreported.length,
-			});
+			// The checks the rules do not require do not hold an approved head's merge back (#120).
+			const optional = checks.filter((check) => !check.required);
+			const optionalFailed = optional.filter((check) => failedCheck(check.status)).map((check) => check.name);
+			const optionalRunning = optional.filter((check) => !passedCheck(check.status) && !failedCheck(check.status)).map((check) => check.name);
+			return [
+				t("lado.verify.checks.passed", {
+					passed: required.filter((check) => passedCheck(check.status)).length,
+					count: required.length + unreported.length,
+				}),
+				...(optionalFailed.length > 0 ? [t("lado.verify.checks.optionalFailed", { names: nameList(t, optionalFailed) })] : []),
+				...(optionalRunning.length > 0 ? [t("lado.verify.checks.optionalRunning", { names: nameList(t, optionalRunning) })] : []),
+			].join(" · ");
 		}
 		case "commands": {
 			const runs = details.runs ?? [];

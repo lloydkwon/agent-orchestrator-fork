@@ -8,9 +8,12 @@ package pr
 // (#62): an upstream sync LADO approved merges with a merge commit, every
 // other LADO PR with a squash, and a PR the gate has no say on with the
 // method its caller asked for (#63: upstream's merge takes squash, merge or
-// rebase).
+// rebase). Before the merge and LADO's merge preflight list what stops a PR,
+// they ask the gate whether every check its base branch requires passed
+// (#120): a head LADO approved is not held back by a check no rule requires.
 
 import (
+	"cmp"
 	"context"
 	"strings"
 	"sync/atomic"
@@ -86,6 +89,57 @@ func (m *ladoMergeGate) waive(ctx context.Context, tracked domain.PullRequest, f
 		return blocked
 	}
 	return nil
+}
+
+// requiredCI returns the observation whose blockers AO's merge and LADO's
+// merge preflight list (#120). The host's CI summary counts every check of
+// the head, and GitHub calls a PR unstable for a check no rule requires. When
+// the summary fails or is pending, or the PR is unstable, it asks the
+// installed gate, as a ports.LadoRequiredChecks, whether every required check
+// passed among the checks the host reports, for tracked at headSHA (the
+// host's head when "") into the branch it merges into on the host. Only a yes
+// changes the copy it returns: a failing or pending summary passes and an
+// unstable PR is mergeable. A no, no gate, a gate without the interface, a PR
+// that merged or closed, CI of another head and a partial check listing
+// return fresh as it is; so do an unknown summary and a blocked, conflicting
+// or unknown mergeability. The gate's error is returned as it is.
+func (m *ladoMergeGate) requiredCI(ctx context.Context, tracked domain.PullRequest, fresh ports.SCMObservation, headSHA string) (ports.SCMObservation, error) {
+	gate := m.gate.Load()
+	if gate == nil {
+		return fresh, nil
+	}
+	required, ok := (*gate).(ports.LadoRequiredChecks)
+	if !ok {
+		return fresh, nil
+	}
+	if fresh.PR.Merged || fresh.PR.Closed || fresh.PR.HeadSHA == "" || fresh.CI.HeadSHA != fresh.PR.HeadSHA || fresh.CI.Partial {
+		return fresh, nil
+	}
+	summary := domain.CIState(fresh.CI.Summary)
+	summaryStops := summary == domain.CIFailing || summary == domain.CIPending
+	unstable := domain.Mergeability(fresh.Mergeability.State) == domain.MergeUnstable
+	if !summaryStops && !unstable {
+		return fresh, nil
+	}
+	if target := strings.TrimSpace(fresh.PR.TargetBranch); target != "" {
+		tracked.TargetBranch = target
+	}
+	checks := make([]domain.PullRequestCheck, 0, len(fresh.CI.Checks))
+	for _, check := range fresh.CI.Checks {
+		checks = append(checks, domain.PullRequestCheck{Name: check.Name, Status: domain.PRCheckStatus(check.Status)})
+	}
+	passed, err := required.RequiredChecksPassed(ctx, tracked, cmp.Or(headSHA, fresh.PR.HeadSHA), checks)
+	if err != nil || !passed {
+		return fresh, err
+	}
+	judged := fresh
+	if summaryStops {
+		judged.CI.Summary = string(domain.CIPassing)
+	}
+	if unstable {
+		judged.Mergeability.State = string(domain.MergeMergeable)
+	}
+	return judged, nil
 }
 
 // method returns how pr merges at headSHA (#62), asked once the merge passed

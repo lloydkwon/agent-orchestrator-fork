@@ -1823,6 +1823,8 @@ func (g *verifyGit) opsOf(dir string) []string {
 type verifyHost struct {
 	mu    sync.Mutex
 	rules ports.LadoBranchRules
+	// rulesErr fails every read of a branch's rules while set (#120).
+	rulesErr error
 	// gitlab is what a GitLab repository's branches answer; nil leaves them
 	// rules.
 	gitlab  *ports.LadoGitLabProtection
@@ -1905,11 +1907,21 @@ func (c verifyClient) BranchRules(_ context.Context, repo domain.TrackerRepo, br
 	c.host.mu.Lock()
 	defer c.host.mu.Unlock()
 	c.host.ruleReads = append(c.host.ruleReads, repo.Native+"@"+branch)
+	if c.host.rulesErr != nil {
+		return ports.LadoBranchRules{}, c.host.rulesErr
+	}
 	if repo.Provider == domain.TrackerProviderGitLab && c.host.gitlab != nil {
 		protection := *c.host.gitlab
 		return ports.LadoBranchRules{GitLab: &protection}, nil
 	}
 	return c.host.rules, nil
+}
+
+// setRules makes branches answer rules, or fail their reads with err.
+func (h *verifyHost) setRules(rules ports.LadoBranchRules, err error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.rules, h.rulesErr = rules, err
 }
 
 // setGitLab makes GitLab repositories answer protection.
