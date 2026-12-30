@@ -140,6 +140,10 @@ test('storage-race runs exactly the packages backend-core leaves out', () => {
   assert.equal(excluded.length, 4);
   assert.deepEqual([...storageDefault].sort(), [...excluded].sort());
   assert.deepEqual([...DEDICATED_STORAGE_PACKAGES].sort(), [...excluded].sort());
+  // LADO fork: go.yml 이 직접 트리거로 돌아 입력이 비므로 행렬에 같은 기본값을 `||` 로 준다(#114).
+  const matrixMatch = job(go, 'storage-race').match(/packages: \$\{\{ fromJSON\(inputs\.storage_packages \|\| '([^']+)'\) \}\}/);
+  assert.ok(matrixMatch, 'missing storage-race matrix default');
+  assert.equal(matrixMatch[1], defaultMatch[1]);
 });
 
 test('go-test-parallel.sh runs every test of every package exactly once', t => {

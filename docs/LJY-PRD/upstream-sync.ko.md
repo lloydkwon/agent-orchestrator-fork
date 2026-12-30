@@ -334,6 +334,16 @@ v0.16.2 에서 하나가 더해졌다.
 |---|---|---|---|---|---|
 | `host-packages.yml` | workflow_call(`build-artifacts.yml` 이 부름), pull_request(paths: `frontend/acp-runtime/**`, `scripts/install.sh` 등) | macOS(arm64·x64)와 `ubuntu` | 없음 | 데스크톱 앱 없이 쓰는 호스트 패키지(데몬, chat host, Node ACP 런타임, tmux)를 빌드한다 | 끔(2026-12-24). macOS 러너를 쓰고, 이 포크는 호스트 패키지를 배포하지 않는다. 파일은 그대로 둔다(`frontend/release-workflows.test.ts` 가 읽는다) |
 
+v0.16.3 에서 셋이 더해졌다(#114).
+
+| 파일 | 트리거 | 러너 | 비밀값·변수 | 하는 일 | 이 포크 |
+|---|---|---|---|---|---|
+| `ci-main-broken.yml` | workflow_run(`CI` 가 `main` 에서 끝남) | `ubuntu-latest` | `secrets.CI_FIX_HOOK_URL`, `secrets.CI_FIX_HOOK_SECRET` | `main` 의 CI 가 실패하면 원본의 «CI 고치기» 자동화를 부른다. 작업 조건이 `github.repository == 'OrchestratorInc/agent-orchestrator'` 라 이 포크에서는 늘 건너뛴다 | 끔. 원본 저장소 조건과 원본 비밀값이 있어야 하고, 건너뛴 실행만 쌓인다 |
+| `launch-benchmark.yml` | workflow_dispatch | macOS·Windows·`ubuntu-24.04` 행렬 | `vars.VITE_WORKOS_CLIENT_ID` | 두 ref 의 앱을 패키징해 OS 마다 켜지는 시간을 잰다 | 끔. macOS·Windows 러너를 쓰고, 손으로만 부르며 회귀를 잡지 않는다 |
+| `security-audit.yml` | pull_request·push(`main`)(paths: `backend/go.mod`·`go.sum`, `**/package.json`·`package-lock.json` 등), schedule(월요일 06:17 UTC), workflow_dispatch | `ubuntu-latest` | 없음 | `govulncheck` 로 배포하는 Go 바이너리를, `scripts/audit-shipped-deps.mjs` 로 배포하는 npm 의존성을 알려진 취약점에 대 본다. `ci-ok` 에 들지 않아 병합을 막지 않는다 | 켬. 리눅스만 돌고 비밀값이 없고, 이 포크가 더한 의존성(`go-webauthn` 등)의 권고도 잡는다. 주간 실행이 실패하면 알림이 온다 |
+
+`security-audit.yml` 이 PR 에서 실패하면 권고가 가리키는 패키지만 lockfile 에서 올린다. 그보다 큰 수정이 필요하면 고치지 않고 PR 설명에 적는다. 원본이 `.github/` 에 더한 Dependabot 설정(`dependabot.yml`)은 받지 않는다(v0.16.3 동기화에서 지움): 의존성은 원본 동기화로 올라오고, 이 포크에 열리는 자동 PR 은 LADO 흐름 밖의 일이 된다. 지우기 전에 `git grep -n 'dependabot\.yml' -- scripts .github frontend/scripts` 로 그 파일을 읽는 시험이 없는지 본다.
+
 v0.15.8 의 9개는 모두 리눅스 러너다(`linux-arm64-host.yml` 만 arm64). 기존 워크플로 네 개가 재사용 워크플로로 바뀐 것과 그 파일의 포크 수정은 §3 의 6단계를 본다. «끔» 으로 정한 7개는 파일을 고치지 않고, 동기화 PR 에서 한 번 돌아 GitHub 에 보이면 위 `gh workflow disable` 로 끈다. 보이지 않으면 PR 설명의 «병합 뒤 할 일» 에 명령을 적는다.
 
 ## 6. 급한 수정
