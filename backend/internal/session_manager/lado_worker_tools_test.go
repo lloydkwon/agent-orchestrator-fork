@@ -235,7 +235,8 @@ func linearConnector(context.Context, SessionConnectorsInput) []ports.ChatMCPSer
 }
 
 // The user's connectors reach every session but a LADO worker whose tools are
-// trimmed, in a terminal and in Chat.
+// trimmed, in a terminal and in Chat. Such a worker's Chat is left with AO's
+// own server, which upstream v0.16.3 serves it over loopback HTTP.
 func TestLadoWorkerToolsTrimLeavesOutConnectors(t *testing.T) {
 	ctx := context.Background()
 	covered := []workerToolsCase{planWorkerCase, gardenerCase, executionWorkerCase}
@@ -246,6 +247,9 @@ func TestLadoWorkerToolsTrimLeavesOutConnectors(t *testing.T) {
 			w := newTerminalWorkerTools(t, tc, t.TempDir(), &fakeWorkerTools{settings: settings})
 			w.m.executable = func() (string, error) { return "/opt/ao/bin/ao", nil }
 			w.m.SetSessionConnectors(linearConnector)
+			w.m.SetAOMCP(func(sessionID, _ string) (ports.ChatMCPServerConfig, bool) {
+				return ports.ChatMCPServerConfig{Name: "ao", Type: "http", URL: "http://127.0.0.1:3011/mcp/s/" + sessionID + "/ao"}, true
+			})
 			want := !slices.Contains(covered, tc)
 
 			env := inheritedMarks()
@@ -268,6 +272,9 @@ func TestLadoWorkerToolsTrimLeavesOutConnectors(t *testing.T) {
 			}
 			if got := slices.Contains(serverNames(servers), "linear"); got != want {
 				t.Fatalf("Chat servers %v, want connectors %v", serverNames(servers), want)
+			}
+			if !want && (len(servers) != 1 || servers[0].Name != "ao" || servers[0].Type != "http") {
+				t.Fatalf("a trimmed worker's Chat servers %+v, want AO's own over HTTP alone", servers)
 			}
 		})
 	}
