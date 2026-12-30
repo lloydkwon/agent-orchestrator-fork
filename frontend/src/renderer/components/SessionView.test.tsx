@@ -1632,7 +1632,8 @@ describe("SessionView", () => {
 		];
 		act(() => useUiStore.getState().setInspectorOpen("sess-1", true));
 		render(<SessionView cloudOrgId="cloud-org" projectId="cloud-project" sessionId="sess-1" />);
-		fireEvent.click(screen.getByRole("link", { name: "open pr on github" }));
+		// LADO fork (TDD §11): a plain click opens the system browser, so the session's Browser tab takes a modifier-click.
+		fireEvent.click(screen.getByRole("link", { name: "open pr on github" }), { ctrlKey: true });
 		const url = "https://github.com/acme/app/pull/7";
 		expect(browserOpenLink.mock.calls).toEqual(inApp ? [[url]] : []);
 		expect(openExternal.mock.calls).toEqual(inApp ? [] : [[url]]);

@@ -3011,9 +3011,11 @@ export const ChatComposer = memo(function ChatComposer({
 		editor.current?.flushPendingSnapshot();
 		const currentTrigger = editor.current?.getSnapshot().trigger;
 		if (!currentTrigger) return;
-		const liveMatch = item ?? suggestionsFor(currentTrigger).find((suggestion) => suggestion.value === value);
+		// LADO fork (#40): the clicked row tells an @browser row from a file of the same value.
+		const picked = (suggestion: Suggestion) => suggestion.value === value && (!item || Boolean(suggestion.browser) === Boolean(item.browser));
+		const liveMatch = suggestionsFor(currentTrigger).find(picked);
 		const staleMatch = !liveMatch && previous && previous.key === currentTrigger.key && previous.kind === currentTrigger.kind
-			? suggestionsFor(previous).find((suggestion) => suggestion.value === value)
+			? suggestionsFor(previous).find(picked)
 			: undefined;
 		if (staleMatch && (staleMatch.back || staleMatch.opens)) return;
 		const chosen = liveMatch ?? staleMatch;

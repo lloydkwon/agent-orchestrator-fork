@@ -921,7 +921,8 @@ test("chat selection toolbar follows its start, pins while scrolled, and support
  await pane.evaluate(element=>{
   element.scrollTop=0;
   const paragraphs=element.querySelectorAll("[data-chat-message-body] p");
-  const range=document.createRange();range.setStart(paragraphs[3].firstChild!,0);
+  // LADO fork (#82): the chat line height is 1.32 here, so the box only fits above a later paragraph.
+  const range=document.createRange();range.setStart(paragraphs[5].firstChild!,0);
   const last = paragraphs[paragraphs.length-1].lastChild!; range.setEnd(last,last.textContent!.length);
   getSelection()!.removeAllRanges();getSelection()!.addRange(range);
   element.dispatchEvent(new PointerEvent("pointerup",{bubbles:true}));

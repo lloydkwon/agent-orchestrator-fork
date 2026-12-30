@@ -7,6 +7,11 @@ import { TooltipProvider } from "../ui/tooltip";
 import { ChatWorkspace } from "./ChatWorkspace";
 import type { ConversationActivity, ConversationItem, ConversationSnapshot, ConversationTurn } from "../../types/conversation";
 
+vi.mock("../../hooks/useAgentAccounts", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../../hooks/useAgentAccounts")>()),
+	useSessionAgentAccounts: () => ({ data: {}, isPending: false }),
+}));
+
 const CREATED = "2026-12-01T10:00:00Z";
 
 function said(sequence: number, text: string, turnId?: string): ConversationItem {

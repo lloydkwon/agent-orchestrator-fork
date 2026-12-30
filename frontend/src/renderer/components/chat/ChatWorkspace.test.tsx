@@ -11127,7 +11127,7 @@ describe("pending interactions in the composer", () => {
 		);
 		return snapshot;
 	}
-	function pendingApproval(turnId: string | undefined, requestId = "approval-live"): ConversationItem {
+	function pendingApproval(turnId: string | undefined, requestId = "approval-live", command = "npm test"): ConversationItem {
 		return {
 			kind: "activity",
 			id: requestId,
@@ -11142,7 +11142,7 @@ describe("pending interactions in the composer", () => {
 				{ id: "deny", label: "Deny", kind: "reject_once" },
 				{ id: "allow_once", label: "Allow Once", kind: "allow_once" },
 			],
-			detail: { command: "npm test" },
+			detail: { command },
 			createdAt: "2026-11-02T04:33:20Z",
 		};
 	}
@@ -11173,7 +11173,8 @@ describe("pending interactions in the composer", () => {
 		];
 		return snapshot;
 	}
-	const approvalCard = (requestId = "approval-live") => screen.queryByRole("group", { name: `Approval request ${requestId}` });
+	// The card is named by its question and described by the command it asks about.
+	const approvalCard = (command = "npm test") => screen.queryByRole("group", { name: "Do you want to run this command?", description: command });
 
 	it("shows a pending approval from a snapshot refresh alone, and again after remount", () => {
 		const view = render(<ChatWorkspace snapshot={withoutPendingInteractions()} onDecide={vi.fn()} onInterrupt={vi.fn()} />);
@@ -11232,10 +11233,10 @@ describe("pending interactions in the composer", () => {
 	});
 
 	it("keeps a turn-scoped approval ahead of a newer turnless one", () => {
-		const snapshot = withItem({ ...pendingApproval(undefined, "approval-turnless"), sequence: 300 }, withItem(pendingApproval("turn-nested"), withTwoRunningTurns()));
+		const snapshot = withItem({ ...pendingApproval(undefined, "approval-turnless", "npm run turnless"), sequence: 300 }, withItem(pendingApproval("turn-nested"), withTwoRunningTurns()));
 		render(<ChatWorkspace snapshot={snapshot} onDecide={vi.fn()} />);
 		expect(approvalCard()).toBeInTheDocument();
-		expect(approvalCard("approval-turnless")).not.toBeInTheDocument();
+		expect(approvalCard("npm run turnless")).not.toBeInTheDocument();
 	});
 
 	it("hides a pending approval left on a turn that has finished", () => {

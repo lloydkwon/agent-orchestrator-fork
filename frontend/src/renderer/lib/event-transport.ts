@@ -814,7 +814,8 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 					pendingReviewerConversations.size > 0 ||
 					pendingInterfaceTransitionSessions.size > 0 ||
 					pendingModelCatalogScopes.size > 0;
-				if (hasGeneralPending) scheduleFlush();
+				// LADO fork: a LADO-only event leaves nothing above pending.
+				if (hasGeneralPending || ladoOnly) scheduleFlush();
 				if (pendingConversationSessions.size > 0) scheduleConversationFlush();
 			};
 

@@ -2026,7 +2026,8 @@ describe("ChatMarkdown settled LRU cache", () => {
 		);
 		expect(getSettledMarkdownCacheStatsForTests().parses).toBe(1);
 		await userEvent.click(screen.getByRole("button", { name: "Open src/app.ts in Files" }));
-		await userEvent.click(screen.getByRole("link", { name: "docs" }));
+		// LADO fork (TDD §11): a plain click opens the system browser, so the panel handler takes a modifier-click.
+		fireEvent.click(screen.getByRole("link", { name: "docs" }), { ctrlKey: true });
 		await userEvent.click(screen.getByRole("link", { name: "worker" }));
 		expect(openFileA).toHaveBeenCalledExactlyOnceWith("src/app.ts", 12);
 		expect(openLinkA).toHaveBeenCalledExactlyOnceWith("https://example.com");
@@ -2046,7 +2047,8 @@ describe("ChatMarkdown settled LRU cache", () => {
 		);
 		expect(getSettledMarkdownCacheStatsForTests().parses).toBe(1);
 		await userEvent.click(screen.getByRole("button", { name: "Open src/app.ts in Files" }));
-		await userEvent.click(screen.getByRole("link", { name: "docs" }));
+		// LADO fork (TDD §11): a plain click opens the system browser, so the panel handler takes a modifier-click.
+		fireEvent.click(screen.getByRole("link", { name: "docs" }), { ctrlKey: true });
 		await userEvent.click(screen.getByRole("link", { name: "worker" }));
 		expect(openFileA).toHaveBeenCalledTimes(1);
 		expect(openLinkA).toHaveBeenCalledTimes(1);

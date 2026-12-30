@@ -179,6 +179,10 @@ git config --get-regexp '^remote\.inc\.'
    - `npm run lint:design`(v0.16.3 부터 CI 의 frontend 차선)은 파일·규칙 쌍마다의 건수를 `frontend/design-lint-baseline.json` 과 맞대고, 기준선보다 많아도 적어도 실패한다. LADO 화면이 걸리면 기준선을 올리거나 LADO 파일을 더하지 않고 클래스를 고친다. 포크 변경으로 원본 파일의 건수가 원본보다 적어지면 `npm run lint:design -- --update` 로 그 줄만 내린다(v0.16.3 에서 다섯 줄). 백엔드의 층 규칙(golangci-lint 의 `depguard`)도 예외를 더하지 않고 의존을 주입해 푼다.
 
    - **백엔드가 빌드되면 전체 `go test ./...` 를 바로 한 번 돌린다.** 충돌 없이 합쳐진 원본 변경이 LADO 동작을 조용히 바꾼 것은 훅 건수(TDD §1.2)로는 안 보이고 포크 시험만 잡는다. v0.16.3 에서는 둘이었다(§11): 원본이 관측기의 세션 읽기를 살아 있는 세션만으로 좁혀 보존 세션의 PR 을 읽지 않게 된 것, 원본이 OpenCode 에 계정을 들여 LADO 계정 키가 생긴 것. 결정별 수정을 다 한 뒤에야 전체를 돌려 늦게 알았다.
+   - **프런트엔드 타입 검사가 통과하면 전체 vitest 도 바로 한 번 돌린다.** 초안 PR 에서는 frontend 차선이 돌지 않아, 병합이 깬 화면 시험은 ready 로 바꿀 때까지 CI 에 안 보인다. v0.16.3 에서는 27건이 실패했다(§11): 충돌 없이 합쳐져 조용히 깨진 동작 한 곳(시험 3건), 충돌을 풀며 낸 실수 한 곳(1건), 원본이 문구·구조를 바꿔 기대가 낡은 포크 시험 20건, 포크의 링크 규칙과 반대로 쓴 원본의 새 시험 2건, 부하 탓 1건. 실패한 파일만 다시 돌려 부하 탓을 먼저 걸러 낸다.
+   - **`cli-e2e` 차선의 시험은 `-tags e2e` 가 있어야 돈다.** 태그 없는 `go test ./...` 에는 들지 않는다: `go test -tags e2e -count=1 -run '^TestE2E_' ./internal/cli/...`. 네트워크를 막은 이름공간에서는 `TestE2E_DoctorDoesNotTouchTheStore` 가 GitHub 토큰 확인에서 실패하므로 네트워크가 있는 채로 돈다.
+   - mobile 차선은 `cd packages/mobile && npm ci && npm run typecheck && npm test`, product-ui 는 저장소 루트의 `npm run product-ui:check` 다. 포크가 이 두 패키지를 거의 고치지 않아도 `packages/shared` 의 포크 변경이 닿는다.
+   - **renderer-smoke 차선도 로컬에서 한 번 돈다**: `cd frontend && CI=true AO_SMOKE_BUILT=1 AO_E2E_PORT=<빈 포트> npm run test:e2e:renderer -- --workers=4`. 이 차선은 `@T0`·`@P0` 표시가 붙은 시험만 돈다(`--grep`). 표시 없는 시험은 원본 CI 도 돌리지 않아 원본 태그에서도 여럿 실패하므로 판정에 쓰지 않는다. Playwright 가 이 기계의 OS 를 모르면 `npx playwright install chromium` 과 실행에 `PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64` 를 함께 준다. 실패는 같은 시험만 원본 태그의 사본(`git worktree add --detach <폴더> refs/remotes/inc/tags/<태그>`, `node_modules` 는 이 worktree 것을 심볼릭 링크)에서 다시 돌려 맞댄다: 사본에서도 실패하면 환경이나 원본 탓이고, 사본에서만 통과하면 포크의 화면 차이(채팅 폭·줄 높이, 링크 규칙)가 원본 시험의 전제를 깬 것이다.
    - 로컬 실패는 `origin/main` 사본(`git worktree add --detach "$(mktemp -d)" origin/main`)과 태그 사본의 같은 명령 결과와 시험 이름으로 맞대, 이 기계의 환경 탓인 실패와 동기화가 만든 실패를 나눈다.
    - vitest 는 한국어 로캘 셸에서 날짜·통화 표시를 검사하는 시험이 실패하므로 `LC_ALL=C.UTF-8` 를 붙인다.
    - vitest 의 날짜 시험은 시간대도 본다. `TZ=UTC` 를 함께 준다. 전체를 조각으로 나눌 때는 **한 조각씩 차례로** 돌리고 `go test` 와 겹치지 않게 한다. v0.16.2 에서 네 조각을 동시에 돌려 프로세스 64개가 약 23.6GB 를 썼고, 같은 메모리 상한 안에 있던 앱과 데몬이 함께 꺼졌다.
@@ -563,6 +567,7 @@ v0.16.3 에서 원본이 다시 만들거나 지워 LADO 훅의 자리가 바뀐
 - 옛 인스펙터 카드가 사라져, 병합 버튼의 LADO 판단(`useLadoPRMerge`)은 새 카드와 PR 탭에만 있다.
 - 미리 받아 둔 급한 수정(원본 PR 11883)의 본판이 실렸다. `acp/client.go` 는 원본 판이다(§6).
 - 첨부를 무시 목록에 넣는 일은 원본이 같은 구현(`ignoreWorkspaceAttachments`)을 넣어 포크 파일 `attachmentstore/lado_ignore.go` 를 지웠다. 시험은 남겼다.
+- 원본이 워커 소식 말풍선을 다시 그렸다. 이름과 시각이 본문 첫 줄에 떠 있지 않고 말풍선의 머리 줄에 놓인다. 그 줄의 줄 높이를 맞추던 훅(#82, `WorkerUpdates.tsx`)은 대상이 없어져 없앴고, 새 말풍선은 줄 높이 규칙이 이미 덮는 `chat-bubble` 모양이다.
 
 v0.16.3 에서 원본 변경에 맞춘 LADO 기능(결정은 이슈 #114 의 계획 1~13):
 
@@ -577,6 +582,10 @@ v0.16.3 에서 원본 변경에 맞춘 LADO 기능(결정은 이슈 #114 의 계
 - **지시문.** 원본은 보고할 곳이 없는 워커에서 «Worker Reports» 절을 뺀다. LADO 는 워커 보고를 직접 읽으므로 LADO 가 시작한 워커는 늘 받는다. 관리자 병합 문장(`ao pr merge --admin`)은 LADO 워커 지시문에서 뺀다. 원본의 «PR 을 올리면 턴을 끝내고 감시를 새로 시작하지 마라»는 그대로 두었고, LADO 작업 글이 완료 보고 전에 Monitor 로 CI 를 보도록 허용하는 것도 그대로다.
 - **lint 와 층 규칙.** 원본이 디자인 lint·hooks lint·문서 링크 검사를 막는 검사로 올리고 백엔드의 층 규칙을 넓혔다. 예외와 기준선을 더하지 않고 LADO 코드를 고쳤다(§3 의 6·7단계).
 - **보존 세션의 PR 관측(#53).** 원본이 관측기의 세션 읽기를 살아 있는 세션만으로 좁혔다(`ListLiveSessions`). 충돌 없이 합쳐졌지만 LADO 가 아직 정산하지 않은 끝난 세션의 PR 을 더는 읽지 않게 됐다. 보존 세션을 ID 로 읽게 고쳤다(`observe/scm/lado_retained.go`). 포크 시험 넷이 잡았다.
+- **LADO 변경 알림의 화면 새로 고침.** 원본이 변경 알림을 받을 때 «밀린 것이 있을 때만» 새로 고침을 예약하게 바꿨다. 충돌 없이 합쳐졌지만 LADO 의 대기 목록은 그 조건에 없어서, LADO 작업만 바뀐 알림은 작업 줄·계획·규칙 화면을 새로 고치지 않게 됐다. LADO 만 바뀐 알림도 예약하게 고쳤다(`event-transport.ts`). 포크 시험 셋이 잡았다.
+- **`@` 제안의 낡은 선택 거절.** 원본이 작성 칸의 제안 선택을 «지금의 제안 목록과 맞대기»로 바꿨다. `@browser` 행(#40)은 클릭된 행을 함께 넘기는데, 충돌을 풀며 그 행을 그대로 믿게 써서 원본의 거절이 꺼졌다. 클릭된 행은 값이 같은 행을 가르는 데만 쓰게 고쳤다(`ChatComposer.tsx`). 원본 시험이 잡았다.
+- **화면 시험의 기대.** 원본이 승인 카드의 이름을 질문 문장으로, 자동 메시지의 이름표를 «Automation update»·«Message from …» 으로 바꿨고 대화 화면이 계정 조회 훅을 쓰게 했다. 포크 시험(작성 칸의 승인 대기 #39, LADO 전달 이름표, `/clear` 앞 접기, 줄 높이)의 기대와 준비를 맞췄다. 원본의 새 시험 둘(대화의 웹 링크, Cloud 워커의 링크)은 포크의 링크 규칙(그냥 클릭은 시스템 브라우저, TDD §11)에 맞춰 수정키 클릭으로 바꿨다.
+- **선택 도구 모음의 화면 시험.** 원본이 대화에서 글을 골랐을 때 뜨는 도구 모음을 높이 126px 의 입력 상자로 키웠다. 상자는 첫 줄 위에 자리가 있을 때만 위에 놓이는데, 포크는 채팅 줄 높이가 1.32 라(#82, 원본 1.58) 원본 시험이 고르는 넷째 문단이 13px 위에 있어 상자가 아래로 뒤집혔다. 제품 동작은 원본 그대로이고, 원본의 Playwright 시험 하나(`files-ask-in-chat.spec.ts`)가 여섯째 문단부터 고르게 했다.
 - **계정 한도는 Claude·Codex 계정만.** 원본이 OpenCode 에 계정을 들였다. LADO 의 계정 한도는 키 해석·수동 해제·알림 이름이 Claude 와 Codex 만 안다. 그래서 그 밖의 제공자(OpenCode, 그리고 v0.16.2 부터 계정이 있던 Agy)에는 계정 키를 만들지 않는다. 그 세션이 한도에 닿으면 그 워커만 쉰다.
 - **밖으로 보내는 것.** 새 전송 자리와 Wrapped 2026 을 확인했다. 원본의 Sentry·PostHog 키는 제품 코드에 없고 기본값은 꺼짐이다(TDD §11).
 - **DB.** 원본 마이그레이션 35개가 더해졌고 LADO 트랙과 행은 그대로다. 새 도우미는 필요 없었다(TDD §4.1).
@@ -625,3 +634,7 @@ v0.16.3 에서 원본 변경에 맞춘 LADO 기능(결정은 이슈 #114 의 계
 - 훅 유실: `git grep -c "LADO fork"` 가 `main` 의 802개 파일 1,304건에서 줄어든 파일은 11개이고 모두 «옮김·없앰»이다(TDD §1.2 의 맺음 문단). TDD §1.2 표의 줄을 스크립트로 HEAD 의 파일·이름과 맞댔다.
 - 건수가 못 잡은 것: 충돌 없이 합쳐진 원본 변경 둘이 LADO 동작을 바꿨고(보존 세션의 PR 관측, OpenCode 계정 키) 포크 시험 다섯이 잡았다. 초안 PR 의 `build-test` 와 로컬 전체 `go test ./...` 에서 같이 실패했다.
 - `doc-links`: 세션의 worktree 에서는 통과했고 CI 의 깨끗한 체크아웃에서 6건 실패했다. Orchestrator 가 worktree 에 쓰고 그 안에서만 무시하는 `.claude/settings.local.json` 을 포크 문서가 가리켜서다. 루트 `.gitignore` 에 그 경로를 더해 풀었다.
+- 전체 Go 시험(CI 처럼 환경 변수를 걷고): `go test -count=1 -json ./...` 371개 패키지 가운데 통과 341·시험 없음 28·실패 2, 시험은 통과 37,502·skip 141·실패 1. 실패 둘은 병합 탓이 아니다. `internal/service/ladoverify` 의 `TestStartCancelsLeftoverCheckRuns` 는 부하가 있을 때 한 번 흔들렸고(패키지는 `main` 과 같다; 다시 돌린 `-count=300`, `-race -count=150 -cpu=1,4`, `main` 사본의 `-count=300` 모두 통과), `internal/cli` 는 이 기계의 `moshi-hook` 이 시험 서버에 요청을 보내 패닉이 났다(`main` 사본에서도 같고, 네트워크를 막은 이름공간에서는 통과). `go vet ./...`·`go vet -race ./...` 통과, golangci-lint v2.14.0 `0 issues`, `-tags e2e` 의 CLI 시험 14개 통과.
+- 전체 vitest(네 조각을 하나씩): 처음에 27건 실패(§3 의 7단계)했고 고친 뒤 26,290건 가운데 통과 26,283·skip 6·실패 1. 남은 1건은 원본의 새 시험 `CloudWorkspaceExplorer.test.tsx` 의 초점 단언으로, 원본 태그 그대로의 사본에서도 같은 오류로 실패한다(초점을 다음 프레임에 준다). `npm run frontend:typecheck`·`typecheck:e2e`·`lint:design`·`lint:hooks`·`lint:types`·`lint:deps` 통과, mobile 720개 파일 8,346건, product-ui 12개 파일 198건, config 시험 여섯 51건 통과.
+- renderer-smoke(표시된 235건, 작업자 4): 첫 실행은 통과 232·재시도에서 통과 2·실패 1. 실패 1건은 포크의 줄 높이가 원본 시험의 전제를 깬 것이라 시험을 맞췄고(§11 «선택 도구 모음의 화면 시험»), 고친 뒤 따로 돌려 3/3 통과했다. 둘째 실행은 통과 230·재시도에서 통과 4·실패 1(`remote-host-retry.spec.ts` 의 한 시험)이고, 그 시험은 원본 태그 사본에서도 파일 순서대로 돌리면 3/3 실패한다. 재시도에서 통과한 시험들은 따로 돌리면 통과했다. 이 기계에서는 실행마다 다른 시험이 흔들리므로, 이 차선의 판정은 ready 로 바꾼 PR 의 CI(고정된 Playwright 컨테이너)로 한다.
+- 표시 없는 Playwright 시험 하나(`files-ask-in-chat.spec.ts` 의 «a highlight across removed and added lines quotes both, with markers»)는 앞 시험이 실패한 직후에 돌 때 포크에서만 실패했다(따로 돌리면 3/3 통과). Enter 를 누르는 순간 초점이 아직 diff 보기에 있고 작성 칸에는 조금 뒤에 온다. 원본 태그에서는 그 순간 이미 작성 칸에 있다. CI 가 돌리지 않는 시험이라 이번에는 고치지 않고 적어 둔다.
