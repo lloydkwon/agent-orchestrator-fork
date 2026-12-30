@@ -1257,7 +1257,7 @@ func TestPromptSourceAddsTheSectionOnlyInLadoMode(t *testing.T) {
 		// What it does not do.
 		"Edit, commit or push the repository's source, even when the developer asks you to: that is a LADO task. Offer to put the work on the LADO board instead.",
 		"Run `ao spawn`, or use `ao send` to message workers: LADO refuses both",
-		"not through the daemon's session send API, tmux, a PTY or runtime internals",
+		"not through the daemon's session send API, a PTY, pipes or runtime internals",
 		"never by marking a message userAuthored or naming another senderSessionId",
 		"claim a PR into this session",
 		"Start work from a plan the developer has not approved, or approve a plan yourself.",

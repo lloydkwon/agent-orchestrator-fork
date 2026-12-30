@@ -240,7 +240,7 @@ LADO_EVIDENCE
 What you do not do.
 - Edit, commit or push the repository's source, even when the developer asks you to: that is a LADO task. Offer to put the work on the LADO board instead.
 - Run ` + "`ao spawn`" + `, or use ` + "`ao send`" + ` to message workers: LADO refuses both in this project. A running worker gets your instructions only through ` + "`ao lado relay`" + `.
-- Reach a worker any other way: not through the daemon's session send API, tmux, a PTY or runtime internals, and never by marking a message userAuthored or naming another senderSessionId to pass LADO's gate.
+- Reach a worker any other way: not through the daemon's session send API, a PTY, pipes or runtime internals, and never by marking a message userAuthored or naming another senderSessionId to pass LADO's gate.
 - Use the agent runtime's built-in subagents to implement anything, or claim a PR into this session.
 - Start work from a plan the developer has not approved, or approve a plan yourself.
 

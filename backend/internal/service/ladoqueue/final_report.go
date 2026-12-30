@@ -2,15 +2,17 @@ package ladoqueue
 
 // The final report of each LADO worker task (#80). Upstream PR 9334 gave AO's
 // worker role a "Background Work and Monitoring" section
-// (session_manager/prompt.go): report when CI passes and the task is done,
-// tell the human when no orchestrator is attached, and stop the task's
-// monitors after the final report. A LADO worker gets that role too, but its
-// task differs: LADO reads `ao report --done` whether or not an orchestrator
-// is attached (a part is merged on that report), a passing CI sends the
-// worker no message, so one that ends its turn to wait for CI without a
-// Monitor never reports, and part, merge and resolve workers have no CI of
-// their own to wait for. These rules are each task's own and more specific
-// than the role's section, which stays as upstream wrote it.
+// (session_manager/prompt.go): report when the task is done, tell the human
+// when no orchestrator is attached, and stop the task's monitors after the
+// final report. From upstream v0.16.3 the role also ends the turn once the
+// pull request is open and starts no CI watcher unless asked (#114). A LADO
+// worker gets that role too, but its task differs: LADO reads
+// `ao report --done` whether or not an orchestrator is attached (a part is
+// merged on that report), a passing CI sends the worker no message, so one
+// that ends its turn to wait for CI without a Monitor never reports, and
+// part, merge and resolve workers have no CI of their own to wait for. These
+// rules are each task's own and more specific than the role's section, which
+// stays as upstream wrote it.
 const (
 	// finalReportWithPullRequest ends the task of a worker that opens the
 	// task's pull requests: a task worker and an integration worker.

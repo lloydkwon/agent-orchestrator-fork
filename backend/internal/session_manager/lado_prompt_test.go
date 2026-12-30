@@ -25,7 +25,7 @@ var aoDelegationPhrases = []string{
 var ladoOrchestratorKeeps = []string{
 	"## AO Orchestrator Role (LADO mode)",
 	"the LADO project section below defines your role, and it replaces AO's default orchestrator rules",
-	"Do not bypass AO or LADO by writing to tmux, PTY, pipes or runtime internals, or by calling the daemon's session send API to reach a worker",
+	"Do not bypass AO or LADO by writing to PTY, pipes or runtime internals, or by calling the daemon's session send API to reach a worker",
 	"Do not use the agent runtime's built-in subagent or task-delegation tools for implementation work",
 	"Never claim a PR into the orchestrator session",
 	"Never end a turn promising to check on something later unless something will bring it back to you: a LADO notice, a worker's report, or a monitor or background task you started that is still running.",
@@ -186,17 +186,26 @@ func TestLadoPromptReplacementsMatchAOText(t *testing.T) {
 	if section := ladoOrchestratorLinksSection(promptProject{ID: "mer"}); !strings.Contains(orchestrator, section) || !strings.HasPrefix(section, orchestratorLinksHeading) {
 		t.Errorf("AO's orchestrator prompt lacks the link rules LADO takes from it: %q", section)
 	}
+	worker := buildSystemPromptText(systemPromptConfig{Role: sessionPromptRoleWorker, Project: promptProject{ID: "mer", Repo: "org/mer"}})
+	for _, edit := range ladoWorkerEdits {
+		if n := strings.Count(worker, edit.aoText); n != 1 {
+			t.Errorf("AO's worker prompt has %q %d times, want once", edit.aoText, n)
+		}
+	}
 }
 
-// A worker LADO started gets AO's worker role without the sections its gate
-// refuses; every other worker gets them all, and a project's own rules stay
-// whatever their heading.
+// A worker LADO started gets AO's worker role without the sections and rules
+// its gate refuses; every other worker gets them all, and a project's own
+// rules stay whatever their heading. Upstream v0.16.3 leaves the reports out
+// of a worker with nobody to report to; LADO reads a worker's reports itself,
+// so one it started keeps them while no orchestrator runs (#114).
 func TestLadoWorkerPromptOmitsWhatTheGateRefuses(t *testing.T) {
 	ctx := context.Background()
 	m := newLadoPromptManager(&recordingLadoSource{})
 	st := m.store.(*fakeStore)
 	project := st.projects["mer"]
 	project.Config.AgentRules = "Keep changes small.\n\n## Subagents\n\nOur own rule."
+	project.RepoOriginURL = "https://github.com/acme/mercury"
 	st.projects["mer"] = project
 	for id, request := range map[domain.SessionID]string{
 		"run": "lado:lado-queue-1/1", "plan": "lado:plan:req-1/planner/1", "person": "", "automation": "automation:1",
@@ -217,10 +226,18 @@ func TestLadoWorkerPromptOmitsWhatTheGateRefuses(t *testing.T) {
 					t.Errorf("%s (chat %v): %q in the worker role = %v, want %v", id, chat, heading, !lado, lado)
 				}
 			}
-			for _, heading := range []string{"## Worker Role", "## Worker Reports", "## Task Source", "## Background Work and Monitoring", "## Docker Containers"} {
+			for _, edit := range ladoWorkerEdits {
+				if strings.Contains(role, edit.aoText) == lado {
+					t.Errorf("%s (chat %v): %q in the worker role = %v, want %v", id, chat, edit.aoText, !lado, lado)
+				}
+			}
+			for _, heading := range []string{"## Worker Role", "## Task Source", "## Background Work and Monitoring", "## Docker Containers"} {
 				if !strings.Contains(role, heading+"\n") {
 					t.Errorf("%s (chat %v): the worker role lacks %q", id, chat, heading)
 				}
+			}
+			if reports := strings.Contains(role, "## Worker Reports\n\nReport meaningful progress to Orchestrator:"); reports != lado {
+				t.Errorf("%s (chat %v): reports with no orchestrator running = %v, want %v", id, chat, reports, lado)
 			}
 		}
 	}
@@ -235,7 +252,7 @@ func TestLadoWorkerPromptKeepsUpstreamBackgroundWorkSection(t *testing.T) {
 	if err != nil {
 		t.Fatalf("buildSystemPrompt: %v", err)
 	}
-	section, _, _ := strings.Cut(workerBackgroundWorkRules("", ""), "\n\nWhen CI passes")
+	section, _, _ := strings.Cut(workerBackgroundWorkRules("", ""), "\n\nWhen your task is complete")
 	background := strings.Index(prompt, section)
 	lado := strings.Index(prompt, ladoWorkerSection)
 	if background < 0 || lado < 0 || background > lado {
