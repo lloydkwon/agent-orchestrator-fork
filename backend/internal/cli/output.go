@@ -31,6 +31,7 @@ var jsonRefused = withLadoJSONRefused(map[string]string{ // LADO fork: lado_json
 	"ao update":                  "it runs the installer, which prints its own progress",
 	"ao triage":                  "it is interactive",
 	"ao artifact":                jsonRefusedGroup,
+	"ao worker":                  jsonRefusedGroup,
 	"ao service":                 jsonRefusedGroup,
 	"ao task":                    jsonRefusedGroup,
 	"ao daemon":                  jsonRefusedInternal,

@@ -69,10 +69,7 @@ func (m *Manager) LaunchColdChatSwitch(
 	// The launch describes the target, never the exited source.
 	targetRec := rec
 	targetRec.Harness = target
-	launch, err := m.launchSourceFor(ctx, rec, project)
-	if err != nil {
-		return errors.Errorf("switch %s: %w", id, err)
-	}
+	launch := launchSource{env: project.Config.Env}
 	// LADO fork: LADO's section is built for the target; the row still names the source.
 	systemPrompt, err := m.launchSystemPrompt(withLadoPromptHarness(ctx, target), rec, launch, true)
 	if err != nil {
@@ -117,7 +114,6 @@ func (m *Manager) LaunchColdChatSwitch(
 			if prepareErr != nil {
 				return nil, prepareErr
 			}
-			launch.tag(launchEnv)
 			if hasAgent {
 				m.augmentAgentRuntimeEnv(agent, launchEnv)
 				// LADO fork: the target runs on its LADO config home (lado_setup_home.go).
