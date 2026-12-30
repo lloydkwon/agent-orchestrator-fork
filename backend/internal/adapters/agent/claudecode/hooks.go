@@ -121,7 +121,7 @@ func claudeSettingsPath(workspacePath string) string {
 // GetAgentHooks installs AO's Claude Code hooks, preserving user-defined hooks and unrelated settings.
 func (p *Plugin) GetAgentHooks(ctx context.Context, cfg ports.WorkspaceHookConfig) error {
 	if cfg.ChatMode {
-		return claudeChatHooks.Install(ctx, cfg.WorkspacePath)
+		return chatHooksFor(cfg).Install(ctx, cfg.WorkspacePath) // LADO fork: a LADO session keeps its guard hooks (lado_chat_hooks.go)
 	}
 	return claudeHooks.Install(ctx, cfg.WorkspacePath)
 }

@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -230,6 +231,93 @@ func TestLadoReadOnlySessionsAreMarked(t *testing.T) {
 				t.Errorf("%s %s: plan worker %q gardener %q, want %q %q", id, name,
 					env[domain.LadoPlanWorkerEnv], env[domain.LadoKnowledgeGardenerEnv], marks[0], marks[1])
 			}
+		}
+	}
+}
+
+// claudeHookMatchers lists the matchers ("" for none) that the workspace's
+// Claude Code settings run command under for event.
+func claudeHookMatchers(t *testing.T, workspace, event, command string) []string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(workspace, ".claude", "settings.local.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var settings struct {
+		Hooks map[string][]struct {
+			Matcher string `json:"matcher"`
+			Hooks   []struct {
+				Command string `json:"command"`
+			} `json:"hooks"`
+		} `json:"hooks"`
+	}
+	if err := json.Unmarshal(data, &settings); err != nil {
+		t.Fatal(err)
+	}
+	matchers := []string{}
+	for _, group := range settings.Hooks[event] {
+		for _, hook := range group.Hooks {
+			if hook.Command == command {
+				matchers = append(matchers, group.Matcher)
+			}
+		}
+	}
+	return matchers
+}
+
+// LADO's guards answer PreToolUse and PermissionRequest. Upstream's hook set
+// for a Chat (v0.16.3) keeps the first for the Artifact tool only and drops
+// the second, so a LADO session started as a Chat gets both back for every
+// tool, and every other Chat gets upstream's set. A subagent that works in a
+// worker's folder installs the terminal set there, which keeps both too.
+func TestLadoChatSessionsKeepTheirGuardHooks(t *testing.T) {
+	ctx := context.Background()
+	claude := claudeagent.New()
+	st := newFakeStore()
+	const preToolUse, permissionRequest = "ao hooks claude-code pre-tool-use", "ao hooks claude-code permission-request"
+	everyTool := []string{""}
+	sessions := map[domain.SessionID]struct {
+		clientRequestID string
+		preToolUse      []string
+		permission      []string
+	}{
+		"run":    {domain.LadoClientRequestID("lado-queue-1", 1), everyTool, everyTool},
+		"plan":   {domain.LadoPlanWorkerClientRequestID("req-1", domain.LadoPlanRoleDesigner, 1), everyTool, everyTool},
+		"garden": {domain.LadoGardenerClientRequestID("mer", "run-1", 2), everyTool, everyTool},
+		"plain":  {"", []string{"^Artifact$"}, []string{}},
+	}
+	for id, session := range sessions {
+		st.sessions[id] = domain.SessionRecord{ID: id, ProjectID: "mer", ClientRequestID: session.clientRequestID}
+	}
+	st.sessions["sub"] = domain.SessionRecord{ID: "sub", ProjectID: "mer", Kind: domain.KindSubagent}
+	m := New(Deps{Store: st, Agents: testAgentRegistry{domain.HarnessClaudeCode: claude, domain.HarnessCodex: fakeAgent{}}})
+	m.SetLadoSetupHome(&fakeLadoHome{home: t.TempDir()})
+
+	workspaces := map[domain.SessionID]string{}
+	for id, session := range sessions {
+		workspace := t.TempDir()
+		workspaces[id] = workspace
+		if err := m.prepareWorkspace(ctx, claude, id, workspace, "", "", ports.AgentConfig{}, map[string]string{"PATH": "/bin"}, workspaceRestoreContext{}, true); err != nil {
+			t.Fatalf("%s: prepareWorkspace: %v", id, err)
+		}
+		if got := claudeHookMatchers(t, workspace, "PreToolUse", preToolUse); !slices.Equal(got, session.preToolUse) {
+			t.Errorf("%s: PreToolUse runs AO's hook under matchers %q, want %q", id, got, session.preToolUse)
+		}
+		if got := claudeHookMatchers(t, workspace, "PermissionRequest", permissionRequest); !slices.Equal(got, session.permission) {
+			t.Errorf("%s: PermissionRequest runs AO's hook under matchers %q, want %q", id, got, session.permission)
+		}
+	}
+
+	borrower := subagentLaunch{record: st.sessions["sub"], cfg: ports.SpawnConfig{Harness: domain.HarnessClaudeCode}}
+	if !borrower.record.BorrowsWorkspace() {
+		t.Fatal("the subagent does not borrow a folder; this test no longer tests that path")
+	}
+	if err := m.prepareSubagentWorkspace(ctx, claude, borrower, workspaces["run"], "", map[string]string{"PATH": "/bin"}); err != nil {
+		t.Fatalf("prepareSubagentWorkspace: %v", err)
+	}
+	for event, command := range map[string]string{"PreToolUse": preToolUse, "PermissionRequest": permissionRequest} {
+		if got := claudeHookMatchers(t, workspaces["run"], event, command); !slices.Equal(got, everyTool) {
+			t.Errorf("after a subagent joined the worker's folder, %s runs AO's hook under matchers %q, want %q", event, got, everyTool)
 		}
 	}
 }
