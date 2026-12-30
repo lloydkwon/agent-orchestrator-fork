@@ -82,5 +82,6 @@ Decided in issue #120, plan revision 1. Design in TDD §7.2.
 **Consequences.**
 
 - Within 10 minutes after an approval the rules LADO judges by can be stale. If a required check is added in that time and fails, LADO attempts the merge and GitHub refuses it; for a task with pre-merge SQL the SQL may have applied by then.
+- LADO knows the required checks from the branch's rulesets only, as the verification does. A check that only a classic branch protection requires is not required to LADO. When such a check failed and the rulesets' checks passed, the gate says yes while GitHub keeps the PR `blocked`: the merge stops as `not_mergeable`, which does not stop the check before the merge unless it is a conflict. For a task with pre-merge SQL the SQL may have applied by then, where `ci_failing` stopped it before this change.
 - The merge needs every check of a required name to pass, while the verification sees the one row stored for that name. The merge is the stricter of the two.
 - Not changed: an admin merge, a stacked merge (`MergeStack` judges each layer by the summary), a PR LADO does not track, and GitLab's merge, whose summary already passes when only `allow_failure` jobs failed. GitLab's verification still counts such a job as failed, so that merge request is not approved in the first place; issue #122.
