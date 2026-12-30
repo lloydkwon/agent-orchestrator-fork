@@ -2305,6 +2305,98 @@ describe("approving an integration", () => {
 		]);
 	});
 
+	// The phone's summary (backend/internal/service/ladophone/summary_test.go)
+	// words these lines with the same Korean characters.
+	it("names the checks the rules do not require that failed or still run, in Korean (#120)", async () => {
+		const items: VerifyItem[] = [
+			{
+				kind: "required_checks",
+				outcome: "pass",
+				details: {
+					required: ["build-test", "ci-ok"],
+					rulesetRead: true,
+					// The record lists the checks by name.
+					checks: [
+						{ name: "build-test", status: "passed", required: true },
+						{ name: "ci-ok", status: "passed", required: true },
+						{ name: "docs", status: "passed", required: false },
+						{ name: "e2e-nightly", status: "in_progress", required: false },
+						{ name: "lint-extra", status: "skipped", required: false },
+						{ name: "live-feeds", status: "failed", required: false },
+						{ name: "npm audit", status: "cancelled", required: false },
+						{ name: "perf", status: "queued", required: false },
+						{ name: "scan", status: "unknown", required: false },
+						{ name: "z-preview", status: "in_progress", required: false },
+					],
+				},
+			},
+			{ kind: "paths", outcome: "confirm", code: "outside_plan", details: { protected: [], outsidePlan: ["docs/a.md"], outsideCount: 1 } },
+		];
+		const codes = ["outside_plan"];
+		const { approveIntegration, calls, dialog } = setup(
+			{ locale: () => "ko" },
+			{ integrationPreview: () => json(200, integrationPreview({ items, confirm: codes })) },
+		);
+		await approveIntegration({ sessionId: "demo-7" });
+		expect(dialogOptions(dialog).detail?.split("\n\n")[0]?.split("\n")).toEqual([
+			"작업: Fix the flaky login test",
+			"head: 1234567890ab",
+			"검증 항목 2개 중 1개 통과",
+			"필수가 아닌 검사 실패 (2): live-feeds, npm audit. 이 검사는 병합을 막지 않습니다.",
+			// Four still run, three are named.
+			"필수가 아닌 검사 진행 중 (4): e2e-nightly, perf, scan, …. LADO는 이 검사를 기다리지 않고 병합합니다.",
+			"계획 밖 변경 경로 (1): docs/a.md",
+		]);
+		expect(JSON.parse(String(calls[2]!.init.body)).acknowledge).toEqual(codes);
+	});
+
+	it.each([
+		{
+			name: "one that failed",
+			checks: [
+				{ name: "ci", status: "passed", required: true },
+				{ name: "docs", status: "failed", required: false },
+			],
+			lines: ["Failed checks that are not required (1): docs. They do not block the merge."],
+		},
+		{
+			name: "one still running",
+			checks: [
+				{ name: "ci", status: "passed", required: true },
+				{ name: "e2e", status: "queued", required: false },
+			],
+			lines: ["Checks still running that are not required (1): e2e. LADO merges without waiting for them."],
+		},
+		{
+			name: "none: those not required passed or were skipped",
+			checks: [
+				{ name: "ci", status: "passed", required: true },
+				{ name: "docs", status: "passed", required: false },
+				{ name: "e2e", status: "skipped", required: false },
+			],
+			lines: [],
+		},
+		{
+			// Rules that name no check make every check required.
+			name: "none: every check is required",
+			checks: [
+				{ name: "ci", status: "passed", required: true },
+				{ name: "lint", status: "skipped", required: true },
+			],
+			lines: [],
+		},
+	])("adds a line for the checks not required only when it names one: $name (#120)", async ({ checks, lines }) => {
+		const items: VerifyItem[] = [{ kind: "required_checks", outcome: "pass", details: { required: ["ci"], rulesetRead: true, checks } }];
+		const { approveIntegration, dialog } = setup({}, { integrationPreview: () => json(200, integrationPreview({ outcome: "pass", items, confirm: [] })) });
+		await approveIntegration({ sessionId: "demo-7" });
+		expect(dialogOptions(dialog).detail?.split("\n\n")[0]?.split("\n")).toEqual([
+			"Task: Fix the flaky login test",
+			"Head: 1234567890ab",
+			"Passed: 1 of 1 verification items",
+			...lines,
+		]);
+	});
+
 	it("does not ask while LADO still verifies the head or a check on it failed", async () => {
 		const items: VerifyItem[] = [
 			{ kind: "required_checks", outcome: "fail", code: "checks_failed", details: { checks: [] } },

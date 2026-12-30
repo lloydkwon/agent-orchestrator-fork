@@ -9911,5 +9911,9 @@
 	"lado.error.sessionNotMovable": "このコンピューターで行う LADO 作業のセッションのため、別のコンピューターへは移動できません。タスク、計画、ルールはこのコンピューターにあります。",
 	"lado.error.projectAddRepoBlocked": "LADO モードがオンのため、この方法ではリポジトリを追加できません。プロジェクトのフォルダーが移動してしまうためです。プロジェクトの LADO 設定でリポジトリを接続してください。",
 	"lado.error.projectRootMoved": "LADO モードをオンにできません。このプロジェクトのフォルダーは Orchestrator が管理するフォルダーに移動されています。リポジトリのフォルダーを別のプロジェクトとして登録し、そこで LADO をオンにしてください。",
-	"lado.error.modelFixed": "承認済みのタスクを実行するワーカーのため、モデルは変更できません。タスク開始時のモデルをそのまま使います。"
+	"lado.error.modelFixed": "承認済みのタスクを実行するワーカーのため、モデルは変更できません。タスク開始時のモデルをそのまま使います。",
+	"lado.presence.integration.optionalChecksFailed": "必須ではないチェックの失敗（{{count}}）: {{examples}}。これらのチェックはマージを妨げません。",
+	"lado.presence.integration.optionalChecksRunning": "必須ではないチェックが実行中（{{count}}）: {{examples}}。LADO はこれらのチェックを待たずにマージします。",
+	"lado.verify.checks.optionalFailed": "必須ではないチェックの失敗: {{names}}",
+	"lado.verify.checks.optionalRunning": "必須ではないチェックが実行中: {{names}}"
 }

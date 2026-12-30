@@ -10248,5 +10248,9 @@
 	"lado.error.sessionNotMovable": "Cette session appartient à un travail LADO sur cet ordinateur et ne peut pas être déplacée vers un autre. Sa tâche, son plan et ses règles restent ici.",
 	"lado.error.projectAddRepoBlocked": "Le mode LADO est activé : impossible d’ajouter un dépôt de cette façon, car le dossier du projet serait déplacé. Connectez-le dans les réglages LADO du projet.",
 	"lado.error.projectRootMoved": "Impossible d’activer le mode LADO : Orchestrator a déplacé ce projet dans un dossier qui lui est propre. Enregistrez le dossier du dépôt comme projet distinct et activez-y LADO.",
-	"lado.error.modelFixed": "Ce worker exécute une tâche approuvée : son modèle ne peut pas changer. Il garde le modèle avec lequel la tâche a démarré."
+	"lado.error.modelFixed": "Ce worker exécute une tâche approuvée : son modèle ne peut pas changer. Il garde le modèle avec lequel la tâche a démarré.",
+	"lado.presence.integration.optionalChecksFailed": "Vérifications non requises en échec ({{count}}) : {{examples}}. Elles ne bloquent pas la fusion.",
+	"lado.presence.integration.optionalChecksRunning": "Vérifications non requises encore en cours ({{count}}) : {{examples}}. LADO fusionne sans les attendre.",
+	"lado.verify.checks.optionalFailed": "Non requises, en échec : {{names}}",
+	"lado.verify.checks.optionalRunning": "Non requises, en cours : {{names}}"
 }
