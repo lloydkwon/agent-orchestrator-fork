@@ -57,4 +57,5 @@ go test -race ./...              # CI runs with -race
 - Computer use reaches the LAN listener only through the authenticated `/api/v1/remote-computer-use` routes. They accept only a paired device's token and refuse every call until that device's row is on in Settings > Computer use agents > Other computers. The settings themselves stay loopback-only.
 - The authenticated `/api/v1/lend` WebSocket lets another computer's desktop serve this computer's browser and computer-use steps. It refuses agent tokens ([ADR 0009](../docs/adr/0009-lend-browser-and-screen.md)).
 - Managed cloudflared and Tailscale HTTPS endpoints wrap the authenticated mobile path. They do not authorize exposing the primary listener or adding an unauthenticated route.
+- **(LADO fork)** LADO's phone approval is one more exception ([ADR 0014](../docs/LJY-PRD/adr/0014-phone-passkey-approvals.md)): it binds no TCP port but a 0600 Unix socket that accepts only tailscaled's uid, reached through `tailscale serve`.
 - Do not add any other network-facing bind. Background: [ADR 0001](../docs/adr/0001-lan-listener-for-mobile.md), [../CONTEXT.md](../CONTEXT.md).
