@@ -3,6 +3,7 @@ package pr
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -498,4 +499,214 @@ func TestAdminMergeAsksTheGate(t *testing.T) {
 			}
 		})
 	}
+}
+
+// fakeLadoRequiredChecks is a merge gate that allows and also answers whether
+// the required checks passed (#120), recording what it is asked.
+type fakeLadoRequiredChecks struct {
+	fakeLadoMergeGate
+	passed bool
+	err    error
+	asks   []string
+	checks [][]domain.PullRequestCheck
+}
+
+func (g *fakeLadoRequiredChecks) RequiredChecksPassed(_ context.Context, pr domain.PullRequest, headSHA string, checks []domain.PullRequestCheck) (bool, error) {
+	g.asks = append(g.asks, pr.URL+"@"+headSHA+"->"+pr.TargetBranch)
+	g.checks = append(g.checks, checks)
+	return g.passed, g.err
+}
+
+// #120: AO's merge and LADO's merge preflight ask the gate through one
+// function, so one observation gives both the same blockers in the same
+// order. Only a gate that says every required check passed lifts a failing or
+// pending CI summary and an unstable PR; every other blocker stands.
+func TestMergeRequiredChecksGiveTheMergeAndThePreflightOneAnswer(t *testing.T) {
+	const (
+		requiredChecksGate = ""
+		plainGate          = "a gate without the required checks"
+		noGate             = "no gate"
+	)
+	gateFailed := apierr.Internal("LADO_MERGE_GATE_FAILED", "LADO could not check.")
+	summary := func(state domain.CIState) func(*ports.SCMObservation) {
+		return func(o *ports.SCMObservation) {
+			o.CI.Summary = string(state)
+			o.CI.Checks = []ports.SCMCheckObservation{{Name: "build-test", Status: "passed"}, {Name: "live-feeds", Status: "failed"}}
+		}
+	}
+	mergeability := func(state domain.Mergeability) func(*ports.SCMObservation) {
+		return func(o *ports.SCMObservation) { o.Mergeability = ports.SCMMergeabilityObservation{State: string(state)} }
+	}
+	observed := func(changes ...func(*ports.SCMObservation)) func(*ports.SCMObservation, *ports.SCMReviewObservation) {
+		return func(o *ports.SCMObservation, _ *ports.SCMReviewObservation) {
+			for _, change := range changes {
+				change(o)
+			}
+		}
+	}
+	failing, pending, unknown := summary(domain.CIFailing), summary(domain.CIPending), summary(domain.CIUnknown)
+	unstable := mergeability(domain.MergeUnstable)
+
+	cases := []struct {
+		name    string
+		gate    string
+		passed  bool
+		gateErr error
+		gitlab  bool
+		observe func(*ports.SCMObservation, *ports.SCMReviewObservation)
+		want    []string
+		// asks is how often each place asks the gate about the required checks.
+		asks int
+	}{
+		{name: "passed: a failing summary and an unstable PR", passed: true, observe: observed(failing, unstable), asks: 1},
+		{name: "passed: a pending summary", passed: true, observe: observed(pending), asks: 1},
+		{name: "passed: an unstable PR whose summary passes", passed: true, observe: observed(unstable), asks: 1},
+		{name: "not passed: a failing summary and an unstable PR", observe: observed(failing, unstable), asks: 1,
+			want: []string{domain.MergeBlockerCIFailing, domain.MergeBlockerNotMergeable}},
+		{name: "not passed: a pending summary", observe: observed(pending), asks: 1, want: []string{domain.MergeBlockerCIPending}},
+		{name: "passed: a blocked PR", passed: true, observe: observed(failing, mergeability(domain.MergeBlocked)), asks: 1,
+			want: []string{domain.MergeBlockerNotMergeable}},
+		{name: "passed: a conflicting PR", passed: true, observe: observed(failing, mergeability(domain.MergeConflicting)), asks: 1,
+			want: []string{domain.MergeBlockerNotMergeable}},
+		{name: "passed: a mergeability the host does not know", passed: true, observe: observed(failing, mergeability(domain.MergeUnknown)), asks: 1,
+			want: []string{domain.MergeBlockerNotMergeable}},
+		{name: "a gate that cannot read", passed: true, gateErr: gateFailed, observe: observed(failing, unstable), asks: 1},
+		{name: "passed: a draft", passed: true, observe: observed(failing, func(o *ports.SCMObservation) { o.PR.Draft = true }), asks: 1,
+			want: []string{domain.MergeBlockerDraft}},
+		{name: "passed: changes requested", passed: true, asks: 1, want: []string{domain.MergeBlockerChangesRequested},
+			observe: func(o *ports.SCMObservation, r *ports.SCMReviewObservation) {
+				failing(o)
+				r.Decision = string(domain.ReviewChangesRequest)
+			}},
+		{name: "passed: an unresolved comment", passed: true, asks: 1, want: []string{domain.MergeBlockerUnresolvedComments},
+			observe: func(o *ports.SCMObservation, r *ports.SCMReviewObservation) {
+				failing(o)
+				r.Threads = []ports.SCMReviewThreadObservation{{ID: "t1", Comments: []ports.SCMReviewCommentObservation{{ID: "c1"}}}}
+			}},
+		{name: "CI of another head", passed: true, observe: observed(failing, func(o *ports.SCMObservation) { o.CI.HeadSHA = strings.Repeat("b", 40) }),
+			want: []string{domain.MergeBlockerCIFailing, domain.MergeBlockerHeadMismatch}},
+		{name: "a partial check listing", passed: true, observe: observed(failing, func(o *ports.SCMObservation) { o.CI.Partial = true }),
+			want: []string{domain.MergeBlockerCIFailing}},
+		{name: "an unknown summary", passed: true, observe: observed(unknown), want: []string{domain.MergeBlockerCIUnknown}},
+		{name: "passed: an unknown summary on an unstable PR", passed: true, observe: observed(unknown, unstable), asks: 1,
+			want: []string{domain.MergeBlockerCIUnknown}},
+		{name: "no pipeline", passed: true, observe: observed(func(o *ports.SCMObservation) { o.CI.Summary, o.CI.NoPipeline = string(domain.CIUnknown), true }),
+			want: []string{domain.MergeBlockerCINoPipeline}},
+		{name: "a merged PR", passed: true, observe: observed(failing, func(o *ports.SCMObservation) { o.PR.Merged = true }),
+			want: []string{domain.MergeBlockerMerged, domain.MergeBlockerCIFailing}},
+		{name: "a closed PR", passed: true, observe: observed(failing, func(o *ports.SCMObservation) { o.PR.Closed = true }),
+			want: []string{domain.MergeBlockerClosed, domain.MergeBlockerCIFailing}},
+		{name: noGate, gate: noGate, observe: observed(failing, unstable),
+			want: []string{domain.MergeBlockerCIFailing, domain.MergeBlockerNotMergeable}},
+		{name: plainGate, gate: plainGate, observe: observed(failing, unstable),
+			want: []string{domain.MergeBlockerCIFailing, domain.MergeBlockerNotMergeable}},
+		{name: "a passing summary on a mergeable PR", passed: true, observe: observed()},
+		// GitLab's summary is the pipeline's, which passes when only jobs with
+		// allow_failure failed; the failed job is still among the checks.
+		{name: "GitLab: only an allow_failure job failed", passed: true, gitlab: true, observe: observed(func(o *ports.SCMObservation) {
+			o.CI.Checks = []ports.SCMCheckObservation{{Name: "build", Status: "passed"}, {Name: "lint", Status: "failed"}}
+		})},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			ctx := context.Background()
+			pr, scm := mergeableActionFixture()
+			if c.gitlab {
+				pr.URL, pr.Provider, pr.Host = "https://gitlab.example.com/acme/widgets/-/merge_requests/42", "gitlab", "gitlab.example.com"
+				scm.observation.PR.URL = pr.URL
+			}
+			pr.TargetBranch, scm.observation.PR.TargetBranch = "main", "main"
+			c.observe(&scm.observation, &scm.review)
+			svc := NewActionService(ActionDeps{Store: &fakeActionStore{pr: pr, ok: true}, Reader: scm, Merger: scm})
+			gate := &fakeLadoRequiredChecks{passed: c.passed, err: c.gateErr}
+			switch c.gate {
+			case requiredChecksGate:
+				svc.SetMergeGate(gate)
+			case plainGate:
+				svc.SetMergeGate(&fakeLadoMergeGate{})
+			}
+
+			readiness, preflightErr := svc.LadoMergeReadiness(ctx, pr.URL, pr.Number, pr.HeadSHA)
+			preflightAsks := len(gate.asks)
+			_, mergeErr := svc.Merge(ctx, MergeRequest{PRID: "42", PRURL: pr.URL, ExpectedHeadSHA: pr.HeadSHA})
+			if mergeAsks := len(gate.asks) - preflightAsks; preflightAsks != c.asks || mergeAsks != c.asks {
+				t.Errorf("the preflight asked the gate %d times and the merge %d times, want %d each", preflightAsks, mergeAsks, c.asks)
+			}
+			for _, ask := range gate.asks {
+				if want := pr.URL + "@" + pr.HeadSHA + "->main"; ask != want {
+					t.Errorf("gate asked %q, want %q", ask, want)
+				}
+			}
+			if c.gateErr != nil {
+				if !errors.Is(preflightErr, c.gateErr) || !errors.Is(mergeErr, c.gateErr) || scm.mergeCalls != 0 {
+					t.Fatalf("preflight = %v, merge = %v with %d merges; want the gate's error from both and no merge", preflightErr, mergeErr, scm.mergeCalls)
+				}
+				return
+			}
+			if preflightErr != nil {
+				t.Fatalf("preflight = %v", preflightErr)
+			}
+			var refused []string
+			var blocked *MergeBlockedError
+			switch {
+			case errors.As(mergeErr, &blocked):
+				refused = blocked.Blockers
+			case mergeErr != nil:
+				t.Fatalf("merge = %v, want a merge or a MergeBlockedError", mergeErr)
+			}
+			if !slices.Equal(readiness.Blockers, c.want) || !slices.Equal(refused, c.want) {
+				t.Errorf("preflight blockers = %v, merge blockers = %v; want both %v", readiness.Blockers, refused, c.want)
+			}
+			wantMerges := 0
+			if len(c.want) == 0 {
+				wantMerges = 1
+			}
+			if scm.mergeCalls != wantMerges {
+				t.Errorf("%d merges, want %d", scm.mergeCalls, wantMerges)
+			}
+		})
+	}
+}
+
+// #120: the gate is asked about the branch the PR merges into on the host and
+// the checks the host reports, in the shape the SCM observer stores them. An
+// admin merge skips AO's guard, so it does not ask.
+func TestMergeRequiredChecksAsksAboutTheHostsBranchAndChecks(t *testing.T) {
+	setup := func() (domain.PullRequest, *fakeSCMAction, *fakeLadoRequiredChecks, *ActionService) {
+		pr, scm := mergeableActionFixture()
+		pr.TargetBranch, scm.observation.PR.TargetBranch = "main", "release"
+		scm.observation.CI.Summary = string(domain.CIFailing)
+		scm.observation.CI.Checks = []ports.SCMCheckObservation{
+			{Name: "build-test", Status: "passed", Conclusion: "success", URL: "https://ci.example.com/1", ProviderID: "1"},
+			{Name: "live-feeds", Status: "failed", Conclusion: "failure", LogTail: "404"},
+		}
+		scm.observation.Mergeability = ports.SCMMergeabilityObservation{State: string(domain.MergeUnstable)}
+		svc := NewActionService(ActionDeps{Store: &fakeActionStore{pr: pr, ok: true}, Reader: scm, Merger: scm})
+		gate := &fakeLadoRequiredChecks{passed: true}
+		svc.SetMergeGate(gate)
+		return pr, scm, gate, svc
+	}
+
+	t.Run("the merge", func(t *testing.T) {
+		pr, scm, gate, svc := setup()
+		if _, err := svc.Merge(context.Background(), MergeRequest{PRID: "42", PRURL: pr.URL, ExpectedHeadSHA: strings.ToUpper(pr.HeadSHA)}); err != nil || scm.mergeCalls != 1 {
+			t.Fatalf("merge = %v with %d merges, want one", err, scm.mergeCalls)
+		}
+		if want := []string{pr.URL + "@" + pr.HeadSHA + "->release"}; !slices.Equal(gate.asks, want) {
+			t.Errorf("gate asked %v, want %v", gate.asks, want)
+		}
+		want := []domain.PullRequestCheck{{Name: "build-test", Status: domain.PRCheckPassed}, {Name: "live-feeds", Status: domain.PRCheckFailed}}
+		if len(gate.checks) != 1 || !slices.Equal(gate.checks[0], want) {
+			t.Errorf("gate was given the checks %+v, want %+v", gate.checks, want)
+		}
+	})
+
+	t.Run("an admin merge", func(t *testing.T) {
+		pr, scm, gate, svc := setup()
+		gate.passed = false
+		_, err := svc.Merge(context.Background(), MergeRequest{PRID: "42", PRURL: pr.URL, ExpectedHeadSHA: pr.HeadSHA, Admin: true})
+		if err != nil || scm.mergeCalls != 1 || len(gate.asks) != 0 {
+			t.Fatalf("admin merge = %v with %d merges after %d questions about the required checks, want one merge and none", err, scm.mergeCalls, len(gate.asks))
+		}
+	})
 }

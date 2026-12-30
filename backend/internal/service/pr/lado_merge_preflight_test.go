@@ -156,3 +156,77 @@ func TestLadoMergeReadiness(t *testing.T) {
 		}
 	})
 }
+
+// #120: the preflight asks the gate whether the required checks passed, about
+// the head the host reports when its caller names none. A yes lifts the
+// failing summary and the unstable PR from the blockers, so LADO's SQL and
+// merge go on, while the mergeability it returns stays the host's.
+func TestLadoMergeReadinessMergeRequiredChecks(t *testing.T) {
+	setup := func(passed bool, change func(*fakeSCMAction)) (domain.PullRequest, *fakeLadoRequiredChecks, *ActionService) {
+		pr, scm := mergeableActionFixture()
+		pr.TargetBranch, scm.observation.PR.TargetBranch = "main", "main"
+		scm.observation.CI.Summary = string(domain.CIFailing)
+		scm.observation.Mergeability = ports.SCMMergeabilityObservation{State: string(domain.MergeUnstable)}
+		if change != nil {
+			change(scm)
+		}
+		svc := NewActionService(ActionDeps{Store: &fakeActionStore{pr: pr, ok: true}, Reader: scm, Merger: scm})
+		gate := &fakeLadoRequiredChecks{passed: passed}
+		svc.SetMergeGate(gate)
+		return pr, gate, svc
+	}
+	ctx := context.Background()
+
+	t.Run("passed keeps the host's mergeability", func(t *testing.T) {
+		pr, gate, svc := setup(true, nil)
+		got, err := svc.LadoMergeReadiness(ctx, pr.URL, pr.Number, pr.HeadSHA)
+		if err != nil {
+			t.Fatalf("readiness = %v", err)
+		}
+		if len(got.Blockers) != 0 || got.Mergeability != domain.MergeUnstable {
+			t.Errorf("readiness = %+v, want no blockers on a PR the host calls unstable", got)
+		}
+		if stoppers := domain.LadoDBChangeMergeStoppers(got); len(stoppers) != 0 {
+			t.Errorf("stoppers = %v, want none", stoppers)
+		}
+		if want := []string{pr.URL + "@" + pr.HeadSHA + "->main"}; !slices.Equal(gate.asks, want) || len(gate.asked) != 0 {
+			t.Errorf("gate asked %v about the required checks and %v to authorize, want %v and nothing", gate.asks, gate.asked, want)
+		}
+	})
+
+	t.Run("not passed stops LADO's SQL", func(t *testing.T) {
+		pr, _, svc := setup(false, nil)
+		got, err := svc.LadoMergeReadiness(ctx, pr.URL, pr.Number, pr.HeadSHA)
+		if err != nil {
+			t.Fatalf("readiness = %v", err)
+		}
+		if want := []string{domain.MergeBlockerCIFailing, domain.MergeBlockerNotMergeable}; !slices.Equal(got.Blockers, want) {
+			t.Errorf("blockers = %v, want %v", got.Blockers, want)
+		}
+		if stoppers := domain.LadoDBChangeMergeStoppers(got); !slices.Equal(stoppers, []string{domain.MergeBlockerCIFailing}) {
+			t.Errorf("stoppers = %v, want ci_failing", stoppers)
+		}
+	})
+
+	t.Run("no head asks about the host's", func(t *testing.T) {
+		pr, gate, svc := setup(true, nil)
+		got, err := svc.LadoMergeReadiness(ctx, pr.URL, 0, "")
+		if err != nil || len(got.Blockers) != 0 {
+			t.Fatalf("readiness = %+v, %v; want no blockers", got, err)
+		}
+		if want := []string{pr.URL + "@" + pr.HeadSHA + "->main"}; !slices.Equal(gate.asks, want) {
+			t.Errorf("gate asked %v, want %v", gate.asks, want)
+		}
+	})
+
+	t.Run("a host that reports no head is not asked", func(t *testing.T) {
+		pr, gate, svc := setup(true, func(scm *fakeSCMAction) { scm.observation.PR.HeadSHA, scm.observation.CI.HeadSHA = "", "" })
+		got, err := svc.LadoMergeReadiness(ctx, pr.URL, 0, "")
+		if err != nil || len(gate.asks) != 0 {
+			t.Fatalf("readiness = %v after %d questions, want none", err, len(gate.asks))
+		}
+		if want := []string{domain.MergeBlockerCIFailing, domain.MergeBlockerNotMergeable, domain.MergeBlockerHeadMismatch}; !slices.Equal(got.Blockers, want) {
+			t.Errorf("blockers = %v, want %v", got.Blockers, want)
+		}
+	})
+}
