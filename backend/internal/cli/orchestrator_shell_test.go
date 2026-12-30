@@ -21,6 +21,8 @@ var orchestratorRefusedCommands = []string{
 	"connector remove", "connector test", "daemon", "dev", "device setup", "hooks", "import", "launch", "login", "logout",
 	"mcp", "opencode-v2-auth", "pane run", "pane send", "pty-host", "remote", "remote-host", "repo-request", "review post-github", "secrets", "serve",
 	"service", "setup", "skills", "start", "stop", "token create", "token revoke", "triage", "unreal-provider", "update", "worker",
+	// LADO fork (#114): the fork's own commands stay refused; Orchestrator V2 is off here (TDD §1.2).
+	"attach", "board", "lado",
 }
 
 func TestEveryCommandIsAllowedOrRefusedForAnOrchestrator(t *testing.T) {

@@ -2328,6 +2328,7 @@ const BUNDLED_DAEMON_WAIT_MS = 10_000;
 // which name the fatal error, before it is classified.
 const DAEMON_EXIT_DRAIN_MS = 250;
 
+// LADO fork: the Background setting is the default (lado-desktop.ts).
 function daemonEnv(forceKeep = keepDaemonAlive(process.env, ladoDesktop.keepDaemonDefault())): NodeJS.ProcessEnv {
 	// AO_OWNER is the daemon's durable spawn-mode record: the daemon writes it
 	// into running.json and the attach path reads it to decide the supervisor
@@ -3176,6 +3177,7 @@ async function startDaemonInner(startEpoch: number, autoRestartIntent: DaemonAut
 	// defeating the keep-alive. Redirect stdio to ~/.ao/daemon.log and unref the
 	// child so the parent does not wait on it. Port discovery then relies on the
 	// running.json handshake (the log pipe scan is skipped).
+	// LADO fork: the Background setting is the default (lado-desktop.ts).
 	const keep = autoRestartIntent?.keepAlive ?? keepAliveOverride ?? replacementKeepAlive ?? keepDaemonAlive(process.env, ladoDesktop.keepDaemonDefault());
 	// We are about to own the daemon and hand it this launch's runtime token, so
 	// any forced replacement has been honored and must not leak into a later

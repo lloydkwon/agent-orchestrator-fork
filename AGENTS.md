@@ -142,6 +142,7 @@ The CLI's hand-mirrored DTOs are a deliberate manual boundary and are not genera
 
 - 설치본은 자동 업데이트(`lado-autoupdate`, 사용자 타이머 15분)가 main 병합을 `~/dev/system/agent-orchestrator-fork-builds/out-lado-auto-*` 로 빌드해, 세션이 조용할 때 바꾼다. 지금 빌드와 대기 중인 빌드는 `lado-autoupdate --status` 로 본다.
 - 손으로 설치본을 바꾸기 전에(앱 재시작, 런처·자동 시작·`~/.local/bin/ao` 를 다른 빌드로): `systemctl --user stop lado-autoupdate.timer` 를 한 뒤 `systemctl --user is-active lado-autoupdate.service` 가 `inactive` 인지 본다. 이미 돌던 회차는 타이머를 멈춰도 끝까지 돈다. 다 바꾸면 `systemctl --user start lado-autoupdate.timer`.
+- 앱을 끄는 것과 데몬을 끝내는 것은 다르다. 설치본은 Background 설정(Settings › General)이 기본으로 켜져 있어, «Quit Orchestrator Completely»(트레이 메뉴, 리눅스는 File 메뉴와 Ctrl+Q)로 앱을 끝내도 데몬과 세션은 계속 돈다. 원본 v0.16.3 부터 리눅스에서 창을 닫으면 앱도 끝나지 않고 창 없이 남는다. 데몬까지 끝내려면 `ao stop` 을 쓰고 `ao status` 로 확인한다. `ao stop` 은 세션을 끝내지 않고 떼어 두기만 해서 다음 데몬이 이어 받는다. Background 설정을 껐을 때만(또는 `AO_KEEP_DAEMON=0`) «Quit Orchestrator Completely» 가 데몬을 함께 끝내고 일하던 에이전트를 멈춘다.
 - main 의 조상이 아닌 빌드(손으로 만든 배포 브랜치)를 띄워 두면 자동 업데이트는 그 빌드를 담은 PR 이 병합될 때까지 덮지 않고 쉰다. PR 이 병합되면 다음 조용한 때 main 빌드로 바꾼다.
 - 자동 교체를 직접 돌릴 때는 `systemctl --user start lado-autoupdate.service` 로만 한다. 세션의 Bash(2분 제한)에서 `lado-autoupdate` 를 그냥 부르면 교체 도중 잘려 되돌리기가 못 돈다. `--status`·`--dry-run`·`--build-only` 는 괜찮다.
 - 원본 체크아웃(`~/dev/system/agent-orchestrator-fork`)의 `frontend/out-*` 에 손 빌드를 두지 않는다. 추적 안 하는 폴더라 Tailwind 가 그 안의 옛 번들까지 훑어 CSS 가 커지고(11-30 r5 가 41KB 더 컸다), `git clean -fd` 에 지워진다.

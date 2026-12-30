@@ -34,6 +34,19 @@ describe("keepDaemonAlive with the packaged LADO default", () => {
 	it.each(["0", "false", "off", "No", "disable", "random"])("lets explicit value %j turn it off", (value) => {
 		expect(keepDaemonAlive({ AO_KEEP_DAEMON: value }, true)).toBe(false);
 	});
+
+	// #114: upstream v0.16.3 has the exit handler read the choice made when the
+	// daemon was spawned, so the fork default lives where that choice is made.
+	it("asks the Background setting wherever the app decides to keep the daemon", () => {
+		const main = readFileSync(path.join(SRC, "main.ts"), "utf8");
+		const decisions = main.match(/keepDaemonAlive\(process\.env[^\n]*/g) ?? [];
+		expect(decisions).toHaveLength(3);
+		for (const decision of decisions) {
+			expect(decision).toContain("keepDaemonAlive(process.env, ladoDesktop.keepDaemonDefault())");
+		}
+		expect(main).toContain("daemonProcessKeepAlive = keep;");
+		expect(main).toContain("if (daemonProcess && !daemonProcessKeepAlive && ");
+	});
 });
 
 describe("telemetry defaults", () => {

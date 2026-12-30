@@ -17,6 +17,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -63,11 +64,17 @@ func (d *daemon) presentCall(method, path string, want int, body, out any) {
 	if err != nil {
 		d.t.Fatalf("%s %s: %v", method, path, err)
 	}
+	d.mustSend(method, path, want, encoded, d.presenceProof(method, target.EscapedPath(), encoded), out)
+}
+
+// presenceProof is the header the desktop app signs over one request.
+func (d *daemon) presenceProof(method, escapedPath string, encoded []byte) http.Header {
+	d.t.Helper()
 	// The proof's nonce is used once; 16 random bytes make 22 characters,
 	// within the 16 to 64 a proof allows.
 	nonce := randomBase64URL(d.t, 16)
-	proof := ladopresence.Sign(d.presenceKey, method, target.EscapedPath(), encoded, nonce, time.Now().Add(time.Minute))
-	d.mustSend(method, path, want, encoded, http.Header{ladopresence.Header: {proof}}, out)
+	proof := ladopresence.Sign(d.presenceKey, method, escapedPath, encoded, nonce, time.Now().Add(time.Minute))
+	return http.Header{ladopresence.Header: {proof}}
 }
 
 // turnOffLadoMode turns the project's LADO mode off, as a person does in the
@@ -123,5 +130,70 @@ func TestNewProjectLadoModeOnRealDaemon(t *testing.T) {
 	d.mustCall("GET", path, http.StatusOK, nil, &settings)
 	if settings.LadoMode || settings.MaxConcurrent != newProjectMaxConcurrent {
 		t.Fatalf("settings after turning LADO mode off = %+v, want it off and maxConcurrent %d", settings, newProjectMaxConcurrent)
+	}
+}
+
+// TestLadoApprovalsNeedTheAppsOwnDaemon pins decision 9 of #114 on the built
+// binary. Upstream v0.16.3 keeps a daemon that `ao serve` or `ao service`
+// started running beside the app, so approvals must stay with the daemon the
+// app itself started and handed its token.
+//
+// The served daemon gets what the app's daemon gets, the stdin marker and a
+// token, as a shell that inherited them would pass on. `ao serve` drops the
+// marker, the daemon makes up a token it shares with nobody, and a proof
+// signed with the handed-over token is refused like a request with none.
+func TestLadoApprovalsNeedTheAppsOwnDaemon(t *testing.T) {
+	t.Setenv("AO_LADO_DEV_PRESENCE", "")
+	for _, boot := range []struct {
+		name    string
+		args    []string
+		refusal map[bool]string // by whether the request carries a proof
+	}{
+		{"the daemon the app started", []string{"daemon"}, map[bool]string{false: "LADO_PRESENCE_REQUIRED"}},
+		{"a daemon ao serve started", []string{"serve", "--foreground"}, map[bool]string{false: "LADO_PRESENCE_UNAVAILABLE", true: "LADO_PRESENCE_UNAVAILABLE"}},
+	} {
+		t.Run(boot.name, func(t *testing.T) {
+			d := startDaemonAs(t, t.TempDir(), boot.args...)
+			project := registerProject(t, d, "lado-approvals")
+			settingsPath := ladoSettingsPath(project)
+			for _, approval := range []struct {
+				name, method, path string
+				body               map[string]any
+			}{
+				{"turning LADO mode off", "PUT", settingsPath, map[string]any{"ladoMode": false}},
+				{"approving a plan", "POST", "/lado/plans/lado-plan-1/approve", map[string]any{"sha256": strings.Repeat("a", 64)}},
+				{"turning database changes on", "PUT", "/lado/projects/" + url.PathEscape(project) + "/db-changes/settings", map[string]any{
+					"repo": "", "enabled": true, "paths": []string{"db/*.sql"}, "command": "psql -f {file}", "secretNames": []string{},
+				}},
+			} {
+				encoded, err := json.Marshal(approval.body)
+				if err != nil {
+					t.Fatalf("%s: encode body: %v", approval.name, err)
+				}
+				target, err := url.Parse(d.baseURL + approval.path)
+				if err != nil {
+					t.Fatalf("%s: %v", approval.name, err)
+				}
+				for signed, want := range boot.refusal {
+					var header http.Header
+					if signed {
+						header = d.presenceProof(approval.method, target.EscapedPath(), encoded)
+					}
+					var refused apiError
+					status, err := d.send(approval.method, approval.path, encoded, header, &refused)
+					if err != nil {
+						t.Fatalf("%s: %v", approval.name, err)
+					}
+					if status != http.StatusForbidden || refused.Code != want {
+						t.Errorf("%s (signed %t) = %d %+v, want 403 %s", approval.name, signed, status, refused, want)
+					}
+				}
+			}
+			var settings ladoSettings
+			d.mustCall("GET", settingsPath, http.StatusOK, nil, &settings)
+			if !settings.LadoMode {
+				t.Fatalf("a refused change turned LADO mode off: %+v", settings)
+			}
+		})
 	}
 }

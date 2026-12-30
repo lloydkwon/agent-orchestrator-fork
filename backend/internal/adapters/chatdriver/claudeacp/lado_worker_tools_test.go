@@ -137,6 +137,9 @@ func TestLadoWorkerToolTrimKeepsPlanWorkerLists(t *testing.T) {
 	}
 }
 
+// 원본 v0.16.3 이 모든 세션에 넣는 설정(원본 PR 11684, Remote Control 끔).
+var upstreamClaudeSettings = map[string]any{"remoteControlAtStartup": false}
+
 // 표식이 없는 세션(오케스트레이터·사람 세션·Codex 에서 바꾼 세션·trim 꺼짐)과
 // 도구를 모두 끈 세션은 options 가 지금과 같다.
 func TestLadoWorkerToolTrimLeavesOtherSessionsAlone(t *testing.T) {
@@ -145,12 +148,13 @@ func TestLadoWorkerToolTrimLeavesOtherSessionsAlone(t *testing.T) {
 	trimOff := map[string]string{domain.LadoWorkerToolTrimEnv: "0", domain.LadoWorkerMCPConfigEnv: path}
 	for name, env := range map[string]map[string]string{"no env": nil, "file only": fileOnly, "trim not 1": trimOff} {
 		t.Run(name, func(t *testing.T) {
-			upstream := map[string]any{"allowedTools": []string{"mcp__ao__subagent_start"}}
+			upstream := map[string]any{"settings": upstreamClaudeSettings, "allowedTools": []string{"mcp__ao__subagent_start"}}
 			if options := ladoWorkerMetaOptions(t, acpdriver.LaunchConfig{SystemPrompt: "Work.", Env: env}); !reflect.DeepEqual(options, upstream) {
 				t.Fatalf("options = %v, want upstream's %v", options, upstream)
 			}
 			readOnly := ladoWorkerMetaOptions(t, acpdriver.LaunchConfig{ReadOnly: true, Env: env})
 			want := map[string]any{
+				"settings":     upstreamClaudeSettings,
 				"allowedTools": claudecode.ReviewerAllowedTools, "disallowedTools": claudecode.ReviewerDisallowedTools,
 			}
 			if !reflect.DeepEqual(readOnly, want) {
@@ -164,7 +168,8 @@ func TestLadoWorkerToolTrimLeavesOtherSessionsAlone(t *testing.T) {
 		Env:          map[string]string{domain.LadoWorkerToolTrimEnv: "1", domain.LadoWorkerMCPConfigEnv: path},
 	})
 	want := map[string]any{
-		"title": "Background task", "tools": []string{}, "strictMcpConfig": true, "disallowedTools": []string{"mcp__*"},
+		"settings": upstreamClaudeSettings,
+		"title":    "Background task", "tools": []string{}, "strictMcpConfig": true, "disallowedTools": []string{"mcp__*"},
 		"env": map[string]string{"CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1", "DISABLE_PROMPT_CACHING": "1"},
 	}
 	if !reflect.DeepEqual(disabled, want) {

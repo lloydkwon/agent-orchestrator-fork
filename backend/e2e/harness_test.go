@@ -120,6 +120,12 @@ type daemon struct {
 // first one's sessions on disk.
 func startDaemon(t *testing.T, dataDir string) *daemon {
 	t.Helper()
+	return startDaemonAs(t, dataDir, "daemon")
+}
+
+// LADO fork (#114): args boots the daemon another way, as `ao serve` does (lado_mode_test.go).
+func startDaemonAs(t *testing.T, dataDir string, args ...string) *daemon {
+	t.Helper()
 	bin := buildDaemon(t)
 	port := freePort(t)
 
@@ -130,7 +136,7 @@ func startDaemon(t *testing.T, dataDir string) *daemon {
 	}
 
 	token := newDesktopToken(t)
-	cmd := exec.Command(bin, "daemon")
+	cmd := exec.Command(bin, args...)
 	cmd.Env = append(os.Environ(),
 		"AO_DATA_DIR="+dataDir,
 		"AO_RUN_FILE="+filepath.Join(dataDir, "running.json"),
