@@ -120,6 +120,12 @@ type daemon struct {
 // first one's sessions on disk.
 func startDaemon(t *testing.T, dataDir string) *daemon {
 	t.Helper()
+	return startDaemonAs(t, dataDir, "daemon")
+}
+
+// LADO fork (#114): args boots the daemon another way, as `ao serve` does (lado_mode_test.go).
+func startDaemonAs(t *testing.T, dataDir string, args ...string) *daemon {
+	t.Helper()
 	bin := buildDaemon(t)
 	port := freePort(t)
 
@@ -130,7 +136,7 @@ func startDaemon(t *testing.T, dataDir string) *daemon {
 	}
 
 	token := newDesktopToken(t)
-	cmd := exec.Command(bin, "daemon")
+	cmd := exec.Command(bin, args...)
 	cmd.Env = append(os.Environ(),
 		"AO_DATA_DIR="+dataDir,
 		"AO_RUN_FILE="+filepath.Join(dataDir, "running.json"),
@@ -164,7 +170,7 @@ func startDaemon(t *testing.T, dataDir string) *daemon {
 	}
 	t.Cleanup(d.kill)
 	d.waitReady()
-	// Kill this daemon's sessions before it goes away. A TUI session's tmux lives
+	// Kill this daemon's sessions before it goes away. A TUI session's host lives
 	// outside the data dir and outlives the daemon, so without this the machine
 	// accumulates panes that later collide by name. Best-effort: the crash
 	// scenarios kill the daemon on purpose and these calls simply fail.
@@ -381,9 +387,8 @@ func (d *daemon) callExpectingError(method, path string, body any) (int, apiErro
 // seedProject creates a real git repo and registers it, because a session's
 // workspace is a real worktree cut from a real branch.
 //
-// The project id is made unique per run because session ids derive from it and a
-// TUI session's tmux name is global to the machine, not scoped to the data dir. A
-// fixed fixture name collides with its own leftovers from an earlier run.
+// The project id is made unique per run because session ids derive from it and
+// a unique name tells this run's processes from an earlier run's leftovers.
 //
 // LADO fork: a project registered since #3 starts in LADO mode, where workers
 // start only from approved tasks. These suites spawn their workers directly,

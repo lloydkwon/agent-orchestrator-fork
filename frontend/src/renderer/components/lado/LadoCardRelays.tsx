@@ -71,7 +71,7 @@ export function LadoCardRelays({
 				onOpen(first);
 			}}
 		>
-			<span className="inline-flex min-w-0 items-center gap-1 font-sans text-caption font-medium text-[var(--color-status-needs-you)]">
+			<span className="inline-flex min-w-0 items-center gap-1 font-sans text-caption font-medium text-status-needs-you">
 				<span className={cn("size-1.5 shrink-0 rounded-full", ladoTaskToneDotClass.attention)} aria-hidden="true" />
 				<span className="truncate">{t("lado.card.relays")}</span>
 				{relays.length > 1 ? (

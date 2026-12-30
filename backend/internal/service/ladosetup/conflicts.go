@@ -18,7 +18,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/agent/claudecode"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/skillassets"
 )
@@ -192,7 +191,7 @@ func (c Conflict) Problem() domain.LadoPolicyProblem {
 // Conflicts runs the conflict checks over one scope's setup. The hooks of
 // the plugins the setup enables are read from the Claude folder.
 func (s *Service) Conflicts(in ConflictInput) []Conflict {
-	cc := &conflictChecker{in: in, claudeDir: s.deps.ClaudeDir, aoEvents: claudecode.ManagedHookEvents(), seen: map[string]bool{}}
+	cc := &conflictChecker{in: in, claudeDir: s.deps.ClaudeDir, aoEvents: s.deps.AOHooks.ClaudeEvents, seen: map[string]bool{}}
 	var project map[string]json.RawMessage
 	if len(in.ProjectSettings) > 0 {
 		// Claude Code reads nothing from a file that does not parse.

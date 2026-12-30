@@ -244,6 +244,9 @@ type planFixture struct {
 	legacy        int
 }
 
+// errIssueGone is the fake tracker's answer that an issue does not exist.
+var errIssueGone = errors.New("fake tracker: issue not found")
+
 func newPlanFixture(t *testing.T) *planFixture {
 	t.Helper()
 	fx := newGitHubTaskFixture(t)
@@ -277,10 +280,11 @@ func newPlanFixture(t *testing.T) *planFixture {
 	pf.orchestrators.session = OrchestratorSession{ID: orchestratorID, ArtifactDir: pf.artifactDir}
 	ids := 0
 	fx.svc = New(Deps{
-		Store:    fx.store,
-		Projects: fx.store,
-		Clients:  fx.clients,
-		Clock:    func() time.Time { return fx.now },
+		Store:     fx.store,
+		Projects:  fx.store,
+		Clients:   fx.clients,
+		IssueGone: func(err error) bool { return errors.Is(err, errIssueGone) },
+		Clock:     func() time.Time { return fx.now },
 		NewID: func() string {
 			ids++
 			return strconv.Itoa(ids)
@@ -1253,7 +1257,7 @@ func TestPromptSourceAddsTheSectionOnlyInLadoMode(t *testing.T) {
 		// What it does not do.
 		"Edit, commit or push the repository's source, even when the developer asks you to: that is a LADO task. Offer to put the work on the LADO board instead.",
 		"Run `ao spawn`, or use `ao send` to message workers: LADO refuses both",
-		"not through the daemon's session send API, tmux, a PTY or runtime internals",
+		"not through the daemon's session send API, a PTY, pipes or runtime internals",
 		"never by marking a message userAuthored or naming another senderSessionId",
 		"claim a PR into this session",
 		"Start work from a plan the developer has not approved, or approve a plan yourself.",

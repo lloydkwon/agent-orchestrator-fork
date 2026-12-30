@@ -221,7 +221,7 @@ function TrackedPRVerification({
 	const revoked = open && !pr.integration.headApproved ? pr.integration.revokedReason : undefined;
 	return (
 		<li
-			className="flex min-w-0 flex-col gap-2 border-t border-[var(--color-border-settings-dialog)] pt-2.5"
+			className="flex min-w-0 flex-col gap-2 border-t border-(--color-border-settings-dialog) pt-2.5"
 			data-testid="lado-verify-pr"
 			data-repo={pr.repo}
 			data-state={pr.state}
@@ -249,7 +249,7 @@ function TrackedPRVerification({
 				) : null}
 			</div>
 			{revoked ? (
-				<p className="pl-3.5 text-xs text-[var(--color-status-in-review)]" data-testid="lado-verify-revoked">
+				<p className="pl-3.5 text-xs text-status-in-review" data-testid="lado-verify-revoked">
 					{t(revoked === "sibling_revoked" ? "lado.verify.revoked.sibling" : "lado.verify.revoked.baseOverlap")}
 				</p>
 			) : null}
@@ -354,11 +354,11 @@ const kindKeys: Record<LadoVerifyKind, MessageKey> = {
 // call. The dot is not the only sign: each row names its outcome for screen
 // readers too (DESIGN.md §6, U5 of #15).
 const outcomeDotClass: Record<LadoVerifyOutcome, string> = {
-	pass: "bg-[var(--color-status-ready)]",
-	wait: "bg-[var(--color-status-validating)]",
-	fail: "bg-[var(--color-status-exited)]",
-	confirm: "bg-[var(--color-status-needs-you)]",
-	info: "bg-[var(--color-status-idle)]",
+	pass: "bg-status-ready",
+	wait: "bg-(--color-status-validating)",
+	fail: "bg-status-exited",
+	confirm: "bg-status-needs-you",
+	info: "bg-status-idle",
 };
 
 const outcomeKeys: Record<LadoVerifyOutcome, MessageKey> = {
@@ -653,6 +653,8 @@ function itemDetail(t: TFunction, item: LadoVerifyItem, verification: LadoVerifi
 					const count = Math.max(details.dirtyCount ?? 0, details.dirty?.length ?? 0);
 					return count > 0 ? t("lado.verify.commands.dirty", { count }) : fallback;
 				}
+				default:
+					break;
 			}
 			if (code) return fallback;
 			return t("lado.verify.commands.passed", { passed: named(["passed"]).length, count: runs.length });
@@ -704,6 +706,8 @@ function itemDetail(t: TFunction, item: LadoVerifyItem, verification: LadoVerifi
 								defaultBranch: details.defaultBranch,
 							})
 						: fallback;
+				default:
+					break;
 			}
 			return code ? fallback : t("lado.verify.base.passed", { branch });
 		}
@@ -720,6 +724,8 @@ function itemDetail(t: TFunction, item: LadoVerifyItem, verification: LadoVerifi
 					return details.error ? t("lado.verify.protection.unknownError", { error: details.error }) : t("lado.verify.protection.unknown");
 				case "unprotected_gitlab":
 					return t("lado.verify.protection.gitlab");
+				default:
+					break;
 			}
 			return code ? fallback : t("lado.verify.protection.passed", { branch: details.branch ?? "" });
 		}
@@ -756,6 +762,8 @@ function itemDetail(t: TFunction, item: LadoVerifyItem, verification: LadoVerifi
 					return t("lado.verify.db.appliedModified", { count: Math.max(1, details.modified?.length ?? 0) });
 				case "db_change_unplanned":
 					return t("lado.verify.db.unplanned", { count: files.length });
+				default:
+					break;
 			}
 			if (code) return fallback;
 			const afterDeploy = files.filter((file) => file.phase === "after_deploy").length;
@@ -767,8 +775,9 @@ function itemDetail(t: TFunction, item: LadoVerifyItem, verification: LadoVerifi
 		case "change_kinds":
 			if (code && code !== "change_kind_unplanned") return fallback;
 			return changeKindsDetail(t, details);
+		default:
+			return fallback;
 	}
-	return fallback;
 }
 
 /**
@@ -783,9 +792,9 @@ export function LadoRepostStatus({ projectId, sessionId, prUrl }: { projectId: s
 			{/* Pulled left by its padding, so the label lines up with the line above. */}
 			<Button
 				type="button"
-				variant="ghost"
-				size="sm"
-				className="-ml-2 h-6 px-2 text-muted-foreground hover:text-foreground"
+				variant="quiet"
+				size="xs"
+				className="-ml-2"
 				disabled={repost.isPending}
 				onClick={() => repost.mutate(prUrl)}
 				data-testid="lado-repost-status"
@@ -811,9 +820,9 @@ function RunAgain({ projectId, sessionId }: { projectId: string; sessionId: stri
 			{/* Pulled left by its padding, so the label lines up with the commands. */}
 			<Button
 				type="button"
-				variant="ghost"
-				size="sm"
-				className="-ml-2 h-6 px-2 text-muted-foreground hover:text-foreground"
+				variant="quiet"
+				size="xs"
+				className="-ml-2"
 				disabled={run.isPending}
 				onClick={() => run.mutate()}
 			>

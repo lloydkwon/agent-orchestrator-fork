@@ -15,6 +15,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/agent/claudecode"
+	codexagent "github.com/aoagents/agent-orchestrator/backend/internal/adapters/agent/codex"
 	"github.com/aoagents/agent-orchestrator/backend/internal/config"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
@@ -98,6 +100,16 @@ type ladoSetupDeps struct {
 	knowledge ladoKnowledgeIndex
 }
 
+// ladoAOHooks is what AO's Claude Code and Codex adapters install in every
+// session, for the setup service that may not import them.
+func ladoAOHooks() ladosetup.AOHooks {
+	return ladosetup.AOHooks{
+		ClaudeEvents:        claudecode.ManagedHookEvents(),
+		ClaudeCommandPrefix: claudecode.HookCommandPrefix(),
+		CodexEvents:         codexagent.ManagedHookEvents(),
+	}
+}
+
 // wireLadoSetup builds LADO's local setup service over the daemon's folders
 // and installs its hooks: Claude Code config homes and the MCP servers of
 // Codex Chat sessions on the session manager, -c options on the Codex
@@ -118,6 +130,7 @@ func wireLadoSetup(cfg config.Config, store *sqlite.Store, blobs *ladoblob.Store
 		ClaudeJSON:         deps.folders.claudeJSON,
 		ClaudeDirFromEnv:   deps.folders.claudeFromEnv,
 		CodexHome:          deps.folders.codexHome,
+		AOHooks:            ladoAOHooks(),
 		Projects:           store,
 		Sessions:           store,
 		Processes:          deps.processes,

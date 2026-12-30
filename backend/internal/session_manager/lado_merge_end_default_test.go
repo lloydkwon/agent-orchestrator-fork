@@ -47,3 +47,41 @@ func TestLadoSessionsDoNotEndOnMergeByDefault(t *testing.T) {
 		}
 	}
 }
+
+// Upstream v0.16.3 keeps a pinned worker, and one at an unanswered prompt,
+// out of KillMerged. A LADO session held that way would keep its concurrency
+// slot after its PR merged (#108), so neither holds one; a controller replaced
+// since the merge still does, as someone resumed the session (#114).
+func TestKillMergedEndsALadoSessionWhateverHoldsAPlainOne(t *testing.T) {
+	ladoRun := domain.LadoClientRequestID("lado-queue-1", 1)
+	for name, tc := range map[string]struct {
+		request   string
+		edit      func(*domain.SessionRecord)
+		wantEnded bool
+	}{
+		"pinned/LADO":                     {ladoRun, func(r *domain.SessionRecord) { r.IsPinned = true }, true},
+		"pinned/plain":                    {"", func(r *domain.SessionRecord) { r.IsPinned = true }, false},
+		"at a prompt/LADO":                {ladoRun, atAnUnansweredPrompt, true},
+		"at a prompt/plain":               {"", atAnUnansweredPrompt, false},
+		"relaunched since the merge/LADO": {ladoRun, func(r *domain.SessionRecord) { r.Metadata.RuntimeLaunchID = "replacement" }, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m, st, _, _ := newManager()
+			rec := mkLive("mer-1")
+			rec.ClientRequestID, rec.Activity.State = tc.request, domain.ActivityIdle
+			owner := rec.ControllerOwner()
+			tc.edit(&rec)
+			st.sessions[rec.ID] = rec
+
+			terminated, err := m.KillMerged(ctx, rec.ID, owner)
+			if err != nil || terminated != tc.wantEnded || st.sessions[rec.ID].IsTerminated != tc.wantEnded {
+				t.Fatalf("ended = %v (terminated row %v, err %v), want %v", terminated, st.sessions[rec.ID].IsTerminated, err, tc.wantEnded)
+			}
+		})
+	}
+}
+
+func atAnUnansweredPrompt(r *domain.SessionRecord) {
+	r.Activity.State = domain.ActivityWaitingInput
+	r.Metadata.ConversationCheckpointState = domain.ConversationCheckpointPrompt
+}

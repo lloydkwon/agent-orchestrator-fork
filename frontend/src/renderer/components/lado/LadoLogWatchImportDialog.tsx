@@ -16,12 +16,11 @@ import { Checkbox } from "../ui/checkbox";
 import {
 	Dialog,
 	DialogContent,
-	DialogTitle,
 	settingsDialogBodyClass,
-	settingsDialogContentClass,
 	settingsDialogFooterClass,
 	settingsDialogHeaderClass,
 } from "../ui/dialog";
+import { LadoDialogTitle } from "./LadoDialogTitle";
 
 /** A compose project's identity in the import list: its file, then its name. */
 function composeKey(file: LadoLogCIFile, project: string): string {
@@ -88,11 +87,11 @@ export function LadoLogWatchImportDialog({
 			<DialogContent
 				showCloseButton={false}
 				aria-describedby={undefined}
-				className={cn(settingsDialogContentClass, "w-[min(640px,calc(100vw-24px))]")}
+				size="settings-wide" className="max-w-160"
 				data-testid="lado-log-watch-import-dialog"
 			>
 				<div className={cn(settingsDialogHeaderClass, "border-b-0 p-5")}>
-					<DialogTitle className="settings-dialog-title text-base">{t("lado.logWatch.importTitle")}</DialogTitle>
+					<LadoDialogTitle>{t("lado.logWatch.importTitle")}</LadoDialogTitle>
 				</div>
 				{/* The div scrolls; a fieldset as the scroll container spills under the footer. */}
 				<div className={cn(settingsDialogBodyClass, "min-w-0 gap-(--size-settings-section-inner-gap) px-5 pt-0 pb-4")}>

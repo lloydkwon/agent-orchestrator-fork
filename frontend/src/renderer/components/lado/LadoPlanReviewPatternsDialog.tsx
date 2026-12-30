@@ -15,12 +15,11 @@ import { Button } from "../ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogTitle,
 	settingsDialogBodyClass,
-	settingsDialogContentClass,
 	settingsDialogFooterClass,
 	settingsDialogHeaderClass,
 } from "../ui/dialog";
+import { LadoDialogTitle } from "./LadoDialogTitle";
 import { ladoValidAffectedPath } from "./LadoProtectedPathsDialog";
 
 /** The most patterns a change kind holds (domain.LadoProtectedPathsMax). */
@@ -114,7 +113,7 @@ export function LadoPlanReviewPatternsDialog({
 			<DialogContent
 				showCloseButton={false}
 				aria-describedby={undefined}
-				className={settingsDialogContentClass}
+				size="settings"
 				data-testid="lado-review-patterns"
 				onOpenAutoFocus={(event) => {
 					event.preventDefault();
@@ -123,7 +122,7 @@ export function LadoPlanReviewPatternsDialog({
 				onCloseAutoFocus={restoreFocusOnClose}
 			>
 				<div className={cn(settingsDialogHeaderClass, "border-b-0 p-5")}>
-					<DialogTitle className="settings-dialog-title text-base">{t("lado.runs.reviewPatterns")}</DialogTitle>
+					<LadoDialogTitle>{t("lado.runs.reviewPatterns")}</LadoDialogTitle>
 				</div>
 				<form className="flex min-h-0 flex-1 flex-col" onSubmit={submit}>
 					{/* The div scrolls; a fieldset as the scroll container spills under the footer. */}

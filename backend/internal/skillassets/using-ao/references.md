@@ -45,7 +45,7 @@ Natural-language-to-command mappings for common Orchestrator tasks.
 | Resolve the review threads you addressed (no `glab`, `gh` or token needed) | `ao pr resolve-comments <pr-number> <thread-or-comment-id...>`; read [commands/pr.md](commands/pr.md) first |
 | Submit a code review verdict | `ao review submit <session-id> --run <run-id> --verdict approved` |
 | Get an independent / adversarial review of a worker's implementation PR | `ao review trigger` (inside the owning worker), or `ao review trigger <worker-session-id>` |
-| Review someone else's PR | Spawn or use a normal review-only worker without claiming the target PR; submit the requested provider review directly |
+| Review someone else's PR | Use a normal worker with a `--no-takeover --review` claim and submit the requested provider review directly |
 | Inspect, cancel, or rerun a review | `ao review ls [session-id]`, `ao review cancel [session-id]`, or `ao review trigger [session-id] --rerun` |
 | Configure a project's default branch or model | `ao project set-config <id> --default-branch <branch> --model <model>` |
 | See what a LADO project's work needs from the developer now, what runs and what merged lately | `ao lado todo` (`--json` for the details); read [commands/lado.md](commands/lado.md) |
@@ -53,5 +53,5 @@ Natural-language-to-command mappings for common Orchestrator tasks.
 | Release an account usage limit after logging in to another account | `ao lado limits release <account-key> --reason "<why>"` (never edit LADO's database) |
 | Read or update project rules / instructions (worker or orchestrator) | `ao project get <id> --json`, then `ao project set-config <id> --agent-rules "<text>" --orchestrator-rules "<text>"` |
 | Bring a repository's Conductor scripts, env, or prompt over | Read [commands/conductor.md](commands/conductor.md); then `ao project set-config` |
-| Import or continue an existing Claude Code, Codex, or other supported agent session from a terminal | Read [commands/import.md](commands/import.md). Use **Settings → Harness → agent → Import** |
+| Import or continue an existing Claude Code, Codex, or other supported agent session from a terminal | Read [commands/import.md](commands/import.md). Use **Settings → Agents → agent → Import** |
 | Import projects from a legacy Orchestrator install | `ao import --dry-run` (preview), then `ao import -y` |

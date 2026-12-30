@@ -33,7 +33,7 @@ func localSetup(c SetupContent, path string) SetupContent {
 
 func conflictsOf(t *testing.T, claudeDir string, in ConflictInput) []Conflict {
 	t.Helper()
-	return New(Deps{ClaudeDir: claudeDir}).Conflicts(in)
+	return New(Deps{ClaudeDir: claudeDir, AOHooks: adapterAOHooks()}).Conflicts(in)
 }
 
 func withCode(conflicts []Conflict, code string) []Conflict {

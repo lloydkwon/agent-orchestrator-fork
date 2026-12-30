@@ -170,7 +170,7 @@ function LadoLane({
 	return (
 		<section aria-label={t("lado.lane.aria", { label })} className="flex min-w-0 flex-col overflow-hidden" data-testid={testId}>
 			<div className="flex h-12 shrink-0 items-center gap-2.5 px-4">
-				<span className="size-[var(--size-swatch)] rounded-full bg-[var(--color-status-idle)]" aria-hidden="true" />
+				<span className="size-(--size-swatch) rounded-full bg-status-idle" aria-hidden="true" />
 				<span className="text-xs font-medium text-foreground">{label}</span>
 				<span className="ml-auto tabular-nums text-xs leading-none text-passive">{count}</span>
 			</div>
@@ -311,7 +311,7 @@ function LadoTaskCard({
 			role="listitem"
 			className={cn(
 				"group relative w-full rounded-lg border bg-surface text-left",
-				incident ? "border-[var(--color-status-exited)]" : (dbBorder ?? "border-border"),
+				incident ? "border-status-exited" : (dbBorder ?? "border-border"),
 			)}
 			data-testid="lado-task-card"
 			data-task-id={task.id}

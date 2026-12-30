@@ -301,7 +301,7 @@ func TestResolveIncludesSetupOfTheAgentTool(t *testing.T) {
 	fx.item(claude, domain.LadoSetupKindSetting, "model", `"opus"`)
 	fx.item(codex, domain.LadoSetupKindInstructions, "AGENTS.md", "Use pnpm.\n")
 	fx.item(codex, domain.LadoSetupKindMCPServer, "figma", `{"url":"https://figma.example"}`)
-	_, aoSystem, err := ladosetup.CurrentAOSystem()
+	_, aoSystem, err := fx.setup.AOSystem()
 	if err != nil {
 		t.Fatal(err)
 	}

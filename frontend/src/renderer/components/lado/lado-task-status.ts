@@ -275,10 +275,10 @@ export function ladoIssueLabel(ref: string): string {
 }
 
 export const ladoTaskToneDotClass: Record<LadoTaskStatusTone, string> = {
-	muted: "bg-[var(--color-status-idle)]",
-	attention: "bg-[var(--color-status-needs-you)]",
-	ready: "bg-[var(--color-status-ready)]",
-	working: "bg-[var(--color-status-working)]",
-	validating: "bg-[var(--color-status-validating)]",
-	merged: "bg-[var(--color-status-merged)]",
+	muted: "bg-status-idle",
+	attention: "bg-status-needs-you",
+	ready: "bg-status-ready",
+	working: "bg-status-working",
+	validating: "bg-(--color-status-validating)",
+	merged: "bg-(--color-status-merged)",
 };

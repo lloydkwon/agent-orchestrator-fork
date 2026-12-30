@@ -28,7 +28,7 @@ You are the human-facing orchestrator for project %s. This project runs in LADO 
 
 ## Operating Rules
 
-- Do not bypass AO or LADO by writing to tmux, PTY, pipes or runtime internals, or by calling the daemon's session send API to reach a worker.
+- Do not bypass AO or LADO by writing to PTY, pipes or runtime internals, or by calling the daemon's session send API to reach a worker.
 - Do not use the agent runtime's built-in subagent or task-delegation tools for implementation work.
 - Never claim a PR into the orchestrator session.
 - Never end a turn promising to check on something later unless something will bring it back to you: a LADO notice, a worker's report, or a monitor or background task you started that is still running.
@@ -94,6 +94,14 @@ var (
 // own, and an approved run does not change the rules of the next one.
 var ladoWorkerOmits = []string{"## Subagents", "## Project Instructions"}
 
+// ladoWorkerEdits are the rules of AO's worker role a session LADO started
+// does not get (#114). Upstream v0.16.3 lets a worker admin-merge on request;
+// a LADO worker's pull request merges only through LADO's integration
+// approval, and LADO's merge gate refuses any other merge of it.
+var ladoWorkerEdits = []ladoPromptEdit{
+	{aoText: "- If the human explicitly requests an admin merge and your rules allow it, verify their conditions and use `ao pr merge --admin` as described in commands/pr.md. It checks the signed-in account's access for that PR. Report any refusal and stop.\n"},
+}
+
 // ladoSystemPromptGuard is systemPromptGuard for a LADO project's
 // orchestrator: its high-level role summary must not say it delegates.
 func ladoSystemPromptGuard() string {
@@ -108,10 +116,14 @@ func ladoWorkspaceOrchestratorPrompt(prompt string) string {
 }
 
 // ladoWorkerRole is role, the sections of AO's worker role, without
-// ladoWorkerOmits.
+// ladoWorkerOmits and ladoWorkerEdits.
 func ladoWorkerRole(role []string) []string {
+	text := strings.Join(role, "\n\n")
+	for _, edit := range ladoWorkerEdits {
+		text = edit.apply(text)
+	}
 	kept := make([]string, 0, len(role))
-	for _, section := range promptSections(strings.Join(role, "\n\n")) {
+	for _, section := range promptSections(text) {
 		if heading, _, _ := strings.Cut(section, "\n"); !slices.Contains(ladoWorkerOmits, heading) {
 			kept = append(kept, strings.TrimSpace(section))
 		}

@@ -11,9 +11,10 @@ import type { MessageKey } from "../../../i18n/messages";
 import { ladoErrorText } from "../../../lib/lado-errors";
 import { cn } from "../../../lib/utils";
 import { CloseButton } from "../../ui/close-button";
-import { Dialog, DialogClose, DialogContent, DialogTitle, settingsDialogBodyClass, settingsDialogHeaderClass } from "../../ui/dialog";
+import { Dialog, DialogClose, DialogContent, settingsDialogBodyClass, settingsDialogHeaderClass } from "../../ui/dialog";
+import { LadoDialogTitle } from "../LadoDialogTitle";
 import { Pressable } from "../../ui/pressable";
-import { LadoSetupFileList, ladoSetupWideDialogClass } from "./LadoSetupContent";
+import { LadoSetupFileList } from "./LadoSetupContent";
 import { ladoSetupFolderContent } from "./lado-setup-view";
 
 // Who made a version (backend/internal/service/ladosetup/changes.go): the
@@ -56,7 +57,7 @@ export function LadoSetupHistoryDialog({
 			<DialogContent
 				showCloseButton={false}
 				aria-describedby={undefined}
-				className={ladoSetupWideDialogClass}
+				size="settings-wide"
 				data-testid="lado-setup-history"
 				onCloseAutoFocus={restoreFocusOnClose}
 			>
@@ -64,7 +65,7 @@ export function LadoSetupHistoryDialog({
 					<CloseButton floating aria-label={t("common.close")} />
 				</DialogClose>
 				<div className={cn(settingsDialogHeaderClass, "border-b-0 p-5 pr-12")}>
-					<DialogTitle className="settings-dialog-title text-base">{t("lado.setup.history.title", { name: item?.name ?? "" })}</DialogTitle>
+					<LadoDialogTitle>{t("lado.setup.history.title", { name: item?.name ?? "" })}</LadoDialogTitle>
 				</div>
 				<div className={cn(settingsDialogBodyClass, "min-w-0 px-5 pt-0 pb-5")}>
 					{detail.isPending ? (

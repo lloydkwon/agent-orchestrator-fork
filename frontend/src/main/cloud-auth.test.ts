@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { EventEmitter } from "node:events";
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -17,6 +18,9 @@ const mocks = vi.hoisted(() => ({
   decryptString: vi.fn((value: Buffer) => value.toString("utf8")),
   encryptString: vi.fn((value: string) => Buffer.from(value, "utf8")),
   encryptionAvailable: true,
+  hasSwitch: vi.fn((_name: string) => false),
+  appendSwitch: vi.fn(),
+  execFileSync: vi.fn(),
   selectedStorageBackend: "gnome_libsecret",
   getAuthorizationUrlWithPKCE: vi.fn(),
   ipcHandle: vi.fn(),
@@ -28,6 +32,12 @@ const mocks = vi.hoisted(() => ({
   storeReadFailures: [] as string[],
   storeReads: 0,
 }));
+
+vi.mock("node:child_process", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:child_process")>();
+  const mocked = { ...actual, execFileSync: mocks.execFileSync };
+  return { ...mocked, default: mocked };
+});
 
 // Reads of the login file can be made to fail with a chosen code; every other
 // file operation is the real one.
@@ -63,6 +73,7 @@ vi.mock("@workos-inc/node", () => ({
 
 vi.mock("electron", () => ({
   app: {
+    commandLine: { hasSwitch: mocks.hasSwitch, appendSwitch: mocks.appendSwitch },
     isDefaultProtocolClient: vi.fn(() => false),
     once: vi.fn(),
     removeAsDefaultProtocolClient: vi.fn(),
@@ -98,6 +109,7 @@ import {
   resolveCloudAuthRedirect,
   showCloudSignInFailure,
   signOutCloud,
+  selectLinuxKeyring,
   writeAuthStore,
 } from "./cloud-auth";
 
@@ -379,6 +391,31 @@ describe("native WorkOS authentication", () => {
       )).rejects.toThrow("WorkOS callback is incomplete");
       expect(mocks.authenticateWithCode).not.toHaveBeenCalled();
     });
+  });
+
+  it("hands abandoned pane claims to a waiting renderer and rejects duplicates after opening", async () => {
+    const claim = mocks.ipcHandle.mock.calls.find(
+      ([channel]) => channel === "cloud:claimPaneSplit",
+    )?.[1] as (event: unknown, sessionId: string, requestId: string) => Promise<boolean>;
+    const finish = mocks.ipcHandle.mock.calls.find(
+      ([channel]) => channel === "cloud:finishPaneSplit",
+    )?.[1] as (event: unknown, sessionId: string, requestId: string, opened: boolean) => void;
+    const requestId = "a58fcec9-a677-448e-a510-4ce9862a7110";
+    const renderer = (id: number) => ({ sender: Object.assign(new EventEmitter(), { id, isDestroyed: () => false }) });
+    const first = renderer(1);
+    const second = renderer(2);
+    expect(await claim(first, "session-a", requestId)).toBe(true);
+    const waiting = claim(second, "session-a", requestId);
+    finish(first, "session-a", requestId, false);
+    expect(await waiting).toBe(true);
+    const duplicate = claim(first, "session-a", requestId);
+    finish(second, "session-a", requestId, true);
+    expect(await duplicate).toBe(false);
+    expect(await claim(second, "session-b", requestId)).toBe(true);
+    const replacement = claim(first, "session-b", requestId);
+    second.sender.emit("destroyed");
+    expect(await replacement).toBe(true);
+    finish(first, "session-b", requestId, true);
   });
 
   it("requires an AO Cloud session before starting provider login", async () => {
@@ -1502,6 +1539,38 @@ describe("registerCloudProtocol", () => {
   });
 });
 
+describe("selectLinuxKeyring", () => {
+  const OPEN = "([objectpath '/org/freedesktop/secrets/aliases/default'], objectpath '/')\n";
+  const NEEDS_PASSWORD = "(@ao [], objectpath '/org/freedesktop/secrets/prompt/u1')\n";
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(process, "platform", "get").mockReturnValue("linux");
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ["an open keyring on Hyprland", { XDG_CURRENT_DESKTOP: "Hyprland" }, OPEN, true],
+    ["a keyring that would ask for its password", { XDG_CURRENT_DESKTOP: "Hyprland" }, NEEDS_PASSWORD, false],
+    ["KDE, which has KWallet", { XDG_CURRENT_DESKTOP: "KDE" }, OPEN, false],
+  ])("%s", (_name, env, reply, used) => {
+    mocks.execFileSync.mockReturnValue(reply);
+    selectLinuxKeyring(env);
+    expect(mocks.appendSwitch.mock.calls).toEqual(used ? [["password-store", "gnome-libsecret"]] : []);
+  });
+
+  it("starts without a keyring service", () => {
+    mocks.execFileSync.mockImplementation(() => {
+      throw new Error("ServiceUnknown");
+    });
+    selectLinuxKeyring({ XDG_CURRENT_DESKTOP: "Hyprland" });
+    expect(mocks.appendSwitch).not.toHaveBeenCalled();
+  });
+});
+
 describe("resolveCloudAuthDir", () => {
   it("keeps the sign-in in the configured data dir, so instances with their own data dir never share an account", () => {
     const home = "/Users/someone";
@@ -1520,7 +1589,7 @@ describe("resolveCloudAuthDir", () => {
 
 describe("the sign-in redirect each build sends", () => {
   const PRODUCTION_CLIENT = "client_01KZ3VRKTDKBZ3JA8AMKTF6W2X";
-  // The baked default, which belongs to the staging WorkOS environment.
+  // The staging WorkOS environment's client.
   const STAGING_CLIENT = "client_01KZ3VRKC374HS91XGRDPT3671";
   const WEBSITE_PAGE = "https://orchestrator.inc/app/auth/return/";
   const CONTROL_PLANE_PAGE = "https://api.aoagents.dev/app/auth/return";
@@ -1528,10 +1597,10 @@ describe("the sign-in redirect each build sends", () => {
 
   it.each([
     ["a release build (stable, nightly, preview) on the production client", true, PRODUCTION_CLIENT, WEBSITE_PAGE],
-    ["a packaged build on the baked staging client", true, STAGING_CLIENT, CONTROL_PLANE_PAGE],
+    ["a packaged build on the staging client", true, STAGING_CLIENT, CONTROL_PLANE_PAGE],
     ["a packaged build on any other client", true, "client_someone_else", CONTROL_PLANE_PAGE],
     ["a development build on the production client", false, PRODUCTION_CLIENT, LOOPBACK],
-    ["a development build on the baked staging client", false, STAGING_CLIENT, LOOPBACK],
+    ["a development build on the staging client", false, STAGING_CLIENT, LOOPBACK],
   ])("%s", (_name, isPackaged, clientId, redirect) => {
     expect(resolveCloudAuthRedirect({}, isPackaged, clientId)).toBe(redirect);
     // The control plane a build talks to plays no part in it.

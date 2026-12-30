@@ -209,6 +209,37 @@ func TestClaudeACPLaunchEnvTurnsArtifactsOffByDefault(t *testing.T) {
 	})
 }
 
+func TestClaudeACPLaunchEnvDisablesAutoUpdaterByDefault(t *testing.T) {
+	t.Run("default", func(t *testing.T) {
+		t.Setenv("DISABLE_AUTOUPDATER", "")
+		env := claudeACPLaunchEnv(nil, "/opt/claude", "", nil)
+		if got := env["DISABLE_AUTOUPDATER"]; got != "1" {
+			t.Fatalf("DISABLE_AUTOUPDATER = %q, want 1", got)
+		}
+	})
+	t.Run("project env", func(t *testing.T) {
+		t.Setenv("DISABLE_AUTOUPDATER", "")
+		env := claudeACPLaunchEnv(map[string]string{"DISABLE_AUTOUPDATER": "0"}, "/opt/claude", "", nil)
+		if got := env["DISABLE_AUTOUPDATER"]; got != "0" {
+			t.Fatalf("DISABLE_AUTOUPDATER = %q, want the project's value kept", got)
+		}
+	})
+	t.Run("daemon env", func(t *testing.T) {
+		t.Setenv("DISABLE_AUTOUPDATER", "0")
+		env := claudeACPLaunchEnv(nil, "/opt/claude", "", nil)
+		if got, set := env["DISABLE_AUTOUPDATER"]; set {
+			t.Fatalf("DISABLE_AUTOUPDATER = %q, want the inherited value left alone", got)
+		}
+	})
+	t.Run("blank project value keeps daemon choice", func(t *testing.T) {
+		t.Setenv("DISABLE_AUTOUPDATER", "0")
+		env := claudeACPLaunchEnv(map[string]string{"DISABLE_AUTOUPDATER": " "}, "/opt/claude", "", nil)
+		if got, set := env["DISABLE_AUTOUPDATER"]; set {
+			t.Fatalf("DISABLE_AUTOUPDATER = %q, want no overlay so the daemon's value reaches Claude", got)
+		}
+	})
+}
+
 func TestClaudeACPLaunchEnvAdvertisesSelectedModelWithoutProviderCatalog(t *testing.T) {
 	t.Setenv("CLAUDE_MODEL_CONFIG", "")
 	env := claudeACPLaunchEnv(nil, "/opt/claude", "claude-opus-4-7", nil)
@@ -414,6 +445,15 @@ func TestClaudeSessionMetaForwardsClaudeCodePromptSuggestions(t *testing.T) {
 		claudeCode := claudeNestedMap(claudeSessionMeta(cfg), "claudeCode")
 		if options := claudeNestedMap(claudeCode, "options"); options["promptSuggestions"] != nil {
 			t.Fatalf("%+v asked for suggestions: %#v", cfg, claudeCode)
+		}
+	}
+}
+
+func TestClaudeSessionMetaTurnsRemoteControlOff(t *testing.T) {
+	for _, cfg := range []acpdriver.LaunchConfig{{}, {ReadOnly: true}, {DisableTools: true}} {
+		options := claudeNestedMap(claudeNestedMap(claudeSessionMeta(cfg), "claudeCode"), "options")
+		if settings := claudeNestedMap(options, "settings"); settings["remoteControlAtStartup"] != false {
+			t.Fatalf("%+v settings = %#v, want Remote Control off at startup", cfg, options["settings"])
 		}
 	}
 }
@@ -929,4 +969,20 @@ func TestFailureOriginStack(t *testing.T) {
 		t.Fatalf("error = %v, want checkpoint mismatch", err)
 	}
 	errorstest.RequireOriginStack(t, err, "adapters/chatdriver/claudeacp")
+}
+
+// A V2 orchestrator's workspace stays read-only through Claude's own deny rules;
+// its artifacts, outside the workspace, are approved edit by edit.
+func TestClaudeSessionMetaDeniesWorkspaceEditsWithoutFileEdits(t *testing.T) {
+	options := claudeNestedMap(claudeNestedMap(claudeSessionMeta(acpdriver.LaunchConfig{NoFileEdits: true, WorkspacePath: "/work/repo"}), "claudeCode"), "options")
+	if !reflect.DeepEqual(options["disallowedTools"], []string{"Edit(//work/repo/**)", "Write(//work/repo/**)"}) {
+		t.Fatalf("orchestrator options = %#v, want workspace edits denied", options)
+	}
+	if !reflect.DeepEqual(options["allowedTools"], []string{"mcp__ao__subagent_start"}) {
+		t.Fatalf("orchestrator lost its allowed tools: %#v", options)
+	}
+	worker := claudeNestedMap(claudeNestedMap(claudeSessionMeta(acpdriver.LaunchConfig{}), "claudeCode"), "options")
+	if _, denied := worker["disallowedTools"]; denied {
+		t.Fatalf("worker options = %#v, want no denied tools", worker)
+	}
 }

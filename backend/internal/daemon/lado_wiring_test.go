@@ -1,10 +1,15 @@
 package daemon
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"slices"
 	"strings"
@@ -12,12 +17,21 @@ import (
 	"testing"
 	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/aoagents/agent-orchestrator/backend/internal/caller"
 	"github.com/aoagents/agent-orchestrator/backend/internal/config"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/httpd"
 	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apierr"
+	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/controllers"
+	"github.com/aoagents/agent-orchestrator/backend/internal/mcpserver"
+	"github.com/aoagents/agent-orchestrator/backend/internal/mobilebridge"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
+	chatsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/chat"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/ladopolicy"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/ladoproject"
+	sessionsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/session"
 	sessionmanager "github.com/aoagents/agent-orchestrator/backend/internal/session_manager"
 	"github.com/aoagents/agent-orchestrator/backend/internal/storage/ladoblob"
 	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite"
@@ -382,5 +396,217 @@ func TestWireLadoWorkGivesTasksTheRules(t *testing.T) {
 	}
 	if got := listed[0]; got.Plan.PolicySHA256 != want || got.State() != domain.LadoTaskReviewRequired {
 		t.Fatalf("task rules %q state %q, want %q and %q", got.Plan.PolicySHA256, got.State(), want, domain.LadoTaskReviewRequired)
+	}
+}
+
+// ladoToolCallerConversation answers the one read a tool makes before it
+// calls the daemon: its caller's conversation, here one with full access, so
+// the tool itself holds nothing back.
+type ladoToolCallerConversation struct {
+	controllers.ConversationService
+}
+
+func (ladoToolCallerConversation) Snapshot(context.Context, domain.SessionID) (chatsvc.Snapshot, error) {
+	conversation := domain.ConversationRecord{Settings: domain.ConversationSettings{ApprovalMode: domain.PermissionModeBypassPermissions}}
+	return chatsvc.Snapshot{Conversation: conversation, Harness: domain.HarnessClaudeCode}, nil
+}
+
+type ladoHeaderTransport map[string]string
+
+func (h ladoHeaderTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	r = r.Clone(r.Context())
+	for name, value := range h {
+		r.Header.Set(name, value)
+	}
+	return http.DefaultTransport.RoundTrip(r)
+}
+
+// The built-in "ao" tools reach the daemon as the calling session on both
+// transports (#114): the stdio server a session starts itself, and the
+// loopback Streamable HTTP endpoint upstream v0.16.3 gives Claude Code and
+// Codex. LADO's gate so refuses a tool call the same way on either one.
+func TestAOToolsGetTheSameLadoRefusalOnBothTransports(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	store := sqlitetest.MustOpen(t)
+	at := time.Now().UTC().Truncate(time.Second)
+	worker := seedLadoConflictWorker(t, store, "single", domain.HarnessClaudeCode, domain.ActivityIdle, at)
+	orchestrator, err := store.CreateSession(ctx, domain.SessionRecord{
+		ProjectID: "mer", Kind: domain.KindOrchestrator, Harness: domain.HarnessClaudeCode, Mode: domain.SessionModeChat,
+		Activity: domain.Activity{State: domain.ActivityIdle, LastActivityAt: at}, FirstSignalAt: at, CreatedAt: at, UpdatedAt: at,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := newLadoConflictDaemon(t, store)
+	aoMCP := newAOMCPService(config.Config{DataDir: t.TempDir()}, "test", aoMCPDeps{getSession: store.GetSession})
+	api := httptest.NewServer(httpd.NewRouterWithControl(config.Config{}, slog.New(slog.DiscardHandler), nil, httpd.APIDeps{
+		Sessions: sessionsvc.New(d.sessions, store), AOMCP: aoMCP,
+		Conversations: ladoToolCallerConversation{},
+	}, httpd.ControlDeps{}))
+	t.Cleanup(api.Close)
+	aoMCP.SetBaseURL(api.URL)
+	t.Cleanup(aoMCP.Wait)
+
+	t.Setenv("AO_SESSION_ID", string(orchestrator.ID))
+	for _, name := range []string{caller.ShellTerminalEnv, "AO_TOKEN", "AO_SIDE_CONVERSATION_ID", "AO_BROWSER_CAPABILITY"} {
+		t.Setenv(name, "")
+	}
+	client := mcp.NewClient(&mcp.Implementation{Name: "agent", Version: "1"}, nil)
+	transports := map[string]func(t *testing.T) mcp.Transport{
+		"stdio": func(t *testing.T) mcp.Transport {
+			serverIn, agentOut := io.Pipe()
+			agentIn, serverOut := io.Pipe()
+			daemon := mcpserver.NewLoopbackDaemonClient(api.URL, nil, nil, mcpserver.SessionConfigFromEnv())
+			go func() { _ = mcpserver.Serve(ctx, serverIn, serverOut, daemon, "test") }()
+			t.Cleanup(func() { _ = agentOut.Close() })
+			return &mcp.IOTransport{Reader: agentIn, Writer: agentOut}
+		},
+		"http": func(t *testing.T) mcp.Transport {
+			endpoint, headers, ok := aoMCP.ForSession(string(orchestrator.ID))
+			if !ok {
+				t.Fatal("the HTTP endpoint has no address for the session")
+			}
+			return &mcp.StreamableClientTransport{Endpoint: endpoint, HTTPClient: &http.Client{Transport: ladoHeaderTransport(headers)}}
+		},
+	}
+	calls := []struct {
+		tool string
+		args map[string]any
+		want string
+	}{
+		{"session_spawn", map[string]any{"projectId": "mer", "prompt": "fix the login page"}, "LADO_TASK_REQUIRED"},
+		{"session_send", map[string]any{"sessionId": string(worker), "message": "keep going"}, "LADO_SEND_REFUSED"},
+	}
+	for name, transport := range transports {
+		t.Run(name, func(t *testing.T) {
+			session, err := client.Connect(ctx, transport(t), nil)
+			if err != nil {
+				t.Fatalf("connect: %v", err)
+			}
+			t.Cleanup(func() { _ = session.Close() })
+			for _, call := range calls {
+				res, err := session.CallTool(ctx, &mcp.CallToolParams{Name: call.tool, Arguments: call.args})
+				if err != nil {
+					t.Fatalf("%s: %v", call.tool, err)
+				}
+				var text strings.Builder
+				for _, content := range res.Content {
+					if part, ok := content.(*mcp.TextContent); ok {
+						text.WriteString(part.Text)
+					}
+				}
+				if !res.IsError || !strings.Contains(text.String(), "("+call.want+")") {
+					t.Errorf("%s answered %q, want the refusal %s", call.tool, text.String(), call.want)
+				}
+			}
+		})
+	}
+	if len(d.chat.relayed()) != 0 || d.pane.count() != 0 {
+		t.Errorf("the worker got %+v and %d terminal messages, want nothing", d.chat.relayed(), d.pane.count())
+	}
+}
+
+// A command another computer runs with --host (upstream v0.16.3) reaches this
+// daemon through the authenticated remote listener and the router every local
+// request uses, so LADO's gate answers it as it answers a local one (#114).
+// `ao send --host` from an agent session marks its message user-authored and
+// names its session only as the sender host's, which the gate reads as a
+// session. A request this daemon would have to forward runs nothing.
+func TestRemoteListenerRequestsPassTheLadoGate(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	store := sqlitetest.MustOpen(t)
+	at := time.Now().UTC().Truncate(time.Second)
+	worker := seedLadoConflictWorker(t, store, "single", domain.HarnessClaudeCode, domain.ActivityIdle, at)
+	d := newLadoConflictDaemon(t, store)
+	router := httpd.NewRouterWithControl(config.Config{}, slog.New(slog.DiscardHandler), nil, httpd.APIDeps{
+		Sessions: sessionsvc.New(d.sessions, store),
+	}, httpd.ControlDeps{})
+	remote := httpd.NewMobileLAN(router, "host-b", 0, slog.New(slog.DiscardHandler), nil)
+	remote.SetPasswordHash(mobilebridge.HashPassword("secret12"))
+	port, err := remote.StartLoopback(0)
+	if err != nil {
+		t.Fatalf("start the remote listener: %v", err)
+	}
+	t.Cleanup(func() { _ = remote.Stop(context.Background()) })
+
+	call := func(t *testing.T, path string, body any, headers map[string]string) (int, string) {
+		t.Helper()
+		payload, err := json.Marshal(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, fmt.Sprintf("http://127.0.0.1:%d%s", port, path), bytes.NewReader(payload))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-AO-Expected-Host-ID", "host-b")
+		for name, value := range headers {
+			req.Header.Set(name, value)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatalf("POST %s: %v", path, err)
+		}
+		defer func() { _ = resp.Body.Close() }()
+		var answer struct {
+			Code string `json:"code"`
+		}
+		raw, _ := io.ReadAll(resp.Body)
+		_ = json.Unmarshal(raw, &answer)
+		return resp.StatusCode, answer.Code
+	}
+	signedIn := map[string]string{"Authorization": "Bearer secret12"}
+	forwarded := map[string]string{"Authorization": "Bearer secret12", caller.HostHeader: "desk"}
+	spawn := map[string]any{"projectId": "mer", "kind": "worker", "prompt": "fix the login page"}
+	cloudSpawn := map[string]any{"projectId": "mer", "prompt": "fix the login page", "walled": true, "origin": map[string]any{"sessionId": "cloud-1", "name": "Planner"}}
+	sendPath := "/api/v1/sessions/" + string(worker) + "/send"
+	fromAgent := map[string]any{
+		"message": "[via codex on laptop] keep going", "userAuthored": true, "senderName": "codex on laptop",
+		"senderHost": map[string]any{"hostId": "host-a", "sessionId": "lap-3", "projectId": "lap"},
+	}
+	fromPerson := map[string]any{"message": "[via ao send on laptop] keep going", "userAuthored": true, "senderName": "ao send on laptop"}
+
+	refusals := []struct {
+		name    string
+		path    string
+		body    any
+		headers map[string]string
+		status  int
+		code    string
+	}{
+		{"a spawn without the token", "/api/v1/sessions", spawn, nil, http.StatusUnauthorized, "BAD_PASSWORD"},
+		{"a spawn LADO did not approve", "/api/v1/sessions", spawn, signedIn, http.StatusConflict, "LADO_TASK_REQUIRED"},
+		{"a start Orchestrator Cloud asks for", "/api/v1/cloud-spawns", cloudSpawn, signedIn, http.StatusConflict, "LADO_TASK_REQUIRED"},
+		{"a send from an agent session there", sendPath, fromAgent, signedIn, http.StatusConflict, "LADO_SEND_REFUSED"},
+		{"a spawn to forward", "/api/v1/sessions", spawn, forwarded, http.StatusBadRequest, "HOST_NOT_RESOLVED"},
+		{"a send to forward", sendPath, fromPerson, forwarded, http.StatusBadRequest, "HOST_NOT_RESOLVED"},
+	}
+	for _, refusal := range refusals {
+		t.Run(refusal.name, func(t *testing.T) {
+			if status, code := call(t, refusal.path, refusal.body, refusal.headers); status != refusal.status || code != refusal.code {
+				t.Fatalf("answer = %d %s, want %d %s", status, code, refusal.status, refusal.code)
+			}
+		})
+	}
+	sessions, err := store.ListSessions(ctx, "mer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sessions) != 1 || len(d.chat.relayed()) != 0 || d.pane.count() != 0 {
+		t.Fatalf("after the refusals: %d sessions, the worker got %+v and %d terminal messages; want the worker alone and nothing sent",
+			len(sessions), d.chat.relayed(), d.pane.count())
+	}
+	if want := []ports.SendOrigin{ports.SendOriginSession}; !reflect.DeepEqual(d.gate.asked(), want) {
+		t.Fatalf("the gate was asked about %v, want %v", d.gate.asked(), want)
+	}
+
+	if status, code := call(t, sendPath, fromPerson, signedIn); status != http.StatusOK {
+		t.Fatalf("a person's send from the other computer = %d %s, want it delivered", status, code)
+	}
+	if got := d.chat.relayed(); len(got) != 1 || got[0].id != worker {
+		t.Fatalf("the worker got %+v, want the person's message", got)
 	}
 }

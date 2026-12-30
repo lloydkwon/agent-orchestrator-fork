@@ -192,10 +192,16 @@ func TestLadoAccountKey(t *testing.T) {
 		{HarnessCodex, "", "codex:device-codex", true},
 		{HarnessCodex, "acct-2", "codex:acct-2", true},
 		{"opencode", "x", "", false},
+		{HarnessOpenCodeV2, "x", "", false},
+		{HarnessAgy, "x", "", false},
+		{"aider", "x", "", false},
 	} {
 		got, ok := LadoAccountKey(tc.harness, tc.account)
 		if got != tc.want || ok != tc.ok {
 			t.Fatalf("LadoAccountKey(%s, %q) = %q, %v; want %q, %v", tc.harness, tc.account, got, ok, tc.want, tc.ok)
+		}
+		if _, _, parsed := ParseLadoAccountKey(got); ok && !parsed {
+			t.Fatalf("LadoAccountKey(%s, %q) = %q, which ParseLadoAccountKey refuses", tc.harness, tc.account, got)
 		}
 	}
 }

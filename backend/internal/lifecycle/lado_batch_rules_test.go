@@ -59,10 +59,10 @@ func TestLadoRulesHoldInTheOverflowFile(t *testing.T) {
 	observeBatch(t, m, batchObservation())
 
 	got := msg.sent()
-	if len(got) != 1 || len(got[0]) > attachmentstore.AgentTextLimit || !strings.Contains(got[0], "Read .ao/attachments/attachment-pr-updates-") {
+	if len(got) != 1 || len(got[0]) > attachmentstore.AgentTextLimit || !strings.Contains(got[0], "Read .ao/attachments/attachment-updates-") {
 		t.Fatalf("want one short paste pointing at the file, got %q", got)
 	}
-	files, err := filepath.Glob(filepath.Join(workspace, ".ao", "attachments", "attachment-pr-updates-*.md"))
+	files, err := filepath.Glob(filepath.Join(workspace, ".ao", "attachments", "attachment-updates-*.md"))
 	if err != nil || len(files) != 1 {
 		t.Fatalf("overflow files = %v, %v, want one", files, err)
 	}

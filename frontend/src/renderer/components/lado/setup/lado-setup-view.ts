@@ -229,9 +229,9 @@ const severityRank: Record<Severity, number> = { blocking: 0, warning: 1, info: 
 // Blocking takes the needs-you color, a warning the caution color; each also
 // says its severity in words.
 export const ladoSetupSeverityDotClass: Record<Severity, string> = {
-	blocking: "bg-[var(--color-status-needs-you)]",
-	warning: "bg-[var(--color-status-in-review)]",
-	info: "bg-[var(--color-status-idle)]",
+	blocking: "bg-status-needs-you",
+	warning: "bg-status-in-review",
+	info: "bg-status-idle",
 };
 
 export const ladoSetupSeverityKeys: Record<Severity, MessageKey> = {

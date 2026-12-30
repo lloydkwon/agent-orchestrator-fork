@@ -53,11 +53,10 @@ import {
 	Dialog,
 	DialogClose,
 	DialogContent,
-	DialogTitle,
-	settingsDialogContentClass,
 	settingsDialogFooterClass,
 	settingsDialogHeaderClass,
 } from "../ui/dialog";
+import { LadoDialogTitle } from "./LadoDialogTitle";
 import { Pressable } from "../ui/pressable";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
@@ -120,7 +119,7 @@ export function LadoTaskDialog({
 			<DialogContent
 				showCloseButton={false}
 				aria-describedby={undefined}
-				className={cn(settingsDialogContentClass, "h-[min(780px,calc(100svh-48px))] w-[min(1080px,calc(100vw-24px))]")}
+				size="lado-task"
 				data-testid="lado-task-dialog"
 			>
 				<DialogClose asChild>
@@ -136,7 +135,7 @@ export function LadoTaskDialog({
 							{issueLabel}
 						</ProductExternalLink>
 					) : null}
-					<DialogTitle className="settings-dialog-title text-base">{title}</DialogTitle>
+					<LadoDialogTitle>{title}</LadoDialogTitle>
 				</div>
 				{view.isPending ? (
 					<p className="p-5 text-control text-settings-muted" role="status">{t("common.loading")}</p>
@@ -283,7 +282,7 @@ function TaskViewBody({
 
 	return (
 		<>
-			<div className="grid min-h-0 flex-1 grid-cols-1 border-t border-[var(--color-border-settings-dialog)] md:grid-cols-2 md:divide-x md:divide-[var(--color-border-settings-dialog)]">
+			<div className="grid min-h-0 flex-1 grid-cols-1 border-t border-(--color-border-settings-dialog) md:grid-cols-2 md:divide-x md:divide-(--color-border-settings-dialog)">
 				<IssuePane
 					view={view}
 					canUseComments={open}
@@ -313,7 +312,7 @@ function TaskViewBody({
 							</TabsList>
 							{tab !== "plan" ? null : revisions.length > 1 ? (
 								<Select value={selected ?? undefined} onValueChange={setSelected}>
-									<SelectTrigger size="sm" className="ml-auto min-w-0 px-2.5 text-xs" aria-label={t("lado.view.plan")}>
+									<SelectTrigger size="sm" className="ml-auto min-w-0" aria-label={t("lado.view.plan")}>
 										<SelectValue />
 									</SelectTrigger>
 									<SelectContent>
@@ -330,59 +329,61 @@ function TaskViewBody({
 								<span className="ml-auto text-xs text-muted-foreground">{t("lado.view.revision", { number: latest.number })}</span>
 							) : null}
 						</div>
-						<TabsContent value="plan" className="flex flex-none flex-col gap-4">
-							<LadoTaskLogIncident projectId={projectId} task={task} />
-							{view.task.state === "cancelled" ? (
-								<p className="text-control text-settings-muted">{t("lado.view.cancelled")}</p>
-							) : null}
-							{notice ? (
-								<p className="text-caption leading-4 text-[var(--color-status-needs-you)]" role="status">{notice}</p>
-							) : null}
-							{approvable && runHolds ? (
-								<p className="text-caption leading-4 text-settings-muted" role="status">{t("lado.error.taskRunning")}</p>
-							) : null}
-							{view.issueChangedSincePlan ? (
-								<p className="text-caption leading-4 text-[var(--color-status-needs-you)]" role="status">{t("lado.view.issueChanged")}</p>
-							) : null}
-							{workerShown ? (
-								<LadoPlanWorkerStatus task={task} worker={workerShown} onClose={onClose} />
-							) : pending ? (
-								<p className="text-control text-settings-muted" role="status">{t("lado.view.waitingForPlan")}</p>
-							) : task.plan.requestError ? (
-								<p className="text-caption leading-4 text-error" role="alert">
-									{t("lado.view.requestFailed", { reason: task.plan.requestError })}
-								</p>
-							) : null}
-							{shown && !shown.latest ? (
-								<p className="text-caption leading-4 text-settings-muted">{t("lado.error.planSuperseded")}</p>
-							) : null}
-							{accountLimited ? (
-								<div className="flex">
-									<LadoAccountLimitRelease className="-ml-2" />
-								</div>
-							) : null}
-							{task.parts ? <LadoPartsProgress task={task} onClose={onClose} /> : null}
-							{!latest ? (
-								// While a plan is on its way, the line above says so.
-								pending ? null : <p className="text-control text-settings-muted">{t("lado.view.noPlan")}</p>
-							) : plan.isError ? (
-								<p className="text-caption leading-4 text-error" role="alert">{ladoErrorText(t, plan.error)}</p>
-							) : shown ? (
-								<PlanContent plan={shown} approvals={view.history.approvals} />
-							) : null}
-							{changing ? (
-								<div className="flex flex-col gap-2">
-									<label htmlFor={noteId} className="text-xs font-medium text-foreground">{t("lado.view.changeNote")}</label>
-									<textarea
-										id={noteId}
-										value={note}
-										onChange={(event) => setNote(event.target.value)}
-										placeholder={t("lado.view.changeNotePlaceholder")}
-										className="settings-field-control min-h-(--size-textarea-min) resize-none rounded-md! py-2.5"
-										disabled={requestPlan.isPending}
-									/>
-								</div>
-							) : null}
+						<TabsContent value="plan" className="flex-none">
+							<div className="flex flex-col gap-4">
+								<LadoTaskLogIncident projectId={projectId} task={task} />
+								{view.task.state === "cancelled" ? (
+									<p className="text-control text-settings-muted">{t("lado.view.cancelled")}</p>
+								) : null}
+								{notice ? (
+									<p className="text-caption leading-4 text-status-needs-you" role="status">{notice}</p>
+								) : null}
+								{approvable && runHolds ? (
+									<p className="text-caption leading-4 text-settings-muted" role="status">{t("lado.error.taskRunning")}</p>
+								) : null}
+								{view.issueChangedSincePlan ? (
+									<p className="text-caption leading-4 text-status-needs-you" role="status">{t("lado.view.issueChanged")}</p>
+								) : null}
+								{workerShown ? (
+									<LadoPlanWorkerStatus task={task} worker={workerShown} onClose={onClose} />
+								) : pending ? (
+									<p className="text-control text-settings-muted" role="status">{t("lado.view.waitingForPlan")}</p>
+								) : task.plan.requestError ? (
+									<p className="text-caption leading-4 text-error" role="alert">
+										{t("lado.view.requestFailed", { reason: task.plan.requestError })}
+									</p>
+								) : null}
+								{shown && !shown.latest ? (
+									<p className="text-caption leading-4 text-settings-muted">{t("lado.error.planSuperseded")}</p>
+								) : null}
+								{accountLimited ? (
+									<div className="flex">
+										<LadoAccountLimitRelease className="-ml-2" />
+									</div>
+								) : null}
+								{task.parts ? <LadoPartsProgress task={task} onClose={onClose} /> : null}
+								{!latest ? (
+									// While a plan is on its way, the line above says so.
+									pending ? null : <p className="text-control text-settings-muted">{t("lado.view.noPlan")}</p>
+								) : plan.isError ? (
+									<p className="text-caption leading-4 text-error" role="alert">{ladoErrorText(t, plan.error)}</p>
+								) : shown ? (
+									<PlanContent plan={shown} approvals={view.history.approvals} />
+								) : null}
+								{changing ? (
+									<div className="flex flex-col gap-2">
+										<label htmlFor={noteId} className="text-xs font-medium text-foreground">{t("lado.view.changeNote")}</label>
+										<textarea
+											id={noteId}
+											value={note}
+											onChange={(event) => setNote(event.target.value)}
+											placeholder={t("lado.view.changeNotePlaceholder")}
+											className="settings-field-control min-h-(--size-textarea-min) resize-none rounded-md! py-2.5"
+											disabled={requestPlan.isPending}
+										/>
+									</div>
+								) : null}
+							</div>
 						</TabsContent>
 						<TabsContent value="rules" className="flex-none">
 							<LadoTaskRules projectId={projectId} task={task} />
@@ -402,7 +403,7 @@ function TaskViewBody({
 			<div className={cn(settingsDialogFooterClass, "gap-2 p-4")}>
 				{runLine ? <RunStatus task={task} onClose={onClose} /> : null}
 				{staleRules ? (
-					<p role="status" className="mr-auto text-caption leading-4 text-[var(--color-status-needs-you)]">{t("lado.view.rulesJustChanged")}</p>
+					<p role="status" className="mr-auto text-caption leading-4 text-status-needs-you">{t("lado.view.rulesJustChanged")}</p>
 				) : mutationError ? (
 					<p role="alert" className="mr-auto text-caption leading-4 text-error">{ladoErrorText(t, mutationError)}</p>
 				) : null}
@@ -458,7 +459,7 @@ function TaskViewBody({
 						{queueing ? (
 							<QueueStatus task={task} />
 						) : shown?.approved && !reapprove && !blocked ? (
-							<span className="text-control font-medium text-[var(--color-status-ready)]">{t("lado.view.approved")}</span>
+							<span className="text-control font-medium text-status-ready">{t("lado.view.approved")}</span>
 						) : (
 							<Button
 								type="button"
@@ -665,7 +666,7 @@ function RunStatus({ task, onClose }: { task: LadoTask; onClose: () => void }) {
 			) : null}
 			{notPosted ? (
 				<div className="flex min-w-0 flex-col items-start gap-0.5 pl-3.5">
-					<p className="text-[var(--color-status-in-review)]" data-testid="lado-run-not-posted">
+					<p className="text-status-in-review" data-testid="lado-run-not-posted">
 						{ladoReasonText(t, "status_not_posted")}
 					</p>
 					{execution && (many ? notPostedPR : pr) ? (
@@ -715,11 +716,11 @@ function IssuePane({
 				{view.comments.length === 0 ? (
 					<p className="text-control text-settings-muted">{t("lado.view.noComments")}</p>
 				) : (
-					<ul className="overflow-hidden rounded-md border border-[var(--color-border-settings-dialog)]">
+					<ul className="overflow-hidden rounded-md border border-(--color-border-settings-dialog)">
 						{view.comments.map((comment) => (
 							<li
 								key={comment.id}
-								className="flex flex-col gap-2 border-b border-[var(--color-border-settings-dialog)] px-3 py-2.5 last:border-b-0"
+								className="flex flex-col gap-2 border-b border-(--color-border-settings-dialog) px-3 py-2.5 last:border-b-0"
 								data-testid="lado-issue-comment"
 								data-comment-id={comment.id}
 							>
@@ -730,12 +731,12 @@ function IssuePane({
 										<Button
 											type="button"
 											variant="ghost"
-											size="sm"
-											className="ml-auto h-6 px-2 text-caption"
+											size="xs"
+											className="ml-auto"
 											disabled={busy}
 											onClick={() => onUseAsPlan(comment)}
 										>
-											{t("lado.view.useAsPlan")}
+											<span className="text-caption">{t("lado.view.useAsPlan")}</span>
 										</Button>
 									) : null}
 								</div>
@@ -795,7 +796,7 @@ function PlanContent({ plan, approvals }: { plan: LadoPlan; approvals: LadoTaskV
 			{olderApproved ? <p className="text-caption leading-4 text-settings-muted">{t("lado.view.approvedOlder")}</p> : null}
 			{!revision.valid ? (
 				<div className="flex flex-col gap-1.5" role="alert">
-					<h4 className="text-xs font-semibold text-[var(--color-status-needs-you)]">{t("lado.view.problems")}</h4>
+					<h4 className="text-xs font-semibold text-status-needs-you">{t("lado.view.problems")}</h4>
 					<ul className="flex flex-col gap-1 text-caption leading-4 text-foreground">
 						{revision.problems.map((problem, index) => (
 							<li key={`${problem.code}-${problem.field ?? ""}-${index}`}>
@@ -806,7 +807,7 @@ function PlanContent({ plan, approvals }: { plan: LadoPlan; approvals: LadoTaskV
 					</ul>
 				</div>
 			) : null}
-			<dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-xs">
+			<dl className="grid grid-cols-lado-facts gap-x-4 gap-y-1.5 text-xs">
 				{content.baseRef ? <PlanFact label={t("lado.view.baseRef")} value={content.baseRef} mono /> : null}
 				{risk ? <PlanFact label={t("lado.view.risk")} value={risk} /> : null}
 				{content.permissionCeiling ? <PlanFact label={t("lado.view.permission")} value={content.permissionCeiling} mono /> : null}

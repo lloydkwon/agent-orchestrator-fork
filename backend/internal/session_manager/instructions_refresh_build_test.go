@@ -281,3 +281,59 @@ func TestNewBuildInstructionsWaitForTheChatOrchestratorTurn(t *testing.T) {
 		t.Fatalf("started = %d, want the orchestrator relaunched once it was quiet", len(chat.started))
 	}
 }
+
+// #114 결정 8: 재시작 뒤 LADO 프로젝트의 오케스트레이터를 다시 띄우는 것이
+// 둘이다 — 원본의 «돌던 오케스트레이터 다시 시작»(resume_after_quit.go)과 새
+// 빌드 지시문 새로 고침. 둘이 같은 오케스트레이터를 잡아도 한 번만 뜬다.
+func TestRestartLaunchesTheOrchestratorOnceBesideTheNewBuildRefresh(t *testing.T) {
+	for name, agentGone := range map[string]bool{"에이전트가 살아남았다": false, "에이전트가 사라졌다": true} {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			mgr, store, runtime, source, restored := newTUIRefreshManager(t)
+			mgr.dataDir = t.TempDir()
+			source.set("proj", true)
+			restores := func() int { return len(restored()) }
+			const id = domain.SessionID("session-1")
+			writeLaunchedInstructions(t, mgr, id, previousBuildInstructions)
+
+			if err := mgr.NoteInterruptedWork(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if !startMarked(t, mgr, id) || queueOutdated(t, mgr, "proj") != 1 {
+				t.Fatal("원본의 시작 표지와 포크의 새로 고침 대기열이 모두 이 오케스트레이터를 잡아야 한다")
+			}
+			if agentGone {
+				rec := store.sessions[id]
+				rec.Activity.State = domain.ActivityExited
+				store.sessions[id] = rec
+				runtime.runtimeOccupied = false
+			}
+			settleIfRunning := func() {
+				if store.sessions[id].Activity.State != domain.ActivityExited {
+					settleTUI(store, id)
+				}
+			}
+			for range 2 {
+				if err := mgr.ResumeAfterQuit(ctx); err != nil {
+					t.Fatal(err)
+				}
+				settleIfRunning()
+				if _, err := mgr.RefreshPendingInstructions(ctx); err != nil {
+					t.Fatal(err)
+				}
+				settleIfRunning()
+			}
+
+			if got := restores(); got != 1 {
+				t.Fatalf("restores = %d, 오케스트레이터는 한 번만 떠야 한다", got)
+			}
+			after := store.sessions[id]
+			if after.IsTerminated || after.Activity.State == domain.ActivityExited || startMarked(t, mgr, id) {
+				t.Fatalf("session = %+v marker=%v, 돌고 있고 시작 표지가 치워져야 한다", after.Activity, startMarked(t, mgr, id))
+			}
+			if launched := launchedInstructions(t, mgr, id); !strings.Contains(launched, ladoOrchestratorSection) {
+				t.Fatalf("이 빌드의 지시문으로 뜨지 않았다:\n%s", launched)
+			}
+		})
+	}
+}

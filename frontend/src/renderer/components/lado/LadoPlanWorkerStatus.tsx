@@ -22,10 +22,14 @@ function Separator() {
 	);
 }
 
-function SessionButton({ className, onClick, children }: { className?: string; onClick: () => void; children: ReactNode }) {
+function SessionButton({ quiet, className, onClick, children }: { quiet?: boolean; className?: string; onClick: () => void; children: ReactNode }) {
 	return (
 		<Pressable
-			className={cn("rounded-sm underline-offset-2 outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring", className)}
+			className={cn(
+				"rounded-sm underline-offset-2 outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring",
+				quiet ? "text-muted-foreground hover:text-foreground" : "text-foreground",
+				className,
+			)}
 			onClick={onClick}
 		>
 			{children}
@@ -75,7 +79,7 @@ export function LadoPlanWorkerStatus({ task, worker, onClose }: { task: LadoTask
 			{sessions.map((session) => (
 				<span key={session.id} className="contents">
 					<Separator />
-					<SessionButton className="text-foreground" onClick={() => open(session.id)}>
+					<SessionButton onClick={() => open(session.id)}>
 						{/* The app styles buttons outside Tailwind's layers, so the type sits on the span. */}
 						<span className="text-caption leading-4">{session.label}</span>
 					</SessionButton>
@@ -97,7 +101,7 @@ export function LadoPlanWorkerCardLink({ task, worker }: { task: LadoTask; worke
 	const sessionId = critic ?? worker.designerSessionId;
 	if (!sessionId) return null;
 	return (
-		<SessionButton className="ml-auto shrink-0 text-muted-foreground hover:text-foreground" onClick={() => navigateToSession(task.projectId, sessionId)}>
+		<SessionButton quiet className="ml-auto shrink-0" onClick={() => navigateToSession(task.projectId, sessionId)}>
 			{/* The app styles buttons outside Tailwind's layers, so the type sits on the span. */}
 			<span className="text-caption">{critic ? t("lado.planWorker.openCritic") : t("lado.planWorker.openDesigner")}</span>
 		</SessionButton>

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apierr"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 	sessionmanager "github.com/aoagents/agent-orchestrator/backend/internal/session_manager"
@@ -92,5 +93,44 @@ func TestLadoSpawnErrorWithoutSetupErrorUnchanged(t *testing.T) {
 	}
 	if apiErr.Code != "WORKSPACE_CREATE_FAILED" || apiErr.Message != err.Error() || apiErr.Details != nil {
 		t.Fatalf("got %s %q %v, want the unchanged message and no details", apiErr.Code, apiErr.Message, apiErr.Details)
+	}
+}
+
+// LADO #114: a start LADO made stays out of upstream's automatic-start
+// breaker, whatever session the request names. LADO's dispatcher retries a
+// failed start twice and then fails the queue entry itself, and a breaker
+// pause ends only when a person starts that configuration, which nobody can
+// do for a LADO project's worker. An agent's own spawn still pauses.
+func TestLadoStartsStayOutOfTheAutoSpawnBreaker(t *testing.T) {
+	run := domain.LadoClientRequestID("entry-1", 1)
+	for name, start := range map[string]ports.SpawnConfig{
+		"run worker":  {ClientRequestID: run},
+		"plan worker": {ClientRequestID: domain.LadoPlanWorkerClientRequestID("req-1", domain.LadoPlanRoleDesigner, 1)},
+		"gardener":    {ClientRequestID: domain.LadoGardenerClientRequestID("mer", "run-1", 1)},
+		"a start that names the session it came from": {ClientRequestID: run, ParentSessionID: "mer-orchestrator"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			svc, st, fc, attempts := newBreakerService(t)
+			start.ProjectID, start.Kind = "mer", domain.KindWorker
+			fc.spawnErr = fmt.Errorf("spawn: %w", sessionmanager.ErrUnsupportedModel)
+			for i := 0; i < autoSpawnFailureLimit+1; i++ {
+				if _, _, _, err := svc.Spawn(t.Context(), start); spawnCode(err) != "UNSUPPORTED_MODEL" {
+					t.Fatalf("LADO start %d = %v, want the start's own UNSUPPORTED_MODEL", i+1, err)
+				}
+			}
+			if pauses := svc.AutoSpawnPauses(t.Context(), st.projects["mer"]); *attempts != autoSpawnFailureLimit+1 || len(pauses) != 0 {
+				t.Fatalf("attempts = %d, pauses = %+v; want every LADO start attempted and none counted", *attempts, pauses)
+			}
+
+			for i := 0; i < autoSpawnFailureLimit; i++ {
+				_, _, _, _ = svc.Spawn(t.Context(), agentStart)
+			}
+			if _, _, _, err := svc.Spawn(t.Context(), agentStart); spawnCode(err) != "AUTO_SPAWN_PAUSED" {
+				t.Fatalf("an agent's fourth spawn = %v, want upstream's AUTO_SPAWN_PAUSED", err)
+			}
+			if _, _, _, err := svc.Spawn(t.Context(), start); spawnCode(err) != "UNSUPPORTED_MODEL" {
+				t.Fatalf("LADO start during an agent's pause = %v, want the start's own UNSUPPORTED_MODEL", err)
+			}
+		})
 	}
 }

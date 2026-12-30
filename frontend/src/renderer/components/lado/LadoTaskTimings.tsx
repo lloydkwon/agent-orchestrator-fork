@@ -102,7 +102,7 @@ function Stages({ timeline }: { timeline: LadoTaskTimeline }) {
 				<p className="text-xs text-muted-foreground">{t("lado.timings.noStages")}</p>
 			) : (
 				<>
-					<ol className="flex flex-col divide-y divide-[var(--color-border-settings-dialog)] overflow-hidden rounded-md border border-[var(--color-border-settings-dialog)]">
+					<ol className="flex flex-col divide-y divide-(--color-border-settings-dialog) overflow-hidden rounded-md border border-(--color-border-settings-dialog)">
 						{timeline.points.map((point, index) => (
 							<StageRow key={point.stage} point={point} first={index === 0} time={time(point.at)} />
 						))}
@@ -126,14 +126,14 @@ function StageRow({ point, first, time }: { point: LadoTimingPoint; first: boole
 	const { t } = useTranslation();
 	return (
 		<li
-			className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(4.5rem,auto)] items-baseline gap-x-3 px-3 py-2 text-xs leading-5"
+			className="grid min-w-0 grid-cols-lado-timing items-baseline gap-x-3 px-3 py-2 text-xs leading-5"
 			data-testid="lado-timing-point"
 			data-stage={point.stage}
 		>
 			<span className="flex min-w-0 items-baseline gap-2">
 				<span className="truncate text-foreground">{t(stageKeys[point.stage])}</span>
 				{point.estimated ? (
-					<span className="shrink-0 text-caption text-[var(--color-status-in-review)]" data-testid="lado-timing-estimated">
+					<span className="shrink-0 text-caption text-status-in-review" data-testid="lado-timing-estimated">
 						{t("lado.timings.estimated")}
 					</span>
 				) : null}
@@ -156,7 +156,7 @@ function Sessions({ sessions }: { sessions: LadoSessionMetrics[] }) {
 			) : (
 				<>
 					<p className="text-caption leading-4 text-settings-muted">{t("lado.timings.sessionsNote")}</p>
-					<ul className="flex flex-col divide-y divide-[var(--color-border-settings-dialog)] overflow-hidden rounded-md border border-[var(--color-border-settings-dialog)]">
+					<ul className="flex flex-col divide-y divide-(--color-border-settings-dialog) overflow-hidden rounded-md border border-(--color-border-settings-dialog)">
 						{sessions.map((session) => (
 							<SessionRow key={session.sessionId} session={session} />
 						))}

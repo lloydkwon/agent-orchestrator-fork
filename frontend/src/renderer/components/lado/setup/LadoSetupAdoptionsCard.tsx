@@ -114,7 +114,7 @@ function AdoptionRow({
 							{`${t("lado.setup.adoptions.items", { count: adoption.itemCount })} · ${state}`}
 						</span>
 						{restorable && running.length > 0 ? (
-							<span className="block text-[var(--color-status-in-review)]" data-testid="lado-setup-adoption-running">
+							<span className="block text-status-in-review" data-testid="lado-setup-adoption-running">
 								{t("lado.setup.adoptions.running", { running: running.join(", ") })}
 							</span>
 						) : null}
@@ -131,9 +131,8 @@ function AdoptionRow({
 						{running.length > 0 ? (
 							<Button
 								type="button"
-								variant="ghost"
+								variant="quiet"
 								size="sm"
-								className="text-settings-muted hover:text-settings-label"
 								disabled={detail.isFetching}
 								onClick={() => void detail.refetch()}
 							>
@@ -142,9 +141,8 @@ function AdoptionRow({
 						) : null}
 						<Button
 							type="button"
-							variant="ghost"
+							variant="quiet"
 							size="sm"
-							className="text-settings-muted hover:text-settings-label"
 							aria-label={t("lado.setup.adoptions.restoreLabel", { time: at?.visible ?? adoption.createdAt })}
 							disabled={busy || running.length > 0}
 							onClick={onRestore}
@@ -197,7 +195,7 @@ function RestoreReport({ report, inventory }: { report: LadoSetupRestoreResult; 
 				})}
 			</ul>
 			{report.warnings.map((code) => (
-				<p key={code} className="text-caption leading-4 text-[var(--color-status-in-review)]">
+				<p key={code} className="text-caption leading-4 text-status-in-review">
 					{ladoSetupWarningText(t, code)}
 				</p>
 			))}

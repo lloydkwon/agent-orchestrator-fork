@@ -215,7 +215,7 @@ test("lists the eight items with a dot each, and the ones that do not apply quie
 	const state = screen.getByTestId("lado-verify-state");
 	expect(state).toHaveTextContent("Validating · A check command failed");
 	// Validating has a color of its own (DESIGN.md §5, U8 of #15).
-	expect(dot(state)).toHaveClass("bg-[var(--color-status-validating)]");
+	expect(dot(state)).toHaveClass("bg-(--color-status-validating)");
 	expect(screen.getByText("1a2b3c4")).toHaveClass("font-mono");
 	expect(screen.getByTitle(HEAD)).toHaveTextContent("Head 1a2b3c4");
 
@@ -230,15 +230,15 @@ test("lists the eight items with a dot each, and the ones that do not apply quie
 		"evidence",
 	]);
 	const expected: [lado.LadoVerifyKind, string, string, string][] = [
-		["required_checks", "Required checks", "Waiting for e2e", "bg-[var(--color-status-validating)]"],
-		["commands", "Check commands", "Failed: lint", "bg-[var(--color-status-exited)]"],
-		["commit_messages", "Commit messages", "Not required for this run", "bg-[var(--color-status-idle)]"],
-		["paths", "Changed paths", "2 paths outside the plan: docs/login.md, README.md", "bg-[var(--color-status-needs-you)]"],
-		["base_branch", "Base branch", "No local writes to main", "bg-[var(--color-status-ready)]"],
+		["required_checks", "Required checks", "Waiting for e2e", "bg-(--color-status-validating)"],
+		["commands", "Check commands", "Failed: lint", "bg-status-exited"],
+		["commit_messages", "Commit messages", "Not required for this run", "bg-status-idle"],
+		["paths", "Changed paths", "2 paths outside the plan: docs/login.md, README.md", "bg-status-needs-you"],
+		["base_branch", "Base branch", "No local writes to main", "bg-status-ready"],
 		// The parts by name, as the project's protection card names them (U1 of #15).
-		["protection", "Remote protection", "Not protected: rulesets missing lado/integration required, Deletion blocked", "bg-[var(--color-status-needs-you)]"],
-		["review", "Review", "The review approved this head", "bg-[var(--color-status-ready)]"],
-		["evidence", "Evidence", "1 of 3 criteria linked to records", "bg-[var(--color-status-idle)]"],
+		["protection", "Remote protection", "Not protected: rulesets missing lado/integration required, Deletion blocked", "bg-status-needs-you"],
+		["review", "Review", "The review approved this head", "bg-status-ready"],
+		["evidence", "Evidence", "1 of 3 criteria linked to records", "bg-status-idle"],
 	];
 	for (const [kind, name, detail, dotClass] of expected) {
 		const item = row(kind);
@@ -415,7 +415,7 @@ test("offers the integration approval only while it is pending; a cancel says no
 	renderSection();
 
 	expect(screen.getByTestId("lado-verify-state")).toHaveTextContent("Integration pending");
-	expect(dot(screen.getByTestId("lado-verify-state"))).toHaveClass("bg-[var(--color-status-needs-you)]");
+	expect(dot(screen.getByTestId("lado-verify-state"))).toHaveClass("bg-status-needs-you");
 	expect(screen.queryByRole("button", { name: /^Merge/ })).not.toBeInTheDocument();
 	fireEvent.click(screen.getByRole("button", { name: "Approve integration…" }));
 	await waitFor(() => expect(lado.approveLadoIntegration).toHaveBeenCalledWith("demo-7"));
@@ -454,7 +454,7 @@ test("asks LADO to merge a head approved only and shows the daemon's refusal und
 
 	const state = screen.getByTestId("lado-verify-state");
 	expect(state).toHaveTextContent(/^Integrating$/);
-	expect(dot(state)).toHaveClass("bg-[var(--color-status-ready)]");
+	expect(dot(state)).toHaveClass("bg-status-ready");
 	expect(screen.queryByRole("button", { name: "Approve integration…" })).not.toBeInTheDocument();
 	fireEvent.click(screen.getByRole("button", { name: "Merge…" }));
 
@@ -485,13 +485,13 @@ test("says it checks the head while it has no record of it", () => {
 test("a merged PR reads as completed, and as needing attention without an approval", () => {
 	renderSection(execution({ pr: { ...pr, merged: true }, integration: approval }));
 	expect(screen.getByTestId("lado-verify-state")).toHaveTextContent(/^Completed$/);
-	expect(dot(screen.getByTestId("lado-verify-state"))).toHaveClass("bg-[var(--color-status-merged)]");
+	expect(dot(screen.getByTestId("lado-verify-state"))).toHaveClass("bg-(--color-status-merged)");
 	expect(within(row("commands")).queryByRole("button", { name: "Run again" })).not.toBeInTheDocument();
 	cleanup();
 
 	renderSection(execution({ pr: { ...pr, merged: true } }));
 	expect(screen.getByTestId("lado-verify-state")).toHaveTextContent("Completed · Merged without an integration approval");
-	expect(dot(screen.getByTestId("lado-verify-state"))).toHaveClass("bg-[var(--color-status-needs-you)]");
+	expect(dot(screen.getByTestId("lado-verify-state"))).toHaveClass("bg-status-needs-you");
 });
 
 test("a run without a PR has no verification section", () => {

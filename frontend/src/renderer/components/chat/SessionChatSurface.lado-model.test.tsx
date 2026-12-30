@@ -9,10 +9,10 @@ import { chatFixtureEmpty } from "../../lib/chat-fixture";
 import type { WorkspaceSession } from "../../types/workspace";
 import { TooltipProvider } from "../ui/tooltip";
 
-const { getMock, patchMock } = vi.hoisted(() => ({ getMock: vi.fn(), patchMock: vi.fn() }));
+const { getMock, patchMock, postMock } = vi.hoisted(() => ({ getMock: vi.fn(), patchMock: vi.fn(), postMock: vi.fn() }));
 vi.mock("../../lib/api-client", async (importOriginal) => ({
 	...await importOriginal<typeof import("../../lib/api-client")>(),
-	apiClient: { GET: getMock, PATCH: patchMock, POST: vi.fn(async () => ({ data: {} })), PUT: vi.fn(async () => ({ data: {} })) },
+	apiClient: { GET: getMock, PATCH: patchMock, POST: postMock, PUT: vi.fn(async () => ({ data: {} })) },
 }));
 vi.mock("../BackgroundTasks", () => ({ SessionBackgroundTasks: () => null }));
 vi.mock("./IndependentSideChats", () => ({ useIndependentSideChats: () => ({ sides: [], loaded: true, show: () => {}, panel: null }) }));
@@ -22,6 +22,7 @@ import { SessionChatSurface } from "./SessionChatSurface";
 const CONVERSATION = "/api/v1/sessions/{sessionId}/conversation";
 const SETTINGS = `${CONVERSATION}/settings`;
 const CONFIG_OPTION = `${CONVERSATION}/config-options/{configId}`;
+const SWITCH_AND_CONTINUE = `${CONVERSATION}/switch-and-continue`;
 
 const refusal = {
 	error: {
@@ -38,8 +39,8 @@ const select = (id: string, category: string, name: string, currentValue: string
 const claude = { harness: "claude-code", capability: "config_options", model: "opus", shown: /Opus/, other: /Sonnet/, path: CONFIG_OPTION } as const;
 const codex = { harness: "codex", capability: "models", model: "gpt-5.5", shown: /GPT-5\.5/, other: /GPT-5\.4/, path: SETTINGS } as const;
 
-/** Opens the chat on a daemon that keeps the run's model; refuse answers the refused pick. */
-async function openChat(agent: typeof claude | typeof codex, refuse: () => Promise<unknown> = async () => refusal) {
+/** Opens the chat on a daemon that keeps the run's model; refuse answers the refused pick, and turns are the run's so far. */
+async function openChat(agent: typeof claude | typeof codex, refuse: () => Promise<unknown> = async () => refusal, turns: unknown[] = []) {
 	const settings = { model: agent.model, reasoningEffort: "high", approvalMode: "auto" };
 	const catalog = (effort: string) => ({
 		options: [
@@ -50,7 +51,7 @@ async function openChat(agent: typeof claude | typeof codex, refuse: () => Promi
 	const answers: Record<string, unknown> = {
 		[CONVERSATION]: {
 			...chatFixtureEmpty, sessionId: "lado-1", harness: agent.harness, capabilities: [agent.capability],
-			controller: "ready", settings, messages: [], activities: [],
+			controller: "ready", settings, messages: [], activities: [], turns,
 		},
 		[`${CONVERSATION}/config-options`]: catalog("high"),
 		[`${CONVERSATION}/models`]: {
@@ -95,6 +96,8 @@ const reason = () => appI18n.t("lado.error.modelFixed");
 beforeEach(() => {
 	getMock.mockReset();
 	patchMock.mockReset();
+	postMock.mockReset();
+	postMock.mockImplementation(async () => ({ data: {} }));
 });
 
 describe("the model of an approved LADO run", () => {
@@ -109,6 +112,20 @@ describe("the model of an approved LADO run", () => {
 		await pickLowEffort();
 		await waitFor(() => expect(picker).toHaveTextContent(/Low/));
 		await waitFor(() => expect(screen.queryByText(reason())).not.toBeInTheDocument());
+	});
+
+	// Switch-and-continue sets a running turn's model and approval past those checks, so the daemon refuses it whole (#114).
+	it("says why a running turn was not switched", async () => {
+		postMock.mockImplementation(async (path: string) => path !== SWITCH_AND_CONTINUE ? { data: {} } : {
+			error: { code: "LADO_EXECUTION_FIXED", message: "The daemon's English text", details: { sessionId: "lado-1" } },
+			response: { status: 409 },
+		});
+		const running = { id: "turn-1", state: "running", model: "opus", reasoningEffort: "high", requestedAt: "2026-12-26T00:00:00Z", startedAt: "2026-12-26T00:00:01Z" };
+		const { pickLowEffort } = await openChat(claude, undefined, [running]);
+		await pickLowEffort();
+		await userEvent.click(await screen.findByRole("button", { name: appI18n.t("agentSwitch.switchAndContinue") }));
+		expect(await screen.findByText(appI18n.t("lado.error.executionFixed"))).toBeInTheDocument();
+		expect(postMock).toHaveBeenCalledWith(SWITCH_AND_CONTINUE, expect.objectContaining({ body: expect.objectContaining({ expectedTurnId: "turn-1", reasoningEffort: "low" }) }));
 	});
 
 	it("keeps the reason when an effort picked during the save succeeds after it", async () => {

@@ -5,6 +5,7 @@ package scm
 
 import (
 	"context"
+	"slices"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
@@ -15,22 +16,28 @@ import (
 // attached to them and lifecycle reactions are not run for them.
 type RetainedSessionsFunc func(ctx context.Context) ([]domain.SessionID, error)
 
-// observedSessions is the sessions one discovery reads: every live one except
+// observedSessions is the sessions one discovery reads: the live ones except
 // subagents, then the retained ones that still have an open PR, so a live owner
-// of the same PR wins.
-func (o *Observer) observedSessions(ctx context.Context, sessions []domain.SessionRecord) ([]domain.SessionRecord, error) {
-	retainedIDs := o.retainedSessionIDs(ctx)
-	live := make([]domain.SessionRecord, 0, len(sessions))
-	var retained []domain.SessionRecord
-	for _, sess := range sessions {
-		if sess.Kind == domain.KindSubagent {
+// of the same PR wins. Upstream's discovery lists only live sessions from
+// v0.16.3 (#114), so the retained ones are read by id.
+func (o *Observer) observedSessions(ctx context.Context, live []domain.SessionRecord) ([]domain.SessionRecord, error) {
+	observed := make([]domain.SessionRecord, 0, len(live))
+	listed := make(map[domain.SessionID]struct{}, len(live))
+	for _, sess := range live {
+		listed[sess.ID] = struct{}{}
+		if sess.Kind != domain.KindSubagent && !sess.IsTerminated {
+			observed = append(observed, sess)
+		}
+	}
+	for _, id := range o.retainedSessionIDs(ctx) {
+		if _, ok := listed[id]; ok {
 			continue
 		}
-		if !sess.IsTerminated {
-			live = append(live, sess)
-			continue
+		sess, found, err := o.loadSession(ctx, id)
+		if err != nil {
+			return nil, err
 		}
-		if _, ok := retainedIDs[sess.ID]; !ok {
+		if !found || !sess.IsTerminated || sess.Kind == domain.KindSubagent {
 			continue
 		}
 		prs, err := o.store.ListPRsBySession(ctx, sess.ID)
@@ -38,15 +45,16 @@ func (o *Observer) observedSessions(ctx context.Context, sessions []domain.Sessi
 			return nil, err
 		}
 		if len(openTrackedPRs(prs)) > 0 {
-			retained = append(retained, sess)
+			observed = append(observed, sess)
 		}
 	}
-	return append(live, retained...), nil
+	return observed, nil
 }
 
-// retainedSessionIDs reads Config.RetainedSessions once per discovery. A
-// failure only drops the retention for this poll; live sessions still refresh.
-func (o *Observer) retainedSessionIDs(ctx context.Context) map[domain.SessionID]struct{} {
+// retainedSessionIDs reads Config.RetainedSessions once per discovery, sorted
+// and without repeats. A failure only drops the retention for this poll; live
+// sessions still refresh.
+func (o *Observer) retainedSessionIDs(ctx context.Context) []domain.SessionID {
 	if o.retainedSessions == nil {
 		return nil
 	}
@@ -57,11 +65,9 @@ func (o *Observer) retainedSessionIDs(ctx context.Context) map[domain.SessionID]
 		}
 		return nil
 	}
-	out := make(map[domain.SessionID]struct{}, len(ids))
-	for _, id := range ids {
-		out[id] = struct{}{}
-	}
-	return out
+	ids = slices.Clone(ids)
+	slices.Sort(ids)
+	return slices.Compact(ids)
 }
 
 // observeOnlySessionRepos keeps a retained session's repos guarded and listed

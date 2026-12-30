@@ -4,7 +4,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "../ui/tooltip";
-import { CHAT_BUBBLE_SHAPE } from "./chatBubble";
+import { CHAT_BUBBLE_SHAPE, REPLY_BUBBLE_CLASS } from "./chatBubble";
 import { ChatMarkdown } from "./ChatMarkdown";
 import { ActivityRow } from "./ChatTimelineItems";
 
@@ -119,11 +119,12 @@ describe("chat timeline line height", () => {
 		expect(timelineLineHeights(container.querySelector("pre > code"))).toEqual([]);
 	});
 
-	it("floats a worker update's name and time on the body's line height, with no 1.58 left", () => {
+	it("draws a worker update in the reply bubble, which takes the variable, with no 1.58 left", () => {
 		const workerUpdates = read("./WorkerUpdates.tsx");
 		expect(workerUpdates).not.toMatch(/1\.58/);
-		expect(workerUpdates).toMatch(/const SENDER_NAME = "[^"]*\bleading-\(--chat-line-height\)[^"]*";/);
-		expect(workerUpdates).toMatch(/leading-\[calc\(var\(--chat-readable-font-size\)\*var\(--chat-line-height\)\)\]/);
+		expect(workerUpdates).toMatch(/className=\{cn\(REPLY_BUBBLE_CLASS, "min-w-0"\)\} data-testid="agent-message"/);
+		inTimeline(<div className={REPLY_BUBBLE_CLASS}>Update</div>);
+		expect(timelineLineHeights(screen.getByText("Update"))).toEqual([VARIABLE]);
 	});
 
 	it("gives every message drawn in the bubble shape, a steer included, the variable", () => {

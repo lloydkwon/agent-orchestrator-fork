@@ -38,12 +38,12 @@ func TestAutomationPromptAsksTheLadoGate(t *testing.T) {
 			d := newLadoConflictDaemon(t, store)
 			sessions := automationSessions{manager: d.sessions}
 
-			err = sessions.SendAutomationPrompt(ctx, worker, "keep going", "automation:run-1", owner)
+			err = sessions.SendAutomationPrompt(ctx, worker, "keep going", "automation:run-1", "Nightly", owner)
 			var refused *apierr.Error
 			if !errors.As(err, &refused) || refused.Code != "LADO_SEND_REFUSED" || len(d.chat.relayed()) != 0 {
 				t.Fatalf("automation to a LADO worker = %v with turns %+v, want LADO_SEND_REFUSED and none", err, d.chat.relayed())
 			}
-			if err := sessions.SendAutomationPrompt(ctx, person.ID, "keep going", "automation:run-2", owner); err != nil {
+			if err := sessions.SendAutomationPrompt(ctx, person.ID, "keep going", "automation:run-2", "Nightly", owner); err != nil {
 				t.Fatalf("automation to a person's session: %v", err)
 			}
 			if turns := d.chat.relayed(); len(turns) != 1 || turns[0].id != person.ID || turns[0].text != "keep going" {

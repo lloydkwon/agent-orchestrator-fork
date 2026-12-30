@@ -31,12 +31,12 @@ const stateKeys = {
 } as const satisfies Record<LadoRelayState, string>;
 
 const stateDotClass = {
-	sending: "bg-[var(--color-status-working)]",
-	delivered: "bg-[var(--color-status-ready)]",
-	failed: "bg-[var(--color-status-needs-you)]",
-	awaiting_confirmation: "bg-[var(--color-status-needs-you)]",
-	rejected: "bg-[var(--color-status-idle)]",
-	expired: "bg-[var(--color-status-idle)]",
+	sending: "bg-status-working",
+	delivered: "bg-status-ready",
+	failed: "bg-status-needs-you",
+	awaiting_confirmation: "bg-status-needs-you",
+	rejected: "bg-status-idle",
+	expired: "bg-status-idle",
 } as const satisfies Record<LadoRelayState, string>;
 
 /** openRelayId opens that relay's confirm dialog: its awaiting notification's. */
@@ -56,7 +56,7 @@ export function LadoTaskRelays({ taskId, openRelayId }: { taskId: string; openRe
 			{relays.data.length === 0 ? (
 				<p className="text-xs text-muted-foreground">{t("lado.relays.none")}</p>
 			) : (
-				<ul className="flex flex-col divide-y divide-[var(--color-border-settings-dialog)] overflow-hidden rounded-md border border-[var(--color-border-settings-dialog)]">
+				<ul className="flex flex-col divide-y divide-(--color-border-settings-dialog) overflow-hidden rounded-md border border-(--color-border-settings-dialog)">
 					{relays.data.map((relay) => (
 						<RelayRow key={relay.id} relay={relay} onConfirm={() => setConfirming(relay.id)} />
 					))}
@@ -98,19 +98,19 @@ function RelayRow({ relay, onConfirm }: { relay: LadoRelay; onConfirm: () => voi
 			</Field>
 			<Field label={relay.evidenceAt ? t("lado.relays.evidence", { time: time(relay.evidenceAt) }) : t("lado.relays.evidenceQuoted")}>
 				<blockquote
-					className="whitespace-pre-wrap break-words border-l-2 border-[var(--color-border-settings-dialog)] pl-2 text-muted-foreground"
+					className="whitespace-pre-wrap break-words border-l-2 border-(--color-border-settings-dialog) pl-2 text-muted-foreground"
 					data-testid="lado-relay-evidence"
 				>
 					{relay.evidence}
 				</blockquote>
 			</Field>
 			{relay.beyondEvidence ? (
-				<p className="text-caption leading-4 text-[var(--color-status-in-review)]" data-testid="lado-relay-beyond-evidence">
+				<p className="text-caption leading-4 text-status-in-review" data-testid="lado-relay-beyond-evidence">
 					{t("lado.relays.beyondEvidence")}
 				</p>
 			) : null}
 			{relay.outsidePlan ? (
-				<div className="flex flex-col gap-0.5 text-caption leading-4 text-[var(--color-status-in-review)]" data-testid="lado-relay-outside-plan">
+				<div className="flex flex-col gap-0.5 text-caption leading-4 text-status-in-review" data-testid="lado-relay-outside-plan">
 					<p>{t("lado.relays.outsidePlan")}</p>
 					{relay.outsidePlanReasons.length > 0 ? (
 						<ul className="list-disc pl-4">
@@ -123,7 +123,7 @@ function RelayRow({ relay, onConfirm }: { relay: LadoRelay; onConfirm: () => voi
 			) : null}
 			{relay.state === "awaiting_confirmation" ? (
 				<div className="flex min-w-0 items-center gap-3" data-testid="lado-relay-awaiting">
-					<p className="min-w-0 flex-1 text-caption leading-4 text-[var(--color-status-needs-you)]">
+					<p className="min-w-0 flex-1 text-caption leading-4 text-status-needs-you">
 						{t("lado.relays.awaiting", { time: relay.confirmBy ? time(relay.confirmBy) : "—" })}
 					</p>
 					<Button type="button" size="sm" className="shrink-0" onClick={onConfirm} data-testid="lado-relay-confirm-open">

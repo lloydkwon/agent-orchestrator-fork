@@ -72,7 +72,7 @@ export function LadoPlanReview({ plan }: { plan: LadoPlan }) {
 				<p className="text-xs text-muted-foreground">{t("lado.review.skipped")}</p>
 			) : review === "failed" ? (
 				// The plan went without a second look, which the developer weighs before approving.
-				<p className="text-xs text-[var(--color-status-in-review)]" title={critique?.failureReason} data-testid="lado-plan-review-failed">
+				<p className="text-xs text-status-in-review" title={critique?.failureReason} data-testid="lado-plan-review-failed">
 					{t("lado.review.failed")}
 				</p>
 			) : review === "done" && findings.length === 0 ? (
@@ -87,7 +87,7 @@ export function LadoPlanReview({ plan }: { plan: LadoPlan }) {
 								<span className="shrink-0 font-mono text-muted-foreground">{finding.id}</span>
 								<span className="shrink-0 text-muted-foreground">{finding.severity}</span>
 								<span className="min-w-0 flex-1 break-words text-foreground">{finding.title}</span>
-								<span className={cn("shrink-0", answer.caution ? "text-[var(--color-status-in-review)]" : "text-muted-foreground")}>
+								<span className={cn("shrink-0", answer.caution ? "text-status-in-review" : "text-muted-foreground")}>
 									{answer.text}
 								</span>
 							</li>

@@ -31,7 +31,7 @@ var errLimited = errors.New("reached the limit of one run")
 // pace is how fast a job goes: the share of its own time it rests after a
 // batch, at least minRest, and how much an automatic clean does at once.
 type pace struct {
-	restFactor time.Duration
+	restFactor int
 	minRest    time.Duration
 	maxBytes   int64
 	maxTime    time.Duration
@@ -298,7 +298,7 @@ func (s *Service) writtenBytes(j *job) int64 {
 // with rows always rests; the reads that find nothing, one or two for each
 // conversation, rest together.
 func (s *Service) rest(ctx context.Context, pc pace, worked time.Duration, rows bool) {
-	s.owed += max(worked, 0) * pc.restFactor
+	s.owed += max(worked, 0) * time.Duration(pc.restFactor)
 	if rows {
 		s.owed = max(s.owed, pc.minRest)
 	}

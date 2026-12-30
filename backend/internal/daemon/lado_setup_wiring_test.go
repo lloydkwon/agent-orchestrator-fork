@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/agent/claudecode"
+	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/agent/codex"
 	"github.com/aoagents/agent-orchestrator/backend/internal/config"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
@@ -247,7 +249,7 @@ func TestLadoSetupWiringCitesProjectSkills(t *testing.T) {
 	}
 	sessions := &ladoSetupSink{}
 	home := t.TempDir()
-	wireLadoSetup(cfg, store, ladoblob.New(cfg.StateDir), ladoSetupDeps{
+	setup := wireLadoSetup(cfg, store, ladoblob.New(cfg.StateDir), ladoSetupDeps{
 		folders:   ladoToolFolders{claudeDir: filepath.Join(home, ".claude"), claudeJSON: filepath.Join(home, ".claude.json"), codexHome: filepath.Join(home, ".codex")},
 		sessions:  sessions,
 		processes: func(context.Context) ([]procmem.Process, error) { return nil, nil },
@@ -255,6 +257,14 @@ func TestLadoSetupWiringCitesProjectSkills(t *testing.T) {
 	}, slog.New(slog.DiscardHandler))
 	if sessions.prompt == nil {
 		t.Fatal("wireLadoSetup installed no LADO prompt section")
+	}
+	// The setup service may not import the adapters (layering), so the
+	// daemon hands it the hooks they install.
+	layer, _, err := setup.AOSystem()
+	if err != nil || len(layer.ClaudeHookEvents) == 0 || len(layer.CodexHookEvents) == 0 || layer.ClaudeHookCommandPrefix == "" ||
+		!slices.Equal(layer.ClaudeHookEvents, claudecode.ManagedHookEvents()) || layer.ClaudeHookCommandPrefix != claudecode.HookCommandPrefix() ||
+		!slices.Equal(layer.CodexHookEvents, codex.ManagedHookEvents()) {
+		t.Fatalf("the wired setup's AO system layer = %+v (%v), want the hooks AO's adapters install", layer, err)
 	}
 	const exception = "As the one exception to the rule above against the runtime's built-in subagents"
 	standing := func(harness domain.AgentHarness) string {

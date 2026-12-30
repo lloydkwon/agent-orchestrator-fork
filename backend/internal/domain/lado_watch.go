@@ -294,10 +294,12 @@ const (
 
 // LadoAccountKey is the key of the account a session of harness runs on:
 // "<provider>:<account id>", the provider's device account when accountID
-// is empty. ok is false for a harness without accounts.
+// is empty. ok is false for a harness without accounts, and for a provider
+// ParseLadoAccountKey does not read (Agy, and OpenCode from upstream v0.16.3):
+// a limit under such a key would hold new workers and refuse a release by hand.
 func LadoAccountKey(harness AgentHarness, accountID string) (string, bool) {
 	p, ok := AgentAccountProviderFor(harness)
-	if !ok {
+	if !ok || !ladoLimitsAccountsOf(p) {
 		return "", false
 	}
 	if accountID == "" {
@@ -467,6 +469,12 @@ var (
 
 // ladoAccountKeyPattern is what ParseLadoAccountKey takes.
 var ladoAccountKeyPattern = regexp.MustCompile(`^(claude|codex):([A-Za-z0-9._-]+)$`)
+
+// ladoLimitsAccountsOf reports whether LADO keeps account limits for p: the
+// providers ladoAccountKeyPattern names.
+func ladoLimitsAccountsOf(p AgentAccountProvider) bool {
+	return p == AgentAccountProviderClaude || p == AgentAccountProviderCodex
+}
 
 // ParseLadoAccountKey splits a LadoAccountKey key into its provider and
 // account id. ok is false for anything else, such as an unknown provider, an

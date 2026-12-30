@@ -204,13 +204,12 @@ export function LadoProjectChecksCard({ projectId, settings }: { projectId: stri
 										</div>
 										<Button
 											type="button"
-											variant="ghost"
+											variant="destructive-ghost"
 											size="icon-sm"
 											aria-label={removeLabel}
 											title={removeLabel}
 											disabled={busy}
 											onClick={() => remove(row.key)}
-											className="size-7 shrink-0 p-0 text-settings-muted hover:text-destructive"
 										>
 											<Trash2 className="size-icon-sm" aria-hidden="true" />
 										</Button>
@@ -230,9 +229,9 @@ export function LadoProjectChecksCard({ projectId, settings }: { projectId: stri
 						<Button
 							ref={addRef}
 							type="button"
-							variant="ghost"
+							variant="quiet"
 							size="sm"
-							className="-ml-2.5 text-settings-muted hover:text-settings-label"
+							className="-ml-2.5"
 							disabled={busy || atLimit}
 							onClick={add}
 						>

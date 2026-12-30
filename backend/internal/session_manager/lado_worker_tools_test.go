@@ -193,7 +193,7 @@ func TestLadoWorkerToolsTrimCoveredTerminalLaunches(t *testing.T) {
 			w := newTerminalWorkerTools(t, tc, home, &fakeWorkerTools{settings: domain.DefaultLadoWorkerToolsSettings()})
 			env := inheritedMarks()
 			env["CLAUDE_CONFIG_DIR"] = t.TempDir()
-			if err := w.m.prepareWorkspace(ctx, w.claude, w.id, t.TempDir(), "", "", ports.AgentConfig{}, env, workspaceRestoreContext{}); err != nil {
+			if err := w.m.prepareWorkspace(ctx, w.claude, w.id, t.TempDir(), "", "", ports.AgentConfig{}, env, workspaceRestoreContext{}, false); err != nil {
 				t.Fatalf("prepareWorkspace: %v", err)
 			}
 			path := w.mcpPath()
@@ -218,7 +218,7 @@ func TestLadoWorkerToolsTrimCoveredTerminalLaunches(t *testing.T) {
 			// The next start writes the file again from the setting then.
 			w.m.SetLadoWorkerTools(&fakeWorkerTools{settings: domain.LadoWorkerToolsSettings{Trim: true, MCPServers: []string{"atuin"}}})
 			env = map[string]string{"CLAUDE_CONFIG_DIR": t.TempDir()}
-			if err := w.m.prepareWorkspace(ctx, w.claude, w.id, t.TempDir(), "", "", ports.AgentConfig{}, env, workspaceRestoreContext{}); err != nil {
+			if err := w.m.prepareWorkspace(ctx, w.claude, w.id, t.TempDir(), "", "", ports.AgentConfig{}, env, workspaceRestoreContext{}, false); err != nil {
 				t.Fatalf("prepareWorkspace again: %v", err)
 			}
 			if got := mcpFileServers(t, path); !reflect.DeepEqual(got, []string{"atuin"}) || env[domain.LadoClaudeChromeEnv] != "0" {
@@ -235,7 +235,8 @@ func linearConnector(context.Context, SessionConnectorsInput) []ports.ChatMCPSer
 }
 
 // The user's connectors reach every session but a LADO worker whose tools are
-// trimmed, in a terminal and in Chat.
+// trimmed, in a terminal and in Chat. Such a worker's Chat is left with AO's
+// own server, which upstream v0.16.3 serves it over loopback HTTP.
 func TestLadoWorkerToolsTrimLeavesOutConnectors(t *testing.T) {
 	ctx := context.Background()
 	covered := []workerToolsCase{planWorkerCase, gardenerCase, executionWorkerCase}
@@ -246,11 +247,14 @@ func TestLadoWorkerToolsTrimLeavesOutConnectors(t *testing.T) {
 			w := newTerminalWorkerTools(t, tc, t.TempDir(), &fakeWorkerTools{settings: settings})
 			w.m.executable = func() (string, error) { return "/opt/ao/bin/ao", nil }
 			w.m.SetSessionConnectors(linearConnector)
+			w.m.SetAOMCP(func(sessionID, _ string) (ports.ChatMCPServerConfig, bool) {
+				return ports.ChatMCPServerConfig{Name: "ao", Type: "http", URL: "http://127.0.0.1:3011/mcp/s/" + sessionID + "/ao"}, true
+			})
 			want := !slices.Contains(covered, tc)
 
 			env := inheritedMarks()
 			env[EnvSessionID] = string(w.id)
-			if err := w.m.prepareWorkspace(ctx, w.agentFor(tc.harness), w.id, t.TempDir(), "", "", ports.AgentConfig{}, env, workspaceRestoreContext{}); err != nil {
+			if err := w.m.prepareWorkspace(ctx, w.agentFor(tc.harness), w.id, t.TempDir(), "", "", ports.AgentConfig{}, env, workspaceRestoreContext{}, false); err != nil {
 				t.Fatalf("prepareWorkspace: %v", err)
 			}
 			agent := &connectorArgsAgent{recordingAgent: &recordingAgent{}}
@@ -268,6 +272,9 @@ func TestLadoWorkerToolsTrimLeavesOutConnectors(t *testing.T) {
 			}
 			if got := slices.Contains(serverNames(servers), "linear"); got != want {
 				t.Fatalf("Chat servers %v, want connectors %v", serverNames(servers), want)
+			}
+			if !want && (len(servers) != 1 || servers[0].Name != "ao" || servers[0].Type != "http") {
+				t.Fatalf("a trimmed worker's Chat servers %+v, want AO's own over HTTP alone", servers)
 			}
 		})
 	}
@@ -444,10 +451,10 @@ func TestLadoWorkerToolsLeaveOtherSessionsAlone(t *testing.T) {
 
 			wantEnv, gotEnv := inheritedMarks(), inheritedMarks()
 			workspace := t.TempDir()
-			if err := baseline.m.prepareWorkspace(ctx, baseline.agentFor(tc.harness), baseline.id, workspace, "", "", ports.AgentConfig{}, wantEnv, workspaceRestoreContext{}); err != nil {
+			if err := baseline.m.prepareWorkspace(ctx, baseline.agentFor(tc.harness), baseline.id, workspace, "", "", ports.AgentConfig{}, wantEnv, workspaceRestoreContext{}, false); err != nil {
 				t.Fatalf("baseline prepareWorkspace: %v", err)
 			}
-			if err := w.m.prepareWorkspace(ctx, w.agentFor(tc.harness), w.id, workspace, "", "", ports.AgentConfig{}, gotEnv, workspaceRestoreContext{}); err != nil {
+			if err := w.m.prepareWorkspace(ctx, w.agentFor(tc.harness), w.id, workspace, "", "", ports.AgentConfig{}, gotEnv, workspaceRestoreContext{}, false); err != nil {
 				t.Fatalf("prepareWorkspace: %v", err)
 			}
 			if !reflect.DeepEqual(gotEnv, want(wantEnv)) {
@@ -530,7 +537,7 @@ func TestLadoWorkerToolsFailuresGoNarrowest(t *testing.T) {
 			t.Fatal(err)
 		}
 		env := map[string]string{"CLAUDE_CONFIG_DIR": t.TempDir()}
-		if err := w.m.prepareWorkspace(ctx, w.claude, w.id, t.TempDir(), "", "", ports.AgentConfig{}, env, workspaceRestoreContext{}); err != nil {
+		if err := w.m.prepareWorkspace(ctx, w.claude, w.id, t.TempDir(), "", "", ports.AgentConfig{}, env, workspaceRestoreContext{}, false); err != nil {
 			t.Fatalf("prepareWorkspace = %v, want the launch to go on", err)
 		}
 		if _, ok := env[domain.LadoWorkerMCPConfigEnv]; ok || env[domain.LadoWorkerToolTrimEnv] != "1" || env[domain.ClaudeAIConnectorsEnv] != "false" {
@@ -543,7 +550,7 @@ func TestLadoWorkerToolsFailuresGoNarrowest(t *testing.T) {
 	t.Run("setting unreadable", func(t *testing.T) {
 		w := newTerminalWorkerTools(t, executionWorkerCase, t.TempDir(), &fakeWorkerTools{err: errors.New("LADO_WORKER_TOOLS_UNREADABLE")})
 		env := map[string]string{"CLAUDE_CONFIG_DIR": t.TempDir(), domain.LadoClaudeChromeEnv: "1"}
-		if err := w.m.prepareWorkspace(ctx, w.claude, w.id, t.TempDir(), "", "", ports.AgentConfig{}, env, workspaceRestoreContext{}); err != nil {
+		if err := w.m.prepareWorkspace(ctx, w.claude, w.id, t.TempDir(), "", "", ports.AgentConfig{}, env, workspaceRestoreContext{}, false); err != nil {
 			t.Fatalf("prepareWorkspace: %v", err)
 		}
 		if env[domain.LadoWorkerToolTrimEnv] != "1" || env[domain.LadoClaudeChromeEnv] != "0" || env[domain.LadoWorkerMCPConfigEnv] != w.mcpPath() {

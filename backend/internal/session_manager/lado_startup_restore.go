@@ -11,16 +11,26 @@ package sessionmanager
 // Only an agent that was running when the daemon last saw it is started: one
 // that had already exited, a terminated session and a hibernated Chat stay as
 // they are. A probe that failed is not proof the agent is gone, so nothing
-// starts then either; that leaves out sessions on the tmux runtime, whose
-// probe answers "unavailable" once its server is gone. The worker gate and
-// LADO are asked first, so an execution LADO stopped, or is about to stop,
-// stays stopped, and an agent whose install runs is not started under it.
+// starts then either. Since upstream v0.16.3 every terminal runs under a
+// pty-host, whose probe says "gone" only for a session it cannot resolve
+// (one an older build left in tmux too) or a host that refuses the dial, and
+// fails for anything less certain. The worker gate and LADO are asked first,
+// so an execution LADO stopped, or is about to stop, stays stopped, and an
+// agent whose install runs is not started under it.
+//
+// LADO fork (#114): upstream v0.16.3 also brings back the sessions a quit or
+// a crash stopped mid-turn, from markers a sweep reads later
+// (resume_after_quit.go). A session LADO started is left out of that
+// (ladoOwnsRestart): this pass and the worker watch's message are its only
+// way back.
 
 import (
 	"context"
+	"os"
 	"sync"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 )
 
 // LadoStartupRestore is how the daemon tells the session manager whether to
@@ -118,10 +128,21 @@ func (m *Manager) agentMissingAtStartup(ctx context.Context, stale domain.Sessio
 		return err
 	}
 	m.logger.Info("startup restore: started a session's agent again", "sessionID", rec.ID, "kind", rec.Kind)
+	m.oweQuitSweepItsAsk(rec.ID)
 	if notify := m.ladoStartupRestore.Restored; notify != nil {
 		notify(rec.ID, turnWasRunning(rec.Activity.State))
 	}
 	return nil
+}
+
+// oweQuitSweepItsAsk records this pass's start in the session's quit marker,
+// if it has one (#114). Upstream's sweep asks a session to continue only when
+// the marker says this launch started it, so a session this pass started
+// first would never be asked. A session LADO started has no marker.
+func (m *Manager) oweQuitSweepItsAsk(id domain.SessionID) {
+	if err := m.noteResumedAfterQuit(id); err != nil && !errors.Is(err, os.ErrNotExist) {
+		m.logger.Warn("startup restore: the session will not be asked to continue", "sessionID", id, "error", err)
+	}
 }
 
 // restoresAtStartup reports whether the missing agent of rec starts again.
@@ -144,6 +165,16 @@ func (m *Manager) restoresAtStartup(ctx context.Context, rec domain.SessionRecor
 		}
 	}
 	return true
+}
+
+// ladoOwnsRestart reports whether rec is a session LADO started: an execution
+// worker, a plan worker or a gardener. Upstream's quit markers neither record
+// nor resume one. The sweep asks nothing of LADO, so it would start an
+// execution past its run time or one owed its end on merge, bring back a plan
+// worker LADO already replaced, and send its own ask to continue beside the
+// worker watch's.
+func ladoOwnsRestart(rec domain.SessionRecord) bool {
+	return domain.IsLadoWorkerClientRequestID(rec.ClientRequestID)
 }
 
 // turnWasRunning reports whether a session in state was working in a turn.

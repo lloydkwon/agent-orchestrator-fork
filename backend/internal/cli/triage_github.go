@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"regexp"
 	"slices"
@@ -19,14 +20,18 @@ import (
 // triageRepo is where `ao triage` reports a problem. LADO fork (#63): the
 // fork's tracker, as Report a problem's GitHub link (docs/LJY-PRD/TDD.md §11).
 const triageRepo = "LJY981008/agent-orchestrator-fork"
+const triageGHTimeout = 8 * time.Second
 
 type triageGitHub struct{ Path, Auth, Label string }
 
 func triageGH(ctx context.Context, path string, args ...string) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, triageGHTimeout)
 	defer cancel()
+	return runTriageGH(ctx, path, io.Discard, args...)
+}
+
+func runTriageGH(ctx context.Context, path string, stderr io.Writer, args ...string) (string, error) {
 	out := &triageOutput{remaining: 32 << 10}
-	stderr := &triageOutput{remaining: 4096}
 	cmd := aoprocess.CommandContext(ctx, path, args...)
 	cmd.Env = append(os.Environ(), "GH_HOST=github.com", "GH_PROMPT_DISABLED=1", "GH_NO_UPDATE_NOTIFIER=1", "GH_DEBUG=", "DEBUG=", "NO_COLOR=1", "CLICOLOR_FORCE=0")
 	configureCLIBatch(cmd)
@@ -49,7 +54,13 @@ func (c *commandContext) triagePreflight(ctx context.Context) triageGitHub {
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
-		_, err := triageGH(ctx, path, "auth", "status", "--hostname", "github.com")
+		probeCtx, cancel := context.WithTimeout(ctx, triageGHTimeout)
+		defer cancel()
+		stderr := &triageOutput{remaining: 4096}
+		_, err := runTriageGH(probeCtx, path, stderr, "auth", "status", "--hostname", "github.com", "--active")
+		if err != nil && strings.HasPrefix(stderr.String(), "unknown flag: --active") {
+			_, err = runTriageGH(probeCtx, path, io.Discard, "api", "--hostname", "github.com", "--silent", "user")
+		}
 		if errors.Is(err, context.DeadlineExceeded) {
 			g.Auth = "unknown (timed out)"
 		} else if err == nil {

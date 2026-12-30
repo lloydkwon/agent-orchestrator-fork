@@ -21,9 +21,10 @@ import { SettingsRow } from "../../settings/SettingsRow";
 import { SettingsSection } from "../../settings/SettingsSection";
 import { Button } from "../../ui/button";
 import { CloseButton } from "../../ui/close-button";
-import { Dialog, DialogClose, DialogContent, DialogTitle, settingsDialogBodyClass, settingsDialogFooterClass, settingsDialogHeaderClass } from "../../ui/dialog";
+import { Dialog, DialogClose, DialogContent, settingsDialogBodyClass, settingsDialogFooterClass, settingsDialogHeaderClass } from "../../ui/dialog";
+import { LadoDialogTitle } from "../LadoDialogTitle";
 import { LadoRuleImpactDialog } from "../LadoRuleImpactDialog";
-import { LadoSetupChangeReview, ladoSetupWideDialogClass } from "./LadoSetupContent";
+import { LadoSetupChangeReview } from "./LadoSetupContent";
 import { ladoSetupAdoptable, ladoSetupEntryKey, ladoSetupShortPath } from "./lado-setup-view";
 
 function driftKey(drift: LadoSetupDrift): string {
@@ -80,9 +81,8 @@ export function LadoSetupDriftCard({ inventory, onAdopt }: { inventory: LadoSetu
 							{drift.kind === "edited" ? (
 								<Button
 									type="button"
-									variant="ghost"
+									variant="quiet"
 									size="sm"
-									className="text-settings-muted hover:text-settings-label"
 									aria-label={t("lado.setup.drift.reviewLabel", { name: drift.name })}
 									onClick={() => setReviewing((current) => ({ key: current.key + 1, drift, open: true }))}
 								>
@@ -91,9 +91,8 @@ export function LadoSetupDriftCard({ inventory, onAdopt }: { inventory: LadoSetu
 							) : adoptable.has(key) ? (
 								<Button
 									type="button"
-									variant="ghost"
+									variant="quiet"
 									size="sm"
-									className="text-settings-muted hover:text-settings-label"
 									aria-label={t("lado.setup.drift.adoptLabel", { name: drift.name })}
 									onClick={() => onAdopt(key)}
 								>
@@ -177,7 +176,7 @@ export function LadoSetupDriftDialog({
 			<DialogContent
 				showCloseButton={false}
 				aria-describedby={undefined}
-				className={ladoSetupWideDialogClass}
+				size="settings-wide"
 				data-testid="lado-setup-drift-review"
 				onCloseAutoFocus={restoreFocusOnClose}
 			>
@@ -185,7 +184,7 @@ export function LadoSetupDriftDialog({
 					<CloseButton floating disabled={busy} aria-label={t("common.close")} />
 				</DialogClose>
 				<div className={cn(settingsDialogHeaderClass, "border-b-0 p-5 pr-12")}>
-					<DialogTitle className="settings-dialog-title text-base">{t("lado.setup.drift.dialogTitle", { name })}</DialogTitle>
+					<LadoDialogTitle>{t("lado.setup.drift.dialogTitle", { name })}</LadoDialogTitle>
 				</div>
 				<div className={cn(settingsDialogBodyClass, "min-w-0 gap-(--size-settings-section-inner-gap) px-5 pt-0 pb-4")}>
 					{drift ? (
@@ -219,8 +218,7 @@ export function LadoSetupDriftDialog({
 					{/* Reverting throws the hand edits away, so it is worded by what it writes. */}
 					<Button
 						type="button"
-						variant="secondary"
-						className="text-destructive"
+						variant="destructive-ghost"
 						disabled={busy || !drift}
 						onClick={() => resolve("revert")}
 					>

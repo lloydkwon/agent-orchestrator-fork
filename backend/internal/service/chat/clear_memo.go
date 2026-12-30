@@ -272,7 +272,10 @@ func (c *Controller) sendMemoRequest(ctx context.Context, text string) (domain.C
 	}
 	c.memoRequestInFlight = true
 	defer func() { c.memoRequestInFlight = false }()
-	return c.sendLocked(ctx, ports.ChatUserMessage{Text: text, Origin: domain.MessageOriginDaemon}, false, nil, nil, nil)
+	// The request tells the agent to use no tools, so it reaches the provider
+	// as written, not as upstream's pointer to an overflow file (v0.16.3).
+	request := ports.ChatUserMessage{Text: text, Origin: domain.MessageOriginDaemon}
+	return c.sendLocked(ctx, request, false, &request, nil, nil)
 }
 
 // awaitTurnSettled polls a turn until it leaves queued or running.

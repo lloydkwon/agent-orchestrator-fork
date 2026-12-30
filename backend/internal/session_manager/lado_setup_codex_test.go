@@ -202,10 +202,10 @@ func TestTUIProviderSwitchBuildsTheTargetsLadoSection(t *testing.T) {
 	}
 }
 
-// The sessions v0.16 starts on paths of its own, an AO subagent and a bot,
-// carry what LADO adopted from Codex when they start and when they resume:
-// adoption took both from the places Codex reads (#108).
-func TestSubagentsAndBotsCarryAdoptedCodexSetup(t *testing.T) {
+// An AO subagent, which v0.16 starts on a path of its own, carries what LADO
+// adopted from Codex when it starts and when it resumes: adoption took both
+// from the places Codex reads (#108).
+func TestSubagentsCarryAdoptedCodexSetup(t *testing.T) {
 	ctx := context.Background()
 	requireSetup := func(t *testing.T, what string, start ChatStart) {
 		t.Helper()
@@ -257,56 +257,4 @@ func TestSubagentsAndBotsCarryAdoptedCodexSetup(t *testing.T) {
 			t.Fatalf("a failing hook left %d controllers and state %q, want no new one and a failed start", len(launcher.started), st.sessions[id].ProvisionState)
 		}
 	})
-
-	t.Run("bot", func(t *testing.T) {
-		f := newBotFixture(t)
-		lado := install(f.m)
-		bot := f.st.bots["bot-1"]
-		bot.Settings.Orchestrator.Harness = domain.HarnessCodex
-		f.st.bots["bot-1"] = bot
-		home := f.spawnHome(t)
-		if _, err := f.m.Kill(ctx, home.ID); err != nil {
-			t.Fatalf("Kill: %v", err)
-		}
-		if _, err := f.m.RestoreWithMode(ctx, home.ID); err != nil {
-			t.Fatalf("RestoreWithMode: %v", err)
-		}
-		if len(f.chat.started) != 2 {
-			t.Fatalf("started %d controllers, want 2", len(f.chat.started))
-		}
-		requireSetup(t, "the first start", f.chat.started[0])
-		requireSetup(t, "the restore", f.chat.started[1])
-
-		if _, err := f.m.Kill(ctx, home.ID); err != nil {
-			t.Fatalf("Kill: %v", err)
-		}
-		lado.err = errors.New("LADO_SETUP_CODEX_FAILED")
-		if _, err := f.m.RestoreWithMode(ctx, home.ID); !errors.Is(err, lado.err) || len(f.chat.started) != 2 {
-			t.Fatalf("restore with a failing hook = %v with %d controllers, want its error and no new one", err, len(f.chat.started))
-		}
-	})
-}
-
-// A Claude Code bot's controller runs on LADO's config home when it starts
-// and when it is restored, as every other Claude Code session does (#108).
-func TestBotControllersRunOnTheLadoHome(t *testing.T) {
-	ctx := context.Background()
-	f := newBotFixture(t)
-	lado := &fakeLadoHome{home: t.TempDir()}
-	f.m.SetLadoSetupHome(lado)
-	home := f.spawnHome(t)
-	if _, err := f.m.Kill(ctx, home.ID); err != nil {
-		t.Fatalf("Kill: %v", err)
-	}
-	if _, err := f.m.RestoreWithMode(ctx, home.ID); err != nil {
-		t.Fatalf("RestoreWithMode: %v", err)
-	}
-	if len(f.chat.started) != 2 {
-		t.Fatalf("started %d controllers, want 2", len(f.chat.started))
-	}
-	for i, start := range f.chat.started {
-		if got := start.Env["CLAUDE_CONFIG_DIR"]; got != lado.home {
-			t.Errorf("start %d runs on config home %q, want %q", i, got, lado.home)
-		}
-	}
 }

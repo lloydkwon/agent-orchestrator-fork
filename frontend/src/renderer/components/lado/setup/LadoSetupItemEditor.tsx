@@ -27,18 +27,17 @@ import { Button } from "../../ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogTitle,
 	settingsDialogBodyClass,
 	settingsDialogFooterClass,
 	settingsDialogHeaderClass,
 } from "../../ui/dialog";
+import { LadoDialogTitle } from "../LadoDialogTitle";
 import { LadoRuleImpactDialog } from "../LadoRuleImpactDialog";
 import {
 	LadoSetupChangeReview,
 	LadoSetupContentField,
 	LadoSetupFileList,
 	ladoSetupContentValue,
-	ladoSetupWideDialogClass,
 } from "./LadoSetupContent";
 import { ladoSetupFolderContent } from "./lado-setup-view";
 
@@ -199,12 +198,12 @@ export function LadoSetupItemEditor({
 			<DialogContent
 				showCloseButton={false}
 				aria-describedby={undefined}
-				className={ladoSetupWideDialogClass}
+				size="settings-wide"
 				data-testid="lado-setup-editor"
 				onCloseAutoFocus={restoreFocusOnClose}
 			>
 				<div className={cn(settingsDialogHeaderClass, "border-b-0 p-5")}>
-					<DialogTitle className="settings-dialog-title text-base">{t("lado.setup.editor.title", { name })}</DialogTitle>
+					<LadoDialogTitle>{t("lado.setup.editor.title", { name })}</LadoDialogTitle>
 				</div>
 				<div className={cn(settingsDialogBodyClass, "min-w-0 gap-(--size-settings-section-inner-gap) px-5 pt-0 pb-4")}>
 					{detail.isPending ? (
@@ -238,14 +237,14 @@ export function LadoSetupItemEditor({
 						<>
 							{stale ? (
 								<div className="flex items-center justify-between gap-3">
-									<p className="text-caption leading-4 text-[var(--color-status-needs-you)]" role="status">
+									<p className="text-caption leading-4 text-status-needs-you" role="status">
 										{reloadError ? ladoErrorText(t, reloadError) : t("lado.setup.editor.stale")}
 									</p>
 									<Button
 										type="button"
-										variant="ghost"
+										variant="quiet"
 										size="sm"
-										className="shrink-0 text-settings-muted hover:text-settings-label"
+										className="shrink-0"
 										disabled={reloading}
 										onClick={() => void reload()}
 									>
@@ -254,15 +253,15 @@ export function LadoSetupItemEditor({
 								</div>
 							) : drifted ? (
 								<div className="flex items-center justify-between gap-3" data-testid="lado-setup-editor-drift">
-									<p className="text-caption leading-4 text-[var(--color-status-needs-you)]" role="status">
+									<p className="text-caption leading-4 text-status-needs-you" role="status">
 										{ladoErrorText(t, error)}
 									</p>
 									{onReviewDrift ? (
 										<Button
 											type="button"
-											variant="ghost"
+											variant="quiet"
 											size="sm"
-											className="shrink-0 text-settings-muted hover:text-settings-label"
+											className="shrink-0"
 											onClick={onReviewDrift}
 										>
 											<span className="text-control">{t("lado.setup.list.reviewChange")}</span>
@@ -270,7 +269,7 @@ export function LadoSetupItemEditor({
 									) : null}
 								</div>
 							) : rebased ? (
-								<p className="text-caption leading-4 text-[var(--color-status-needs-you)]" role="status">
+								<p className="text-caption leading-4 text-status-needs-you" role="status">
 									{t("lado.setup.editor.editsKept")}
 								</p>
 							) : null}

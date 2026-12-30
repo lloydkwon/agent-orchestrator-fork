@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/ladogate"
 )
 
@@ -96,5 +97,79 @@ func TestRestoreWithSettingsAsksTheLadoGate(t *testing.T) {
 				t.Fatalf("launched=%t model=%q effort=%q, want %q %q", launched, model, effort, tc.wantModel, tc.wantEffort)
 			}
 		})
+	}
+}
+
+// ladoAppDefaults is Settings with an app-wide permission mode and a default
+// model and effort for every agent.
+type ladoAppDefaults struct {
+	permissions domain.PermissionMode
+	saved       domain.HarnessDefault
+}
+
+func (ladoAppDefaults) DefaultSessionMode(context.Context) domain.SessionMode {
+	return domain.SessionModeTUI
+}
+
+func (d ladoAppDefaults) DefaultPermissions(context.Context, domain.AgentHarness) domain.PermissionMode {
+	return d.permissions
+}
+
+func (d ladoAppDefaults) HarnessDefault(context.Context, domain.AgentHarness) domain.HarnessDefault {
+	return d.saved
+}
+
+func (ladoAppDefaults) StandaloneDefault(context.Context) domain.StandaloneDefault {
+	return domain.StandaloneDefault{}
+}
+
+// Upstream v0.16.3 starts a session that names no permission mode or model on
+// the ones saved in Settings. A session LADO starts takes neither (#114): it
+// launches as it would with nothing saved in Settings, on what its plan gave
+// it. Any other session takes them as upstream does.
+func TestLadoSpawnsTakeNoAppWideDefaults(t *testing.T) {
+	app := ladoAppDefaults{
+		permissions: domain.PermissionModeBypassPermissions,
+		saved:       domain.HarnessDefault{DefaultModel: "gpt-settings", DefaultEffort: "high"},
+	}
+	planned := ports.AgentConfig{Model: "gpt-plan", Permissions: domain.PermissionModeAuto}
+	launched := func(t *testing.T, defaults SessionModeDefaults, request string, plan ports.AgentConfig) ports.AgentConfig {
+		t.Helper()
+		st := newFakeStore()
+		st.projects["mer"] = domain.ProjectRecord{ID: "mer", Config: domain.ProjectConfig{Worker: domain.RoleOverride{Harness: domain.HarnessCodex}}}
+		rt := &fakeRuntime{}
+		m := New(Deps{
+			Runtime: rt, Agents: singleAgent{agent: &recordingAgent{}}, Workspace: &fakeWorkspace{}, Store: st,
+			Messenger: &fakeMessenger{}, Lifecycle: &fakeLCM{store: st}, LookPath: func(string) (string, error) { return "/bin/true", nil },
+		})
+		m.defaults = defaults
+		rec, _, _, err := m.Spawn(ctx, ports.SpawnConfig{ProjectID: "mer", Kind: domain.KindWorker, ClientRequestID: request, AgentConfig: plan})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := rt.lastCfg.Env[EnvPermissionMode]; got != string(rec.Metadata.Permissions) {
+			t.Fatalf("launched in %q, saved %q", got, rec.Metadata.Permissions)
+		}
+		return ports.AgentConfig{Model: rec.Metadata.Model, Effort: rec.Metadata.Effort, Permissions: rec.Metadata.Permissions}
+	}
+	requests := map[string]string{
+		"run":         domain.LadoClientRequestID("lado-queue-1", 1),
+		"part":        domain.LadoRunClientRequestID(domain.LadoRunRequest{Entry: "lado-queue-1", Role: domain.LadoRolePart, Part: "api", Attempt: 1}),
+		"plan worker": domain.LadoPlanWorkerClientRequestID("lado-plan-1", domain.LadoPlanRoleDesigner, 1),
+		"gardener":    domain.LadoGardenerClientRequestID("mer", "run-1", 1),
+	}
+	for name, request := range requests {
+		for planName, plan := range map[string]ports.AgentConfig{"the plan names both": planned, "the plan names neither": {}} {
+			t.Run(name+"/"+planName, func(t *testing.T) {
+				want := launched(t, nil, request, plan)
+				if got := launched(t, app, request, plan); got != want {
+					t.Errorf("with Settings defaults saved it launched on %+v, want %+v as with none", got, want)
+				}
+			})
+		}
+	}
+	want := ports.AgentConfig{Model: app.saved.DefaultModel, Effort: app.saved.DefaultEffort, Permissions: app.permissions}
+	if got := launched(t, app, "", ports.AgentConfig{}); got != want {
+		t.Errorf("a session outside LADO launched on %+v, want Settings' %+v", got, want)
 	}
 }

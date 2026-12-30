@@ -3,7 +3,8 @@ package ladosetup
 // The AO system layer (plan §6): what AO adds to every session it launches,
 // whatever the developer's setup. A rule snapshot records its hash as
 // aoSystem, so an AO update that changes the layer asks for review again, as
-// a changed rule does. The inputs come from the code that installs them.
+// a changed rule does. The inputs come from the code that installs them: the
+// daemon hands the adapters' hooks to the service (Deps.AOHooks).
 
 import (
 	"bytes"
@@ -15,8 +16,6 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/agent/claudecode"
-	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/agent/codex"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/skillassets"
 )
@@ -52,43 +51,50 @@ type AOMCPServer struct {
 	Args []string `json:"args"`
 }
 
-// currentAOSystem is the layer of this build, computed once per daemon.
-var currentAOSystem = sync.OnceValues(func() (AOSystem, error) {
+// AOHooks is what AO's Claude Code and Codex adapters install in every
+// session: the hook events, and what starts each Claude Code hook command.
+type AOHooks struct {
+	ClaudeEvents        []string
+	ClaudeCommandPrefix string
+	CodexEvents         []string
+}
+
+// usingAoSkillSum is the using-ao skill's hash in this build, computed once
+// per daemon.
+var usingAoSkillSum = sync.OnceValues(func() (string, error) {
 	skill, err := skillassets.Files()
 	if err != nil {
-		return AOSystem{}, fmt.Errorf("read the using-ao skill: %w", err)
+		return "", fmt.Errorf("read the using-ao skill: %w", err)
 	}
 	tree, err := treeOfFS(skill)
 	if err != nil {
-		return AOSystem{}, fmt.Errorf("read the using-ao skill: %w", err)
+		return "", fmt.Errorf("read the using-ao skill: %w", err)
 	}
-	skillSum, err := tree.SHA256()
+	sum, err := tree.SHA256()
 	if err != nil {
-		return AOSystem{}, fmt.Errorf("hash the using-ao skill: %w", err)
+		return "", fmt.Errorf("hash the using-ao skill: %w", err)
 	}
-	return AOSystem{
-		ClaudeHookEvents:        claudecode.ManagedHookEvents(),
-		ClaudeHookCommandPrefix: claudecode.HookCommandPrefix(),
-		CodexHookEvents:         codex.ManagedHookEvents(),
-		MCPServer:               AOMCPServer{Name: aoMCPServerName, Args: slices.Clone(aoMCPServerArgs)},
-		UsingAoSkillSHA256:      skillSum,
-	}, nil
+	return sum, nil
 })
 
-// CurrentAOSystem returns the AO system layer of this build and the sha256
-// of its canonical JSON, which a rule snapshot records as aoSystem.
-func CurrentAOSystem() (AOSystem, string, error) {
-	layer, err := currentAOSystem()
+// AOSystem returns the AO system layer of this build and the sha256 of its
+// canonical JSON, which a rule snapshot records as aoSystem.
+func (s *Service) AOSystem() (AOSystem, string, error) {
+	skillSum, err := usingAoSkillSum()
 	if err != nil {
 		return AOSystem{}, "", err
+	}
+	layer := AOSystem{
+		ClaudeHookEvents:        slices.Clone(s.deps.AOHooks.ClaudeEvents),
+		ClaudeHookCommandPrefix: s.deps.AOHooks.ClaudeCommandPrefix,
+		CodexHookEvents:         slices.Clone(s.deps.AOHooks.CodexEvents),
+		MCPServer:               AOMCPServer{Name: aoMCPServerName, Args: slices.Clone(aoMCPServerArgs)},
+		UsingAoSkillSHA256:      skillSum,
 	}
 	sum, err := layer.SHA256()
 	if err != nil {
 		return AOSystem{}, "", err
 	}
-	layer.ClaudeHookEvents = slices.Clone(layer.ClaudeHookEvents)
-	layer.CodexHookEvents = slices.Clone(layer.CodexHookEvents)
-	layer.MCPServer.Args = slices.Clone(layer.MCPServer.Args)
 	return layer, sum, nil
 }
 

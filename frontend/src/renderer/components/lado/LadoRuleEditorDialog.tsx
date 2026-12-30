@@ -7,7 +7,6 @@
 // newest version. A plan worker role's instructions keep their category and
 // take no conflicts, so their editor leaves both out.
 import { useQueryClient } from "@tanstack/react-query";
-import { Check } from "@/components/app-icons";
 import { Fragment, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { useRestoreFocusOnClose } from "../../hooks/useRestoreFocusOnClose";
@@ -23,18 +22,17 @@ import {
 import { ladoErrorText } from "../../lib/lado-errors";
 import { ladoRuleName, useLadoRuleChange, type LadoRuleChangeRequest } from "../../lib/lado-rules";
 import { cn } from "../../lib/utils";
-import { SETTINGS_MENU_ITEM, SETTINGS_MENU_SURFACE, SettingsMenuTrigger } from "../settings/SettingsMenuTrigger";
+import { SettingsMenuTrigger } from "../settings/SettingsMenuTrigger";
 import { Button } from "../ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogTitle,
 	settingsDialogBodyClass,
-	settingsDialogContentClass,
 	settingsDialogFooterClass,
 	settingsDialogHeaderClass,
 } from "../ui/dialog";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
+import { LadoDialogTitle } from "./LadoDialogTitle";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import { Switch } from "../ui/switch";
 import { LadoRuleImpactDialog } from "./LadoRuleImpactDialog";
 
@@ -217,7 +215,7 @@ export function LadoRuleEditorDialog({
 			<DialogContent
 				showCloseButton={false}
 				aria-describedby={undefined}
-				className={settingsDialogContentClass}
+				size="settings"
 				data-testid="lado-rule-editor"
 				onOpenAutoFocus={(event) => {
 					event.preventDefault();
@@ -226,33 +224,33 @@ export function LadoRuleEditorDialog({
 				onCloseAutoFocus={restoreFocusOnClose}
 			>
 				<div className={cn(settingsDialogHeaderClass, "border-b-0 p-5")}>
-					<DialogTitle className="settings-dialog-title text-base">
+					<LadoDialogTitle>
 						{base
 							? t("lado.rules.editor.editTitle")
 							: projectId
 								? t("lado.rules.project.newRule")
 								: t("lado.rules.newRule")}
-					</DialogTitle>
+					</LadoDialogTitle>
 				</div>
 				<form className="flex min-h-0 flex-1 flex-col" onSubmit={submit}>
 					<fieldset disabled={busy} className={cn(settingsDialogBodyClass, "min-w-0 gap-(--size-settings-section-inner-gap) px-5 pt-0 pb-4")}>
 						{stale ? (
 							<div className="flex items-center justify-between gap-3">
-								<p className="text-caption leading-4 text-[var(--color-status-needs-you)]" role="status">
+								<p className="text-caption leading-4 text-status-needs-you" role="status">
 									{ladoErrorText(t, reloadError ?? error)}
 								</p>
 								<Button
 									type="button"
-									variant="ghost"
+									variant="quiet"
 									size="sm"
-									className="shrink-0 text-settings-muted hover:text-settings-label"
+									className="shrink-0"
 									onClick={() => void reload()}
 								>
 									{t("lado.rules.editor.reload")}
 								</Button>
 							</div>
 						) : rebased ? (
-							<p className="text-caption leading-4 text-[var(--color-status-needs-you)]" role="status">
+							<p className="text-caption leading-4 text-status-needs-you" role="status">
 								{t("lado.rules.editor.editsKept")}
 							</p>
 						) : base && from ? (
@@ -422,27 +420,22 @@ function ConflictsMenu({
 					<span className="min-w-0 truncate">{summary}</span>
 				</SettingsMenuTrigger>
 			</DropdownMenuTrigger>
-			<DropdownMenuContent align="start" className={SETTINGS_MENU_SURFACE}>
+			<DropdownMenuContent align="start">
 				{options.length === 0 ? (
 					<p className="px-3 py-2 text-xs text-settings-muted">{t("lado.rules.editor.noOtherRules")}</p>
 				) : (
 					options.map((option) => {
 						const checked = value.includes(option);
 						return (
-							<DropdownMenuItem
+							<DropdownMenuCheckboxItem
 								key={option}
-								role="menuitemcheckbox"
-								aria-checked={checked}
-								className={SETTINGS_MENU_ITEM}
-								onSelect={(event) => {
-									// Several rules can be picked, so the menu stays open.
-									event.preventDefault();
-									onChange(checked ? value.filter((ruleId) => ruleId !== option) : [...value, option].sort());
-								}}
+								checked={checked}
+								// Several rules can be picked, so the menu stays open.
+								onSelect={(event) => event.preventDefault()}
+								onCheckedChange={(next) => onChange(next ? [...value, option].sort() : value.filter((ruleId) => ruleId !== option))}
 							>
-								<Check aria-hidden="true" className={cn("size-icon-sm shrink-0", checked ? "opacity-100" : "opacity-0")} />
 								<span className="min-w-0 truncate">{label(option)}</span>
-							</DropdownMenuItem>
+							</DropdownMenuCheckboxItem>
 						);
 					})
 				)}

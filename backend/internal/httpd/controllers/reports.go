@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"slices"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -20,7 +20,7 @@ type ReportService interface {
 }
 
 type reportProjectReader interface {
-	ListProject(context.Context, domain.ProjectID) ([]domain.ReportRecord, error)
+	ListProject(context.Context, domain.ProjectID, ...domain.SessionID) ([]domain.ReportRecord, error)
 }
 
 // reportSessionReader lists one session's reports, including those of a
@@ -56,7 +56,11 @@ func (c *ReportsController) list(w http.ResponseWriter, r *http.Request) {
 			apispec.NotImplemented(w, r, "GET", "/api/v1/reports")
 			return
 		}
-		records, err = reader.ListProject(r.Context(), projectID)
+		ids := make([]domain.SessionID, len(sessions))
+		for i, id := range sessions {
+			ids[i] = domain.SessionID(id)
+		}
+		records, err = reader.ListProject(r.Context(), projectID, ids...)
 	case len(sessions) == 1 && sessions[0] != "": // LADO fork (#8)
 		reader, ok := c.Svc.(reportSessionReader)
 		if !ok {
@@ -71,11 +75,6 @@ func (c *ReportsController) list(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		envelope.WriteErrorWithCode(w, r, err, "REPORT_LIST_FAILED", "Unable to list reports")
 		return
-	}
-	if len(sessions) > 0 {
-		records = slices.DeleteFunc(records, func(rec domain.ReportRecord) bool {
-			return !slices.Contains(sessions, string(rec.SessionID))
-		})
 	}
 	response := ListReportsResponse{Reports: make([]ReportResponse, len(records)), RecordsDeliveredTurn: true}
 	for i, record := range records {
@@ -109,9 +108,18 @@ func (c *ReportsController) create(w http.ResponseWriter, r *http.Request) {
 	for i, output := range req.Outputs {
 		outputs[i] = domain.ReportOutput{Kind: domain.ReportOutputKind(output.Kind), Reference: output.Reference, Label: output.Label}
 	}
+	var waitingFor time.Duration
+	if req.WaitingFor != "" {
+		d, err := time.ParseDuration(req.WaitingFor)
+		if err != nil || d <= 0 {
+			envelope.WriteAPIError(w, r, http.StatusBadRequest, "bad_request", "REPORT_WAITING_FOR_INVALID", "waitingFor must be a duration such as 30m", nil)
+			return
+		}
+		waitingFor = d
+	}
 	rec, err := c.Svc.Create(r.Context(), reportsvc.CreateInput{
 		SessionID: domain.SessionID(req.SessionID), State: domain.ReportState(req.State),
-		Note: req.Note, Message: req.Message, Outputs: outputs, FollowUpID: req.FollowUpID,
+		Note: req.Note, Message: req.Message, Outputs: outputs, FollowUpID: req.FollowUpID, WaitingFor: waitingFor,
 	})
 	if err != nil {
 		envelope.WriteErrorWithCode(w, r, err, "REPORT_CREATE_FAILED", "Unable to create report")

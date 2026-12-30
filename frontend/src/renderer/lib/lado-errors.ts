@@ -499,6 +499,12 @@ export function ladoModelRefusalText(t: TFunction, error: unknown): string | und
 	return ladoErrorText(t, ladoError(error, ""));
 }
 
+/** Why a run's turn stays as approved, when the daemon refused a switch-and-continue (#114). That mutation wraps a refusal, so its reason is read. */
+export function ladoSwitchRefusalText(t: TFunction, error: unknown): string | undefined {
+	const refusal = (error as { reason?: unknown } | null | undefined)?.reason ?? error;
+	return apiErrorCode(refusal) === "LADO_EXECUTION_FIXED" ? ladoErrorText(t, ladoError(refusal, "")) : undefined;
+}
+
 // The codes that lead a queue entry's error and say all there is to say, so
 // the app words them; any other error is the daemon's own text.
 const queueErrorCodes = new Set(["LADO_ISSUE_NOT_FOUND"]);

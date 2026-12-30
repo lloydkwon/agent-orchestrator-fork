@@ -38,7 +38,8 @@ func TestPrepareTransferAsksTheLadoGateFirst(t *testing.T) {
 }
 
 // A session moved here starts through Spawn, so LADO's real gate refuses it in
-// a LADO project (#108).
+// a LADO project (#108). AuthorizeMoveHere gives a move from Orchestrator Cloud
+// that answer before it places a branch (#114).
 func TestReceiveTransferIntoALadoProjectIsRefused(t *testing.T) {
 	origin := "https://github.com/o/r"
 	receive := func(settings ladogate.Settings) (*moveStore, error) {
@@ -51,6 +52,10 @@ func TestReceiveTransferIntoALadoProjectIsRefused(t *testing.T) {
 			TransferID: "trrecv001", RepoKey: domain.RepositoryKey(origin), Branch: "feat/x", HeadSHA: ws.head,
 			Harness: domain.HarnessCodex, HandoffNote: "NOTE",
 		}, "")
+		var ahead, atSpawn *apierr.Error
+		if errors.As(m.AuthorizeMoveHere(ctx, "web", "move-1"), &ahead) != errors.As(err, &atSpawn) || ahead != nil && ahead.Code != atSpawn.Code {
+			t.Fatalf("ahead of a move here the gate answered %v, at its spawn %v", ahead, atSpawn)
+		}
 		return store, err
 	}
 	store, err := receive(ladoModeOn{})

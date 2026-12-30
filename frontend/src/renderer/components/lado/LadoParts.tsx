@@ -38,7 +38,7 @@ function phaseTitle(t: TFunction, phase: number, count: number): string {
 	return count > 1 ? `${title} · ${t("lado.view.phaseAtOnce")}` : title;
 }
 
-const warningClass = "text-caption leading-4 text-[var(--color-status-in-review)]";
+const warningClass = "text-caption leading-4 text-status-in-review";
 
 const partWarningKeys: Record<LadoPlanPart["warnings"][number]["code"], MessageKey> = {
 	part_many_steps: "lado.view.partWarning.part_many_steps",
@@ -74,7 +74,7 @@ export function LadoPlanParts({ content }: { content: LadoPlan["plan"] }) {
 				{byPhase(content.parts).map(([phase, parts]) => (
 					<li key={phase} className="flex flex-col gap-1" data-testid="lado-plan-phase" data-phase={phase}>
 						<span className="text-caption font-medium text-muted-foreground">{phaseTitle(t, phase, parts.length)}</span>
-						<ul className="flex flex-col divide-y divide-[var(--color-border-settings-dialog)] overflow-hidden rounded-md border border-[var(--color-border-settings-dialog)]">
+						<ul className="flex flex-col divide-y divide-(--color-border-settings-dialog) overflow-hidden rounded-md border border-(--color-border-settings-dialog)">
 							{parts.map((part) => (
 								<PlanPartRow key={part.id} part={part} />
 							))}
@@ -212,7 +212,7 @@ export function LadoPartsProgress({ task, onClose }: { task: LadoTask; onClose: 
 					{byPhase(data.parts).map(([phase, rows]) => (
 						<li key={phase} className="flex flex-col gap-1">
 							<span className="text-caption font-medium text-muted-foreground">{phaseTitle(t, phase, rows.length)}</span>
-							<ul className="flex flex-col divide-y divide-[var(--color-border-settings-dialog)] overflow-hidden rounded-md border border-[var(--color-border-settings-dialog)]">
+							<ul className="flex flex-col divide-y divide-(--color-border-settings-dialog) overflow-hidden rounded-md border border-(--color-border-settings-dialog)">
 								{rows.map((part) => (
 									<PartProgressRow
 										key={part.id}

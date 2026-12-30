@@ -82,6 +82,8 @@ func TestLadoSendOriginReadsTheDeliveryFacts(t *testing.T) {
 		{"person", "make it blue", ports.MessageDeliveryOptions{AuthoredByUser: true}, ports.SendOriginHuman},
 		{"another session", "make it blue", ports.MessageDeliveryOptions{SenderSessionID: "mer-orchestrator-1"}, ports.SendOriginSession},
 		{"session that also claims a person", "make it blue", ports.MessageDeliveryOptions{SenderSessionID: "mer-orchestrator-1", AuthoredByUser: true}, ports.SendOriginSession},
+		{"session on another computer", "make it blue", ports.MessageDeliveryOptions{AuthoredByUser: true, SenderDisplayName: "codex on laptop", SenderHost: domain.SenderHost{HostID: "host-a", SessionID: "lap-3"}}, ports.SendOriginSession},
+		{"person on another computer", "make it blue", ports.MessageDeliveryOptions{AuthoredByUser: true, SenderDisplayName: "ao send on laptop"}, ports.SendOriginHuman},
 		{"report relay", report, ports.MessageDeliveryOptions{}, ports.SendOriginCoordination},
 		{"session sending a report envelope", report, ports.MessageDeliveryOptions{SenderSessionID: "mer-orchestrator-1"}, ports.SendOriginSession},
 		{"no sender facts", "CI failed on your PR", ports.MessageDeliveryOptions{}, ports.SendOriginDaemon},
@@ -203,6 +205,42 @@ type ladoModeOn struct{}
 
 func (ladoModeOn) LadoProjectSettings(context.Context, domain.ProjectID) (domain.LadoProjectSettings, error) {
 	return domain.LadoProjectSettings{LadoMode: true}, nil
+}
+
+// ladoModeOf reads the listed projects as in LADO mode.
+type ladoModeOf map[domain.ProjectID]bool
+
+func (p ladoModeOf) LadoProjectSettings(_ context.Context, id domain.ProjectID) (domain.LadoProjectSettings, error) {
+	return domain.LadoProjectSettings{LadoMode: p[id]}, nil
+}
+
+// A prepared task's agent starts before a spawn asks the gate, so a LADO
+// project starts none (#114) and the send's spawn is where the gate answers.
+// Another project keeps upstream's early agent.
+func TestLadoProjectStartsNoEarlyTaskAgent(t *testing.T) {
+	for name, lado := range map[string]bool{"LADO mode": true, "another project": false} {
+		t.Run(name, func(t *testing.T) {
+			m, st, launcher, token := newTaskAgentManager(t)
+			m.SetWorkGate(ladogate.New(ladoModeOf{chatTestProject: lado}, st, nil, nil, nil))
+			m.StartTaskAgent(token, asyncChatSpawnConfig(""))
+			send := asyncChatSpawnConfig("do the thing")
+			send.TaskPreparation = token
+			_, _, _, err := m.Spawn(ctx, send)
+			if !lado {
+				if err != nil || len(launcher.started) != 1 || len(launcher.queued) != 1 {
+					t.Fatalf("starts %d, prompts %d (%v); want the early agent to take the send", len(launcher.started), len(launcher.queued), err)
+				}
+				return
+			}
+			var refusal *apierr.Error
+			if !errors.As(err, &refusal) || refusal.Code != "LADO_TASK_REQUIRED" {
+				t.Fatalf("send error = %v, want LADO_TASK_REQUIRED", err)
+			}
+			if len(launcher.started) != 0 || launcher.live {
+				t.Fatalf("agents started = %d, live %v; want none in a LADO project", len(launcher.started), launcher.live)
+			}
+		})
+	}
 }
 
 // ladoSendRefusal reports whether err is the gate's LADO_SEND_REFUSED.

@@ -142,7 +142,7 @@ function LogWatchForm({ projectId, saved }: { projectId: string; saved: LadoLogW
 	return (
 		<>
 			{!saved.ladoMode ? (
-				<p className="settings-content-row text-caption leading-4 text-[var(--color-status-needs-you)]" role="status" data-testid="lado-log-watch-mode-off">
+				<p className="settings-content-row text-caption leading-4 text-status-needs-you" role="status" data-testid="lado-log-watch-mode-off">
 					{t("lado.logWatch.modeOff")}
 				</p>
 			) : null}
@@ -162,11 +162,11 @@ function LogWatchForm({ projectId, saved }: { projectId: string; saved: LadoLogW
 			) : null}
 			<div className="settings-content-row flex flex-col gap-2">
 				<p
-					className="flex items-start gap-1.5 rounded-md bg-[var(--color-bg-settings-input)] px-2.5 py-2 text-caption leading-4 text-settings-label"
+					className="flex items-start gap-1.5 rounded-md bg-(--color-bg-settings-input) px-2.5 py-2 text-caption leading-4 text-settings-label"
 					role="note"
 					data-testid="lado-log-watch-readonly-warning"
 				>
-					<ShieldAlert className="mt-px size-icon-sm shrink-0 text-[var(--color-status-needs-you)]" aria-hidden="true" />
+					<ShieldAlert className="mt-px size-icon-sm shrink-0 text-status-needs-you" aria-hidden="true" />
 					<span>{t("lado.logWatch.readonlyWarning")}</span>
 				</p>
 				<div className="flex items-center justify-between gap-2">
@@ -174,9 +174,8 @@ function LogWatchForm({ projectId, saved }: { projectId: string; saved: LadoLogW
 					<div className="flex items-center gap-1">
 						<Button
 							type="button"
-							variant="ghost"
+							variant="quiet"
 							size="sm"
-							className="text-settings-muted hover:text-settings-label"
 							disabled={busy || room <= 0}
 							data-testid="lado-log-watch-import-ci"
 							onClick={() => setImporting(true)}
@@ -186,9 +185,8 @@ function LogWatchForm({ projectId, saved }: { projectId: string; saved: LadoLogW
 						</Button>
 						<Button
 							type="button"
-							variant="ghost"
+							variant="quiet"
 							size="sm"
-							className="text-settings-muted hover:text-settings-label"
 							disabled={busy || room <= 0}
 							onClick={() =>
 								addSources([{ key: ladoLogNewKey(), displayName: "", endpoint: "", tls: true, paused: false, targets: [] }])
@@ -342,9 +340,9 @@ function IgnoredFingerprints({ projectId }: { projectId: string }) {
 							<span className="shrink-0 tabular-nums text-caption text-settings-muted">{t("lado.logIncident.times", { count: fingerprint.count })}</span>
 							<Button
 								type="button"
-								variant="ghost"
+								variant="quiet"
 								size="sm"
-								className="ml-auto text-settings-muted hover:text-settings-label"
+								className="ml-auto"
 								disabled={setIgnored.isPending}
 								onClick={() => setIgnored.mutate({ fingerprintId: fingerprint.id, ignored: false })}
 							>

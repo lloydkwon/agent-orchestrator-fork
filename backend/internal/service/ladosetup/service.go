@@ -110,6 +110,9 @@ type Deps struct {
 	// GOOS is the OS the daemon runs on, which decides whether adoption is
 	// allowed (domain.LadoSetupDeliveryVerified); empty uses runtime.GOOS.
 	GOOS string
+	// AOHooks are the hooks AO's own adapters install, which the AO system
+	// layer records and the conflict checks compare a setup's hooks with.
+	AOHooks AOHooks
 	// Projects lists the projects whose main checkouts the inventory reads.
 	// Without it no project is read.
 	Projects Projects

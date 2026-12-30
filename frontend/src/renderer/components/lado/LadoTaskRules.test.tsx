@@ -154,11 +154,11 @@ describe("LadoTaskRules", () => {
 		expect(problems.map((problem) => problem.getAttribute("data-severity"))).toEqual(["blocking", "warning", "info"]);
 		// Each says its severity in words as well as by its dot's color.
 		expect(problems[0]).toHaveTextContent("Blocks the run · No agent is chosen for this task. Choose one so LADO can check it against the rules.");
-		expect(problems[0].querySelector("[aria-hidden='true']")).toHaveClass("bg-[var(--color-status-needs-you)]");
+		expect(problems[0].querySelector("[aria-hidden='true']")).toHaveClass("bg-status-needs-you");
 		expect(problems[1]).toHaveTextContent("Warning · The plan asks for Bypass permissions; the permission ceiling lowers it to Auto.");
-		expect(problems[1].querySelector("[aria-hidden='true']")).toHaveClass("bg-[var(--color-status-in-review)]");
+		expect(problems[1].querySelector("[aria-hidden='true']")).toHaveClass("bg-status-in-review");
 		expect(problems[2]).toHaveTextContent("Note · Codex runs at Auto with approvals on request");
-		expect(problems[2].querySelector("[aria-hidden='true']")).toHaveClass("bg-[var(--color-status-idle)]");
+		expect(problems[2].querySelector("[aria-hidden='true']")).toHaveClass("bg-status-idle");
 	});
 
 	it("overrides a rule for this task", async () => {

@@ -104,9 +104,8 @@ export function LadoProjectProtectionCard({ projectId }: { projectId: string }) 
 						) : null}
 						<Button
 							type="button"
-							variant="ghost"
+							variant="quiet"
 							size="sm"
-							className="text-settings-muted hover:text-settings-label"
 							disabled={checking || protection.isPending}
 							onClick={() => refresh.mutate()}
 						>
@@ -176,7 +175,7 @@ function ProtectionRow({ branch }: { branch: LadoBranchProtection }) {
 					aria-hidden="true"
 					className={cn(
 						"size-1.5 shrink-0 rounded-full",
-						ready ? "bg-[var(--color-status-ready)]" : "bg-[var(--color-status-in-review)]",
+						ready ? "bg-status-ready" : "bg-status-in-review",
 					)}
 				/>
 				{t(stateKeys[branch.state])}

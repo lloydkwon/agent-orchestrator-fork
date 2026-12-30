@@ -54,7 +54,7 @@ func settledMessage(s store.ConversationSnapshot, text string) bool {
 }
 
 // providerTurn is the turn the provider names id, and whether there is one.
-func providerTurn(s store.ConversationSnapshot, id string) (domain.ConversationTurn, bool) {
+func snapshotProviderTurn(s store.ConversationSnapshot, id string) (domain.ConversationTurn, bool) {
 	for _, turn := range s.Turns {
 		if turn.ProviderTurnID == id {
 			return turn, true
@@ -96,7 +96,7 @@ func TestLadoRetentionKeepsProviderCycles(t *testing.T) {
 	}
 	conv.emit(ownEvents...)
 	c.awaitSnapshot(t, func(s store.ConversationSnapshot) bool {
-		turn, ok := providerTurn(s, own)
+		turn, ok := snapshotProviderTurn(s, own)
 		return ok && turn.State == domain.TurnStateCompleted
 	})
 	c.days(1)
@@ -109,7 +109,7 @@ func TestLadoRetentionKeepsProviderCycles(t *testing.T) {
 	c.days(90)
 
 	before := c.snapshot(t)
-	if _, ok := providerTurn(before, own); !ok || len(before.Turns) != 3 {
+	if _, ok := snapshotProviderTurn(before, own); !ok || len(before.Turns) != 3 {
 		t.Fatalf("before: %d turns, want the provider's own among 3", len(before.Turns))
 	}
 	idles := c.signals("chat.provider.idle")

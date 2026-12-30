@@ -45,7 +45,7 @@ export function LadoCardWatch({
 	const label = t("lado.card.alerts", { alerts: watch.unseen });
 	// The app styles buttons outside Tailwind's layers, so the type sits on the span.
 	const badge = (
-		<span className="inline-flex items-center gap-0.5 text-caption font-medium text-[var(--color-status-in-review)]">
+		<span className="inline-flex items-center gap-0.5 text-caption font-medium text-status-in-review">
 			<Bell className="size-icon-xs" aria-hidden="true" />
 			<span className="tabular-nums">{watch.unseen}</span>
 		</span>

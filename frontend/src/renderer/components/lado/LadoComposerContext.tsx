@@ -76,7 +76,7 @@ export function LadoComposerContext({
 						<SelectTrigger
 							size="auto"
 							aria-label={t("lado.task.issueRepository")}
-							className="h-6 min-w-0 gap-1 rounded-md bg-transparent px-1.5 py-0 text-caption font-medium text-foreground hover:bg-interactive-hover"
+							className="h-6 min-w-0"
 						>
 							<SelectValue placeholder={t("lado.task.chooseRepository")} />
 						</SelectTrigger>

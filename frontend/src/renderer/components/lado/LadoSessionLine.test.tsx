@@ -165,7 +165,7 @@ test("adds where LADO's verification and integration of the PR stand, only while
 		expect(line.tagName).toBe("P");
 		expect(line).toHaveClass("truncate", "text-muted-foreground");
 		const dot = within(line).queryByTestId("lado-session-line-dot");
-		if (fields.state === "integration_pending") expect(dot).toHaveClass("bg-[var(--color-status-needs-you)]");
+		if (fields.state === "integration_pending") expect(dot).toHaveClass("bg-status-needs-you");
 		else expect(dot).not.toBeInTheDocument();
 		cleanup();
 	}

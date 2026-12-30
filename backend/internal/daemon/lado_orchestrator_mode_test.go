@@ -3,6 +3,7 @@ package daemon
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -11,10 +12,17 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/caller"
+	"github.com/aoagents/agent-orchestrator/backend/internal/config"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/httpd"
 	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/controllers"
+	"github.com/aoagents/agent-orchestrator/backend/internal/lifecycle"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/orchestratorevent"
+	reportsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/report"
+	sessionsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/session"
 	settingssvc "github.com/aoagents/agent-orchestrator/backend/internal/service/settings"
+	sessionmanager "github.com/aoagents/agent-orchestrator/backend/internal/session_manager"
 	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite/sqlitetest"
 )
 
@@ -53,6 +61,9 @@ func TestOrchestratorModeIsV1WhateverIsSaved(t *testing.T) {
 		}
 		if got := svc.OrchestratorMode(ctx); got != domain.OrchestratorModeV1 {
 			t.Fatalf("OrchestratorMode with %s saved = %s, want v1", mode, got)
+		}
+		if got, err := svc.LoadOrchestratorMode(ctx); err != nil || got != domain.OrchestratorModeV1 {
+			t.Fatalf("LoadOrchestratorMode with %s saved = %s, %v, want v1", mode, got, err)
 		}
 		if code, got := call(http.MethodGet, "/settings", ""); code != http.StatusOK || got["orchestratorMode"] != "v1" {
 			t.Fatalf("GET /settings with %s saved = %d %v, want v1", mode, code, got["orchestratorMode"])
@@ -127,5 +138,97 @@ func TestRoutineWorkersNeverStartWhateverModeIsSaved(t *testing.T) {
 	}
 	if got := started(func(context.Context) domain.OrchestratorMode { return domain.OrchestratorModeV2 }); got != 1 {
 		t.Fatalf("routine workers started without the pin = %d, want 1", got)
+	}
+}
+
+// The guards upstream runs only in Orchestrator V2 read the mode through the
+// settings service, as daemon.go wires them, so a saved V2 switches none on: a
+// worker keeps the reports LADO's instructions teach, and no agent is refused
+// a route for V2's reason. Each case runs again with the saved mode read as it
+// is, which shows V2 would refuse it.
+func TestV2GuardsStayOffWhateverModeIsSaved(t *testing.T) {
+	ctx := context.Background()
+	store := sqlitetest.MustOpenAt(t, t.TempDir())
+	now := time.Date(2026, 12, 30, 9, 0, 0, 0, time.UTC)
+	if err := store.UpsertProject(ctx, domain.ProjectRecord{ID: "proj", Path: t.TempDir(), RegisteredAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	session := func(kind domain.SessionKind, parent domain.SessionID) domain.SessionID {
+		t.Helper()
+		rec, err := store.CreateSession(ctx, domain.SessionRecord{
+			ProjectID: "proj", Kind: kind, ParentSessionID: parent, Harness: domain.HarnessClaudeCode,
+			Activity: domain.Activity{State: domain.ActivityIdle, LastActivityAt: now}, CreatedAt: now, UpdatedAt: now,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rec.ID
+	}
+	orchestrator := session(domain.KindOrchestrator, "")
+	worker := session(domain.KindWorker, orchestrator)
+	if err := store.SetOrchestratorMode(ctx, domain.OrchestratorModeV2, now); err != nil {
+		t.Fatal(err)
+	}
+	pinned := settingssvc.New(settingsStore{store: store}, nil, settingssvc.Offering{}, nil)
+	savedLoad := func(ctx context.Context) (domain.OrchestratorMode, error) {
+		row, err := store.GetAppSettings(ctx)
+		return row.OrchestratorMode, err
+	}
+	saved := func(ctx context.Context) domain.OrchestratorMode {
+		mode, _ := savedLoad(ctx)
+		return mode
+	}
+
+	log := slog.New(slog.DiscardHandler)
+	sessions := sessionsvc.New(sessionmanager.New(sessionmanager.Deps{
+		Runtime: promptRuntime{}, Agents: &promptAgent{}, Workspace: promptWorkspace{}, Store: store,
+		Lifecycle: lifecycle.New(store, &captureMessenger{}),
+		DataDir:   t.TempDir(), LookPath: func(string) (string, error) { return "/usr/bin/true", nil },
+	}), store)
+	refusal := func(mode func(context.Context) domain.OrchestratorMode, load func(context.Context) (domain.OrchestratorMode, error), from domain.SessionID, method, path string) string {
+		t.Helper()
+		router := httpd.NewRouterWithControl(config.Config{}, log, nil, httpd.APIDeps{
+			Sessions: sessions, OrchestratorMode: mode, LoadOrchestratorMode: load,
+		}, httpd.ControlDeps{})
+		req := httptest.NewRequest(method, "http://127.0.0.1"+path, strings.NewReader("{}"))
+		req.Header.Set(caller.Header, string(from))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		var got struct {
+			Code string `json:"code"`
+		}
+		_ = json.Unmarshal(w.Body.Bytes(), &got)
+		return got.Code
+	}
+	for _, tc := range []struct {
+		name         string
+		from         domain.SessionID
+		method, path string
+		v2Refusal    string
+	}{
+		{"a worker starting a session", worker, http.MethodPost, "/api/v1/sessions", "ORCHESTRATOR_ONLY"},
+		{"a worker setting a follow-up", worker, http.MethodPost, "/api/v1/sessions/" + string(worker) + "/follow-ups", "ORCHESTRATOR_ONLY"},
+		{"an agent adding a project", orchestrator, http.MethodPost, "/api/v1/projects", "PROJECT_ADMIN_USER_ONLY"},
+		{"an orchestrator listing automations", orchestrator, http.MethodGet, "/api/v1/automations", "AUTOMATIONS_NOT_FOR_ORCHESTRATOR"},
+	} {
+		if got := refusal(pinned.OrchestratorMode, pinned.LoadOrchestratorMode, tc.from, tc.method, tc.path); got == tc.v2Refusal {
+			t.Errorf("%s with V2 saved was refused as %s", tc.name, got)
+		}
+		if got := refusal(saved, savedLoad, tc.from, tc.method, tc.path); got != tc.v2Refusal {
+			t.Errorf("%s with the saved mode read as it is = %q, want %s", tc.name, got, tc.v2Refusal)
+		}
+	}
+
+	checkpoint := func(mode func(context.Context) domain.OrchestratorMode) error {
+		reports := reportsvc.New(reportsvc.Deps{Store: store, Mode: mode, Orchestrated: func(context.Context, domain.ProjectID) bool { return true }})
+		_, err := reports.Create(ctx, reportsvc.CreateInput{SessionID: worker, State: domain.ReportCheckpoint, Note: "halfway"})
+		return err
+	}
+	if err := checkpoint(pinned.OrchestratorMode); err != nil {
+		t.Errorf("a worker's checkpoint report with V2 saved: %v", err)
+	}
+	if err := checkpoint(saved); err == nil {
+		t.Error("a worker's checkpoint report with the saved mode read as it is was taken, want V2's refusal")
 	}
 }

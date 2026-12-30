@@ -199,9 +199,8 @@ export function ProjectMemoSection({ projectId }: { projectId: string }) {
 							) : null}
 							<Button
 								type="button"
-								variant="ghost"
+								variant="quiet"
 								size="sm"
-								className="text-settings-muted hover:text-settings-label"
 								disabled={busy || draft === null}
 								onClick={() => {
 									setDraft(null);
@@ -288,9 +287,8 @@ function ProjectMemoRevisionRow({
 				<div className="flex items-center gap-1">
 					<Button
 						type="button"
-						variant="ghost"
+						variant="quiet"
 						size="sm"
-						className="text-settings-muted hover:text-settings-label"
 						aria-expanded={open}
 						aria-controls={open ? bodyId : undefined}
 						aria-label={open ? t("projectMemo.revisions.hideLabel", { time }) : t("projectMemo.revisions.showLabel", { time })}
