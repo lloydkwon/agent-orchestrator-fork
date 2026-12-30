@@ -356,6 +356,28 @@ type LadoVerifyCheck struct {
 	Required bool   `json:"required"`
 }
 
+// OptionalChecks names the checks the item did not count as required that
+// did not pass (#120): failed are those that failed or were cancelled,
+// running those that have not ended, each in name order. Neither stops
+// LADO's merge of an approved head.
+func (d LadoRequiredChecksDetails) OptionalChecks() (failed, running []string) {
+	for _, check := range d.Checks {
+		if check.Required {
+			continue
+		}
+		switch PRCheckStatus(check.Status) {
+		case PRCheckPassed, PRCheckSkipped:
+		case PRCheckFailed, PRCheckCancelled:
+			failed = append(failed, check.Name)
+		default:
+			running = append(running, check.Name)
+		}
+	}
+	slices.Sort(failed)
+	slices.Sort(running)
+	return failed, running
+}
+
 // LadoCommandsDetails are the details of commands: the newest run of each
 // project check command for the head.
 type LadoCommandsDetails struct {
@@ -694,6 +716,12 @@ func (v LadoVerification) SHA256() (string, error) {
 	}
 	sum := sha256.Sum256(content)
 	return hex.EncodeToString(sum[:]), nil
+}
+
+// RequiredChecks returns the details of the record's required_checks item,
+// false when it has none.
+func (v LadoVerification) RequiredChecks() (LadoRequiredChecksDetails, bool, error) {
+	return ladoItemDetails[LadoRequiredChecksDetails](v, LadoVerifyRequiredChecks)
 }
 
 // DBChanges returns the details of the record's db_changes item, false when

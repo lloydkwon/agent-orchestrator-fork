@@ -616,3 +616,50 @@ func TestLadoVerifyChangeKindsItem(t *testing.T) {
 		t.Fatal("ChangeKinds read broken details")
 	}
 }
+
+// #120: the checks a required_checks item did not count as required and that
+// did not pass, by name: the phone's approval summary and the merge gate's
+// log name them. A check the item counted never shows, whatever its status.
+func TestLadoRequiredChecksOptionalChecks(t *testing.T) {
+	v := fixedLadoVerification(t, fixedLadoVerifyDetails())
+	details, ok, err := v.RequiredChecks()
+	if err != nil || !ok || !reflect.DeepEqual(details.Required, []string{"build"}) || len(details.Checks) != 2 {
+		t.Fatalf("RequiredChecks = %+v, %v, %v", details, ok, err)
+	}
+	if failed, running := details.OptionalChecks(); !slices.Equal(failed, []string{"lint"}) || len(running) != 0 {
+		t.Fatalf("OptionalChecks of the fixed record = %q, %q; want [lint] and none", failed, running)
+	}
+
+	check := func(name, status string, required bool) domain.LadoVerifyCheck {
+		return domain.LadoVerifyCheck{Name: name, Status: status, Required: required}
+	}
+	for _, c := range []struct {
+		name            string
+		checks          []domain.LadoVerifyCheck
+		failed, running []string
+	}{
+		{"no check", nil, nil, nil},
+		{"every optional check passed or was skipped", []domain.LadoVerifyCheck{check("lint", "passed", false), check("docs", "skipped", false)}, nil, nil},
+		{"required checks never show", []domain.LadoVerifyCheck{check("build", "failed", true), check("test", "queued", true), check("e2e", "cancelled", true)}, nil, nil},
+		{"failed and cancelled, in name order", []domain.LadoVerifyCheck{check("npm audit", "cancelled", false), check("live-feeds", "failed", false), check("build", "passed", true)},
+			[]string{"live-feeds", "npm audit"}, nil},
+		{"every status that has not ended runs", []domain.LadoVerifyCheck{check("z", "queued", false), check("y", "in_progress", false), check("x", "unknown", false), check("w", "", false), check("v", "a_new_status", false)},
+			nil, []string{"v", "w", "x", "y", "z"}},
+		{"both", []domain.LadoVerifyCheck{check("slow", "in_progress", false), check("audit", "failed", false), check("lint", "passed", false)}, []string{"audit"}, []string{"slow"}},
+	} {
+		failed, running := domain.LadoRequiredChecksDetails{Checks: c.checks}.OptionalChecks()
+		if !slices.Equal(failed, c.failed) || !slices.Equal(running, c.running) {
+			t.Errorf("%s: OptionalChecks = %q, %q; want %q, %q", c.name, failed, running, c.failed, c.running)
+		}
+	}
+
+	// A record without the item has no details; a broken item reads as an
+	// error.
+	if _, ok, err := (domain.LadoVerification{}).RequiredChecks(); ok || err != nil {
+		t.Fatalf("RequiredChecks of a record without the item = %v, %v", ok, err)
+	}
+	broken := domain.LadoVerification{Items: []domain.LadoVerifyItem{{Kind: domain.LadoVerifyRequiredChecks, Outcome: domain.LadoVerifyPass, Details: []byte(`{"checks":7}`)}}}
+	if _, _, err := broken.RequiredChecks(); err == nil {
+		t.Fatal("RequiredChecks read broken details")
+	}
+}
