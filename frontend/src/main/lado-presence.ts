@@ -2380,9 +2380,10 @@ function integrationsDetail(
 	return [...blocks, nextLines(t, verified, true, advice), recommendationLine(t, advice)].join("\n\n");
 }
 
-// The head, how many of its items passed, the SQL files the approval signs
-// with their phase and first lines, the files to read yourself by change
-// kind, and one line for each to confirm.
+// The head, how many of its items passed, the checks its rules do not
+// require that failed or still run, the SQL files the approval signs with
+// their phase and first lines, the files to read yourself by change kind,
+// and one line for each to confirm.
 function headLines(t: Translate, verified: VerifiedSubject, excerpts: DbExcerpts): string[] {
 	const counted = verified.items.filter((item) => item.outcome !== "info");
 	return [
@@ -2391,11 +2392,40 @@ function headLines(t: Translate, verified: VerifiedSubject, excerpts: DbExcerpts
 			passed: counted.filter((item) => item.outcome === "pass").length,
 			total: counted.length,
 		}),
+		...optionalCheckLines(t, verified),
 		...dbFileLines(t, verified, excerpts),
 		...changeKindFileLines(t, verified),
 		...verified.items.filter((item) => item.outcome === "confirm").map((item) => confirmLine(t, item)),
 	];
 }
+
+// The checks of a head's required_checks item that the base branch's rules
+// do not require (#120), the phone's summary's lines: those that failed or
+// were cancelled, then those still running, each line only when it names a
+// check. LADO merges an approved head whose required checks passed without
+// them. The names keep the record's order, which is by name.
+function optionalCheckLines(t: Translate, verified: VerifiedSubject): string[] {
+	const item = verified.items.find((one) => one.kind === "required_checks");
+	const optional = recordList(item?.details.checks).flatMap((check) => {
+		const { name, status } = check;
+		return check.required === false && typeof name === "string" && name !== "" ? [{ name, status }] : [];
+	});
+	const named = (picked: typeof optional) => picked.map((check) => check.name);
+	const failed = named(optional.filter((check) => check.status === "failed" || check.status === "cancelled"));
+	const running = named(optional.filter((check) => !ENDED_CHECK_STATUSES.has(check.status)));
+	return [
+		...(failed.length > 0
+			? [t("lado.presence.integration.optionalChecksFailed", { count: failed.length, examples: examples(failed, failed.length) })]
+			: []),
+		...(running.length > 0
+			? [t("lado.presence.integration.optionalChecksRunning", { count: running.length, examples: examples(running, running.length) })]
+			: []),
+	];
+}
+
+// AO's statuses of a check that has ended; any other, such as queued,
+// in_progress or unknown, still runs.
+const ENDED_CHECK_STATUSES: ReadonlySet<unknown> = new Set(["passed", "skipped", "failed", "cancelled"]);
 
 // The files to read yourself a head's change_kinds item names (#96), the
 // phone's summary's lines: for each kind a heading with how many paths match,

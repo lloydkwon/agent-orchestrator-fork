@@ -227,6 +227,10 @@ const KEYS = [
 	"lado.presence.relay.confirmBy",
 	"lado.presence.relay.next",
 	"lado.presence.relay.send",
+	// LADO fork: the checks the base branch's rules do not require that failed
+	// or still run on the head of the integration approval (#120).
+	"lado.presence.integration.optionalChecksFailed",
+	"lado.presence.integration.optionalChecksRunning",
 ];
 
 const catalogs = {};

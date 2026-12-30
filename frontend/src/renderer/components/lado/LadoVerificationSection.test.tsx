@@ -335,6 +335,41 @@ test("words a head without CI results, a CI that did not start and CI runs still
 	).toBe("Waiting for Go");
 });
 
+// #120: LADO merges an approved head whose required checks passed, whatever the other checks did.
+test("names the checks the rules do not require that failed or still run beside the required ones that passed", () => {
+	const checksLine = (item: Partial<Item> = {}) => {
+		const view = renderSection(execution({ verification: verification({ items: items({ required_checks: item }) }) }));
+		const text = row("required_checks").querySelector("p")?.textContent;
+		view.unmount();
+		return text;
+	};
+	const checks = [
+		{ name: "audit", status: "cancelled", required: false },
+		{ name: "docs", status: "passed", required: false },
+		{ name: "e2e", status: "in_progress", required: false },
+		{ name: "feeds", status: "failed", required: false },
+		{ name: "perf", status: "queued", required: false },
+		{ name: "unit", status: "passed", required: true },
+	];
+	// The fixture's head: docs failed, and the rules do not require it.
+	expect(checksLine()).toBe("3 of 3 required checks passed · Not required, failed: docs");
+	expect(checksLine({ details: { required: ["unit"], rulesetRead: true, checks } })).toBe(
+		"1 of 1 required check passed · Not required, failed: audit, feeds · Not required, still running: e2e, perf",
+	);
+	// Without such a check the line names none.
+	expect(checksLine({ details: { required: ["unit"], rulesetRead: true, checks: checks.filter((check) => check.required || check.status === "passed") } })).toBe(
+		"1 of 1 required check passed",
+	);
+	// A required check that failed holds the merge back: the line names it alone.
+	expect(
+		checksLine({
+			outcome: "fail",
+			code: "checks_failed",
+			details: { required: ["unit"], rulesetRead: true, checks: checks.map((check) => (check.required ? { ...check, status: "failed" } : check)) },
+		}),
+	).toBe("Failed: unit");
+});
+
 test("opens a command's output in mono and runs the commands again", async () => {
 	vi.mocked(lado.fetchLadoCheckLog).mockResolvedValue("ok 12 tests\nPASS");
 	let started: (result: lado.LadoRunChecksResult) => void = () => undefined;

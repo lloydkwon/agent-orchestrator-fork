@@ -9891,5 +9891,9 @@
 	"lado.error.sessionNotMovable": "This session belongs to LADO work on this computer, so it cannot move to another one. Its task, plan and rules stay here.",
 	"lado.error.projectAddRepoBlocked": "LADO mode is on, so a repository cannot be added this way: it would move the project's folder. Connect it in the project's LADO settings.",
 	"lado.error.projectRootMoved": "LADO mode cannot be turned on: Orchestrator moved this project into a folder of its own. Register the repository's folder as a separate project and turn LADO on there.",
-	"lado.error.modelFixed": "Bu worker onaylanmış bir görevi yürütüyor, bu yüzden modeli değiştirilemez. Görevin başladığı modeli korur."
+	"lado.error.modelFixed": "Bu worker onaylanmış bir görevi yürütüyor, bu yüzden modeli değiştirilemez. Görevin başladığı modeli korur.",
+	"lado.presence.integration.optionalChecksFailed": "Zorunlu olmayan başarısız kontroller ({{count}}): {{examples}}. Birleştirmeyi engellemezler.",
+	"lado.presence.integration.optionalChecksRunning": "Zorunlu olmayan, hâlâ çalışan kontroller ({{count}}): {{examples}}. LADO onları beklemeden birleştirir.",
+	"lado.verify.checks.optionalFailed": "Zorunlu değil, başarısız: {{names}}",
+	"lado.verify.checks.optionalRunning": "Zorunlu değil, hâlâ çalışıyor: {{names}}"
 }
