@@ -32,6 +32,7 @@ export type { PRBlockReason, PRReviewer };
 import { LOCAL_HOST } from "./hosts";
 import { isOrchestratorSession, type PRState, type PullRequestFacts, type SessionBranchState, type WorkspaceSession } from "../types/workspace";
 import { appI18n, type PluralMessageKey } from "../i18n";
+import type { LadoMergeHold } from "../components/lado/lado-merge-hold";
 import type {
 	PRCardPresentation,
 	PRCardSignal,
@@ -361,7 +362,7 @@ export function prStatusRows(pr: SessionPRSummary): PRStatusRow[] {
  * The card's status: its rows, what decides the merge, and, beside the
  * readiness line, unresolved comments and approvals as small counts.
  */
-export function prCardPresentation(pr: SessionPRSummary, options: { noChecks?: boolean } = {}): PRCardPresentation {
+export function prCardPresentation(pr: SessionPRSummary, options: { noChecks?: boolean; ladoHold?: LadoMergeHold } = {}): PRCardPresentation {
 	const presentation = cardPresentation(pr, options);
 	if (!presentation.readinessRows) return presentation;
 	const signals = readinessSignals(pr);
@@ -394,7 +395,7 @@ export function readinessSignals(pr: SessionPRSummary): PRCardSignal[] {
 	return signals;
 }
 
-function cardPresentation(pr: SessionPRSummary, options: { noChecks?: boolean }): PRCardPresentation {
+function cardPresentation(pr: SessionPRSummary, options: { noChecks?: boolean; ladoHold?: LadoMergeHold }): PRCardPresentation {
 	// CI "unknown" means checks are still being read, unless the PR has none.
 	const awaitingChecks = pr.ci.state === "unknown" && !options.noChecks;
 	const queued = prMergeQueueEntry(pr);
@@ -433,9 +434,12 @@ function cardPresentation(pr: SessionPRSummary, options: { noChecks?: boolean })
 		primary = cardStatus("lifecycle", "pr.card.draft", "neutral");
 	} else if (pr.mergeability.state === "mergeable") {
 		// Ready, but not for this person when only a maintainer can merge it.
+		// LADO fork (#115): a held LADO run names its state and reason where the card would say ready to merge.
 		primary = prMergeRoute(pr) === "maintainer"
 			? cardStatus("merge", "pr.card.readyForMaintainer", "neutral")
-			: cardStatus("merge", "pr.card.readyToMerge", "success");
+			: options.ladoHold
+				? { key: "merge", label: options.ladoHold.label, detail: options.ladoHold.detail, breathe: false, links: [], tone: "neutral" }
+				: cardStatus("merge", "pr.card.readyToMerge", "success");
 	} else if (pr.review.decision === "approved") {
 		primary = cardStatus("review", "pr.card.reviewApproved", "success");
 	} else {
@@ -504,6 +508,14 @@ function cardPresentation(pr: SessionPRSummary, options: { noChecks?: boolean })
 		const checkingReadiness = pr.ci.state === "pending" || awaitingChecks || pr.mergeability.state === "unknown";
 		// A failing check or a conflict says it can't merge, and a green Merge button says it can.
 		// A passing row ("No conflicts") doesn't say why readiness is unknown.
+		// LADO fork (#115): a held LADO run's readiness line is its state and reason.
+		if (mergeable && options.ladoHold) {
+			return { primary, supporting, statusRows, readinessRows, readinessExplained: true, readiness: {
+				label: options.ladoHold.label,
+				detail: options.ladoHold.detail,
+				tone: "neutral",
+			} };
+		}
 		const readinessExplained = checkingReadiness
 			? readinessRows.some((row) => row.tone !== "passive" && row.tone !== "success")
 			: mergeable || readinessRows.some((row) => row.tone === "error" || row.tone === "warning" || row.tone === "review");
@@ -1334,6 +1346,7 @@ export function prQuickStatus(
 	 * "Open", since nothing may check it at all.
 	 */
 	awaitingChecks = false,
+	ladoHold?: LadoMergeHold,
 ): PRQuickStatus {
 	const listed = checks ?? [];
 	const counted = listed.filter((check) => check.status !== "skipped" && check.status !== "cancelled");
@@ -1369,6 +1382,8 @@ export function prQuickStatus(
 		if (total === 0 || failed > 0) return { label: appI18n.t("pr.card.checksPending"), className: "text-muted-foreground" };
 		return { label: appI18n.t("pr.card.checksPassedCount", { passed, total }), className: "text-muted-foreground", checks: { state: "running", count: passed, total, breakdown: prChecksBreakdown(listed) } };
 	}
+	// LADO fork (#115): a held LADO run says why it waits instead of "ready to merge".
+	if (pr.mergeability === "mergeable" && ladoHold) return { label: ladoHold.text, className: "text-muted-foreground" };
 	if (pr.mergeability === "mergeable") return { label: appI18n.t("pr.card.readyToMerge"), className: "text-success", dotClassName: "bg-success" };
 	if (ci === "passing") {
 		if (total > 0 && passed === total) {

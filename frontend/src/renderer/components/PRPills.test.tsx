@@ -42,6 +42,7 @@ describe("PR pills", () => {
 		expect(prStatusDot(pr(4, { mergeAccess: { permission: "write", via: "github" } })).labelKey).toBe("pr.card.readyToMerge");
 		expect(prStatusDot(pr(5, { ci: { autoInjectCI: true, state: "pending", failingChecks: [], checks: [] } }))).toMatchObject({ labelKey: "pr.card.checksPending", breathe: true });
 		expect(prStatusDot(pr(6, { state: "merged" })).labelKey).toBe("pr.state.merged");
+		expect(prStatusDot(pr(4), { label: "Validating", detail: "Base moved", text: "Validating · Base moved" })).toEqual({ className: "bg-status-validating", label: "Validating · Base moved" });
 	});
 
 	it("shows each pill's number only, leaving the title to the tooltip and screen readers", () => {
