@@ -1,0 +1,550 @@
+package ladoheavy
+
+import (
+	"slices"
+	"strings"
+)
+
+// Heavy reports whether one command needs a turn. argv is the command's
+// words with wrappers such as `ao lado heavy --` already cut off; splitting a
+// shell line into commands is the caller's job. planCommands are the plan's
+// test_commands, split the same way.
+//
+// A known tool decides by its own rule: a whole build, a whole test run, or a
+// container or integration test that no filter narrows is heavy, and a run
+// narrowed to some packages, files or tests is not, even when the plan lists
+// it, so the tests a worker runs often do not wait behind a long build. A
+// command no rule knows is heavy when the plan lists the same words. Commands
+// that only look around or move about (cd, git, grep and the like) are never
+// heavy. A package.json script is read by its name here; the hook reads its
+// content first (Judge, PackageScript) and comes here when that decides
+// nothing.
+func Heavy(argv []string, planCommands [][]string) bool {
+	switch Judge(argv) {
+	case VerdictHeavy:
+		return true
+	case VerdictLight:
+		return false
+	case VerdictUnknown:
+	}
+	argv = withoutAssignments(argv)
+	for _, planned := range planCommands {
+		if sameCommand(argv, planned) {
+			return true
+		}
+	}
+	return false
+}
+
+// Judge is what the tool rules alone say about one command, with no plan:
+// heavy, light, or unknown when no rule knows it. A command that only looks
+// around or moves about is light. The hook judges a package.json script's
+// commands by it (issue #264 in the LJY981008 fork, #118 here).
+func Judge(argv []string) Verdict {
+	argv = withoutAssignments(argv)
+	if len(argv) == 0 {
+		return VerdictLight
+	}
+	program := programName(argv[0])
+	if neverHeavy[program] {
+		return VerdictLight
+	}
+	return toolVerdict(program, argv[1:])
+}
+
+// Verdict is what a rule says about a command.
+type Verdict int
+
+// The verdicts a rule gives.
+const (
+	VerdictUnknown Verdict = iota
+	VerdictLight
+	VerdictHeavy
+)
+
+func heavyIf(heavy bool) Verdict {
+	if heavy {
+		return VerdictHeavy
+	}
+	return VerdictLight
+}
+
+// neverHeavy are programs that are not builds or tests, even when a plan's
+// test_commands line holds them (`cd backend && …`, `git diff --check`).
+var neverHeavy = setOf(
+	".", "[", "ao", "awk", "basename", "cat", "cd", "chmod", "cmp", "command", "cp", "curl",
+	"date", "df", "diff", "dirname", "du", "echo", "egrep", "exit", "export", "false", "fgrep",
+	"find", "gh", "git", "glab", "grep", "head", "jq", "kill", "ln", "ls", "mkdir", "mv",
+	"popd", "printf", "ps", "pushd", "pwd", "read", "rg", "rm", "rmdir", "sed", "set",
+	"sleep", "sort", "source", "stat", "tail", "tar", "tee", "test", "touch", "true", "type",
+	"uniq", "unset", "unzip", "wc", "wget", "which", "zip",
+)
+
+func setOf(words ...string) map[string]bool {
+	set := make(map[string]bool, len(words))
+	for _, word := range words {
+		set[word] = true
+	}
+	return set
+}
+
+// programName is a program's file name in lower case without a Windows
+// launcher extension, so `./gradlew`, `gradlew.bat` and `C:\x\GRADLEW.BAT`
+// all read "gradlew".
+func programName(program string) string {
+	name := strings.ToLower(baseName(program))
+	for _, ext := range []string{".exe", ".cmd", ".bat", ".ps1"} {
+		if trimmed, ok := strings.CutSuffix(name, ext); ok {
+			return trimmed
+		}
+	}
+	return name
+}
+
+// withoutAssignments drops leading NAME=value words, which set the
+// command's environment.
+func withoutAssignments(argv []string) []string {
+	for len(argv) > 0 && isAssignment(argv[0]) {
+		argv = argv[1:]
+	}
+	return argv
+}
+
+func isAssignment(word string) bool {
+	name, _, ok := strings.Cut(word, "=")
+	if !ok || name == "" {
+		return false
+	}
+	for i, r := range name {
+		letter := r == '_' || r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z'
+		digit := i > 0 && r >= '0' && r <= '9'
+		if !letter && !digit {
+			return false
+		}
+	}
+	return true
+}
+
+// sameCommand compares a command with a planned one word for word, reading
+// the program by programName.
+func sameCommand(argv, planned []string) bool {
+	planned = withoutAssignments(planned)
+	if len(planned) == 0 || len(planned) != len(argv) || programName(planned[0]) != programName(argv[0]) {
+		return false
+	}
+	return slices.Equal(argv[1:], planned[1:])
+}
+
+func toolVerdict(program string, args []string) Verdict {
+	switch program {
+	case "go":
+		return goVerdict(args)
+	case "gradlew", "gradle":
+		return gradleVerdict(args)
+	case "mvn", "mvnw":
+		return mavenVerdict(args)
+	case "npm", "pnpm", "yarn", "bun":
+		return packageManagerVerdict(program, args)
+	case "npx", "pnpx", "bunx":
+		return npxVerdict(args)
+	case "vitest", "jest", "mocha", "playwright":
+		return runnerVerdict(program, args)
+	case "pytest":
+		return pytestVerdict(args)
+	case "python", "python3", "py":
+		if len(args) >= 2 && args[0] == "-m" && args[1] == "pytest" {
+			return pytestVerdict(args[2:])
+		}
+	case "cargo":
+		return cargoVerdict(args)
+	case "dotnet":
+		return dotnetVerdict(args)
+	case "bazel", "bazelisk":
+		return bazelVerdict(args)
+	case "tsc", "tsgo":
+		return VerdictLight
+	case "node":
+		return nodeVerdict(args)
+	case "vite", "next":
+		return heavyIfFirst(args, "build")
+	case "electron-forge":
+		return heavyIfFirst(args, "package", "make", "publish")
+	case "webpack", "webpack-cli":
+		return webpackVerdict(args)
+	case "electron-builder":
+		return VerdictHeavy
+	}
+	return VerdictUnknown
+}
+
+// parsed is a command line split by a tool's options.
+type parsed struct {
+	positional []string
+	flags      []string
+	// afterDashes are the words after a lone "--".
+	afterDashes []string
+}
+
+// parseArgs splits args into positionals and options. An option named in
+// valued takes the next word as its value unless it carries "=value".
+func parseArgs(args []string, valued map[string]bool) parsed {
+	var p parsed
+	for i := 0; i < len(args); i++ {
+		word := args[i]
+		switch {
+		case word == "--":
+			p.afterDashes = args[i+1:]
+			return p
+		case strings.HasPrefix(word, "-") && len(word) > 1:
+			p.flags = append(p.flags, word)
+			if valued[word] && i+1 < len(args) {
+				i++
+			}
+		default:
+			p.positional = append(p.positional, word)
+		}
+	}
+	return p
+}
+
+// has reports whether one of names was given, alone or as name=value.
+func (p parsed) has(names ...string) bool {
+	for _, flag := range p.flags {
+		for _, name := range names {
+			if flag == name || strings.HasPrefix(flag, name+"=") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+var goValued = setOf(
+	"-C", "-asmflags", "-bench", "-benchtime", "-blockprofile", "-count", "-covermode", "-coverpkg",
+	"-coverprofile", "-cpu", "-cpuprofile", "-exec", "-fuzz", "-fuzztime", "-gcflags", "-ldflags",
+	"-list", "-memprofile", "-mod", "-modfile", "-mutexprofile", "-o", "-outputdir", "-overlay",
+	"-p", "-parallel", "-pgo", "-pkgdir", "-run", "-shuffle", "-skip", "-tags", "-timeout",
+	"-toolexec", "-trace",
+)
+
+// goVerdict: build, test, vet and install are heavy over a `...` or `all`
+// pattern and narrow over named packages.
+func goVerdict(args []string) Verdict {
+	if len(args) == 0 {
+		return VerdictUnknown
+	}
+	switch args[0] {
+	case "build", "test", "vet", "install":
+	default:
+		return VerdictUnknown
+	}
+	rest := args[1:]
+	if i := slices.Index(rest, "-args"); i >= 0 {
+		rest = rest[:i]
+	}
+	for _, pkg := range parseArgs(rest, goValued).positional {
+		if strings.Contains(pkg, "...") || pkg == "all" {
+			return VerdictHeavy
+		}
+	}
+	return VerdictLight
+}
+
+var gradleValued = setOf(
+	"-x", "--exclude-task", "--tests", "-p", "--project-dir", "-I", "--init-script", "-c",
+	"--settings-file", "-g", "--gradle-user-home", "--console", "--max-workers", "--warning-mode",
+	"-b", "--build-file", "--include-build", "--priority", "-D", "-P", "--system-prop", "--project-prop",
+)
+
+// gradleVerdict: build, assemble and check are heavy, and a test task is
+// heavy unless --tests narrows it. A task whose name says container or
+// integration is heavy unless --tests comes right after it, before the next
+// task: Gradle applies --tests to the task before it only, so
+// `containerTest test --tests X` still runs every container test.
+func gradleVerdict(args []string) Verdict {
+	filtered := parseArgs(args, gradleValued).has("--tests")
+	for _, task := range gradleTasks(args) {
+		name := strings.ToLower(task.name[strings.LastIndex(task.name, ":")+1:])
+		switch {
+		case strings.Contains(name, "container") || strings.Contains(name, "integration"):
+			if !task.filtered {
+				return VerdictHeavy
+			}
+		case name == "build" || name == "assemble" || name == "check" || name == "buildneeded" || name == "builddependents":
+			return VerdictHeavy
+		case !filtered && (strings.HasSuffix(name, "test") || strings.HasSuffix(name, "tests")):
+			return VerdictHeavy
+		}
+	}
+	return VerdictLight
+}
+
+// gradleTask is a task a Gradle command line names, and whether a --tests
+// follows it before the next task.
+type gradleTask struct {
+	name     string
+	filtered bool
+}
+
+// gradleTasks reads the tasks of a Gradle command line in order.
+func gradleTasks(args []string) []gradleTask {
+	var tasks []gradleTask
+	for i := 0; i < len(args); i++ {
+		word := args[i]
+		switch {
+		case word == "--":
+			return tasks
+		case word == "--tests" || strings.HasPrefix(word, "--tests="):
+			if len(tasks) > 0 {
+				tasks[len(tasks)-1].filtered = true
+			}
+			if word == "--tests" {
+				i++
+			}
+		case strings.HasPrefix(word, "-") && len(word) > 1:
+			if gradleValued[word] {
+				i++
+			}
+		default:
+			tasks = append(tasks, gradleTask{name: word})
+		}
+	}
+	return tasks
+}
+
+var mavenValued = setOf("-pl", "--projects", "-f", "--file", "-s", "--settings", "-T", "--threads", "-rf", "--resume-from", "-P", "--activate-profiles")
+
+// mavenVerdict: a phase that runs the tests or packages is heavy unless
+// -Dtest or -pl narrows it.
+func mavenVerdict(args []string) Verdict {
+	p := parseArgs(args, mavenValued)
+	if p.has("-Dtest", "-Dit.test", "-pl", "--projects") {
+		return VerdictLight
+	}
+	for _, goal := range p.positional {
+		switch goal {
+		case "test", "package", "verify", "install", "deploy", "integration-test":
+			return VerdictHeavy
+		}
+	}
+	return VerdictLight
+}
+
+// heavyScripts are package.json scripts heavy by name.
+var heavyScripts = setOf("test", "build", "e2e", "lint", "check", "ci", "verify")
+
+// testRunners are runners a package manager may start by name.
+var testRunners = setOf("vitest", "jest", "mocha", "playwright")
+
+var packageManagerValued = setOf("-w", "--workspace", "--filter", "-F", "--prefix", "-C", "--dir", "--cwd")
+
+// packageManagerVerdict reads `npm test`, `npm run <script>`, `yarn <script>`
+// and the exec forms. A heavy script is heavy unless more words narrow it;
+// another script is for the plan to say.
+func packageManagerVerdict(manager string, args []string) Verdict {
+	p := parseArgs(args, packageManagerValued)
+	if len(p.positional) == 0 {
+		return VerdictUnknown
+	}
+	sub, rest := p.positional[0], p.positional[1:]
+	var script string
+	switch sub {
+	case "test", "t", "tst":
+		script = "test"
+	case "run", "run-script":
+		if len(rest) == 0 {
+			return VerdictUnknown
+		}
+		script, rest = rest[0], rest[1:]
+	case "exec", "dlx", "x":
+		return npxVerdict(afterWord(args, sub))
+	default:
+		if testRunners[sub] && manager != "npm" {
+			return runnerVerdict(sub, afterWord(args, sub))
+		}
+		if manager == "npm" {
+			return VerdictUnknown
+		}
+		script = sub
+	}
+	if !heavyScript(script) {
+		return VerdictUnknown
+	}
+	if len(rest) > 0 || len(parseArgs(p.afterDashes, nil).positional) > 0 {
+		return VerdictLight
+	}
+	return VerdictHeavy
+}
+
+func heavyScript(script string) bool {
+	if heavyScripts[script] {
+		return true
+	}
+	for _, prefix := range []string{"test:", "build:", "e2e:"} {
+		if strings.HasPrefix(script, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+// afterWord is args after the first word equal to word.
+func afterWord(args []string, word string) []string {
+	if i := slices.Index(args, word); i >= 0 {
+		return args[i+1:]
+	}
+	return nil
+}
+
+// npxVerdict skips npx's own options and reads the program it starts.
+func npxVerdict(args []string) Verdict {
+	for i := 0; i < len(args); i++ {
+		word := args[i]
+		switch {
+		case word == "--":
+			continue
+		case word == "-p" || word == "--package" || word == "-c" || word == "--call":
+			i++
+		case strings.HasPrefix(word, "-"):
+		default:
+			program := programName(word)
+			if at := strings.LastIndex(program, "@"); at > 0 {
+				program = program[:at]
+			}
+			return toolVerdict(program, args[i+1:])
+		}
+	}
+	return VerdictUnknown
+}
+
+var runnerValued = setOf(
+	"-c", "--config", "-r", "--root", "--dir", "--project", "--reporter", "--reporters", "--outputFile",
+	"--output", "--pool", "--environment", "--maxWorkers", "--minWorkers", "-w", "-j", "--workers",
+	"--retries", "--timeout", "--grep-invert", "--selectProjects", "--require", "--spec",
+	"-t", "--testNamePattern", "-g", "--grep", "--shard", "--testPathPattern",
+)
+
+// runnerVerdict: a test runner over the whole suite is heavy; files or a name
+// filter narrow it. A shard alone does not: shards started side by side are
+// the whole suite at once, so each waits for a turn.
+func runnerVerdict(runner string, args []string) Verdict {
+	p := parseArgs(args, runnerValued)
+	positional := p.positional
+	switch runner {
+	case "vitest":
+		if len(positional) > 0 {
+			switch positional[0] {
+			case "run", "watch", "dev":
+				positional = positional[1:]
+			case "related", "list", "bench", "init":
+				return VerdictLight
+			}
+		}
+	case "playwright":
+		if len(positional) == 0 || positional[0] != "test" {
+			return VerdictLight
+		}
+		positional = positional[1:]
+	}
+	if len(positional) > 0 || p.has("-t", "--testNamePattern", "-g", "--grep",
+		"--testPathPattern", "--listTests", "--list", "--last-failed", "--help", "-h", "--version", "-v") {
+		return VerdictLight
+	}
+	return VerdictHeavy
+}
+
+var pytestValued = setOf("-k", "-m", "-c", "--rootdir", "-p", "-n", "--numprocesses", "--maxfail", "--tb", "-o", "--junitxml", "--basetemp")
+
+// pytestVerdict: pytest with no paths and no -k runs everything.
+func pytestVerdict(args []string) Verdict {
+	p := parseArgs(args, pytestValued)
+	return heavyIf(len(p.positional) == 0 && !p.has("-k", "--lf", "--last-failed", "--co", "--collect-only"))
+}
+
+var cargoValued = setOf(
+	"-p", "--package", "--bin", "--test", "--bench", "--example", "--features", "-F", "--target",
+	"-j", "--jobs", "--manifest-path", "--profile", "--target-dir", "--exclude", "--color",
+)
+
+// cargoVerdict: build, test, check, clippy and bench are heavy unless a
+// package, a target or a test filter narrows them.
+func cargoVerdict(args []string) Verdict {
+	if len(args) == 0 {
+		return VerdictUnknown
+	}
+	switch args[0] {
+	case "build", "b", "test", "t", "check", "c", "clippy", "bench":
+	default:
+		return VerdictUnknown
+	}
+	p := parseArgs(args[1:], cargoValued)
+	narrowed := len(p.positional) > 0 || len(parseArgs(p.afterDashes, nil).positional) > 0 ||
+		p.has("-p", "--package", "--bin", "--test", "--bench", "--example", "--lib", "--doc")
+	return heavyIf(!narrowed)
+}
+
+// dotnetVerdict: build, test and publish are heavy unless --filter narrows
+// the tests.
+func dotnetVerdict(args []string) Verdict {
+	if len(args) == 0 {
+		return VerdictUnknown
+	}
+	switch args[0] {
+	case "build", "test", "publish":
+	default:
+		return VerdictUnknown
+	}
+	return heavyIf(!parseArgs(args[1:], setOf("--filter")).has("--filter"))
+}
+
+// bazelVerdict: build and test over a `...` or `:all` target are heavy.
+func bazelVerdict(args []string) Verdict {
+	if len(args) == 0 {
+		return VerdictUnknown
+	}
+	switch args[0] {
+	case "build", "test":
+	default:
+		return VerdictUnknown
+	}
+	for _, target := range parseArgs(args[1:], nil).positional {
+		if strings.Contains(target, "...") || strings.HasSuffix(target, ":all") || strings.HasSuffix(target, ":*") {
+			return VerdictHeavy
+		}
+	}
+	return VerdictLight
+}
+
+// nodeVerdict: `node --test` runs the built-in test runner, light as tsc is;
+// node running a file may be any build script, for the plan to say.
+func nodeVerdict(args []string) Verdict {
+	for _, word := range args {
+		if word == "--test" {
+			return VerdictLight
+		}
+		if !strings.HasPrefix(word, "-") {
+			break
+		}
+	}
+	return VerdictUnknown
+}
+
+// heavyIfFirst: a bundler or packager is heavy when its first word is one of
+// commands; its dev server and anything else are for the plan to say.
+func heavyIfFirst(args []string, commands ...string) Verdict {
+	p := parseArgs(args, nil)
+	if len(p.positional) > 0 && slices.Contains(commands, p.positional[0]) {
+		return VerdictHeavy
+	}
+	return VerdictUnknown
+}
+
+// webpackVerdict: webpack bundles the whole app unless it serves or watches.
+func webpackVerdict(args []string) Verdict {
+	p := parseArgs(args, nil)
+	if len(p.positional) > 0 && (p.positional[0] == "serve" || p.positional[0] == "watch") ||
+		p.has("--watch", "-w", "--help", "-h", "--version", "-v") {
+		return VerdictUnknown
+	}
+	return VerdictHeavy
+}
