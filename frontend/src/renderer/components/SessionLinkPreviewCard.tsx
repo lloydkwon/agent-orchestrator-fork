@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { useTranslation } from "react-i18next";
+import { ladoMergeHold, type LadoMergeHold } from "./lado/lado-merge-hold";
 import type { TFunction } from "i18next";
 import { FileText, Sheet } from "@/components/app-icons";
 import { sessionArtifactFileQueryOptions } from "../hooks/useSessionWorkspaceFiles";
@@ -97,6 +98,7 @@ function statusDot(session: WorkspaceSession, orchestratorV2: boolean) {
 function compactPRStatus(
 	pr: ReturnType<typeof sessionPRDisplaySummaries>[number],
 	t: TFunction,
+	ladoHold?: LadoMergeHold,
 ): { label: string; tone: PRDisplayTone } {
 	const primary = prCardPresentation(pr).primary;
 	if (pr.state === "merged" || pr.state === "closed" || pr.state === "draft") return primary;
@@ -104,7 +106,8 @@ function compactPRStatus(
 		// Ready, but only a maintainer can merge it: not this person's "ready to merge".
 		return prMergeRoute(pr) === "maintainer"
 			? { label: t("pr.card.readyForMaintainer"), tone: "neutral" }
-			: { label: t("pr.card.readyToMerge"), tone: "success" };
+			// LADO fork (#115): a held LADO run's ready PR says why it waits.
+			: ladoHold ? { label: ladoHold.text, tone: "neutral" } : { label: t("pr.card.readyToMerge"), tone: "success" };
 	}
 	const blocked = pr.ci.state === "failing"
 		|| pr.mergeability.state === "conflicting"
@@ -151,7 +154,7 @@ function SessionCardBody({ session, detail }: { session: WorkspaceSession; detai
 					<p className="sr-only">{t("pr.count", { count: prs.length })}</p>
 					<div className="space-y-1">
 						{visiblePRs.map((pr) => {
-							const status = compactPRStatus(pr, t);
+							const status = compactPRStatus(pr, t, ladoMergeHold(session.ladoMerge, t));
 							const tone = prToneClasses[status.tone];
 							return (
 								<div key={`${pr.url}-${pr.number}`} className="flex min-h-5 items-center gap-1.5 text-xs">

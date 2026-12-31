@@ -31,6 +31,7 @@ import { formatTimeCompact } from "../lib/format-time";
 import { prBrowserUrl, sessionPRDisplaySummaries } from "../lib/pr-display";
 import type { PRTabSection } from "../lib/pr-tabs";
 import { sessionPRMix } from "../lib/session-pr-mix";
+import { ladoMergeHold } from "./lado/lado-merge-hold";
 import { agentLabel } from "../lib/agent-options";
 import type { SessionArtifact, WorkspaceSession } from "../types/workspace";
 import { sessionDeliverables, trackerIssueLink } from "../types/workspace";
@@ -120,7 +121,8 @@ export function toBoardSessionPresentation(
 		isTerminated: session.isTerminated,
 		kanbanColumn: session.kanbanColumn,
 		displayStatus: session.displayStatus,
-		prMix: sessionPRMix(session),
+		// LADO fork (#115): a held LADO run's card leads with the run's state and reason.
+		prMix: ladoBoardHold(session) ?? sessionPRMix(session),
 		provider: session.provider,
 		status: session.status,
 		statusReadiness: session.statusReadiness,
@@ -130,6 +132,13 @@ export function toBoardSessionPresentation(
 		updatedAt: session.updatedAt,
 		lastUserMessageAt: session.lastUserMessageAt,
 	};
+}
+
+// LADO fork (#115): the daemon's "Merge on hold" comes with the run's verdict, which names the state and reason.
+function ladoBoardHold(session: WorkspaceSession): { lead: string; detail: string } | undefined {
+	if (session.displayStatus !== "Merge on hold") return undefined;
+	const hold = ladoMergeHold(session.ladoMerge, appI18n.t);
+	return hold ? { lead: hold.label, detail: hold.detail } : undefined;
 }
 
 export function sessionsBoardLabels(t: TFunction, workerLabels: boolean): BoardColumnLabels {

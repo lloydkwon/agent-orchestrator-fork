@@ -155,6 +155,16 @@ describe("orchestrator worker updates", () => {
 		expect(card.querySelector('[data-worker-state="working"]')).not.toBeNull();
 	});
 
+	it("says why a held LADO run waits on its worker card, not ready to merge", () => {
+		const held = worker({
+			status: "pr_open", kanbanColumn: "validating", displayStatus: "Merge on hold",
+			ladoMerge: { ready: false, state: "validating", reason: "base_overlap" },
+			prs: [{ number: 94, state: "open", ci: "passing", review: "approved", mergeability: "mergeable" }],
+		});
+		renderOrchestrator([automation("t1", 1, "Check current usage."), spawnRecord(), startedReply], vi.fn(), held, "worker", "completed", undefined, undefined, true);
+		expect(screen.getByTestId("spawned-agent")).toHaveTextContent(/^Audit usage, Validating · Base moved$/);
+	});
+
 	it("draws a mentioned bot's later answer below the reply the turn already gave", () => {
 		const answer: ConversationActivity = {
 			kind: "activity", id: "bot", turnId: "t1", sequence: 13, revision: 0, activityKind: "system", status: "completed", createdAt: at(2),
