@@ -423,11 +423,19 @@ func npxVerdict(args []string) Verdict {
 var pytestValued = setOf(
 	"-k", "-m", "-c", "--config-file", "--rootdir", "--confcutdir", "-p", "-n", "--numprocesses", "--dist",
 	"--maxprocesses", "--maxfail", "--tb", "-r", "-W", "--pythonwarnings", "-o", "--override-ini", "--color",
-	"--junitxml", "--junit-xml", "--junitprefix", "--junit-prefix", "--basetemp", "--import-mode",
-	"--ignore", "--ignore-glob", "--deselect", "--durations", "--durations-min", "--timeout",
-	"--timeout-method", "--reruns", "--reruns-delay", "--cov", "--cov-report", "--cov-config",
-	"--cov-context", "--cov-fail-under", "--show-capture", "--log-level", "--log-cli-level", "--log-file",
-	"--log-file-level", "--html",
+	"--junitxml", "--junit-xml", "--junitprefix", "--junit-prefix", "--basetemp", "--import-mode", "--ignore",
+	"--ignore-glob", "--deselect", "--durations", "--durations-min", "--timeout", "--timeout-method",
+	"--reruns", "--reruns-delay", "--cov", "--cov-report", "--cov-config", "--cov-context",
+	"--cov-fail-under", "--show-capture", "--log-level", "--log-cli-level", "--log-file", "--log-file-level",
+	"--html", "--max-warnings", "--debug", "--verbosity", "--report-chars", "--code-highlight", "--pdbcls",
+	"--capture", "--pastebin", "--assert", "--doctest-report", "--doctest-glob", "--cache-show", "--lfnf",
+	"--last-failed-no-failures", "--log-format", "--log-date-format", "--log-cli-format",
+	"--log-cli-date-format", "--log-file-mode", "--log-file-format", "--log-file-date-format",
+	"--log-auto-indent", "--log-disable", "--ds", "--dc", "--alluredir", "--asyncio-mode",
+	"--max-worker-restart", "--ramp", "--tx", "--px", "--testrunuid", "--maxschedchunk", "--timeout_method",
+	"--session-timeout", "--cov-precision", "--css", "--force-reruns", "--only-rerun",
+	"--reruns-delay-backoff-factor", "--rerun-except", "--rerun-exclude-path", "--reruns-mode",
+	"--max-suite-reruns",
 )
 
 // pytestVerdict: pytest with no paths and no -k runs everything.
@@ -440,7 +448,7 @@ func pytestVerdict(args []string) Verdict {
 var cargoValued = setOf(
 	"-p", "--package", "--bin", "--test", "--bench", "--example", "--features", "-F", "--target",
 	"-j", "--jobs", "--manifest-path", "--profile", "--target-dir", "--exclude", "--color",
-	"--message-format", "--config", "-Z", "-C", "--lockfile-path",
+	"--message-format", "--config", "-Z", "-C", "--lockfile-path", "-m", "--artifact-dir",
 )
 
 // cargoTestValued are the options of the test program cargo starts, which
