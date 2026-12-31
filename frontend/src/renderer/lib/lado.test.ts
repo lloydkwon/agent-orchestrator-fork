@@ -13,6 +13,8 @@ import {
 	fetchLadoTaskTimings,
 	fetchLadoTimings,
 	importLadoKnowledge,
+	LADO_HEAVY_AUTO,
+	LADO_MAX_HEAVY_RUNS,
 	LadoApiError,
 	rejectLadoRelay,
 	ladoTaskTimingsQueryKey,
@@ -215,8 +217,9 @@ describe("runs and dispatch settings", () => {
 			body: { maxConcurrent: 2, maxRunMinutes: 0, holdOnMemoryTight: true },
 		});
 
-		// The worker cap, the disk threshold, the plan worker settings and the
-		// restore switch reach the daemon too: Settings → Runs sends them all.
+		// The worker cap, the disk threshold, the plan worker settings, the
+		// restore switch and the heavy runs reach the daemon too: Settings → Runs
+		// sends them all.
 		const all = {
 			maxConcurrent: 5,
 			maxRunMinutes: 1440 as const,
@@ -227,10 +230,15 @@ describe("runs and dispatch settings", () => {
 			holdOnDiskLow: false,
 			minFreeDiskGb: 20,
 			restoreOnStart: false,
+			maxHeavyRuns: 0,
 		};
 		put.mockResolvedValue({ data: all, error: undefined });
 		await expect(updateLadoDispatchSettings(all)).resolves.toEqual(all);
 		expect(put).toHaveBeenLastCalledWith("/api/v1/lado/dispatch-settings", { body: all });
+	});
+
+	it("names the heavy runs values as the daemon reads them: -1 automatic, 8 at most", () => {
+		expect([LADO_HEAVY_AUTO, LADO_MAX_HEAVY_RUNS]).toEqual([-1, 8]);
 	});
 
 	it("keeps the daemon's code when the settings are refused", async () => {

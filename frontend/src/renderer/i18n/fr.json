@@ -10257,5 +10257,9 @@
 	"lado.reason.merge_state_unreadable": "LADO n’a pas pu lire l’état de fusion",
 	"lado.reason.earlier_overlap": "À fusionner après la tâche antérieure qui modifie les mêmes fichiers",
 	"lado.reason.earlier_overlapWith": "À fusionner après la tâche antérieure {{issue}}, qui modifie les mêmes fichiers",
-	"displayStatus.mergeOnHold": "Fusion suspendue"
+	"displayStatus.mergeOnHold": "Fusion suspendue",
+	"lado.runs.maxHeavyRuns": "Exécutions lourdes simultanées",
+	"lado.runs.maxHeavyRunsHint": "Combien de builds et tests complets les workers LADO lancent en même temps sur cet ordinateur ; les autres attendent leur tour. Désactivé les laisse tous tourner en même temps.",
+	"lado.runs.heavyAuto": "Automatique ({{value}})",
+	"lado.runs.heavyOff": "Désactivé"
 }

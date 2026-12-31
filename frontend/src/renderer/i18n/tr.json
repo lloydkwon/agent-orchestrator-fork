@@ -9900,5 +9900,9 @@
 	"lado.reason.merge_state_unreadable": "LADO birleştirme durumunu okuyamadı",
 	"lado.reason.earlier_overlap": "Aynı dosyaları değiştiren önceki görevden sonra birleştirin",
 	"lado.reason.earlier_overlapWith": "Aynı dosyaları değiştiren önceki {{issue}} görevinden sonra birleştirin",
-	"displayStatus.mergeOnHold": "Birleştirme askıda"
+	"displayStatus.mergeOnHold": "Birleştirme askıda",
+	"lado.runs.maxHeavyRuns": "Aynı anda ağır çalıştırma",
+	"lado.runs.maxHeavyRunsHint": "LADO worker'larının bu bilgisayarda aynı anda çalıştırdığı tam derleme ve test sayısı; diğerleri sırasını bekler. Kapalı olduğunda hepsi aynı anda çalışır.",
+	"lado.runs.heavyAuto": "Otomatik ({{value}})",
+	"lado.runs.heavyOff": "Kapalı"
 }
