@@ -2,8 +2,9 @@
 
 LADO commands for a project in LADO mode. This page covers the three an
 orchestrator uses with the developer: `ao lado todo`, `ao lado limits` and
-`ao lado relay`. Run `ao lado --help` for the others (`plan`, `knowledge`,
-`timings`).
+`ao lado relay`, and the one an execution worker runs its heavy builds and
+tests through: `ao lado heavy`. Run `ao lado --help` for the others (`plan`,
+`knowledge`, `timings`).
 
 ## Syntax
 
@@ -12,6 +13,7 @@ ao lado todo [--project <id>] [--json]
 ao lado limits [--json]
 ao lado limits release <account-key> --reason <text> [--json]
 ao lado relay --task <task id or issue number> --message '<instruction>' --evidence-file - [--session <id>] [--outside-plan] [--json]
+ao lado heavy -- <command> [args...]
 ```
 
 ---
@@ -127,3 +129,46 @@ LADO_EVIDENCE
   do not confirm it for them, and do not run the same relay again; a LADO
   notice says whether it was delivered, rejected, expired (30 minutes) or
   failed.
+
+---
+
+### ao lado heavy
+
+Run one heavy build or test of a LADO execution worker in a turn shared by
+every LADO worker on this computer. At most the number set in Settings › Runs
+run at once; the rest wait in line, first come first served.
+
+```text
+cd app && ao lado heavy -- ./gradlew build
+ao lado heavy -- sh -c 'cd app && ./gradlew build'
+ao lado heavy -- timeout 600 go test ./...
+```
+
+- Put it right before the heavy command only. The shell ends the wrapper at
+  `&&`, `;` or `|`, so `ao lado heavy -- cd app && ./gradlew build` runs the
+  build outside the turn. To run a whole script in one turn, wrap `sh -c '…'`.
+- A time limit goes inside the wrapper, as in the last form. Outside it, the
+  wait for a turn counts in the limit.
+- Heavy: a whole build, a whole test run (`go test ./...`, `npm test`,
+  `./gradlew build`, also a `vitest run --shard=1/4`), and the approved plan's
+  test commands. A run narrowed to one package, file or test
+  (`go test ./internal/cli/`, `npx vitest run src/a.test.ts`,
+  `./gradlew test --tests X`) needs no turn: run it as it is.
+- In Claude Code, run it with `run_in_background: true` and
+  `timeout: 7200000`, then read its output when it ends. The wait counts in
+  the timeout, and a background command without one stops after 30 minutes.
+  This needs `BASH_MAX_TIMEOUT_MS` of 7200000 or more in Claude Code's
+  settings; Claude Code cuts a longer timeout down to that limit.
+- A Claude Code execution worker's command hook refuses a heavy command
+  outside a turn, and a wrapped one without that background and timeout. The
+  refusal gives the form to use.
+- The command's input, output, signals and exit code pass through. While it
+  waits, stderr shows its place in line, what runs ahead of it and for how
+  long. Exit code 127 means the program was not found, 126 that it could not
+  start.
+- It never stops a command. With turns off in Settings › Runs it runs the
+  command at once; when the turn's folder (`<data dir>/lado/heavy`) is broken
+  it says so in `errors.log` there, or on stderr, and runs the command without
+  a turn. A command inside a turn does not wait for a second one.
+- A worker that dies while it waits or runs frees its place by itself.
+- It takes no `--json`, and it does not need the daemon.

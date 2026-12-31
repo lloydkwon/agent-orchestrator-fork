@@ -61,6 +61,8 @@ func TestLadoPlanWorkerCommandDecision(t *testing.T) {
 		"rm -rf backend",
 		"ao spawn --prompt x",
 		"ao send demo-1 hi",
+		"ao lado heavy -- go test ./...",
+		"ao lado heavy -- git log",
 		"ao lado plan submit --request lado-plan-request-1 <<EOF\nplan\nEOF",
 		"ao lado plan submit --request lado-plan-request-1 <<-'EOF'\nplan\nEOF",
 		"ao lado plan submit --request lado-plan-request-1 <<'EOF'\nplan\nEOF\nrm -rf /",

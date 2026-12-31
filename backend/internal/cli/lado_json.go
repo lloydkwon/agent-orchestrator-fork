@@ -14,6 +14,7 @@ var ladoJSONRefused = map[string]string{
 	"ao attach":                       ladoJSONRefusedScreen,
 	"ao board":                        ladoJSONRefusedScreen,
 	"ao update":                       "this fork's own job updates the install, so it never runs",
+	"ao lado heavy":                   "it passes every argument to the command it runs in a turn",
 	"ao lado plan submit":             ladoJSONRefusedReceipt,
 	"ao lado plan critique submit":    ladoJSONRefusedReceipt,
 	"ao lado knowledge write":         ladoJSONRefusedReceipt,
