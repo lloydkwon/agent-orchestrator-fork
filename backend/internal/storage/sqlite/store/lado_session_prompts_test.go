@@ -2,6 +2,10 @@ package store_test
 
 import (
 	"context"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -46,6 +50,14 @@ func ladoFindSession(t *testing.T, recs []domain.SessionRecord, id domain.Sessio
 	}
 	t.Fatalf("session %s not listed", id)
 	return domain.SessionRecord{}
+}
+
+// ladoBodilessLists are the two store lists that leave terminated bodies out.
+func ladoBodilessLists(ctx context.Context, s *sqlite.Store, project domain.ProjectID) map[string]func() ([]domain.SessionRecord, error) {
+	return map[string]func() ([]domain.SessionRecord, error){
+		"ListAllSessions": func() ([]domain.SessionRecord, error) { return s.ListAllSessions(ctx) },
+		"ListSessions":    func() ([]domain.SessionRecord, error) { return s.ListSessions(ctx, project) },
+	}
 }
 
 // A body that crosses SQLite overflow pages, with text the bytes must keep.
@@ -109,10 +121,7 @@ func TestLadoUpdateSessionFromListKeepsStoredPrompts(t *testing.T) {
 	seedProject(t, s, "mer")
 	ended := ladoPromptSession(t, s, "mer", ladoLongBody("ended prompt"), ladoLongBody("ended latest"), true)
 
-	for name, list := range map[string]func() ([]domain.SessionRecord, error){
-		"ListAllSessions": func() ([]domain.SessionRecord, error) { return s.ListAllSessions(ctx) },
-		"ListSessions":    func() ([]domain.SessionRecord, error) { return s.ListSessions(ctx, "mer") },
-	} {
+	for name, list := range ladoBodilessLists(ctx, s, "mer") {
 		recs, err := list()
 		if err != nil {
 			t.Fatal(err)
@@ -180,6 +189,110 @@ func TestLadoUpdateSessionUnmarkedClearsPrompt(t *testing.T) {
 	if got.Metadata.Prompt != "old prompt" || got.Metadata.LatestUserPrompt != "" {
 		t.Fatalf("bodies = %q, %q", got.Metadata.Prompt, got.Metadata.LatestUserPrompt)
 	}
+}
+
+// A terminated record read from a list and written back with its launch
+// choices keeps both stored bodies byte for byte.
+func TestLadoUpdateSessionWithLaunchOptionsFromListKeepsStoredPrompts(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	seedProject(t, s, "mer")
+	ended := ladoPromptSession(t, s, "mer", ladoLongBody("ended prompt"), ladoLongBody("ended latest"), true)
+
+	for name, list := range ladoBodilessLists(ctx, s, "mer") {
+		recs, err := list()
+		if err != nil {
+			t.Fatal(err)
+		}
+		rec := ladoFindSession(t, recs, ended.ID)
+		rec.Metadata.Branch = "feat/" + name
+		options := domain.AgentLaunchOptions{AutoCompactWindow: "500k", HandoffNote: name}
+		if err := s.UpdateSessionWithLaunchOptions(ctx, rec, options); err != nil {
+			t.Fatal(err)
+		}
+		got, _, err := s.GetSession(ctx, ended.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		saved, err := s.SessionLaunchOptions(ctx, ended.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Metadata.Branch != "feat/"+name || saved != options {
+			t.Fatalf("%s: branch = %q, launch options = %+v; the write did not land", name, got.Metadata.Branch, saved)
+		}
+		if got.Metadata.Prompt != ended.Metadata.Prompt || got.Metadata.LatestUserPrompt != ended.Metadata.LatestUserPrompt {
+			t.Fatalf("%s: bodies changed to %d, %d bytes; want %d, %d", name,
+				len(got.Metadata.Prompt), len(got.Metadata.LatestUserPrompt), len(ended.Metadata.Prompt), len(ended.Metadata.LatestUserPrompt))
+		}
+	}
+}
+
+// Every place that writes a whole session row (recordToUpdate) passes the
+// guard that keeps the bodies a list left out, or is named here with why it
+// needs none. A new place fails until it does one or the other.
+func TestLadoEverySessionRowWriteKeepsOmittedPrompts(t *testing.T) {
+	guards := map[string]bool{"ladoKeepStoredPrompts": true, "ladoNeedsStoredPrompts": true}
+	// Writes the row it read with GetSession inside the same transaction.
+	unguarded := map[string]bool{"SetPreparedImportIdentity": false}
+
+	sources, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fset := token.NewFileSet()
+	writes := 0
+	for _, source := range sources {
+		if strings.HasSuffix(source, "_test.go") {
+			continue
+		}
+		file, err := parser.ParseFile(fset, source, nil, parser.SkipObjectResolution)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, decl := range file.Decls {
+			owner, body := "a package-level declaration", ast.Node(decl)
+			if fn, ok := decl.(*ast.FuncDecl); ok {
+				if fn.Body == nil {
+					continue
+				}
+				owner, body = fn.Name.Name, fn.Body
+			}
+			var rowWrites []token.Pos
+			guardedFrom := token.NoPos
+			ast.Inspect(body, func(n ast.Node) bool {
+				ident, ok := n.(*ast.Ident)
+				switch {
+				case !ok:
+				case ident.Name == "recordToUpdate":
+					rowWrites = append(rowWrites, ident.Pos())
+				case guards[ident.Name] && !guardedFrom.IsValid():
+					guardedFrom = ident.Pos()
+				}
+				return true
+			})
+			for _, write := range rowWrites {
+				writes++
+				if _, listed := unguarded[owner]; listed {
+					unguarded[owner] = true
+					continue
+				}
+				if !guardedFrom.IsValid() || guardedFrom > write {
+					t.Errorf("%s: %s writes a session row with recordToUpdate before ladoKeepStoredPrompts; "+
+						"a terminated record from a list would lose its stored prompt bodies", fset.Position(write), owner)
+				}
+			}
+		}
+	}
+	if writes == 0 {
+		t.Fatal("found no recordToUpdate call in the store sources; this check no longer measures anything")
+	}
+	for owner, found := range unguarded {
+		if !found {
+			t.Errorf("%s no longer writes a session row; take it off the unguarded list", owner)
+		}
+	}
+	t.Logf("checked %d session row writes", writes)
 }
 
 func TestLadoListLiveSessionsSkipsTerminated(t *testing.T) {

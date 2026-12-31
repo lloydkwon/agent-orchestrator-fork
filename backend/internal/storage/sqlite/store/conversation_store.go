@@ -635,6 +635,11 @@ func (s *Store) CommitProviderSwitch(ctx context.Context, rec domain.SessionReco
 		} else if sessionRows != 1 {
 			return errors.Errorf("move session controller: live chat session %s not found", rec.ID)
 		}
+		// LADO fork (#116): a record read through a list keeps its stored prompt bodies.
+		rec, err := ladoKeepStoredPrompts(ctx, q, rec)
+		if err != nil {
+			return errors.Errorf("update switched session: %w", err)
+		}
 		if err := q.UpdateSession(ctx, recordToUpdate(rec)); err != nil {
 			return errors.Errorf("update switched session: %w", err)
 		}
