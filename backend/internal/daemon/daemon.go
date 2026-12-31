@@ -225,6 +225,8 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	// the agents it launches, or none of them would name itself to the daemon.
 	// Shell tabs set it again explicitly.
 	_ = os.Unsetenv(caller.ShellTerminalEnv)
+	// LADO fork #117: a daemon started inside a LADO worker must not pass that worker's owner mark on.
+	_ = os.Unsetenv(domain.LadoOwnerEnv)
 	if cwd, err := os.Getwd(); err == nil {
 		cfg.StartupWorkingDirectory = cwd
 	}
@@ -878,6 +880,8 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	if err := wiredSessMgr.NoteInterruptedWork(ctx); err != nil {
 		log.Warn("recording the work the last run left could not finish", "err", err)
 	}
+	// LADO fork #117: the owner key is set before the startup reconcile and the API can launch anything.
+	ladoReap := wireLadoReap(cfg.DataDir, wiredSessMgr, lcStack.LCM, store, log, ladoReapDeps{getenv: os.Getenv})
 	lcStack.StartActivityObserver(wiredSessMgr.SessionRuntimeEnv)
 	// The runtime reaper also observes reviewers serving an in-progress review
 	// run; the review engine reduces each pass into run transitions. Its first
@@ -1637,6 +1641,8 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	ladoWatchDone := startLadoWatch(ctx, lado.watch, ladoWatchInterval, log)
 	// LADO fork (#72): sweeps cua-driver MPX masters left on the human display.
 	ladoMPXSweepDone := startLadoMPXSweep(ctx, lado.mpxSweeper, ladoMPXSweepInterval, log)
+	// LADO fork #117: leftover processes of ended execution workers.
+	ladoReapDone := ladoReap.Start(ctx)
 	unsubscribeLadoMergeNotices := cdcPipe.Broadcaster.Subscribe(ladoMergeNotices.Observe) // LADO fork (#115): ready-to-merge notices follow the LADO verdict when LADO facts change
 	ladoMergeNoticesDone := ladoMergeNotices.Start(ctx)                                    // LADO fork (#115): the startup pass and the re-judges
 	// LADO fork: the production log watch (issue #87) may request plans,
@@ -2318,6 +2324,8 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	<-ladoWatchDone // LADO fork
 	// LADO fork (#72): the CUA MPX sweep loop.
 	<-ladoMPXSweepDone
+	// LADO fork #117: a SIGTERM or SIGKILL in progress finishes.
+	<-ladoReapDone
 	unsubscribeLadoMergeNotices() // LADO fork (#115): no LADO change queues a re-judge any more
 	<-ladoMergeNoticesDone        // LADO fork (#115): a ready-to-merge re-judge in progress
 	// LADO fork: the log watch has closed every log stream.
