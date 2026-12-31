@@ -39,7 +39,7 @@ Everything the turns need is under `<data>/lado/heavy/`.
 6. A Codex worker gets no mark. There it does, although its hooks cannot use it.
 7. Nothing about a CPU cap: no setting, no mark, no line in the prompt.
 
-One more difference came out of the port: a shell loop in the plan's `test_commands` no longer makes every loop heavy. The shell reader gives `done` as a command of its own, so with `for …; done` in the plan every line that ended in `done` was refused (`ladoShellControlWords` in `cli/lado_heavy_guard.go`).
+Two more differences came out of the port. A word that an option takes as its value no longer reads as a file that narrows the run: there `vitest run --shard=1/4 --bail 1`, `pytest --cov src` and `cargo clippy -- -D warnings` are light and run without a turn. The options of each runner are listed in `ladoheavy/runners.go`. And a shell loop in the plan's `test_commands` no longer makes every loop heavy. The shell reader gives `done` as a command of its own, so with `for …; done` in the plan every line that ended in `done` was refused (`ladoShellControlWords` in `cli/lado_heavy_guard.go`).
 
 ### What stayed behind
 
@@ -70,6 +70,7 @@ Here, with `ao lado heavy -- sleep 3` started twice at once in a data folder of 
 - **A run that hangs in its turn holds everyone up.** A turn has no time limit. The prompt asks for the limit inside the turn, the watch alerts once background work passes three times the stall time, and the run's deadline ends the worker while it has no PR, which frees the turn.
 - **A wrapper that is killed outright may leave processes behind.** Its turn is freed all the same. Linux ends only the wrapper's direct child, macOS ends nothing, and Windows ends the whole tree through a job object.
 - **A worker in the permission mode default or accept-edits may be asked for each wrapped command**, because a rule that allows `./gradlew …` does not match `ao lado heavy -- ./gradlew …`. Allowing `ao lado heavy` as a whole would allow any command, so do not do that.
+- **An option the rules do not list still reads as a filter** when its value is a word of its own, so a new runner option can let a whole run through. `--option=value` never does.
 - **Light commands of the plan wait too.** A `test_commands` entry that no rule knows, such as `npm run api`, takes a turn even when it is quick.
 - **Two readers keep the original deadline.** The API's `deadlineAt` shows it, and the restore after a reboot (`daemon/lado_startup_restore_wiring.go`) does not bring back a run past it, even when the wait moved its deadline.
 - **The waiting-for-an-answer alert does not know the turns** (`ladowatch/awaiting.go`). It matters only for a worker whose background work LADO cannot read.

@@ -197,7 +197,7 @@ func parseArgs(args []string, valued map[string]bool) parsed {
 			return p
 		case strings.HasPrefix(word, "-") && len(word) > 1:
 			p.flags = append(p.flags, word)
-			if valued[word] && i+1 < len(args) {
+			if takesValue(word, valued) && i+1 < len(args) {
 				i++
 			}
 		default:
@@ -210,10 +210,9 @@ func parseArgs(args []string, valued map[string]bool) parsed {
 // has reports whether one of names was given, alone or as name=value.
 func (p parsed) has(names ...string) bool {
 	for _, flag := range p.flags {
-		for _, name := range names {
-			if flag == name || strings.HasPrefix(flag, name+"=") {
-				return true
-			}
+		option, _, _ := strings.Cut(flag, "=")
+		if slices.Contains(names, option) || strings.HasPrefix(option, "--") && slices.Contains(names, camelOption(option)) {
+			return true
 		}
 	}
 	return false
@@ -336,7 +335,7 @@ var heavyScripts = setOf("test", "build", "e2e", "lint", "check", "ci", "verify"
 // testRunners are runners a package manager may start by name.
 var testRunners = setOf("vitest", "jest", "mocha", "playwright")
 
-var packageManagerValued = setOf("-w", "--workspace", "--filter", "-F", "--prefix", "-C", "--dir", "--cwd")
+var packageManagerValued = union(scriptFolderOptions, scriptWorkspaceValued, scriptValuedOptions)
 
 // packageManagerVerdict reads `npm test`, `npm run <script>`, `yarn <script>`
 // and the exec forms. A heavy script is heavy unless more words narrow it;
@@ -350,6 +349,9 @@ func packageManagerVerdict(manager string, args []string) Verdict {
 	var script string
 	switch sub {
 	case "test", "t", "tst":
+		if manager == "bun" {
+			return runnerVerdict(manager, afterWord(args, sub))
+		}
 		script = "test"
 	case "run", "run-script":
 		if len(rest) == 0 {
@@ -370,10 +372,11 @@ func packageManagerVerdict(manager string, args []string) Verdict {
 	if !heavyScript(script) {
 		return VerdictUnknown
 	}
-	if len(rest) > 0 || len(parseArgs(p.afterDashes, nil).positional) > 0 {
-		return VerdictLight
+	words := slices.Concat(rest, p.afterDashes)
+	if call, ok := PackageScript(slices.Concat([]string{manager}, args)); ok {
+		words = call.Args
 	}
-	return VerdictHeavy
+	return heavyIf(len(parseArgs(words, anyRunnerValued).positional) == 0)
 }
 
 func heavyScript(script string) bool {
@@ -403,7 +406,7 @@ func npxVerdict(args []string) Verdict {
 		switch {
 		case word == "--":
 			continue
-		case word == "-p" || word == "--package" || word == "-c" || word == "--call":
+		case word == "-p" || word == "--package" || word == "-c" || word == "--call" || packageManagerValued[word]:
 			i++
 		case strings.HasPrefix(word, "-"):
 		default:
@@ -417,43 +420,15 @@ func npxVerdict(args []string) Verdict {
 	return VerdictUnknown
 }
 
-var runnerValued = setOf(
-	"-c", "--config", "-r", "--root", "--dir", "--project", "--reporter", "--reporters", "--outputFile",
-	"--output", "--pool", "--environment", "--maxWorkers", "--minWorkers", "-w", "-j", "--workers",
-	"--retries", "--timeout", "--grep-invert", "--selectProjects", "--require", "--spec",
-	"-t", "--testNamePattern", "-g", "--grep", "--shard", "--testPathPattern",
+var pytestValued = setOf(
+	"-k", "-m", "-c", "--config-file", "--rootdir", "--confcutdir", "-p", "-n", "--numprocesses", "--dist",
+	"--maxprocesses", "--maxfail", "--tb", "-r", "-W", "--pythonwarnings", "-o", "--override-ini", "--color",
+	"--junitxml", "--junit-xml", "--junitprefix", "--junit-prefix", "--basetemp", "--import-mode",
+	"--ignore", "--ignore-glob", "--deselect", "--durations", "--durations-min", "--timeout",
+	"--timeout-method", "--reruns", "--reruns-delay", "--cov", "--cov-report", "--cov-config",
+	"--cov-context", "--cov-fail-under", "--show-capture", "--log-level", "--log-cli-level", "--log-file",
+	"--log-file-level", "--html",
 )
-
-// runnerVerdict: a test runner over the whole suite is heavy; files or a name
-// filter narrow it. A shard alone does not: shards started side by side are
-// the whole suite at once, so each waits for a turn.
-func runnerVerdict(runner string, args []string) Verdict {
-	p := parseArgs(args, runnerValued)
-	positional := p.positional
-	switch runner {
-	case "vitest":
-		if len(positional) > 0 {
-			switch positional[0] {
-			case "run", "watch", "dev":
-				positional = positional[1:]
-			case "related", "list", "bench", "init":
-				return VerdictLight
-			}
-		}
-	case "playwright":
-		if len(positional) == 0 || positional[0] != "test" {
-			return VerdictLight
-		}
-		positional = positional[1:]
-	}
-	if len(positional) > 0 || p.has("-t", "--testNamePattern", "-g", "--grep",
-		"--testPathPattern", "--listTests", "--list", "--last-failed", "--help", "-h", "--version", "-v") {
-		return VerdictLight
-	}
-	return VerdictHeavy
-}
-
-var pytestValued = setOf("-k", "-m", "-c", "--rootdir", "-p", "-n", "--numprocesses", "--maxfail", "--tb", "-o", "--junitxml", "--basetemp")
 
 // pytestVerdict: pytest with no paths and no -k runs everything.
 func pytestVerdict(args []string) Verdict {
@@ -464,10 +439,16 @@ func pytestVerdict(args []string) Verdict {
 var cargoValued = setOf(
 	"-p", "--package", "--bin", "--test", "--bench", "--example", "--features", "-F", "--target",
 	"-j", "--jobs", "--manifest-path", "--profile", "--target-dir", "--exclude", "--color",
+	"--message-format", "--config", "-Z", "-C", "--lockfile-path",
 )
 
+// cargoTestValued are the options of the test program cargo starts, which
+// follow the "--".
+var cargoTestValued = setOf("--test-threads", "--skip", "--format", "--logfile", "--color", "--shuffle-seed", "-Z")
+
 // cargoVerdict: build, test, check, clippy and bench are heavy unless a
-// package, a target or a test filter narrows them.
+// package, a target or a test filter narrows them. After the "--" only test
+// and bench take a filter; clippy hands those words to the compiler.
 func cargoVerdict(args []string) Verdict {
 	if len(args) == 0 {
 		return VerdictUnknown
@@ -478,7 +459,8 @@ func cargoVerdict(args []string) Verdict {
 		return VerdictUnknown
 	}
 	p := parseArgs(args[1:], cargoValued)
-	narrowed := len(p.positional) > 0 || len(parseArgs(p.afterDashes, nil).positional) > 0 ||
+	filtered := slices.Contains([]string{"test", "t", "bench"}, args[0]) && len(parseArgs(p.afterDashes, cargoTestValued).positional) > 0
+	narrowed := len(p.positional) > 0 || filtered ||
 		p.has("-p", "--package", "--bin", "--test", "--bench", "--example", "--lib", "--doc")
 	return heavyIf(!narrowed)
 }
