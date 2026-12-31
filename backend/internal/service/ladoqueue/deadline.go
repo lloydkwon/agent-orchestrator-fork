@@ -34,6 +34,9 @@ func (s *Service) stopOverdue(ctx context.Context, now time.Time) error {
 		if exec.PR.URL != "" {
 			continue
 		}
+		if s.heavyWaitHoldsDeadline(exec, now) {
+			continue
+		}
 		if _, err := s.deps.Sessions.RequestKill(ctx, exec.SessionID); err != nil {
 			s.deps.Log.Warn("LADO could not stop a worker past its deadline", "task", exec.TaskID, "session", exec.SessionID,
 				"deadline", exec.DeadlineAt, "problem", problem(err, "the session could not be stopped"))
@@ -44,6 +47,18 @@ func (s *Service) stopOverdue(ctx context.Context, now time.Time) error {
 		}
 	}
 	return errors.Join(problems...)
+}
+
+// heavyWaitHoldsDeadline reports whether the execution's deadline, moved by
+// the time its worker waited for heavy run turns (#118), is still ahead of
+// now: the wait is the computer's load, not the worker's slowness. The time
+// it held a turn counts as work.
+func (s *Service) heavyWaitHoldsDeadline(exec domain.LadoExecution, now time.Time) bool {
+	if s.deps.HeavyRuns == nil {
+		return false
+	}
+	waited := s.deps.HeavyRuns.Waited(exec.SessionID)
+	return waited > 0 && now.Before(exec.DeadlineAt.Add(waited))
 }
 
 // markTimedOut records the stopped run as timed out now, with its audit event.

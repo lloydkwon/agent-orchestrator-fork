@@ -168,6 +168,9 @@ func wireLadoWork(ctx context.Context, cfg config.Config, store *sqlite.Store, p
 		deps.Gardens = work.knowledge
 	}
 	tasks := ladotask.New(deps)
+	// An execution worker's heavy builds and tests take turns across the
+	// computer (#118): the launch carries its plan's test commands.
+	wireLadoHeavy(sessionHooks, ladotask.NewPlanDirResolver(store, cfg.DataDir), tasks, log)
 	// A project's attention lists read the tasks as the board does, and
 	// every delivery of the notices ends with their status line (#46).
 	attention := ladoattention.New(ladoattention.Deps{Projects: store, Tasks: tasks, Store: store, Log: log})
@@ -189,6 +192,8 @@ func wireLadoWork(ctx context.Context, cfg config.Config, store *sqlite.Store, p
 		// workers without spending an attempt (issue #42).
 		AccountLimits: watch.watch,
 		Preflight:     work.preflight,
+		// A worker's wait for its heavy run turns moves its deadline (#118).
+		HeavyRuns: ladoHeavyBoard(cfg),
 	}
 	// The integration worker hears which notes the run's workers made, to
 	// merge them into the area's notes (issue #113).

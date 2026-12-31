@@ -1,6 +1,7 @@
 // LADO fork: Settings → Runs (docs/LJY-PRD/TDD.md §5.3, §5.4). How many
 // approved tasks of LADO projects run at once, how many LADO workers run at
-// once (a task split into parts runs several), how long one may run, and
+// once (a task split into parts runs several), how many heavy builds and tests
+// they run at once (issue #118), how long one may run, and
 // whether queued work waits while memory is tight or the disk is low, and whether the sessions a restart
 // stopped start again; then, in their own card, how many plan
 // requests run their plan workers at once and when a small plan skips its
@@ -10,7 +11,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLadoDispatchSettings, useUpdateLadoDispatchSettings } from "../../hooks/useLado";
-import type { LadoDispatchSettings, LadoRunMinutes } from "../../lib/lado";
+import { LADO_HEAVY_AUTO, LADO_MAX_HEAVY_RUNS, type LadoDispatchSettings, type LadoRunMinutes } from "../../lib/lado";
 import { ladoErrorText } from "../../lib/lado-errors";
 import { LadoPlanReviewPatternsDialog } from "../lado/LadoPlanReviewPatternsDialog";
 import { LadoWatchSettingsCard } from "../lado/LadoWatchSettingsCard";
@@ -28,6 +29,12 @@ export const ladoConcurrentRunOptions: SettingsOption<string>[] = Array.from({ l
 
 /** The caps on concurrent LADO workers the daemon accepts: 1 to 12. */
 const workerOptions: SettingsOption<string>[] = Array.from({ length: 12 }, (_, index) => {
+	const value = String(index + 1);
+	return { value, label: value };
+});
+
+/** The heavy runs at once on offer beside automatic and off: 1 to 8. */
+const heavyRunCountOptions: SettingsOption<string>[] = Array.from({ length: LADO_MAX_HEAVY_RUNS }, (_, index) => {
 	const value = String(index + 1);
 	return { value, label: value };
 });
@@ -53,12 +60,14 @@ type RunsValues = Pick<
 	| "holdOnDiskLow"
 	| "minFreeDiskGb"
 	| "restoreOnStart"
+	| "maxHeavyRuns"
 >;
 
 /** The row a change comes from, to put a refusal under it. */
 type RunsSetting =
 	| "maxConcurrent"
 	| "maxWorkers"
+	| "maxHeavyRuns"
 	| "maxRunMinutes"
 	| "holdOnMemoryTight"
 	| "holdOnDiskLow"
@@ -94,6 +103,7 @@ export function RunsSection({ titleHidden }: { titleHidden?: boolean }) {
 			holdOnDiskLow: saved.holdOnDiskLow,
 			minFreeDiskGb: saved.minFreeDiskGb,
 			restoreOnStart: saved.restoreOnStart,
+			maxHeavyRuns: saved.maxHeavyRuns,
 		};
 		const next = { ...current, ...change };
 		if (JSON.stringify(next) === JSON.stringify(current)) return;
@@ -113,6 +123,12 @@ export function RunsSection({ titleHidden }: { titleHidden?: boolean }) {
 		value: String(minutes),
 		label: minutes === 0 ? t("lado.runs.maxRunTimeOff") : t("lado.runs.hours", { count: minutes / 60 }),
 	}));
+
+	const heavyRunOptions: SettingsOption<string>[] = [
+		{ value: String(LADO_HEAVY_AUTO), label: t("lado.runs.heavyAuto", { value: saved?.autoMaxHeavyRuns }) },
+		{ value: "0", label: t("lado.runs.heavyOff") },
+		...heavyRunCountOptions,
+	];
 
 	// A threshold set outside the menu's choices still shows as itself.
 	const diskOptions: SettingsOption<string>[] = [...new Set([...diskChoices, shown?.minFreeDiskGb ?? 10])]
@@ -171,6 +187,23 @@ export function RunsSection({ titleHidden }: { titleHidden?: boolean }) {
 								options={workerOptions}
 								disabled={update.isPending}
 								onChange={(value) => save("maxWorkers", { maxWorkers: Number(value) })}
+							/>
+						</SettingsRow>
+						<SettingsRow
+							label={t("lado.runs.maxHeavyRuns")}
+							description={
+								<>
+									{t("lado.runs.maxHeavyRunsHint")}
+									{failure("maxHeavyRuns")}
+								</>
+							}
+						>
+							<SettingsOptionMenu
+								aria-label={t("lado.runs.maxHeavyRuns")}
+								value={String(shown.maxHeavyRuns)}
+								options={heavyRunOptions}
+								disabled={update.isPending}
+								onChange={(value) => save("maxHeavyRuns", { maxHeavyRuns: Number(value) })}
 							/>
 						</SettingsRow>
 						<SettingsRow label={t("lado.runs.maxRunTime")} description={failure("maxRunMinutes")}>

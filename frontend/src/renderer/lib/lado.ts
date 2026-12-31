@@ -98,6 +98,10 @@ export type LadoTaskPartRepo = components["schemas"]["LadoTaskPartRepoResponse"]
 export type LadoExecutionResolve = components["schemas"]["LadoExecutionResolveResponse"];
 export type LadoDispatchSettings = components["schemas"]["LadoDispatchSettingsResponse"];
 export type LadoDispatchSettingsInput = components["schemas"]["UpdateLadoDispatchSettingsRequest"];
+/** The `maxHeavyRuns` that lets LADO pick from the core count (`autoMaxHeavyRuns`); 0 turns the waiting off. */
+export const LADO_HEAVY_AUTO = -1;
+/** The most heavy builds and tests at once the daemon accepts. */
+export const LADO_MAX_HEAVY_RUNS = 8;
 /** A maximum run time the daemon accepts, in minutes; 0 means no limit. */
 export type LadoRunMinutes = LadoDispatchSettings["maxRunMinutes"];
 type LadoProjectSettingsInput = components["schemas"]["UpdateLadoProjectSettingsRequest"];

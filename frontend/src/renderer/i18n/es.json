@@ -10257,5 +10257,9 @@
 	"lado.reason.merge_state_unreadable": "LADO no pudo leer el estado de fusión",
 	"lado.reason.earlier_overlap": "Fusionar después de la tarea anterior que cambia los mismos archivos",
 	"lado.reason.earlier_overlapWith": "Fusionar después de la tarea anterior {{issue}}, que cambia los mismos archivos",
-	"displayStatus.mergeOnHold": "Fusión en suspenso"
+	"displayStatus.mergeOnHold": "Fusión en suspenso",
+	"lado.runs.maxHeavyRuns": "Ejecuciones pesadas a la vez",
+	"lado.runs.maxHeavyRunsHint": "Cuántas compilaciones y pruebas completas ejecutan a la vez los workers de LADO en este equipo; el resto espera su turno. Desactivado deja que todas se ejecuten a la vez.",
+	"lado.runs.heavyAuto": "Automático ({{value}})",
+	"lado.runs.heavyOff": "Desactivado"
 }

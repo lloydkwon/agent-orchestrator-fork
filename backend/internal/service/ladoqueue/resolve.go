@@ -819,5 +819,6 @@ func resolvePrompt(task domain.LadoTask, in ladotask.RunInput, checks []domain.L
 	b.WriteString("- " + finalReportAfterPush + "\n")
 	b.WriteString("- If resolving needs a decision the plan does not make, run `ao report --needs-input --note \"<the decision>\"` and wait.\n\n")
 	b.WriteString(planSection(in))
+	b.WriteString(heavyParagraph(in, roleResolve))
 	return b.String()
 }

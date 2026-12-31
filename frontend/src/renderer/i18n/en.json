@@ -9900,5 +9900,9 @@
 	"lado.reason.merge_state_unreadable": "LADO could not read the merge state",
 	"lado.reason.earlier_overlap": "Merge after the earlier task that changes the same files",
 	"lado.reason.earlier_overlapWith": "Merge after earlier task {{issue}}, which changes the same files",
-	"displayStatus.mergeOnHold": "Merge on hold"
+	"displayStatus.mergeOnHold": "Merge on hold",
+	"lado.runs.maxHeavyRuns": "Heavy runs at once",
+	"lado.runs.maxHeavyRunsHint": "How many full builds and tests LADO workers run at once on this computer; the rest wait their turn. Off lets them all run at once.",
+	"lado.runs.heavyAuto": "Automatic ({{value}})",
+	"lado.runs.heavyOff": "Off"
 }

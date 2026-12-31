@@ -23,7 +23,8 @@ const watchSettings: lado.LadoWatchSettings = {
 };
 
 // What the daemon answers before anyone saved: 2 at once, 8 hours, hold on;
-// 2 plan requests at once, and a review skipped for up to 3 paths.
+// 2 plan requests at once, and a review skipped for up to 3 paths; the heavy
+// runs at once automatic, 2 on this computer.
 const defaults: lado.LadoDispatchSettings = {
 	maxConcurrent: 2,
 	maxRunMinutes: 480,
@@ -38,11 +39,14 @@ const defaults: lado.LadoDispatchSettings = {
 	holdOnDiskLow: true,
 	minFreeDiskGb: 10,
 	restoreOnStart: true,
+	maxHeavyRuns: -1,
+	autoMaxHeavyRuns: 2,
 };
 
-/** What a save sends: every value, the plan worker ones too. */
+/** What a save sends: every value, the plan worker ones too, but not what the daemon works out. */
 function sent(change: Partial<lado.LadoDispatchSettings>): lado.LadoDispatchSettingsInput {
-	return { ...defaults, ...change };
+	const { autoMaxHeavyRuns: _auto, ...values } = defaults;
+	return { ...values, ...change };
 }
 
 function renderSection() {
@@ -79,6 +83,8 @@ describe("RunsSection", () => {
 			holdOnDiskLow: input.holdOnDiskLow ?? defaults.holdOnDiskLow,
 			minFreeDiskGb: input.minFreeDiskGb ?? defaults.minFreeDiskGb,
 			restoreOnStart: input.restoreOnStart ?? defaults.restoreOnStart,
+			maxHeavyRuns: input.maxHeavyRuns ?? defaults.maxHeavyRuns,
+			autoMaxHeavyRuns: defaults.autoMaxHeavyRuns,
 			updatedAt: "2026-10-23T10:00:00Z",
 		}));
 	});
@@ -162,6 +168,34 @@ describe("RunsSection", () => {
 		await waitFor(() => expect(lado.updateLadoDispatchSettings).toHaveBeenLastCalledWith(sent({ maxWorkers: 9, minFreeDiskGb: 20, holdOnDiskLow: false })));
 		// Without the wait the threshold does not count.
 		await waitFor(() => expect(disk()).toBeDisabled());
+	});
+
+	it("saves the heavy runs at once as automatic, off or a number with the other settings", async () => {
+		const user = userEvent.setup();
+		renderSection();
+		const heavy = () => screen.getByRole("button", { name: "Heavy runs at once" });
+		await waitFor(() => expect(heavy()).toHaveTextContent("Automatic (2)"));
+		expect(screen.getByText(/the rest wait their turn/)).toBeInTheDocument();
+
+		await user.click(heavy());
+		expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual([
+			"Automatic (2)",
+			"Off",
+			...["1", "2", "3", "4", "5", "6", "7", "8"],
+		]);
+		await user.click(screen.getByRole("menuitem", { name: "3" }));
+		await waitFor(() => expect(lado.updateLadoDispatchSettings).toHaveBeenLastCalledWith(sent({ maxHeavyRuns: 3 })));
+		await waitFor(() => expect(heavy()).toHaveTextContent("3"));
+
+		await waitFor(() => expect(heavy()).toBeEnabled());
+		await choose(heavy(), "Off");
+		await waitFor(() => expect(lado.updateLadoDispatchSettings).toHaveBeenLastCalledWith(sent({ maxHeavyRuns: 0 })));
+		await waitFor(() => expect(heavy()).toHaveTextContent("Off"));
+
+		await waitFor(() => expect(heavy()).toBeEnabled());
+		await choose(heavy(), "Automatic (2)");
+		await waitFor(() => expect(lado.updateLadoDispatchSettings).toHaveBeenLastCalledWith(sent({ maxHeavyRuns: -1 })));
+		await waitFor(() => expect(heavy()).toHaveTextContent("Automatic (2)"));
 	});
 
 	it("restores sessions after a restart until the switch is turned off", async () => {
@@ -287,9 +321,13 @@ describe("RunsSection", () => {
 		await user.clear(field("data_deletion"));
 		await user.type(field("data_deletion"), "**/purge/**");
 		await user.click(save);
+		// The dialog leaves the heavy runs out, and the daemon keeps the stored value.
 		await waitFor(() =>
 			expect(lado.updateLadoDispatchSettings).toHaveBeenLastCalledWith(
-				sent({ planReview: { ...defaults.planReview, patterns: { ...defaults.planReview.patterns, data_deletion: ["**/purge/**"] } } }),
+				sent({
+					planReview: { ...defaults.planReview, patterns: { ...defaults.planReview.patterns, data_deletion: ["**/purge/**"] } },
+					maxHeavyRuns: undefined,
+				}),
 			),
 		);
 		await waitFor(() => expect(screen.queryByTestId("lado-review-patterns")).not.toBeInTheDocument());

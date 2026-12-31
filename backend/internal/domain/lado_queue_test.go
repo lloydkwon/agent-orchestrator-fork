@@ -136,6 +136,11 @@ func TestLadoDispatchSettingsValidate(t *testing.T) {
 		{"two days", func(s *domain.LadoDispatchSettings) { s.MaxRunMinutes = 2880 }, "maxRunMinutes"},
 		{"negative minutes", func(s *domain.LadoDispatchSettings) { s.MaxRunMinutes = -60 }, "maxRunMinutes"},
 		{"no hold", func(s *domain.LadoDispatchSettings) { s.HoldOnMemoryTight = false }, ""},
+		{"heavy runs off", func(s *domain.LadoDispatchSettings) { s.MaxHeavyRuns = 0 }, ""},
+		{"one heavy run", func(s *domain.LadoDispatchSettings) { s.MaxHeavyRuns = 1 }, ""},
+		{"eight heavy runs", func(s *domain.LadoDispatchSettings) { s.MaxHeavyRuns = 8 }, ""},
+		{"nine heavy runs", func(s *domain.LadoDispatchSettings) { s.MaxHeavyRuns = 9 }, "maxHeavyRuns"},
+		{"heavy runs under automatic", func(s *domain.LadoDispatchSettings) { s.MaxHeavyRuns = -2 }, "maxHeavyRuns"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			settings := domain.DefaultLadoDispatchSettings()
@@ -151,6 +156,32 @@ func TestLadoDispatchSettingsValidate(t *testing.T) {
 				t.Fatalf("Validate(%+v) = %v, want ErrLadoDispatchSettingsInvalid naming %s", settings, err, tc.field)
 			}
 		})
+	}
+}
+
+// The heavy runs at once start automatic and resolve from the core count
+// (LJY981008 fork #257, here #118).
+func TestLadoDispatchSettingsHeavyRunsFor(t *testing.T) {
+	if got := domain.DefaultLadoDispatchSettings().MaxHeavyRuns; got != domain.LadoHeavyAuto {
+		t.Fatalf("default MaxHeavyRuns = %d, want automatic (%d)", got, domain.LadoHeavyAuto)
+	}
+	for _, tc := range []struct{ runs, cpus, want int }{
+		{domain.LadoHeavyAuto, 1, 1},
+		{domain.LadoHeavyAuto, 8, 1},
+		{domain.LadoHeavyAuto, 16, 1},
+		{domain.LadoHeavyAuto, 20, 2},
+		{domain.LadoHeavyAuto, 40, 4},
+		{domain.LadoHeavyAuto, 64, 4},
+		{0, 1, 0},
+		{0, 64, 0},
+		{1, 64, 1},
+		{3, 8, 3},
+		{8, 1, 8},
+	} {
+		settings := domain.LadoDispatchSettings{MaxHeavyRuns: tc.runs}
+		if got := settings.HeavyRunsFor(tc.cpus); got != tc.want {
+			t.Errorf("HeavyRunsFor(%d) with MaxHeavyRuns %d = %d, want %d", tc.cpus, tc.runs, got, tc.want)
+		}
 	}
 }
 

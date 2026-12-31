@@ -9920,5 +9920,9 @@
 	"lado.reason.merge_state_unreadable": "LADO konnte den Merge-Status nicht lesen",
 	"lado.reason.earlier_overlap": "Nach der früheren Aufgabe mergen, die dieselben Dateien ändert",
 	"lado.reason.earlier_overlapWith": "Nach der früheren Aufgabe {{issue}} mergen, die dieselben Dateien ändert",
-	"displayStatus.mergeOnHold": "Merge zurückgestellt"
+	"displayStatus.mergeOnHold": "Merge zurückgestellt",
+	"lado.runs.maxHeavyRuns": "Schwere Läufe gleichzeitig",
+	"lado.runs.maxHeavyRunsHint": "Wie viele vollständige Builds und Tests LADO-Worker auf diesem Computer gleichzeitig ausführen; die übrigen warten, bis sie dran sind. Aus lässt alle sofort laufen.",
+	"lado.runs.heavyAuto": "Automatisch ({{value}})",
+	"lado.runs.heavyOff": "Aus"
 }

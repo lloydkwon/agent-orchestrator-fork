@@ -7,6 +7,7 @@ package ladotask
 import (
 	"context"
 	"fmt"
+	"runtime"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 )
@@ -48,7 +49,17 @@ type RunInput struct {
 	Revision     domain.LadoPlanRevision
 	Approval     domain.LadoPlanApproval
 	Snapshot     domain.LadoPolicySnapshot
+	// HeavyMaxRuns is how many heavy builds and tests run at once on this
+	// computer (LJY981008 fork #257, here #118), the dispatch settings
+	// resolved on its cores when the input is read
+	// (domain.LadoDispatchSettings.HeavyRunsFor). 0 is off: the prompt then
+	// says nothing of turns.
+	HeavyMaxRuns int
 }
+
+// numCPU is this computer's cores, which the automatic heavy run setting is
+// resolved on; a variable so tests can pick them.
+var numCPU = runtime.NumCPU
 
 // RunInput reads the inputs of the task's newest approval from what LADO
 // pinned. It never reads the issue again: the worker starts from the issue
@@ -101,24 +112,49 @@ func (s *Service) RunInput(ctx context.Context, task domain.LadoTask) (RunInput,
 		Revision:     rev,
 		Approval:     approval,
 		Snapshot:     snapshot,
+		HeavyMaxRuns: s.heavyMaxRuns(ctx, task),
 	}, nil
+}
+
+// heavyMaxRuns resolves the heavy run turns of the dispatch settings on this
+// computer's cores. Settings LADO cannot read count as the defaults, which
+// are automatic: the prompt only tells the worker about the turns, and the
+// hook and the wrapper read the policy file, so a failed read never holds the
+// run.
+func (s *Service) heavyMaxRuns(ctx context.Context, task domain.LadoTask) int {
+	settings, err := s.deps.Store.LadoDispatchSettings(ctx)
+	if err != nil {
+		s.deps.Log.Warn("LADO could not read the dispatch settings for a worker's prompt; it names the automatic number of heavy runs",
+			"task", task.ID, "err", err)
+		settings = domain.DefaultLadoDispatchSettings()
+	}
+	return settings.HeavyRunsFor(numCPU())
 }
 
 // RevisionPaths returns the affected_paths of a pinned plan revision, read
 // from its pinned file: what the dispatcher compares a queued task's paths
 // with when another task's run of that revision is live.
 func (s *Service) RevisionPaths(ctx context.Context, id domain.LadoPlanRevisionID) ([]string, error) {
+	plan, err := s.pinnedPlan(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return plan.AffectedPaths, nil
+}
+
+// pinnedPlan reads a plan revision from its pinned file.
+func (s *Service) pinnedPlan(ctx context.Context, id domain.LadoPlanRevisionID) (domain.LadoPlan, error) {
 	rev, ok, err := s.deps.Store.LadoPlanRevision(ctx, id)
 	if err != nil {
-		return nil, fmt.Errorf("read plan revision %s: %w", id, err)
+		return domain.LadoPlan{}, fmt.Errorf("read plan revision %s: %w", id, err)
 	}
 	if !ok {
-		return nil, fmt.Errorf("plan revision %s not found", id)
+		return domain.LadoPlan{}, fmt.Errorf("plan revision %s not found", id)
 	}
 	content, err := s.deps.Blobs.Get(rev.SHA256, domain.LadoPlanMaxBytes)
 	if err != nil {
-		return nil, fmt.Errorf("read the pinned plan of revision %s: %w", id, err)
+		return domain.LadoPlan{}, fmt.Errorf("read the pinned plan of revision %s: %w", id, err)
 	}
 	plan, _ := domain.ParseLadoPlan(content, domain.LadoPlanExpectations{})
-	return plan.AffectedPaths, nil
+	return plan, nil
 }
