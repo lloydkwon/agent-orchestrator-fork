@@ -80,7 +80,7 @@ func TestLadoDevPresenceReadsAOToggleValues(t *testing.T) {
 
 type ladoSessionListStub []domain.SessionRecord
 
-func (s ladoSessionListStub) ListSessions(context.Context, domain.ProjectID) ([]domain.SessionRecord, error) {
+func (s ladoSessionListStub) ListLiveSessions(context.Context) ([]domain.SessionRecord, error) {
 	return s, nil
 }
 
@@ -89,17 +89,34 @@ func (s ladoSessionListStub) ListSessions(context.Context, domain.ProjectID) ([]
 func TestLadoNoticeOrchestratorsFindTheNewestLiveOne(t *testing.T) {
 	at := time.Date(2026, 10, 28, 9, 0, 0, 0, time.UTC)
 	o := ladoNoticeOrchestrators{store: ladoSessionListStub{
-		{ID: "mer-orch-1", Kind: domain.KindOrchestrator, CreatedAt: at, Activity: domain.Activity{State: domain.ActivityActive}},
-		{ID: "mer-orch-2", Kind: domain.KindOrchestrator, CreatedAt: at.Add(time.Hour), Activity: domain.Activity{State: domain.ActivityIdle}},
-		{ID: "mer-orch-3", Kind: domain.KindOrchestrator, CreatedAt: at.Add(2 * time.Hour), IsTerminated: true},
-		{ID: "mer-4", Kind: domain.KindWorker, CreatedAt: at.Add(3 * time.Hour)},
+		{ID: "mer-orch-1", ProjectID: "mer", Kind: domain.KindOrchestrator, CreatedAt: at, Activity: domain.Activity{State: domain.ActivityActive}},
+		{ID: "mer-orch-2", ProjectID: "mer", Kind: domain.KindOrchestrator, CreatedAt: at.Add(time.Hour), Activity: domain.Activity{State: domain.ActivityIdle}},
+		{ID: "mer-orch-3", ProjectID: "mer", Kind: domain.KindOrchestrator, CreatedAt: at.Add(2 * time.Hour), IsTerminated: true},
+		{ID: "mer-4", ProjectID: "mer", Kind: domain.KindWorker, CreatedAt: at.Add(3 * time.Hour)},
 	}}
 	id, activity, ok, err := o.Orchestrator(context.Background(), "mer")
 	if err != nil || !ok || id != "mer-orch-2" || activity != domain.ActivityIdle {
 		t.Fatalf("Orchestrator = %s %s %v %v", id, activity, ok, err)
 	}
-	none := ladoNoticeOrchestrators{store: ladoSessionListStub{{ID: "mer-4", Kind: domain.KindWorker}}}
+	none := ladoNoticeOrchestrators{store: ladoSessionListStub{{ID: "mer-4", ProjectID: "mer", Kind: domain.KindWorker}}}
 	if _, _, ok, err := none.Orchestrator(context.Background(), "mer"); ok || err != nil {
 		t.Fatalf("a project without a live orchestrator = %v, %v", ok, err)
+	}
+}
+
+// The live list holds every project's sessions (#116, LJY 224), so another
+// project's live orchestrator must never take a project's notice, however new.
+func TestLadoNoticeOrchestratorsSkipOtherProjects(t *testing.T) {
+	at := time.Date(2026, 10, 28, 9, 0, 0, 0, time.UTC)
+	o := ladoNoticeOrchestrators{store: ladoSessionListStub{
+		{ID: "mer-orch-1", ProjectID: "mer", Kind: domain.KindOrchestrator, CreatedAt: at, Activity: domain.Activity{State: domain.ActivityIdle}},
+		{ID: "oth-orch-1", ProjectID: "oth", Kind: domain.KindOrchestrator, CreatedAt: at.Add(time.Hour), Activity: domain.Activity{State: domain.ActivityActive}},
+	}}
+	id, activity, ok, err := o.Orchestrator(context.Background(), "mer")
+	if err != nil || !ok || id != "mer-orch-1" || activity != domain.ActivityIdle {
+		t.Fatalf("Orchestrator(mer) = %s %s %v %v, want the project's own mer-orch-1", id, activity, ok, err)
+	}
+	if id, _, ok, err := o.Orchestrator(context.Background(), "new"); ok || err != nil {
+		t.Fatalf("a project with no orchestrator of its own = %s %v %v, want none", id, ok, err)
 	}
 }
