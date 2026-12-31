@@ -1,5 +1,17 @@
 // @vitest-environment node
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+	closeSync,
+	existsSync,
+	ftruncateSync,
+	mkdirSync,
+	mkdtempSync,
+	openSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	writeFileSync,
+	writeSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -51,6 +63,27 @@ describe("ladoCapDaemonLog", () => {
 		const rotated = readFileSync(`${file}.1`);
 		expect(rotated.length).toBe(LADO_DAEMON_LOG_MAX_BYTES);
 		expect(rotated.equals(content.subarray(4096))).toBe(true);
+	});
+
+	it("keeps only the last 16MiB of a log that already holds 1 GiB", () => {
+		const file = logPath();
+		const size = 1024 ** 3;
+		const tail = bytes(LADO_DAEMON_LOG_MAX_BYTES);
+		const fd = openSync(file, "w");
+		try {
+			ftruncateSync(fd, size);
+			writeSync(fd, tail, 0, tail.length, size - tail.length);
+		} finally {
+			closeSync(fd);
+		}
+		writeFileSync(`${file}.1`, "older rotation");
+
+		expect(ladoCapDaemonLog(file)).toBe("rotated");
+
+		expect(statSync(file).size).toBe(0);
+		const rotated = readFileSync(`${file}.1`);
+		expect(rotated.length).toBe(LADO_DAEMON_LOG_MAX_BYTES);
+		expect(rotated.equals(tail)).toBe(true);
 	});
 
 	it("leaves a log at or under the cap and its .1 alone", () => {
