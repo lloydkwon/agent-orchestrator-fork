@@ -88,7 +88,7 @@ function setup(platform: "linux" | "win32" = "linux") {
 	const planDaemonSpawnIsolation = vi.fn(async (): Promise<unknown> => ({ kind: "unchanged", reason: "disabled" }));
 	const applyDaemonOomScoreAdj = vi.fn(() => 300);
 	const openSync = vi.fn(() => 73);
-	// LADO fork (issue #224): capping touches the real file system, so it is a spy here.
+	// LADO fork (#116, LJY 224): capping touches the real file system, so it is a spy here.
 	const ladoCapDaemonLog = vi.fn((_logPath: string, _options?: unknown) => "kept");
 	let updateRestart = false;
 	let quitEventHeld = Promise.resolve();
@@ -599,7 +599,7 @@ describe("main.ts daemon lifecycle wiring with controlled I/O", () => {
 		expect(h.spawn).not.toHaveBeenCalled();
 	});
 
-	// LADO fork (issue #224): the appended keep-alive log stays within its cap.
+	// LADO fork (#116, LJY 224): the appended keep-alive log stays within its cap.
 	it("caps the keep-alive log before opening it and keeps slog off the persistent daemon's stderr", async () => {
 		const h = setup();
 		h.env.AO_KEEP_DAEMON = "1";

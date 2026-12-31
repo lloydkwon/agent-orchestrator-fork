@@ -1,4 +1,4 @@
-// LADO fork (issue #224): the persistent daemon's stderr is appended to
+// LADO fork (#116, LJY 224): the persistent daemon's stderr is appended to
 // ~/.ao/daemon.log, which had no cap and grew to gigabytes. Before each
 // persistent launch the app moves the file's last 16MiB to daemon.log.1 and
 // empties it, and tells the daemon to keep its slog lines off stderr once its

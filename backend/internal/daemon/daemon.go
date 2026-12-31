@@ -2667,7 +2667,7 @@ func usagePipelineWatchRoots(roots usagesvc.SourceRoots) []string {
 // the log outlives the process that read it. Run opens the file only after it
 // holds the data-dir lock (see deferredLogFile).
 func newDaemonLogger() (*slog.Logger, func(dataDir string)) {
-	// LADO fork (issue #224): the app's persistent daemon keeps slog off stderr
+	// LADO fork (#116, LJY 224): the app's persistent daemon keeps slog off stderr
 	// once the file is attached; see lado_stderr_log.go.
 	writer, attachFile := ladoDaemonLogWriter(os.Stderr)
 	// The level is debug, as it always was, so support keeps the detail of every

@@ -21,7 +21,7 @@ func ladoTestLogger(writer io.Writer) *slog.Logger {
 
 // TestLadoCrashModeKeepsSlogOffStderrOnceTheFileIsAttached catches the app's
 // persistent daemon copying every log line into its stderr file, which grew
-// without a cap (LADO fork, issue #224). Before the file is attached, when it
+// without a cap (LADO fork, #116, LJY 224). Before the file is attached, when it
 // cannot be opened and when a file write fails, lines still reach stderr.
 func TestLadoCrashModeKeepsSlogOffStderrOnceTheFileIsAttached(t *testing.T) {
 	var stderr, file bytes.Buffer

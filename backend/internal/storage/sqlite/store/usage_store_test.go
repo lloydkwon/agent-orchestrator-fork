@@ -208,7 +208,7 @@ func TestSettledBindingWithMissingSourceStopsDiscovery(t *testing.T) {
 
 // TestGivenUpMissingSourceStopsDiscoveryAndIsListedForRecheck catches a
 // source whose transcript stayed missing keeping discovery pending, which made
-// the coordinator re-read every session on each retry (LADO fork, issue #224).
+// the coordinator re-read every session on each retry (LADO fork, #116, LJY 224).
 // A missing source that has not failed enough times still counts.
 func TestGivenUpMissingSourceStopsDiscoveryAndIsListedForRecheck(t *testing.T) {
 	s := newTestStore(t)

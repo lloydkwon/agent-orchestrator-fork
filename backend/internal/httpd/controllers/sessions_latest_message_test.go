@@ -148,7 +148,7 @@ func TestListedTerminatedSessionLatestMessageMatchesSingleRead(t *testing.T) {
 		}
 		return rec.ID
 	}
-	promptOnly := seed("\n\n> - Ship the **#224** fix\nand more\n"+strings.Repeat("긴 본문 ", 3000), "")
+	promptOnly := seed("\n\n> - Ship the **#116** fix\nand more\n"+strings.Repeat("긴 본문 ", 3000), "")
 	withReply := seed("asked something", "## Done, all green")
 
 	c := &SessionsController{LatestMessages: st}

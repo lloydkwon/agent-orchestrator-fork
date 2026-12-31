@@ -276,7 +276,7 @@ type SessionLatestMessageReader interface {
 	SessionLatestMessages(ctx context.Context, ids []domain.SessionID) (map[domain.SessionID]string, error)
 }
 
-// SessionLatestUserPromptReader (LADO, #224) reads the stored latest user
+// SessionLatestUserPromptReader (LADO, #116, LJY 224) reads the stored latest user
 // prompt of terminated sessions, which a session list leaves out. The
 // controller finds it on its LatestMessages reader, so no extra wiring.
 type SessionLatestUserPromptReader interface {

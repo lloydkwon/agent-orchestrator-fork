@@ -38,7 +38,7 @@ func (s *ladoGivenUpStore) UpdateUsageBindingState(
 
 // TestLadoRecheckGivenUpSourcesReactivatesReturnedFiles catches a given-up
 // usage source staying abandoned after its transcript comes back (LADO fork,
-// issue #224). A finished session's settled binding returns to finalizing so
+// #116, LJY 224). A finished session's settled binding returns to finalizing so
 // the watch list picks the source up again; a file that is still missing, or
 // is not a regular file, is left alone.
 func TestLadoRecheckGivenUpSourcesReactivatesReturnedFiles(t *testing.T) {

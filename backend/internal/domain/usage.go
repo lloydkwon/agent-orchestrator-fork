@@ -98,7 +98,7 @@ const (
 
 // UsageMissingSourceGiveUpFailures is the consecutive failure count at which
 // ingestion stops retrying a source whose transcript stayed missing (LADO fork,
-// issue #224). Every missing retry re-read the whole sessions table through
+// #116, LJY 224). Every missing retry re-read the whole sessions table through
 // discovery. A given-up source keeps artifact_missing with no retry time, and
 // a returning file or a resumed session reactivates it.
 const UsageMissingSourceGiveUpFailures int64 = 5

@@ -3188,7 +3188,7 @@ async function startDaemonInner(startEpoch: number, autoRestartIntent: DaemonAut
 	let stdio: "pipe" | "ignore" | ["pipe", number | "ignore", number | "ignore"] = "pipe";
 	if (keep) {
 		const logPath = path.join(os.homedir(), ".ao", "daemon.log");
-		// LADO fork (issue #224): keep the appended log within 16MiB plus one .1.
+		// LADO fork (#116, LJY 224): keep the appended log within 16MiB plus one .1.
 		ladoCapDaemonLog(logPath, { warn: (message) => console.warn(message) });
 		try {
 			keepDaemonLogFd = openSync(logPath, "a");
@@ -3215,7 +3215,7 @@ async function startDaemonInner(startEpoch: number, autoRestartIntent: DaemonAut
 	try {
 		child = spawn(spawnLaunch.command, spawnLaunch.args, {
 			cwd: launch.cwd,
-			// LADO fork (issue #224): a persistent daemon logs to its own capped file only.
+			// LADO fork (#116, LJY 224): a persistent daemon logs to its own capped file only.
 			env: keep ? ladoPersistentDaemonEnv(daemonEnv(keep)) : daemonEnv(keep),
 			shell: launch.shell,
 			detached: true,

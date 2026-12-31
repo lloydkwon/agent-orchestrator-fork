@@ -7,7 +7,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 )
 
-// LADO fork (issue #224): a transcript that stays missing used to be retried
+// LADO fork (#116, LJY 224): a transcript that stays missing used to be retried
 // every five minutes for as long as its session row existed, and every retry
 // asked for discovery, which re-read the whole sessions table twice. These
 // rules bound that work:

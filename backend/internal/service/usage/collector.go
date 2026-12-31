@@ -1184,7 +1184,7 @@ func (c *Collector) ReconcileSources(ctx context.Context, limit int64) error {
 			errs = append(errs, err)
 		}
 	}
-	// LADO fork (issue #224): read again a transcript that ingestion gave up
+	// LADO fork (#116, LJY 224): read again a transcript that ingestion gave up
 	// on once its file is back.
 	if err := ladoRecheckGivenUpSources(ctx, c.store, os.Stat, now); err != nil {
 		errs = append(errs, err)

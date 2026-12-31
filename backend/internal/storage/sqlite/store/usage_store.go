@@ -316,7 +316,7 @@ func (s *Store) ListWatchableUsageSources(ctx context.Context) ([]domain.UsageSo
 
 // ListGivenUpUsageSources returns the latest generation of each source that
 // ingestion stopped retrying because its transcript stayed missing (LADO fork,
-// issue #224).
+// #116, LJY 224).
 func (s *Store) ListGivenUpUsageSources(ctx context.Context) ([]domain.UsageSourceRecord, error) {
 	rows, err := s.qr.ListGivenUpUsageSources(ctx, domain.UsageMissingSourceGiveUpFailures)
 	if err != nil {
@@ -478,7 +478,7 @@ func (s *Store) MarkUsageSourceFailure(ctx context.Context, id, failureCount int
 
 // MarkUsageSourceGivenUp records that ingestion stopped retrying a source
 // whose transcript stayed missing: artifact_missing with the failure count and
-// no retry time (LADO fork, issue #224).
+// no retry time (LADO fork, #116, LJY 224).
 func (s *Store) MarkUsageSourceGivenUp(
 	ctx context.Context,
 	id int64,

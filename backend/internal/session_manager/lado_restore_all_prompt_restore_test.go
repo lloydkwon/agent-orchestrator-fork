@@ -8,7 +8,7 @@ import (
 )
 
 // ladoListOmitsPromptsStore lists terminated sessions the way the SQLite store
-// does since #224: without their prompt bodies, marked PromptsOmitted.
+// does since #116 (LJY 224): without their prompt bodies, marked PromptsOmitted.
 // GetSession still returns the stored record.
 type ladoListOmitsPromptsStore struct {
 	*fakeStore

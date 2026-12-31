@@ -11,7 +11,7 @@ import (
 
 // ladoMissingSourceStore is all the given-up recheck may use. It holds no
 // session reads, so the recheck stays cheap on a large sessions table (LADO
-// fork, issue #224).
+// fork, #116, LJY 224).
 type ladoMissingSourceStore interface {
 	ListGivenUpUsageSources(context.Context) ([]domain.UsageSourceRecord, error)
 	ReactivateUsageSource(context.Context, int64, time.Time) (bool, error)

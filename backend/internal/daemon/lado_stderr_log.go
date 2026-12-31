@@ -6,7 +6,7 @@ import (
 	"sync"
 )
 
-// LADO fork (issue #224): the desktop app starts its persistent daemon with
+// LADO fork (#116, LJY 224): the desktop app starts its persistent daemon with
 // stderr appended to ~/.ao/daemon.log, and the daemon also writes every slog
 // line to its own capped $AO_DATA_DIR/daemon.log. The stderr copy had no cap
 // and grew to gigabytes. With AO_LADO_STDERR_LOG=crash, set only by the app's

@@ -18,7 +18,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite"
 )
 
-// LADO fork (issue #224): a usage transcript that stays missing must stop
+// LADO fork (#116, LJY 224): a usage transcript that stays missing must stop
 // costing retries, discovery and warnings after a bounded number of attempts,
 // settle a finished session's binding, and still be read if the file returns.
 

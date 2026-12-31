@@ -67,7 +67,7 @@ type IngestResult struct {
 	ReplacementSourceID int64
 	// MissingRetry marks a repeated missing-transcript failure that the
 	// coordinator logs at debug; GaveUp marks the attempt that stopped
-	// retrying it (LADO fork, issue #224).
+	// retrying it (LADO fork, #116, LJY 224).
 	MissingRetry bool
 	GaveUp       bool
 }

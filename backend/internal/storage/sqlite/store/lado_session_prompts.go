@@ -10,11 +10,11 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite/gen"
 )
 
-// LADO (#224): ListAllSessions and ListSessions leave the prompt and
+// LADO (#116, LJY 224): ListAllSessions and ListSessions leave the prompt and
 // latest_user_prompt bodies of terminated sessions out, marking those records
 // PromptsOmitted. This file holds what keeps that safe and cheap: the
 // write-back guard and the list's batch read of latest prompts. The live list
-// (ListLiveSessions) is upstream's since the third sync (#251).
+// (ListLiveSessions) is upstream's own since v0.16.3.
 
 // ladoMarkPromptsOmitted marks a terminated record read through a list, whose
 // bodies the list query returns empty.

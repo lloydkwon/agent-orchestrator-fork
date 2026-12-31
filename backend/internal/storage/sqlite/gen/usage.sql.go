@@ -542,7 +542,7 @@ SELECT CAST(EXISTS (
               WHERE source.binding_id = ub.id
                 AND source.state = 'error'
                 AND source.last_error_code IN ('artifact_missing', 'source_read_failed')
-                -- LADO fork (issue #224): a source that ingestion gave up on
+                -- LADO fork (#116, LJY 224): a source that ingestion gave up on
                 -- after repeated missing failures no longer asks for discovery.
                 AND NOT (
                     source.last_error_code = 'artifact_missing'
@@ -910,7 +910,7 @@ WHERE us.last_error_code = 'artifact_missing'
 ORDER BY us.id
 `
 
-// LADO fork (issue #224): the latest generation of every source that ingestion
+// LADO fork (#116, LJY 224): the latest generation of every source that ingestion
 // stopped retrying because its transcript stayed missing. The reconcile pass
 // checks only these paths for a returning file, without reading sessions.
 func (q *Queries) ListGivenUpUsageSources(ctx context.Context, giveUpFailures int64) ([]UsageSource, error) {
