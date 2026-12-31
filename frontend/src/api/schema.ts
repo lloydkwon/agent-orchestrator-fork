@@ -12491,7 +12491,7 @@ export interface components {
             createdAt: string;
             displayName?: string;
             /** @enum {string} */
-            displayStatus: "Working" | "Blocked" | "Needs input" | "Exited" | "No signal" | "Interrupted" | "Idle" | "Fixing CI failures" | "Addressing comments" | "Review scheduled" | "Reviewing" | "Retrying review" | "Draft" | "Awaiting review" | "Review failed" | "Review cancelled" | "CI failing" | "Merge conflicts" | "Commented" | "Changes requested" | "Waiting on base PR" | "Mergeable" | "Approved" | "Merged" | "Closed without merge" | "Terminated";
+            displayStatus: "Working" | "Blocked" | "Needs input" | "Exited" | "No signal" | "Interrupted" | "Idle" | "Fixing CI failures" | "Addressing comments" | "Review scheduled" | "Reviewing" | "Retrying review" | "Draft" | "Awaiting review" | "Review failed" | "Review cancelled" | "CI failing" | "Merge conflicts" | "Commented" | "Changes requested" | "Waiting on base PR" | "Mergeable" | "Approved" | "Merge on hold" | "Merged" | "Closed without merge" | "Terminated";
             effort?: string;
             harness?: string;
             /** Format: date-time */
@@ -12503,6 +12503,7 @@ export interface components {
             /** @enum {string} */
             kanbanColumn: "building" | "validating" | "needs_review" | "ready" | "archive";
             kind: string;
+            ladoMerge?: components["schemas"]["LadoMergeVerdict"];
             /** Format: date-time */
             lastEventAt: string;
             /** Format: date-time */
@@ -15300,6 +15301,18 @@ export interface components {
              * @description When the settings were last saved; omitted before they were.
              */
             updatedAt?: null | string;
+        };
+        LadoMergeEarlier: {
+            issue?: number;
+            prNumber?: number;
+            prUrl?: string;
+        };
+        LadoMergeVerdict: {
+            earlier?: components["schemas"]["LadoMergeEarlier"];
+            ready: boolean;
+            reason?: string;
+            /** @enum {string} */
+            state: "draft" | "planned" | "review_required" | "blocked" | "approved" | "queued" | "dispatching" | "running" | "validating" | "integration_pending" | "integrating" | "failed" | "completed" | "cancelled" | "closed_unmerged";
         };
         LadoNoticeResponse: {
             /** Format: date-time */
@@ -18770,7 +18783,7 @@ export interface components {
             createdAt: string;
             displayName?: string;
             /** @enum {string} */
-            displayStatus: "Working" | "Blocked" | "Needs input" | "Exited" | "No signal" | "Interrupted" | "Idle" | "Fixing CI failures" | "Addressing comments" | "Review scheduled" | "Reviewing" | "Retrying review" | "Draft" | "Awaiting review" | "Review failed" | "Review cancelled" | "CI failing" | "Merge conflicts" | "Commented" | "Changes requested" | "Waiting on base PR" | "Mergeable" | "Approved" | "Merged" | "Closed without merge" | "Terminated";
+            displayStatus: "Working" | "Blocked" | "Needs input" | "Exited" | "No signal" | "Interrupted" | "Idle" | "Fixing CI failures" | "Addressing comments" | "Review scheduled" | "Reviewing" | "Retrying review" | "Draft" | "Awaiting review" | "Review failed" | "Review cancelled" | "CI failing" | "Merge conflicts" | "Commented" | "Changes requested" | "Waiting on base PR" | "Mergeable" | "Approved" | "Merge on hold" | "Merged" | "Closed without merge" | "Terminated";
             harness?: string;
             /** Format: date-time */
             hibernatedAt?: null | string;
@@ -18781,6 +18794,7 @@ export interface components {
             /** @enum {string} */
             kanbanColumn: "building" | "validating" | "needs_review" | "ready" | "archive";
             kind: string;
+            ladoMerge?: components["schemas"]["LadoMergeVerdict"];
             /** @description Error of the session's latest Chat turn when that turn failed; absent once a newer turn starts. Best effort: also absent when the turn could not be read, so its absence does not prove the latest turn succeeded. */
             lastTurnError?: string;
             /** @enum {string} */
