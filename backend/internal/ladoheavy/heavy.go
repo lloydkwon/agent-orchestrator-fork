@@ -185,9 +185,17 @@ type parsed struct {
 	afterDashes []string
 }
 
-// parseArgs splits args into positionals and options. An option named in
-// valued takes the next word as its value unless it carries "=value".
+// parseArgs is readOptions for a tool whose options that take a value are
+// valued.
 func parseArgs(args []string, valued map[string]bool) parsed {
+	return readOptions(args, listed(valued))
+}
+
+// readOptions splits args into positionals and options. An option takes
+// reports as valued reads the next word as its value, unless it carries
+// "=value" or that word is an option too. A switch reads a "true" or "false"
+// of its own.
+func readOptions(args []string, takes func(option string) bool) parsed {
 	var p parsed
 	for i := 0; i < len(args); i++ {
 		word := args[i]
@@ -197,7 +205,7 @@ func parseArgs(args []string, valued map[string]bool) parsed {
 			return p
 		case strings.HasPrefix(word, "-") && len(word) > 1:
 			p.flags = append(p.flags, word)
-			if takesValue(word, valued) && i+1 < len(args) {
+			if i+1 < len(args) && takesNext(word, args[i+1], takes) {
 				i++
 			}
 		default:
@@ -205,6 +213,13 @@ func parseArgs(args []string, valued map[string]bool) parsed {
 		}
 	}
 	return p
+}
+
+func takesNext(option, next string, takes func(option string) bool) bool {
+	if strings.Contains(option, "=") || strings.HasPrefix(next, "-") && len(next) > 1 {
+		return false
+	}
+	return takes(option) || next == "true" || next == "false"
 }
 
 // has reports whether one of names was given, alone or as name=value.
@@ -376,7 +391,8 @@ func packageManagerVerdict(manager string, args []string) Verdict {
 	if call, ok := PackageScript(slices.Concat([]string{manager}, args)); ok {
 		words = call.Args
 	}
-	return heavyIf(len(parseArgs(words, anyRunnerValued).positional) == 0)
+	p = readOptions(words, anyRunnerTakes)
+	return heavyIf(len(p.positional)+len(p.afterDashes) == 0)
 }
 
 func heavyScript(script string) bool {
@@ -441,7 +457,7 @@ var pytestValued = setOf(
 // pytestVerdict: pytest with no paths and no -k runs everything.
 func pytestVerdict(args []string) Verdict {
 	p := parseArgs(args, pytestValued)
-	return heavyIf(len(p.positional) == 0 && !p.has("-k", "--lf", "--last-failed", "--co", "--collect-only",
+	return heavyIf(len(p.positional)+len(p.afterDashes) == 0 && !p.has("-k", "--lf", "--last-failed", "--co", "--collect-only", "--collectonly",
 		"-h", "--help", "-V", "--version"))
 }
 

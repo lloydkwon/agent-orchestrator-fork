@@ -156,10 +156,10 @@ func (c *ScriptCall) option(args []string, i int) int {
 
 // scriptArgs are the words a manager appends to the script's command. npm
 // takes options for itself up to a lone "--" and passes the other words;
-// the others pass every word after the script's name.
+// the others pass every word after the script's name, pnpm the "--" too.
 func (c *ScriptCall) scriptArgs(rest []string) []string {
 	if c.Manager != "npm" {
-		if len(rest) > 0 && rest[0] == "--" {
+		if len(rest) > 0 && rest[0] == "--" && c.Manager != "pnpm" {
 			rest = rest[1:]
 		}
 		return rest

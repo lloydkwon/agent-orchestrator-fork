@@ -26,6 +26,7 @@ func TestLadoHeavyPackageScript(t *testing.T) {
 		{"npm run typecheck --prefix=frontend", true, ScriptCall{Manager: "npm", Dir: "frontend", Script: "typecheck"}},
 		{"pnpm -C packages/ui build", true, ScriptCall{Manager: "pnpm", Dir: "packages/ui", Script: "build", ByName: true}},
 		{"pnpm --dir=ui run build x", true, ScriptCall{Manager: "pnpm", Dir: "ui", Script: "build", Args: []string{"x"}}},
+		{"pnpm run test -- a.test.ts", true, ScriptCall{Manager: "pnpm", Script: "test", Args: []string{"--", "a.test.ts"}}},
 		{"yarn --cwd web test -- a.test.ts", true, ScriptCall{Manager: "yarn", Dir: "web", Script: "test", Args: []string{"a.test.ts"}}},
 		{"yarn typecheck --pretty", true, ScriptCall{Manager: "yarn", Script: "typecheck", Args: []string{"--pretty"}, ByName: true}},
 		{"bun run build", true, ScriptCall{Manager: "bun", Script: "build"}},

@@ -11,24 +11,58 @@ import (
 
 // runnerRule says how one test runner reads its options.
 type runnerRule struct {
-	// valued take the next word as their value.
-	valued map[string]bool
-	// variadic take every word up to the next option.
-	variadic map[string]bool
+	// takes reports whether an option reads the next word as its value.
+	takes func(option string) bool
+	// variadic reports whether an option takes every word up to the next one.
+	variadic func(option string) bool
 	// narrows pick some tests, or run none.
 	narrows []string
+	// dashesDrop is set when the words after a lone "--" pick no files.
+	dashesDrop bool
 }
 
 var runnerInfo = []string{"--help", "-h", "--version", "-v"}
 
-// vitestSwallows are vitest's options with an optional value: they take a
-// file that follows them, so `vitest run --update a.test.ts` runs the whole
-// suite. --coverage takes no value.
-var vitestSwallows = setOf(
-	"--api", "--bail", "--browser", "--changed", "--inspect", "--inspectBrk", "--listTags", "--mergeReports",
-	"--silent", "-u", "--update",
+// vitestSwitches are the options of vitest 3 to 5 that take no value. vitest
+// reads the word after any other option as its value, a file too: after
+// --update, --outputFile.junit and --pass-with-no-tests as much as after
+// --reporter.
+var vitestSwitches = setOf(
+	"--allowOnly", "--api.allowExec", "--api.allowWrite", "--api.strictPort", "--browser.api.allowExec",
+	"--browser.api.allowWrite", "--browser.api.strictPort", "--browser.dependencySourcemaps",
+	"--browser.enabled", "--browser.fileParallelism", "--browser.headless", "--browser.importMapMocks",
+	"--browser.isolate", "--browser.locators.exact", "--browser.traceView",
+	"--browser.traceView.ariaSnapshot", "--browser.traceView.enabled", "--browser.traceView.inlineImages",
+	"--browser.traceView.recordCanvas", "--browser.trackUnhandledErrors", "--browser.ui", "--cache",
+	"--clearCache", "--clearScreen", "--coverage", "--coverage.all", "--coverage.allowExternal",
+	"--coverage.autoAttachSubprocess", "--coverage.clean", "--coverage.cleanOnRerun", "--coverage.enabled",
+	"--coverage.excludeAfterRemap", "--coverage.reportOnFailure", "--coverage.skipFull",
+	"--coverage.thresholds.100", "--dangerouslyIgnoreUnhandledErrors", "--detectAsyncLeaks", "--diff.expand",
+	"--diff.includeChangeCounts", "--diff.omitAnnotationLines", "--diff.printBasicPrototype",
+	"--disableConsoleIntercept", "--dom", "--expandSnapshotDiff", "--expect.requireAssertions",
+	"--experimental.diagnostics", "--experimental.diagnostics.environment",
+	"--experimental.diagnostics.import", "--experimental.diagnostics.isolate",
+	"--experimental.diagnostics.transform", "--experimental.fsModuleCache", "--experimental.importDurations",
+	"--experimental.importDurations.failOnDanger", "--experimental.importDurations.thresholds",
+	"--experimental.nodeLoader", "--experimental.preParse", "--experimental.recordDependencies",
+	"--experimental.traceTimeline", "--experimental.viteModuleRunner", "--fileParallelism", "--fsModuleCache",
+	"--globals", "--help", "--hideSkippedTests", "--includeTaskLocation", "--injectCjsGlobals", "--isolate",
+	"--lastFailed", "--logHeapUsage", "--open", "--passWithNoTests", "--poolOptions.forks.isolate",
+	"--poolOptions.forks.singleFork", "--poolOptions.threads.isolate", "--poolOptions.threads.singleThread",
+	"--poolOptions.threads.useAtomics", "--poolOptions.vmForks.isolate", "--poolOptions.vmForks.singleFork",
+	"--poolOptions.vmThreads.isolate", "--poolOptions.vmThreads.singleThread",
+	"--poolOptions.vmThreads.useAtomics", "--printConsoleTrace", "--run", "--sequence.concurrent",
+	"--sequence.shuffle", "--sequence.shuffle.files", "--sequence.shuffle.tests", "--sharedViteServer",
+	"--sinceLastRun", "--standalone", "--strictTags", "--typecheck", "--typecheck.allowJs",
+	"--typecheck.build", "--typecheck.enabled", "--typecheck.ignoreSourceErrors", "--typecheck.only", "--ui",
+	"--version", "--watch", "-h", "-v", "-w",
 )
 
+func vitestTakes(option string) bool {
+	return !vitestSwitches[option] && !strings.HasPrefix(option, "--no-")
+}
+
+// vitestValued are the options anyRunnerTakes knows of vitest.
 var vitestValued = setOf(
 	"-r", "--root", "-c", "--config", "-t", "--testNamePattern", "--dir", "--reporter", "--outputFile",
 	"--mode", "--pool", "--poolOptions", "--execArgv", "--vmMemoryLimit", "--maxWorkers", "--minWorkers",
@@ -36,28 +70,6 @@ var vitestValued = setOf(
 	"--retry", "--repeats", "--diff", "--exclude", "-p", "--project", "--slowTestThreshold",
 	"--maxConcurrency", "--fsModuleCachePath", "--expect", "--attachmentsDir", "--configLoader",
 	"--tagsFilter", "--experimental",
-)
-
-// vitestNested are the dotted options that take a value; the rest, such as
-// --coverage.enabled, are switches.
-var vitestNested = setOf(
-	"--api.host", "--api.port", "--browser.api", "--browser.api.host", "--browser.api.port",
-	"--browser.connectTimeout", "--browser.detailsPanelPosition", "--browser.locators", "--browser.name",
-	"--browser.trace", "--browser.traceView.mode", "--coverage.changed", "--coverage.customProviderModule",
-	"--coverage.exclude", "--coverage.htmlDir", "--coverage.ignoreClassMethods", "--coverage.include",
-	"--coverage.processingConcurrency", "--coverage.provider", "--coverage.reporter",
-	"--coverage.reportsDirectory", "--coverage.thresholds.autoUpdate", "--coverage.thresholds.branches",
-	"--coverage.thresholds.functions", "--coverage.thresholds.lines", "--coverage.thresholds.perFile",
-	"--coverage.thresholds.statements", "--coverage.watermarks.branches", "--coverage.watermarks.functions",
-	"--coverage.watermarks.lines", "--coverage.watermarks.statements", "--diff.aAnnotation",
-	"--diff.aIndicator", "--diff.bAnnotation", "--diff.bIndicator", "--diff.commonIndicator",
-	"--diff.contextLines", "--diff.emptyFirstOrLastLinePlaceholder", "--diff.maxDepth",
-	"--diff.truncateAnnotation", "--diff.truncateThreshold", "--expect.poll", "--expect.poll.interval",
-	"--expect.poll.timeout", "--experimental.importDurations.limit", "--experimental.importDurations.print",
-	"--experimental.importDurations.thresholds.danger", "--experimental.importDurations.thresholds.warn",
-	"--experimental.vcsProvider", "--retry.condition", "--retry.count", "--retry.delay", "--sequence.hooks",
-	"--sequence.seed", "--sequence.setupFiles", "--typecheck.checker", "--typecheck.spawnTimeout",
-	"--typecheck.tsconfig",
 )
 
 var jestValued = setOf(
@@ -97,30 +109,35 @@ var bunValued = setOf(
 )
 
 var runnerRules = map[string]runnerRule{
-	"vitest": {valued: union(vitestValued, vitestNested, vitestSwallows), narrows: []string{"-t", "--testNamePattern"}},
+	"vitest": {takes: vitestTakes, narrows: []string{"-t", "--testNamePattern"}, dashesDrop: true},
 	"jest": {
-		valued: jestValued,
-		variadic: setOf(
+		takes: listed(jestValued),
+		variadic: evenInline(listed(setOf(
 			"--collectCoverageFrom", "--coveragePathIgnorePatterns", "--coverageReporters", "--ignoreProjects",
 			"--moduleDirectories", "--moduleFileExtensions", "--modulePathIgnorePatterns", "--modulePaths",
 			"--projects", "--reporters", "--roots", "--selectProjects", "--setupFiles", "--setupFilesAfterEnv",
 			"--snapshotSerializers", "--testMatch", "--testPathIgnorePatterns", "--testRegex",
 			"--transformIgnorePatterns", "--unmockedModulePathPatterns", "--watchPathIgnorePatterns",
-		),
+		))),
 		narrows: []string{"-t", "--testNamePattern", "--testPathPattern", "--testPathPatterns", "--listTests"},
 	},
-	"mocha": {valued: mochaValued, narrows: []string{"-g", "--grep", "-f", "--fgrep", "--spec"}},
+	"mocha": {takes: listed(mochaValued), narrows: []string{"-g", "--grep", "-f", "--fgrep", "--spec"}},
 	"playwright": {
-		valued:   union(playwrightValued, playwrightSwallows),
-		variadic: setOf("--project"),
+		takes:    listed(union(playwrightValued, playwrightSwallows)),
+		variadic: listed(setOf("--project")),
 		narrows:  []string{"-g", "--grep", "--last-failed", "--list", "--test-list"},
 	},
-	"bun": {valued: bunValued, narrows: []string{"-t", "--test-name-pattern"}},
+	"bun": {takes: listed(bunValued), narrows: []string{"-t", "--test-name-pattern"}},
 }
 
-// anyRunnerValued are the options some runner always gives a value, for a
-// package.json script whose runner is unknown.
-var anyRunnerValued = union(vitestValued, vitestNested, jestValued, mochaValued, playwrightValued)
+// anyRunnerValued are the options some runner always gives a value.
+var anyRunnerValued = union(vitestValued, jestValued, mochaValued, playwrightValued)
+
+// anyRunnerTakes reads an option of a package.json script whose runner is
+// unknown.
+func anyRunnerTakes(option string) bool {
+	return listed(anyRunnerValued)(option) || strings.HasPrefix(option, "--") && strings.Contains(option, ".") && vitestTakes(option)
+}
 
 func union(sets ...map[string]bool) map[string]bool {
 	all := map[string]bool{}
@@ -132,10 +149,21 @@ func union(sets ...map[string]bool) map[string]bool {
 	return all
 }
 
-// takesValue reports whether option reads the next word as its value. vitest
-// and jest take --max-workers for --maxWorkers.
-func takesValue(option string, valued map[string]bool) bool {
-	return valued[option] || strings.HasPrefix(option, "--") && valued[camelOption(option)]
+// listed is the rule of a tool whose options that take a value are valued.
+// jest takes --max-workers for --maxWorkers.
+func listed(valued map[string]bool) func(option string) bool {
+	return func(option string) bool {
+		return valued[option] || strings.HasPrefix(option, "--") && valued[camelOption(option)]
+	}
+}
+
+// evenInline is rule for an option with "=value" too: jest reads the words
+// after --projects=web as more projects.
+func evenInline(rule func(option string) bool) func(option string) bool {
+	return func(option string) bool {
+		name, _, _ := strings.Cut(option, "=")
+		return rule(name)
+	}
 }
 
 // camelOption is a --kebab-case option in the --camelCase a rule lists.
@@ -150,12 +178,15 @@ func camelOption(option string) string {
 }
 
 // withoutVariadic drops the options of variadic with the words they take.
-func withoutVariadic(args []string, variadic map[string]bool) []string {
+func withoutVariadic(args []string, variadic func(option string) bool) []string {
+	if variadic == nil {
+		return args
+	}
 	var kept []string
 	taking := false
 	for _, word := range args {
 		if strings.HasPrefix(word, "-") {
-			taking = takesValue(word, variadic)
+			taking = variadic(word)
 		}
 		if !taking {
 			kept = append(kept, word)
@@ -169,8 +200,11 @@ func withoutVariadic(args []string, variadic map[string]bool) []string {
 // the whole suite at once, so each waits for a turn.
 func runnerVerdict(runner string, args []string) Verdict {
 	rule := runnerRules[runner]
-	p := parseArgs(withoutVariadic(args, rule.variadic), rule.valued)
+	p := readOptions(withoutVariadic(args, rule.variadic), rule.takes)
 	positional := p.positional
+	if !rule.dashesDrop {
+		positional = slices.Concat(positional, p.afterDashes)
+	}
 	switch runner {
 	case "vitest":
 		if len(positional) > 0 {
