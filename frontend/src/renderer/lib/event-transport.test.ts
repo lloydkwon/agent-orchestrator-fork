@@ -1002,7 +1002,7 @@ describe("createEventTransport", () => {
 	});
 
 	// LADO fork: a run started or timed out. Its panel, its task's lanes and
-	// board card, and the task's open view refresh; the sidebar does not.
+	// board card, the task's open view and the session list with its merge verdict refresh.
 	it("refreshes the run and its task on lado_execution events", () => {
 		vi.useFakeTimers();
 		try {
@@ -1025,7 +1025,30 @@ describe("createEventTransport", () => {
 				expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey }, { cancelRefetch: false });
 			}
 			expect(queryClient.invalidateQueries).not.toHaveBeenCalledWith({ queryKey: ["lado", "tasks", "proj-2"] }, { cancelRefetch: false });
-			expect(queryClient.invalidateQueries).not.toHaveBeenCalledWith({ queryKey: ["workspaces"] }, { cancelRefetch: false });
+			expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ["workspaces"] }, { cancelRefetch: false });
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	// LADO fork (#115): a run's merge verdict lives on the session list;
+	// a burst of run and database change events reads the list once.
+	it("reads the session list once for a burst of LADO merge verdict events", () => {
+		vi.useFakeTimers();
+		try {
+			const queryClient = fakeQueryClient();
+			createEventTransport(queryClient).connect();
+			const payloads = [
+				{ kind: "lado_execution", sessionId: "proj-1-7", taskId: "lado-task-1", projectId: "proj-1" },
+				{ kind: "lado_db_change", projectId: "proj-1", sessionId: "proj-1-7", op: "run" },
+				{ kind: "lado_db_change", projectId: "proj-1", sessionId: null, op: "settings" },
+			];
+			payloads.forEach((payload, i) => {
+				cdcSources()[0].emit("session_updated", JSON.stringify({ seq: 60 + i, projectId: "proj-1", type: "session_updated", payload, createdAt: "2026-12-29T09:00:00Z" }));
+			});
+			vi.advanceTimersByTime(200);
+			const workspaceReads = vi.mocked(queryClient.invalidateQueries).mock.calls.filter(([filters]) => filters?.queryKey?.[0] === "workspaces");
+			expect(workspaceReads).toHaveLength(1);
 		} finally {
 			vi.useRealTimers();
 		}

@@ -78,6 +78,11 @@ function shownRunEnds(queryClient: Pick<QueryClient, "getQueryData">, projectId:
 	return [task?.execution?.sessionEnded, previous?.sessionEnded, run?.sessionEnded].filter((ended) => ended !== undefined);
 }
 
+/** Whether the event can move a session's LADO merge verdict, which the session list carries (#115). */
+export function ladoEventMovesSessionList(payload: LadoEventPayload): boolean {
+	return payload?.kind === "lado_execution" || payload?.kind === "lado_db_change";
+}
+
 /** What a batch hands on besides invalidations. */
 export type LadoEventBatchOptions = {
 	/** The alerts raised since the last flush, from their INSERT events; a replay can name one again. */
