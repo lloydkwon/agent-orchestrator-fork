@@ -11,9 +11,11 @@ import (
 // line to its own capped $AO_DATA_DIR/daemon.log. The stderr copy had no cap
 // and grew to gigabytes. With AO_LADO_STDERR_LOG=crash, set only by the app's
 // persistent launch, slog stops writing to stderr once the capped file is
-// attached. What still reaches stderr is what the capped file cannot hold:
-// lines from before it is attached, lines it fails to write, and Go panics
-// and fatal signals, which the runtime writes to stderr directly.
+// attached. What still reaches stderr is what the capped file does not hold:
+// lines from before it is attached, lines it fails to write, lines logged
+// through the default slog logger (the daemon does not install its own as the
+// default), and Go panics and fatal signals, which the runtime writes to
+// stderr directly.
 const (
 	ladoStderrLogEnv   = "AO_LADO_STDERR_LOG"
 	ladoStderrLogCrash = "crash"

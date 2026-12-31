@@ -1,8 +1,9 @@
 // LADO fork (#116, LJY 224): the persistent daemon's stderr is appended to
 // ~/.ao/daemon.log, which had no cap and grew to gigabytes. Before each
 // persistent launch the app moves the file's last 16MiB to daemon.log.1 and
-// empties it, and tells the daemon to keep its slog lines off stderr once its
-// own capped log is open, so this file holds early startup lines and panics.
+// empties it, and tells the daemon to keep its logger's lines off stderr once
+// its own capped log is open, so this file holds early startup lines, the few
+// lines logged through the default slog logger, and panics.
 import { closeSync, openSync, readSync, statSync, truncateSync, writeSync } from "node:fs";
 
 export const LADO_DAEMON_LOG_MAX_BYTES = 16 * 1024 * 1024;
