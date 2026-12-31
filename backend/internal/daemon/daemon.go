@@ -1592,6 +1592,7 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	// LADO fork: a head approved to merge now merges through AO's merge path
 	// (issue #31).
 	ladoMerges := wireLadoMerges(store, ladoVerify, prActions, ladoDBChangeReader, log)
+	ladoMergeNotices := wireLadoMergeVerdicts(store, ladoDBChanges, ladoVerify, sessionSvc, lcStack.LCM, log) // LADO fork (#115): a session whose LADO execution cannot merge yet stops reading as mergeable
 
 	// Codex switch recovery is best effort and never blocks unrelated daemon
 	// startup. Its own credential gate still protects any local mutation.
@@ -1636,6 +1637,8 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	ladoWatchDone := startLadoWatch(ctx, lado.watch, ladoWatchInterval, log)
 	// LADO fork (#72): sweeps cua-driver MPX masters left on the human display.
 	ladoMPXSweepDone := startLadoMPXSweep(ctx, lado.mpxSweeper, ladoMPXSweepInterval, log)
+	unsubscribeLadoMergeNotices := cdcPipe.Broadcaster.Subscribe(ladoMergeNotices.Observe) // LADO fork (#115): ready-to-merge notices follow the LADO verdict when LADO facts change
+	ladoMergeNoticesDone := ladoMergeNotices.Start(ctx)                                    // LADO fork (#115): the startup pass and the re-judges
 	// LADO fork: the production log watch (issue #87) may request plans,
 	// which start plan workers; it reads only, and closes its log streams
 	// when ctx ends.
@@ -2315,6 +2318,8 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	<-ladoWatchDone // LADO fork
 	// LADO fork (#72): the CUA MPX sweep loop.
 	<-ladoMPXSweepDone
+	unsubscribeLadoMergeNotices() // LADO fork (#115): no LADO change queues a re-judge any more
+	<-ladoMergeNoticesDone        // LADO fork (#115): a ready-to-merge re-judge in progress
 	// LADO fork: the log watch has closed every log stream.
 	<-ladoLogWatchDone
 	// LADO fork: the verification loop and the check commands it started.
