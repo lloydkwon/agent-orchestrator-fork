@@ -10252,5 +10252,10 @@
 	"lado.presence.integration.optionalChecksFailed": "Vérifications non requises en échec ({{count}}) : {{examples}}. Elles ne bloquent pas la fusion.",
 	"lado.presence.integration.optionalChecksRunning": "Vérifications non requises encore en cours ({{count}}) : {{examples}}. LADO fusionne sans les attendre.",
 	"lado.verify.checks.optionalFailed": "Non requises, en échec : {{names}}",
-	"lado.verify.checks.optionalRunning": "Non requises, en cours : {{names}}"
+	"lado.verify.checks.optionalRunning": "Non requises, en cours : {{names}}",
+	"lado.reason.db_change_pending": "En attente de l’application des changements de base",
+	"lado.reason.merge_state_unreadable": "LADO n’a pas pu lire l’état de fusion",
+	"lado.reason.earlier_overlap": "À fusionner après la tâche antérieure qui modifie les mêmes fichiers",
+	"lado.reason.earlier_overlapWith": "À fusionner après la tâche antérieure {{issue}}, qui modifie les mêmes fichiers",
+	"displayStatus.mergeOnHold": "Fusion suspendue"
 }

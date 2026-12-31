@@ -97,6 +97,14 @@ describe("session presentation", () => {
 		}
 	});
 
+	// LADO fork (#115): the daemon's phrase for a LADO run that cannot merge yet.
+	it("translates Merge on hold through its own key", () => {
+		expect(getDisplayStatusLabel("Merge on hold")).toBe("Merge on hold");
+		expect(getDisplayStatusLabel("Merge on hold", (key) => `translated:${key}`)).toBe(
+			"translated:displayStatus.mergeOnHold",
+		);
+	});
+
 	it("shows an unrecognized display status as raw text instead of a translation key", () => {
 		expect(getDisplayStatusLabel("Rebasing onto main", (key) => `translated:${key}`)).toBe(
 			"Rebasing onto main",

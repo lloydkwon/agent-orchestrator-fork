@@ -9915,5 +9915,10 @@
 	"lado.presence.integration.optionalChecksFailed": "필수가 아닌 검사 실패 ({{count}}): {{examples}}. 이 검사는 병합을 막지 않습니다.",
 	"lado.presence.integration.optionalChecksRunning": "필수가 아닌 검사 진행 중 ({{count}}): {{examples}}. LADO는 이 검사를 기다리지 않고 병합합니다.",
 	"lado.verify.checks.optionalFailed": "필수가 아닌 검사 실패: {{names}}",
-	"lado.verify.checks.optionalRunning": "필수가 아닌 검사 진행 중: {{names}}"
+	"lado.verify.checks.optionalRunning": "필수가 아닌 검사 진행 중: {{names}}",
+	"lado.reason.db_change_pending": "DB 변경 적용을 기다리는 중",
+	"lado.reason.merge_state_unreadable": "LADO 병합 상태를 읽지 못함",
+	"lado.reason.earlier_overlap": "앞선 작업과 같은 파일을 바꿈 · 그 작업 뒤에 병합",
+	"lado.reason.earlier_overlapWith": "앞선 작업 {{issue}} 과 같은 파일을 바꿈 · 그 작업 뒤에 병합",
+	"displayStatus.mergeOnHold": "병합 보류"
 }

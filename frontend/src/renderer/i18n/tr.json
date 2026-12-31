@@ -9895,5 +9895,10 @@
 	"lado.presence.integration.optionalChecksFailed": "Zorunlu olmayan başarısız kontroller ({{count}}): {{examples}}. Birleştirmeyi engellemezler.",
 	"lado.presence.integration.optionalChecksRunning": "Zorunlu olmayan, hâlâ çalışan kontroller ({{count}}): {{examples}}. LADO onları beklemeden birleştirir.",
 	"lado.verify.checks.optionalFailed": "Zorunlu değil, başarısız: {{names}}",
-	"lado.verify.checks.optionalRunning": "Zorunlu değil, hâlâ çalışıyor: {{names}}"
+	"lado.verify.checks.optionalRunning": "Zorunlu değil, hâlâ çalışıyor: {{names}}",
+	"lado.reason.db_change_pending": "Veritabanı değişikliklerinin uygulanması bekleniyor",
+	"lado.reason.merge_state_unreadable": "LADO birleştirme durumunu okuyamadı",
+	"lado.reason.earlier_overlap": "Aynı dosyaları değiştiren önceki görevden sonra birleştirin",
+	"lado.reason.earlier_overlapWith": "Aynı dosyaları değiştiren önceki {{issue}} görevinden sonra birleştirin",
+	"displayStatus.mergeOnHold": "Birleştirme askıda"
 }
