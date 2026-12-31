@@ -1,5 +1,5 @@
 -- LADO fork: how many heavy builds and tests run at once on the computer
--- (LJY981008 fork #257, here #118; docs/LJY-PRD/TDD.md §5.10).
+-- (LJY981008 fork #257, here #118; docs/LJY-PRD/TDD.md §5.13).
 --
 -- lado_dispatch_settings.max_heavy_runs is
 -- domain.LadoDispatchSettings.MaxHeavyRuns: -1 lets LADO pick from the core

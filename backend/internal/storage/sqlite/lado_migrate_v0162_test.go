@@ -232,8 +232,8 @@ func wantBothTracksApplied(t *testing.T, db *sql.DB) {
 	if got := countRows(t, db, strings.Replace(applied, "%s", "goose_db_version", 1)); got != 366 {
 		t.Errorf("upstream migrations applied = %d, want 366", got)
 	}
-	if got := countRows(t, db, strings.Replace(applied, "%s", ladoVersionTable, 1)); got != 31 {
-		t.Errorf("LADO migrations applied = %d, want 31", got)
+	if got := countRows(t, db, strings.Replace(applied, "%s", ladoVersionTable, 1)); got != 32 {
+		t.Errorf("LADO migrations applied = %d, want 32", got)
 	}
 	var check string
 	if err := db.QueryRow(`PRAGMA integrity_check`).Scan(&check); err != nil || check != "ok" {

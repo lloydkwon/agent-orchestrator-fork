@@ -174,18 +174,10 @@ func (r *PlanDirResolver) Revision(ctx context.Context, rec domain.SessionRecord
 // read from the pinned plan as RevisionPaths reads its paths. The copy
 // writePlanFile keeps is not read: a worker can write in its folder.
 func (s *Service) RevisionTestCommands(ctx context.Context, id domain.LadoPlanRevisionID) ([]string, error) {
-	rev, ok, err := s.deps.Store.LadoPlanRevision(ctx, id)
+	plan, err := s.pinnedPlan(ctx, id)
 	if err != nil {
-		return nil, fmt.Errorf("read plan revision %s: %w", id, err)
+		return nil, err
 	}
-	if !ok {
-		return nil, fmt.Errorf("plan revision %s not found", id)
-	}
-	content, err := s.deps.Blobs.Get(rev.SHA256, domain.LadoPlanMaxBytes)
-	if err != nil {
-		return nil, fmt.Errorf("read the pinned plan of revision %s: %w", id, err)
-	}
-	plan, _ := domain.ParseLadoPlan(content, domain.LadoPlanExpectations{})
 	return plan.TestCommands, nil
 }
 
