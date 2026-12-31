@@ -75,6 +75,7 @@ func partPrompt(task domain.LadoTask, in ladotask.RunInput, part domain.LadoTask
 	b.WriteString("- " + finalReportWithoutPullRequest + "\n")
 	b.WriteString("- If you cannot go on without a decision, run `ao report --needs-input --note \"<what you need>\"` and wait.\n\n")
 	b.WriteString(planSection(in))
+	b.WriteString(heavyParagraph(in, rolePart))
 	return b.String()
 }
 
@@ -117,6 +118,7 @@ func mergePrompt(task domain.LadoTask, in ladotask.RunInput, part domain.LadoTas
 		fmt.Fprintf(&b, "The part's worker reported:\n\n> %s\n\n", oneLine(part.Summary))
 	}
 	b.WriteString(planSection(in))
+	b.WriteString(heavyParagraph(in, roleMerge))
 	return b.String()
 }
 
@@ -191,6 +193,7 @@ func integrationPrompt(task domain.LadoTask, in ladotask.RunInput, checks []doma
 	b.WriteString(runKnowledgeParagraph(notes))
 	b.WriteString("\n")
 	b.WriteString(planSection(in))
+	b.WriteString(heavyParagraph(in, roleIntegration))
 	b.WriteString("\n## Verification and evidence\n\n")
 	b.WriteString(verificationParagraph(in.Snapshot, checks))
 	b.WriteString("\n\n" + evidenceForm)
