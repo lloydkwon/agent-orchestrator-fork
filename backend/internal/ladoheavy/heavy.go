@@ -136,6 +136,9 @@ func sameCommand(argv, planned []string) bool {
 }
 
 func toolVerdict(program string, args []string) Verdict {
+	if strings.HasPrefix(program, "python3.") {
+		program = "python3"
+	}
 	switch program {
 	case "go":
 		return goVerdict(args)
@@ -152,8 +155,9 @@ func toolVerdict(program string, args []string) Verdict {
 	case "pytest":
 		return pytestVerdict(args)
 	case "python", "python3", "py":
-		if len(args) >= 2 && args[0] == "-m" && args[1] == "pytest" {
-			return pytestVerdict(args[2:])
+		module, rest := subcommand(args, pythonValued)
+		if module == "pytest" && slices.ContainsFunc(args[:len(args)-len(rest)], pythonModuleOption) {
+			return pytestVerdict(rest)
 		}
 	case "cargo":
 		return cargoVerdict(args)
@@ -177,6 +181,29 @@ func toolVerdict(program string, args []string) Verdict {
 	return VerdictUnknown
 }
 
+// subcommand is the first word of args that is not an option, and the words
+// after it: a tool's own options may come first, as in `go -C backend test`
+// and `cargo +nightly test`.
+func subcommand(args []string, valued map[string]bool) (string, []string) {
+	for i := 0; i < len(args); i++ {
+		switch word := args[i]; {
+		case valued[word]:
+			i++
+		case strings.HasPrefix(word, "-") || strings.HasPrefix(word, "+"):
+		default:
+			return word, args[i+1:]
+		}
+	}
+	return "", nil
+}
+
+var pythonValued = setOf("-X", "-W")
+
+// pythonModuleOption is -m, alone or at the end of joined flags as in -Im.
+func pythonModuleOption(word string) bool {
+	return strings.HasPrefix(word, "-") && !strings.HasPrefix(word, "--") && strings.HasSuffix(word, "m")
+}
+
 // parsed is a command line split by a tool's options.
 type parsed struct {
 	positional []string
@@ -194,7 +221,8 @@ func parseArgs(args []string, valued map[string]bool) parsed {
 // readOptions splits args into positionals and options. An option takes
 // reports as valued reads the next word as its value, unless it carries
 // "=value" or that word is an option too. A switch reads a "true" or "false"
-// of its own.
+// of its own. "." and a "**" pattern name the whole folder, so they are left
+// out of the positionals.
 func readOptions(args []string, takes func(option string) bool) parsed {
 	var p parsed
 	for i := 0; i < len(args); i++ {
@@ -208,6 +236,7 @@ func readOptions(args []string, takes func(option string) bool) parsed {
 			if i+1 < len(args) && takesNext(word, args[i+1], takes) {
 				i++
 			}
+		case word == "." || word == "./" || strings.Contains(word, "**"):
 		default:
 			p.positional = append(p.positional, word)
 		}
@@ -255,15 +284,12 @@ var goValued = setOf(
 // goVerdict: build, test, vet and install are heavy over a `...` or `all`
 // pattern and narrow over named packages.
 func goVerdict(args []string) Verdict {
-	if len(args) == 0 {
-		return VerdictUnknown
-	}
-	switch args[0] {
+	sub, rest := subcommand(args, goValued)
+	switch sub {
 	case "build", "test", "vet", "install":
 	default:
 		return VerdictUnknown
 	}
-	rest := args[1:]
 	if i := slices.Index(rest, "-args"); i >= 0 {
 		rest = rest[:i]
 	}
@@ -387,6 +413,16 @@ func packageManagerVerdict(manager string, args []string) Verdict {
 		script, rest = rest[0], rest[1:]
 	case "exec", "dlx", "x":
 		return npxVerdict(afterWord(args, sub))
+	case "workspace":
+		if manager == "yarn" && len(rest) > 0 {
+			return packageManagerVerdict(manager, afterWord(args, rest[0]))
+		}
+		return VerdictUnknown
+	case "workspaces":
+		if i := slices.Index(args, "run"); manager == "yarn" && i >= 0 {
+			return packageManagerVerdict(manager, args[i:])
+		}
+		return VerdictUnknown
 	default:
 		if testRunners[sub] && manager != "npm" {
 			return runnerVerdict(sub, afterWord(args, sub))
@@ -486,16 +522,14 @@ var cargoTestValued = setOf("--test-threads", "--skip", "--format", "--logfile",
 // package, a target or a test filter narrows them. After the "--" only test
 // and bench take a filter; clippy hands those words to the compiler.
 func cargoVerdict(args []string) Verdict {
-	if len(args) == 0 {
-		return VerdictUnknown
-	}
-	switch args[0] {
+	sub, rest := subcommand(args, cargoValued)
+	switch sub {
 	case "build", "b", "test", "t", "check", "c", "clippy", "bench":
 	default:
 		return VerdictUnknown
 	}
-	p := parseArgs(args[1:], cargoValued)
-	filtered := slices.Contains([]string{"test", "t", "bench"}, args[0]) && len(parseArgs(p.afterDashes, union(cargoValued, cargoTestValued)).positional) > 0
+	p := parseArgs(rest, cargoValued)
+	filtered := slices.Contains([]string{"test", "t", "bench"}, sub) && len(parseArgs(p.afterDashes, union(cargoValued, cargoTestValued)).positional) > 0
 	narrowed := len(p.positional) > 0 || filtered ||
 		p.has("-p", "--package", "--bin", "--test", "--bench", "--example", "--lib", "--doc", "-h", "--help")
 	return heavyIf(!narrowed)
@@ -515,17 +549,17 @@ func dotnetVerdict(args []string) Verdict {
 	return heavyIf(!parseArgs(args[1:], setOf("--filter")).has("--filter"))
 }
 
+var bazelValued = setOf("--output_base", "--output_user_root", "--bazelrc", "--host_jvm_args", "--server_javabase")
+
 // bazelVerdict: build and test over a `...` or `:all` target are heavy.
 func bazelVerdict(args []string) Verdict {
-	if len(args) == 0 {
-		return VerdictUnknown
-	}
-	switch args[0] {
+	sub, rest := subcommand(args, bazelValued)
+	switch sub {
 	case "build", "test":
 	default:
 		return VerdictUnknown
 	}
-	for _, target := range parseArgs(args[1:], nil).pastDashes(listed(nil)).positional {
+	for _, target := range parseArgs(rest, nil).pastDashes(listed(nil)).positional {
 		if strings.Contains(target, "...") || strings.HasSuffix(target, ":all") || strings.HasSuffix(target, ":*") {
 			return VerdictHeavy
 		}
@@ -547,10 +581,14 @@ func nodeVerdict(args []string) Verdict {
 	return VerdictUnknown
 }
 
+var bundlerValued = setOf(
+	"-c", "--config", "-m", "--mode", "-l", "--logLevel", "--base", "--configLoader", "-f", "--filter",
+)
+
 // heavyIfFirst: a bundler or packager is heavy when its first word is one of
 // commands; its dev server and anything else are for the plan to say.
 func heavyIfFirst(args []string, commands ...string) Verdict {
-	p := parseArgs(args, nil).pastDashes(listed(nil))
+	p := parseArgs(args, bundlerValued).pastDashes(listed(bundlerValued))
 	if len(p.positional) > 0 && slices.Contains(commands, p.positional[0]) {
 		return VerdictHeavy
 	}

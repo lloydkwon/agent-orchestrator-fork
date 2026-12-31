@@ -51,7 +51,7 @@ var (
 
 // scriptValuedOptions are the managers' other options that take the next
 // word as their value.
-var scriptValuedOptions = setOf("--loglevel", "--userconfig", "--cache", "--registry", "--reporter", "--network-concurrency")
+var scriptValuedOptions = setOf("--loglevel", "--userconfig", "--cache", "--registry", "--reporter", "--network-concurrency", "--workspace-concurrency")
 
 // managerCommands are the managers' own commands, which `pnpm <name>`,
 // `yarn <name>` and `bun <name>` run before any script of that name.
