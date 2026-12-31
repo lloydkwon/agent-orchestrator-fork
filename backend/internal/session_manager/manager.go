@@ -580,6 +580,10 @@ type Manager struct {
 	// LADO fork (#72): the virtual X display LADO workers get, and their
 	// withheld computer use, see lado_worker_display.go.
 	ladoWorkerDisplay LadoWorkerDisplay
+	// LADO fork #117: this installation's key for the owner mark of an
+	// execution worker, see lado_worker_env.go. Empty leaves AO_LADO_OWNER
+	// off every launch.
+	ladoOwnerKey string
 	// LADO fork: sessions a reboot stopped start again, see
 	// lado_startup_restore.go.
 	ladoStartupRestore *ladoStartupRestoreState

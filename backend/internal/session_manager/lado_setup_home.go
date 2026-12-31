@@ -40,11 +40,14 @@ func (m *Manager) SetLadoSetupHome(home ports.LadoSetupHome) {
 // values here too, as it has no config home. Last, on the final environment,
 // a LADO worker gets its MCP servers and tools trimmed (applyLadoWorkerTools,
 // issue #67) and LADO's virtual X display (applyLadoWorkerDisplay, issue #72;
-// a Codex start gets the display too).
+// a Codex start gets the display too). Before any of that, and before any
+// return, every start of any agent loses an inherited AO_LADO_OWNER and an
+// execution worker's gets its own (applyLadoOwnerMark, LADO fork #117).
 func (m *Manager) applyLadoSetupHome(ctx context.Context, agent ports.Agent, id domain.SessionID, env map[string]string) error {
 	if env == nil {
 		return nil
 	}
+	m.applyLadoOwnerMark(ctx, id, env) // LADO fork #117: every agent, before any return
 	if !m.isClaudeCodeAgent(agent) {
 		if m.isAgentFor(agent, domain.HarnessCodex) {
 			m.applyLadoCodexLaunchEnv(ctx, id, env)
