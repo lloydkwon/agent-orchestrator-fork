@@ -109,6 +109,8 @@ func TestLadoHeavyGuardDecisions(t *testing.T) {
 		{"timeout 600 ao lado heavy -- go test ./...", bg, longest, "`ao lado heavy -- timeout 600 go test ./...`"},
 		{"timeout -k 5 600 sh -c 'ao lado heavy -- go test ./...'", bg, longest, "`ao lado heavy -- timeout -k 5 600 go test ./...`"},
 		{"ao lado heavy -- timeout 600 go test ./...", bg, longest, ""},
+		{"ao lado heavy --help", fg, noTimeout, ""},
+		{"ao lado heavy -h && go test ./...", bg, longest, "`go test ./...` is a heavy"},
 		// A line the guard cannot read passes.
 		{"go test ./... 'unfinished", fg, noTimeout, ""},
 	} {

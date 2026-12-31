@@ -433,7 +433,8 @@ var pytestValued = setOf(
 // pytestVerdict: pytest with no paths and no -k runs everything.
 func pytestVerdict(args []string) Verdict {
 	p := parseArgs(args, pytestValued)
-	return heavyIf(len(p.positional) == 0 && !p.has("-k", "--lf", "--last-failed", "--co", "--collect-only"))
+	return heavyIf(len(p.positional) == 0 && !p.has("-k", "--lf", "--last-failed", "--co", "--collect-only",
+		"-h", "--help", "-V", "--version"))
 }
 
 var cargoValued = setOf(
@@ -461,7 +462,7 @@ func cargoVerdict(args []string) Verdict {
 	p := parseArgs(args[1:], cargoValued)
 	filtered := slices.Contains([]string{"test", "t", "bench"}, args[0]) && len(parseArgs(p.afterDashes, cargoTestValued).positional) > 0
 	narrowed := len(p.positional) > 0 || filtered ||
-		p.has("-p", "--package", "--bin", "--test", "--bench", "--example", "--lib", "--doc")
+		p.has("-p", "--package", "--bin", "--test", "--bench", "--example", "--lib", "--doc", "-h", "--help")
 	return heavyIf(!narrowed)
 }
 

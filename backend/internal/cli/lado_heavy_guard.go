@@ -152,6 +152,10 @@ func (g *ladoHeavyGuard) walk(command string, inTurn bool, timeout []string, dep
 			if !isWrapper {
 				break
 			}
+			if len(inner) > 0 && (inner[0] == "-h" || inner[0] == "--help") {
+				words = nil
+				break
+			}
 			if !turn {
 				g.wrapped = true
 				if len(timeoutWords) > 0 && g.timeoutOutside == "" {
