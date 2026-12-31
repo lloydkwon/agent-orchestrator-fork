@@ -253,6 +253,9 @@ func WithUrgentNudgeGate(pred func(domain.AgentHarness) bool) Option {
 // It also owns agent nudges caused by PR observations, including merge-conflict, CI-failure, and review-feedback prompts.
 type Manager struct {
 	store sessionStore
+	// LADO fork (#115): ladoMerge holds ready-to-merge notices for LADO
+	// executions that cannot merge yet; see lado_merge_verdict.go.
+	ladoMerge ladoMergeState
 	// reconcileMu serializes ReconcileSessionOutputType calls so an older scan
 	// can never persist over a newer one. It is separate from mu, so a slow
 	// artifact walk never blocks lifecycle mutations.

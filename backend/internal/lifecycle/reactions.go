@@ -671,6 +671,11 @@ func (m *Manager) ApplySCMObservation(ctx context.Context, id domain.SessionID, 
 	if err != nil {
 		return err
 	}
+	// LADO fork (#115): the notice also waits for the session's LADO
+	// execution to be ready; the lock covers the verdict and its notice.
+	m.ladoMerge.mu.Lock()
+	defer m.ladoMerge.mu.Unlock()
+	ready = m.ladoMergeAllows(ctx, id, ready)
 	intent, err := m.notificationIntentForCurrentSCM(ctx, id, o, ready)
 	if err != nil {
 		return err
