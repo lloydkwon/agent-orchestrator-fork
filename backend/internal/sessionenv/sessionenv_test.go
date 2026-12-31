@@ -84,3 +84,12 @@ func TestScrubForDaemonMarkerSetToFalse(t *testing.T) {
 		t.Fatal("MarkerSet disagrees with caller detection")
 	}
 }
+
+// LADO fork #117: a daemon started from a LADO worker's shell does not
+// inherit the worker's owner mark.
+func TestScrubForDaemonDropsLadoOwnerMark(t *testing.T) {
+	got := ScrubForDaemon([]string{"PATH=/bin", "AO_LADO_OWNER=key:sess-1"})
+	if !slices.Equal(got, []string{"PATH=/bin"}) {
+		t.Fatalf("ScrubForDaemon = %v, want the owner mark dropped", got)
+	}
+}
