@@ -6,7 +6,8 @@ package cli
 // it pipes the text in, and the daemon checks that the calling session is the
 // request's designer or running critic. `ao lado knowledge write` is in
 // lado_knowledge.go, `ao lado relay` in lado_relay.go, `ao lado timings`
-// in lado_timings.go and `ao lado limits` in lado_limits.go.
+// in lado_timings.go and `ao lado limits` in lado_limits.go. `ao lado heavy`,
+// a heavy build or test in a computer-wide turn (#118), is in lado_heavy.go.
 
 import (
 	"encoding/json"
@@ -56,14 +57,14 @@ type ladoPlanSubmitResponse struct {
 func newLadoCommand(ctx *commandContext) *cobra.Command {
 	lado := &cobra.Command{
 		Use:   "lado",
-		Short: "LADO commands: show what a project's LADO work needs from the developer now, hand LADO a plan or a review, write project knowledge, relay the developer's instruction to a worker, show how long tasks took, and list or release account usage limits",
+		Short: "LADO commands: show what a project's LADO work needs from the developer now, hand LADO a plan or a review, write project knowledge, relay the developer's instruction to a worker, show how long tasks took, list or release account usage limits, and run a heavy build or test in a computer-wide turn",
 	}
 	plan := &cobra.Command{
 		Use:   "plan",
 		Short: "Hand LADO a plan or a review of one",
 	}
 	plan.AddCommand(newLadoPlanSubmitCommand(ctx), newLadoCritiqueCommand(ctx))
-	lado.AddCommand(newLadoTodoCommand(ctx), plan, newLadoKnowledgeCommand(ctx), newLadoRelayCommand(ctx), newLadoTimingsCommand(ctx), newLadoLimitsCommand(ctx))
+	lado.AddCommand(newLadoTodoCommand(ctx), plan, newLadoKnowledgeCommand(ctx), newLadoRelayCommand(ctx), newLadoTimingsCommand(ctx), newLadoLimitsCommand(ctx), newLadoHeavyCommand(ctx))
 	return lado
 }
 
