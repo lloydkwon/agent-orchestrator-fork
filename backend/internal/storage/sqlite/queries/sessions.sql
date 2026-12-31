@@ -358,16 +358,19 @@ SELECT id, project_id, num, issue_id, kind, harness,
 FROM sessions WHERE automation_run_id = ?;
 
 -- name: ListSessionsByProject :many
+-- LADO fork (#116, LJY 224): a terminated row returns empty prompt and
+-- latest_user_prompt, so the list never reads their (often large) overflow
+-- pages. GetSession keeps them.
 SELECT id, project_id, num, issue_id, kind, harness,
     activity_state, activity_last_at, is_terminated, branch, workspace_path,
-    runtime_handle_id, agent_session_id, agent_session_id_launch_id, native_identity_observed_at, prompt,
+    runtime_handle_id, agent_session_id, agent_session_id_launch_id, native_identity_observed_at, CAST(CASE WHEN is_terminated THEN '' ELSE prompt END AS TEXT) AS prompt,
     created_at, updated_at, revision, display_name, display_name_explicit, first_signal_at, preview_url,
     preview_revision, cleanup_generation, runtime_launch_id,
     workspace_repo_path, terminate_on_pr_merge, diff_base_sha, diff_base_ref,
     reviewer_harness, reviewer_agent_config, is_pinned, pinned_at,
     session_mode, provider_conversation_id, controller_generation, browser_capability_verifier,
     artifact_dir, session_output_type,
-    latest_user_prompt, latest_user_prompt_at, latest_interaction_at, latest_assistant_update, latest_assistant_update_at,
+    CAST(CASE WHEN is_terminated THEN '' ELSE latest_user_prompt END AS TEXT) AS latest_user_prompt, latest_user_prompt_at, latest_interaction_at, latest_assistant_update, latest_assistant_update_at,
     conversation_checkpoint_state, conversation_checkpoint_generation, conversation_checkpoint_native_id,
     conversation_checkpoint_unsettled, conversation_checkpoint_turn_id, native_checkpoint_evidence,
     native_transcript_path, auto_inject_review, auto_inject_ci, auto_review_enabled, model, effort, session_permissions,
@@ -381,16 +384,19 @@ SELECT id, project_id, num, issue_id, kind, harness,
 FROM sessions WHERE project_id IS ? ORDER BY num;
 
 -- name: ListAllSessions :many
+-- LADO fork (#116, LJY 224): a terminated row returns empty prompt and
+-- latest_user_prompt, so the list never reads their (often large) overflow
+-- pages. GetSession keeps them.
 SELECT id, project_id, num, issue_id, kind, harness,
     activity_state, activity_last_at, is_terminated, branch, workspace_path,
-    runtime_handle_id, agent_session_id, agent_session_id_launch_id, native_identity_observed_at, prompt,
+    runtime_handle_id, agent_session_id, agent_session_id_launch_id, native_identity_observed_at, CAST(CASE WHEN is_terminated THEN '' ELSE prompt END AS TEXT) AS prompt,
     created_at, updated_at, revision, display_name, display_name_explicit, first_signal_at, preview_url,
     preview_revision, cleanup_generation, runtime_launch_id,
     workspace_repo_path, terminate_on_pr_merge, diff_base_sha, diff_base_ref,
     reviewer_harness, reviewer_agent_config, is_pinned, pinned_at,
     session_mode, provider_conversation_id, controller_generation, browser_capability_verifier,
     artifact_dir, session_output_type,
-    latest_user_prompt, latest_user_prompt_at, latest_interaction_at, latest_assistant_update, latest_assistant_update_at,
+    CAST(CASE WHEN is_terminated THEN '' ELSE latest_user_prompt END AS TEXT) AS latest_user_prompt, latest_user_prompt_at, latest_interaction_at, latest_assistant_update, latest_assistant_update_at,
     conversation_checkpoint_state, conversation_checkpoint_generation, conversation_checkpoint_native_id,
     conversation_checkpoint_unsettled, conversation_checkpoint_turn_id, native_checkpoint_evidence,
     native_transcript_path, auto_inject_review, auto_inject_ci, auto_review_enabled, model, effort, session_permissions,
@@ -402,6 +408,11 @@ SELECT id, project_id, num, issue_id, kind, harness,
     runtime_released_launch_id, import_source, role_agent, moved_to, move_conversation_placed, move_started,
     parent_session_id, owner_id, owner_name, workspace_layout, identity_revision_told, engaged_at, started_by_user, cloud_origin, browser_temporary
 FROM sessions ORDER BY project_id, num;
+
+-- name: GetSessionPrompts :one
+-- LADO fork (#116, LJY 224): the two prompt bodies a session list leaves out
+-- of terminated rows.
+SELECT prompt, latest_user_prompt FROM sessions WHERE id = ?;
 
 -- name: ListLiveSessions :many
 -- The unary + keeps SQLite on the live-row index; ordering by the project index reads every archived row.

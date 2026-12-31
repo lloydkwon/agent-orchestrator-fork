@@ -700,6 +700,24 @@ func (q *Queries) GetSessionNumFloor(ctx context.Context, idPrefix string) (int6
 	return max_num, err
 }
 
+const getSessionPrompts = `-- name: GetSessionPrompts :one
+SELECT prompt, latest_user_prompt FROM sessions WHERE id = ?
+`
+
+type GetSessionPromptsRow struct {
+	Prompt           string
+	LatestUserPrompt string
+}
+
+// LADO fork (#116, LJY 224): the two prompt bodies a session list leaves out
+// of terminated rows.
+func (q *Queries) GetSessionPrompts(ctx context.Context, id domain.SessionID) (GetSessionPromptsRow, error) {
+	row := q.db.QueryRowContext(ctx, getSessionPrompts, id)
+	var i GetSessionPromptsRow
+	err := row.Scan(&i.Prompt, &i.LatestUserPrompt)
+	return i, err
+}
+
 const insertSession = `-- name: InsertSession :exec
 INSERT INTO sessions (
     id, project_id, num, issue_id, kind, harness, reviewer_harness, reviewer_agent_config, auto_review_enabled, display_name,
@@ -883,14 +901,14 @@ func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) er
 const listAllSessions = `-- name: ListAllSessions :many
 SELECT id, project_id, num, issue_id, kind, harness,
     activity_state, activity_last_at, is_terminated, branch, workspace_path,
-    runtime_handle_id, agent_session_id, agent_session_id_launch_id, native_identity_observed_at, prompt,
+    runtime_handle_id, agent_session_id, agent_session_id_launch_id, native_identity_observed_at, CAST(CASE WHEN is_terminated THEN '' ELSE prompt END AS TEXT) AS prompt,
     created_at, updated_at, revision, display_name, display_name_explicit, first_signal_at, preview_url,
     preview_revision, cleanup_generation, runtime_launch_id,
     workspace_repo_path, terminate_on_pr_merge, diff_base_sha, diff_base_ref,
     reviewer_harness, reviewer_agent_config, is_pinned, pinned_at,
     session_mode, provider_conversation_id, controller_generation, browser_capability_verifier,
     artifact_dir, session_output_type,
-    latest_user_prompt, latest_user_prompt_at, latest_interaction_at, latest_assistant_update, latest_assistant_update_at,
+    CAST(CASE WHEN is_terminated THEN '' ELSE latest_user_prompt END AS TEXT) AS latest_user_prompt, latest_user_prompt_at, latest_interaction_at, latest_assistant_update, latest_assistant_update_at,
     conversation_checkpoint_state, conversation_checkpoint_generation, conversation_checkpoint_native_id,
     conversation_checkpoint_unsettled, conversation_checkpoint_turn_id, native_checkpoint_evidence,
     native_transcript_path, auto_inject_review, auto_inject_ci, auto_review_enabled, model, effort, session_permissions,
@@ -1000,6 +1018,9 @@ type ListAllSessionsRow struct {
 	BrowserTemporary                 int64
 }
 
+// LADO fork (#116, LJY 224): a terminated row returns empty prompt and
+// latest_user_prompt, so the list never reads their (often large) overflow
+// pages. GetSession keeps them.
 func (q *Queries) ListAllSessions(ctx context.Context) ([]ListAllSessionsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listAllSessions)
 	if err != nil {
@@ -1561,14 +1582,14 @@ func (q *Queries) ListRunningHarnesses(ctx context.Context) ([]domain.AgentHarne
 const listSessionsByProject = `-- name: ListSessionsByProject :many
 SELECT id, project_id, num, issue_id, kind, harness,
     activity_state, activity_last_at, is_terminated, branch, workspace_path,
-    runtime_handle_id, agent_session_id, agent_session_id_launch_id, native_identity_observed_at, prompt,
+    runtime_handle_id, agent_session_id, agent_session_id_launch_id, native_identity_observed_at, CAST(CASE WHEN is_terminated THEN '' ELSE prompt END AS TEXT) AS prompt,
     created_at, updated_at, revision, display_name, display_name_explicit, first_signal_at, preview_url,
     preview_revision, cleanup_generation, runtime_launch_id,
     workspace_repo_path, terminate_on_pr_merge, diff_base_sha, diff_base_ref,
     reviewer_harness, reviewer_agent_config, is_pinned, pinned_at,
     session_mode, provider_conversation_id, controller_generation, browser_capability_verifier,
     artifact_dir, session_output_type,
-    latest_user_prompt, latest_user_prompt_at, latest_interaction_at, latest_assistant_update, latest_assistant_update_at,
+    CAST(CASE WHEN is_terminated THEN '' ELSE latest_user_prompt END AS TEXT) AS latest_user_prompt, latest_user_prompt_at, latest_interaction_at, latest_assistant_update, latest_assistant_update_at,
     conversation_checkpoint_state, conversation_checkpoint_generation, conversation_checkpoint_native_id,
     conversation_checkpoint_unsettled, conversation_checkpoint_turn_id, native_checkpoint_evidence,
     native_transcript_path, auto_inject_review, auto_inject_ci, auto_review_enabled, model, effort, session_permissions,
@@ -1678,6 +1699,9 @@ type ListSessionsByProjectRow struct {
 	BrowserTemporary                 int64
 }
 
+// LADO fork (#116, LJY 224): a terminated row returns empty prompt and
+// latest_user_prompt, so the list never reads their (often large) overflow
+// pages. GetSession keeps them.
 func (q *Queries) ListSessionsByProject(ctx context.Context, projectID *domain.ProjectID) ([]ListSessionsByProjectRow, error) {
 	rows, err := q.db.QueryContext(ctx, listSessionsByProject, projectID)
 	if err != nil {

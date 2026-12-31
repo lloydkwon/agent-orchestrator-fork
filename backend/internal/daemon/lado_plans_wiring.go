@@ -214,21 +214,26 @@ func (p ladoPlanSessions) Stop(ctx context.Context, id domain.SessionID) error {
 }
 
 // ladoNoticeOrchestrators finds a project's live orchestrator in AO's store,
-// without starting one, and messages it as the daemon (ladonotify).
+// without starting one, and messages it as the daemon (ladonotify). It reads
+// the live sessions of every project and keeps the project's own, so a notice
+// never reads the project's terminated sessions (#116, LJY 224).
 type ladoNoticeOrchestrators struct {
 	store interface {
-		ListSessions(ctx context.Context, project domain.ProjectID) ([]domain.SessionRecord, error)
+		ListLiveSessions(ctx context.Context) ([]domain.SessionRecord, error)
 	}
 	sender ladoMessageSender
 }
 
 func (o ladoNoticeOrchestrators) Orchestrator(ctx context.Context, project domain.ProjectID) (domain.SessionID, domain.ActivityState, bool, error) {
-	recs, err := o.store.ListSessions(ctx, project)
+	recs, err := o.store.ListLiveSessions(ctx)
 	if err != nil {
 		return "", "", false, err
 	}
 	var newest domain.SessionRecord
 	for _, rec := range recs {
+		if rec.ProjectID != project {
+			continue
+		}
 		if rec.Kind == domain.KindOrchestrator && !rec.IsTerminated && (newest.ID == "" || rec.CreatedAt.After(newest.CreatedAt)) {
 			newest = rec
 		}

@@ -314,6 +314,21 @@ func (s *Store) ListWatchableUsageSources(ctx context.Context) ([]domain.UsageSo
 	return out, nil
 }
 
+// ListGivenUpUsageSources returns the latest generation of each source that
+// ingestion stopped retrying because its transcript stayed missing (LADO fork,
+// #116, LJY 224).
+func (s *Store) ListGivenUpUsageSources(ctx context.Context) ([]domain.UsageSourceRecord, error) {
+	rows, err := s.qr.ListGivenUpUsageSources(ctx, domain.UsageMissingSourceGiveUpFailures)
+	if err != nil {
+		return nil, errors.Errorf("list given-up usage sources: %w", err)
+	}
+	out := make([]domain.UsageSourceRecord, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, usageSourceFromGen(row))
+	}
+	return out, nil
+}
+
 // ListFinalizingUsageSourceIDs returns the sources of ended sessions that still need a final read.
 func (s *Store) ListFinalizingUsageSourceIDs(ctx context.Context) ([]int64, error) {
 	ids, err := s.qr.ListFinalizingUsageSourceIDs(ctx)
@@ -327,7 +342,7 @@ func (s *Store) ListFinalizingUsageSourceIDs(ctx context.Context) ([]int64, erro
 // to retry source discovery. Healthy active bindings are excluded unless their
 // provider has a dynamic child inventory, such as Kimi agents.
 func (s *Store) HasPendingUsageDiscovery(ctx context.Context) (bool, error) {
-	pending, err := s.qr.HasPendingUsageDiscovery(ctx)
+	pending, err := s.qr.HasPendingUsageDiscovery(ctx, domain.UsageMissingSourceGiveUpFailures)
 	if err != nil {
 		return false, errors.Errorf("check pending usage discovery: %w", err)
 	}
@@ -457,6 +472,32 @@ func (s *Store) MarkUsageSourceFailure(ctx context.Context, id, failureCount int
 	})
 	if err != nil {
 		return false, errors.Errorf("mark usage source %d failure: %w", id, err)
+	}
+	return n > 0, nil
+}
+
+// MarkUsageSourceGivenUp records that ingestion stopped retrying a source
+// whose transcript stayed missing: artifact_missing with the failure count and
+// no retry time (LADO fork, #116, LJY 224).
+func (s *Store) MarkUsageSourceGivenUp(
+	ctx context.Context,
+	id int64,
+	state domain.UsageSourceState,
+	failureCount int64,
+	updatedAt time.Time,
+) (bool, error) {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	n, err := s.qw.UpdateUsageSourceLifecycle(ctx, gen.UpdateUsageSourceLifecycleParams{
+		ID:            id,
+		State:         usageSourceStateOrDefault(state),
+		FailureCount:  sql.NullInt64{Int64: failureCount, Valid: true},
+		LastErrorCode: domain.UsageErrorArtifactMissing,
+		NextRetryAt:   sql.NullTime{},
+		UpdatedAt:     timeOrNow(updatedAt),
+	})
+	if err != nil {
+		return false, errors.Errorf("mark usage source %d given up: %w", id, err)
 	}
 	return n > 0, nil
 }

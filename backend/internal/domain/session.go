@@ -376,6 +376,12 @@ type SessionMetadata struct {
 	// for this AO session. Internal AO coordination messages (for example an
 	// agent-switch handoff request) must not replace it.
 	LatestUserPrompt string `json:"latestUserPrompt,omitempty"`
+	// PromptsOmitted (LADO fork, #116, LJY 224) marks a terminated record read
+	// through a session list: its Prompt and LatestUserPrompt are left empty
+	// there so the list does not read their bodies. GetSession returns them.
+	// UpdateSession keeps the stored bodies when this is set and the fields
+	// are still empty.
+	PromptsOmitted bool `json:"-"`
 	// LatestUserPromptAt is when LatestUserPrompt was submitted. It is kept as a
 	// separate durable fact because SessionRecord.UpdatedAt also changes for
 	// lifecycle, SCM, preview, and preference updates.

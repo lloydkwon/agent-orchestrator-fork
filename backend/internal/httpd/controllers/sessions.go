@@ -276,6 +276,13 @@ type SessionLatestMessageReader interface {
 	SessionLatestMessages(ctx context.Context, ids []domain.SessionID) (map[domain.SessionID]string, error)
 }
 
+// SessionLatestUserPromptReader (LADO fork, #116, LJY 224) reads the stored latest user
+// prompt of terminated sessions, which a session list leaves out. The
+// controller finds it on its LatestMessages reader, so no extra wiring.
+type SessionLatestUserPromptReader interface {
+	SessionLatestUserPrompts(ctx context.Context, ids []domain.SessionID) (map[domain.SessionID]string, error)
+}
+
 // Register mounts the session routes on the supplied router.
 func (c *SessionsController) Register(r chi.Router) {
 	r.Get("/sessions", c.list)
@@ -410,7 +417,8 @@ func (c *SessionsController) list(w http.ResponseWriter, r *http.Request) {
 		envelope.WriteError(w, r, err)
 		return
 	}
-	views, err := c.withReadStates(r, c.withLatestMessages(r, sessionViews(r, c.HostID, page.Sessions)))
+	// LADO fork (#116, LJY 224): withOmittedPrompts gives terminated rows the line their single read shows.
+	views, err := c.withReadStates(r, c.withOmittedPrompts(r, c.withLatestMessages(r, sessionViews(r, c.HostID, page.Sessions))))
 	if err != nil {
 		envelope.WriteError(w, r, err)
 		return
@@ -3399,7 +3407,8 @@ func (c *SessionsController) listOrchestrators(w http.ResponseWriter, r *http.Re
 		return
 	}
 	// The same latest line and read state as the sessions list: clients list orchestrators from here.
-	views, err := c.withReadStates(r, c.withLatestMessages(r, sessionViews(r, c.HostID, sessions)))
+	// LADO fork (#116, LJY 224): withOmittedPrompts gives terminated rows the line their single read shows.
+	views, err := c.withReadStates(r, c.withOmittedPrompts(r, c.withLatestMessages(r, sessionViews(r, c.HostID, sessions))))
 	if err != nil {
 		envelope.WriteError(w, r, err)
 		return
@@ -3811,6 +3820,72 @@ func (c *SessionsController) withLatestMessages(r *http.Request, views []Session
 		}
 	}
 	return views
+}
+
+// withOmittedPrompts (LADO fork, #116, LJY 224) gives a listed terminated
+// session the latestMessage its single read shows. The list leaves such a
+// session's latest user prompt out, so a row still without a line after its
+// transcript and assistant update is filled from one batch read of the stored
+// prompts. A chat that shows nothing yet stays empty, as its single read does.
+// Best-effort, like withLatestMessages.
+func (c *SessionsController) withOmittedPrompts(r *http.Request, views []SessionView) []SessionView {
+	reader, ok := c.LatestMessages.(SessionLatestUserPromptReader)
+	if !ok || len(views) == 0 {
+		return views
+	}
+	unshown, err := c.ladoChatsShowingNothing(r, views)
+	if err != nil {
+		return views
+	}
+	fills := func(v SessionView) bool {
+		return v.LatestMessage == "" && v.Metadata.PromptsOmitted && !unshown[v.ID]
+	}
+	var ids []domain.SessionID
+	for _, v := range views {
+		if fills(v) {
+			ids = append(ids, v.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return views
+	}
+	texts, err := reader.SessionLatestUserPrompts(r.Context(), ids)
+	if err != nil {
+		return views
+	}
+	for i := range views {
+		if text, ok := texts[views[i].ID]; ok && fills(views[i]) {
+			views[i].LatestMessage = latestMessageLine(text)
+		}
+	}
+	return views
+}
+
+// ladoChatsShowingNothing (LADO fork, #116) names the listed chats whose line
+// withLatestMessages emptied on purpose: an orchestrator whose project chat
+// shows nothing yet answers with an empty text. Only the chat rows
+// withOmittedPrompts would otherwise fill are asked.
+func (c *SessionsController) ladoChatsShowingNothing(r *http.Request, views []SessionView) (map[domain.SessionID]bool, error) {
+	var chats []domain.SessionID
+	for _, v := range views {
+		if v.Mode == domain.SessionModeChat && v.LatestMessage == "" && v.Metadata.PromptsOmitted {
+			chats = append(chats, v.ID)
+		}
+	}
+	if len(chats) == 0 {
+		return nil, nil
+	}
+	texts, err := c.LatestMessages.SessionLatestMessages(r.Context(), chats)
+	if err != nil {
+		return nil, err
+	}
+	unshown := make(map[domain.SessionID]bool, len(texts))
+	for id, text := range texts {
+		if text == "" {
+			unshown[id] = true
+		}
+	}
+	return unshown, nil
 }
 
 // withReadStates fills each listed session's reply and read positions.
