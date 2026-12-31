@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
@@ -194,5 +195,92 @@ func TestPlanDirResolverReadsTheLinkedExecutionsRevision(t *testing.T) {
 	store.err = errors.New("db closed")
 	if _, err := resolver.AdditionalDirectories(context.Background(), rec); err == nil {
 		t.Fatal("a failed execution read was not reported")
+	}
+}
+
+// Revision names the plan a LADO run's worker works on from its queue entry
+// before the execution is linked and from the execution after, whether or not
+// the plan file is there, and false for any other session.
+func TestPlanDirResolverRevisionBeforeAndAfterTheExecutionIsLinked(t *testing.T) {
+	pf := newPlanFixture(t)
+	ctx := context.Background()
+	task, rev := approvedRun(t, pf)
+	resolver := NewPlanDirResolver(pf.store, "")
+	worker := domain.SessionRecord{ID: "demo-9", ProjectID: task.ProjectID}
+	for _, id := range []string{
+		domain.LadoClientRequestID(task.Queue.ID, 1),
+		domain.LadoRunClientRequestID(domain.LadoRunRequest{Entry: task.Queue.ID, Role: domain.LadoRolePart, Part: "store", Attempt: 2}),
+		domain.LadoRunClientRequestID(domain.LadoRunRequest{Entry: task.Queue.ID, Role: domain.LadoRoleMerge, Part: "store", Attempt: 1}),
+		domain.LadoRunClientRequestID(domain.LadoRunRequest{Entry: task.Queue.ID, Role: domain.LadoRoleIntegration, Attempt: 1}),
+	} {
+		worker.ClientRequestID = id
+		if got, ok, err := resolver.Revision(ctx, worker); err != nil || !ok || got != rev.ID {
+			t.Fatalf("%s before the link = %q, %v, %v; want %s", id, got, ok, err, rev.ID)
+		}
+	}
+	for _, id := range []string{
+		"",
+		"ui-request-1",
+		domain.LadoPlanWorkerClientRequestID("req-1", domain.LadoPlanRoleDesigner, 1),
+		domain.LadoClientRequestID("other-entry", 1),
+	} {
+		worker.ClientRequestID = id
+		if got, ok, err := resolver.Revision(ctx, worker); err != nil || ok || got != "" {
+			t.Fatalf("%q = %q, %v, %v; want no revision", id, got, ok, err)
+		}
+	}
+
+	linked, ok, err := pf.store.GetSession(ctx, pf.run(t, pf.claim(t)))
+	if err != nil || !ok {
+		t.Fatalf("GetSession = %v, %v", ok, err)
+	}
+	// Only the execution can answer once the request id names no entry.
+	linked.ClientRequestID = domain.LadoClientRequestID("other-entry", 1)
+	if got, ok, err := resolver.Revision(ctx, linked); err != nil || !ok || got != rev.ID {
+		t.Fatalf("after the link = %q, %v, %v; want %s", got, ok, err, rev.ID)
+	}
+
+	failing := NewPlanDirResolver(&fakePlanDirStore{err: errors.New("db closed")}, "")
+	if _, ok, err := failing.Revision(ctx, linked); err == nil || ok {
+		t.Fatalf("a failed execution read = %v, %v; want an error", ok, err)
+	}
+}
+
+// The test commands come from the pinned plan: the copy a worker can write in
+// its runs folder changes nothing.
+func TestRevisionTestCommandsReadThePinnedPlanNotTheCopy(t *testing.T) {
+	pf := newPlanFixture(t)
+	ctx := context.Background()
+	task, rev := approvedRun(t, pf)
+	in, err := pf.svc.RunInput(ctx, task)
+	if err != nil || in.PlanFile == "" {
+		t.Fatalf("RunInput = plan file %q, %v; want the copy", in.PlanFile, err)
+	}
+	want := []string{"go test ./..."}
+	check := func(when string) {
+		t.Helper()
+		if got, err := pf.svc.RevisionTestCommands(ctx, rev.ID); err != nil || !reflect.DeepEqual(got, want) {
+			t.Fatalf("%s: test commands = %q, %v; want %q", when, got, err, want)
+		}
+	}
+	check("with the copy")
+	changed := strings.Replace(in.PlanText, "go test ./...", "true", 1)
+	if changed == in.PlanText {
+		t.Fatal("the fixture's plan lists no go test ./...")
+	}
+	if err := os.Chmod(in.PlanFile, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(in.PlanFile, []byte(changed), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	check("with a changed copy")
+	if err := os.Remove(in.PlanFile); err != nil {
+		t.Fatal(err)
+	}
+	check("without the copy")
+
+	if got, err := pf.svc.RevisionTestCommands(ctx, "no-such-revision"); err == nil {
+		t.Fatalf("an unknown revision = %q, want an error", got)
 	}
 }

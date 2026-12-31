@@ -135,15 +135,11 @@ func NewPlanDirResolver(store PlanDirStore, dataDir string) *PlanDirResolver {
 // (the first start of the session) on the newest approval of the task whose
 // queue entry the session's client request id names.
 func (r *PlanDirResolver) AdditionalDirectories(ctx context.Context, rec domain.SessionRecord) ([]string, error) {
-	if r == nil || r.store == nil || r.dataDir == "" {
+	if r == nil || r.dataDir == "" {
 		return nil, nil
 	}
-	run, ok := domain.ParseLadoRunClientRequestID(rec.ClientRequestID)
-	if !ok {
-		return nil, nil
-	}
-	rev, err := r.revision(ctx, rec, run)
-	if err != nil || rev == "" {
+	rev, ok, err := r.Revision(ctx, rec)
+	if err != nil || !ok {
 		return nil, err
 	}
 	dir := RunsDir(r.dataDir, rev)
@@ -154,6 +150,43 @@ func (r *PlanDirResolver) AdditionalDirectories(ctx context.Context, rec domain.
 		return nil, nil
 	}
 	return []string{dir}, nil
+}
+
+// Revision returns the plan revision rec works on when rec is a worker of a
+// LADO run, found the way AdditionalDirectories finds it, and false when rec
+// is not one or no revision is known for it.
+func (r *PlanDirResolver) Revision(ctx context.Context, rec domain.SessionRecord) (domain.LadoPlanRevisionID, bool, error) {
+	if r == nil || r.store == nil {
+		return "", false, nil
+	}
+	run, ok := domain.ParseLadoRunClientRequestID(rec.ClientRequestID)
+	if !ok {
+		return "", false, nil
+	}
+	rev, err := r.revision(ctx, rec, run)
+	if err != nil || rev == "" {
+		return "", false, err
+	}
+	return rev, true, nil
+}
+
+// RevisionTestCommands returns the test_commands of a pinned plan revision,
+// read from the pinned plan as RevisionPaths reads its paths. The copy
+// writePlanFile keeps is not read: a worker can write in its folder.
+func (s *Service) RevisionTestCommands(ctx context.Context, id domain.LadoPlanRevisionID) ([]string, error) {
+	rev, ok, err := s.deps.Store.LadoPlanRevision(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("read plan revision %s: %w", id, err)
+	}
+	if !ok {
+		return nil, fmt.Errorf("plan revision %s not found", id)
+	}
+	content, err := s.deps.Blobs.Get(rev.SHA256, domain.LadoPlanMaxBytes)
+	if err != nil {
+		return nil, fmt.Errorf("read the pinned plan of revision %s: %w", id, err)
+	}
+	plan, _ := domain.ParseLadoPlan(content, domain.LadoPlanExpectations{})
+	return plan.TestCommands, nil
 }
 
 // regularFile reports whether path names a regular file, links followed.

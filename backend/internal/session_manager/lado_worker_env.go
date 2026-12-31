@@ -2,10 +2,14 @@ package sessionmanager
 
 // LADO fork: the marks on a LADO execution worker's Claude Code launch
 // (issue #44, domain.LadoWorkerEnv). With them AO's hook command refuses the
-// worker's pushes to a base branch and its merges before they run.
+// worker's pushes to a base branch and its merges before they run. The launch
+// also carries its plan's test commands (issue #118, domain.LadoHeavyEnv,
+// docs/LJY-PRD/TDD.md §5.13), which tell the hook command that the worker's
+// heavy builds and tests wait for a machine-wide turn (`ao lado heavy`).
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 )
@@ -17,6 +21,50 @@ import (
 // ended for it.
 func (m *Manager) SetLadoOwnerKey(key string) {
 	m.ladoOwnerKey = key
+}
+
+// LadoHeavyCommands returns the test_commands of the approved plan the
+// execution worker rec runs (issue #118), and false when no plan is known for
+// it.
+type LadoHeavyCommands func(ctx context.Context, rec domain.SessionRecord) ([]string, bool, error)
+
+// SetLadoHeavy installs the source of an execution worker's plan test
+// commands. The daemon calls it before anything can spawn; nil leaves
+// AO_LADO_HEAVY off every launch, so no worker's command waits for a turn.
+func (m *Manager) SetLadoHeavy(commands LadoHeavyCommands) {
+	m.ladoHeavy = commands
+}
+
+// clearLadoHeavyEnv removes both turn marks from env. applyLadoSetupHome calls
+// it before every return, for every agent: AO_LADO_HEAVY is LADO's to set, and
+// AO_LADO_HEAVY_TURN belongs only to a command `ao lado heavy` starts.
+func clearLadoHeavyEnv(env map[string]string) {
+	deleteProtectedEnv(env, domain.LadoHeavyEnv, envKeysCaseInsensitive)
+	deleteProtectedEnv(env, domain.LadoHeavyTurnEnv, envKeysCaseInsensitive)
+}
+
+// ladoHeavyValue encodes the test commands of rec's plan for
+// domain.LadoHeavyEnv. A plan LADO cannot read, or one whose array is above
+// domain.LadoHeavyEnvMaxBytes, marks the worker with no commands: the rule
+// table still finds its heavy builds.
+func (m *Manager) ladoHeavyValue(ctx context.Context, rec domain.SessionRecord) string {
+	const none = "[]"
+	commands, ok, err := m.ladoHeavy(ctx, rec)
+	if err != nil || !ok {
+		m.logger.Warn("LADO could not read a worker's plan test commands; only the rule table decides which of its commands wait for a turn",
+			"sessionID", rec.ID, "projectID", rec.ProjectID, "planFound", ok, "err", err)
+		return none
+	}
+	if len(commands) == 0 {
+		return none
+	}
+	value, err := json.Marshal(commands)
+	if err != nil || len(value) > domain.LadoHeavyEnvMaxBytes {
+		m.logger.Warn("LADO left a worker's plan test commands out of its launch; only the rule table decides which of its commands wait for a turn",
+			"sessionID", rec.ID, "projectID", rec.ProjectID, "bytes", len(value), "maxBytes", domain.LadoHeavyEnvMaxBytes, "err", err)
+		return none
+	}
+	return string(value)
 }
 
 // applyLadoOwnerMark puts the owner mark (LADO fork #117, domain.LadoOwnerEnv)
@@ -50,6 +98,8 @@ func (m *Manager) applyLadoOwnerMark(ctx context.Context, id domain.SessionID, e
 // Another session's environment loses both marks, so a project's own
 // environment cannot set them. A failed project lookup still marks the
 // worker: the hook then guards main, master and the remote's default branch.
+// With a source installed (SetLadoHeavy) the worker gets its plan's test
+// commands too.
 func (m *Manager) applyLadoWorkerEnv(ctx context.Context, rec domain.SessionRecord, env map[string]string) {
 	if env == nil {
 		return
@@ -63,6 +113,9 @@ func (m *Manager) applyLadoWorkerEnv(ctx context.Context, rec domain.SessionReco
 	deleteProtectedEnv(env, domain.LadoBaseBranchesEnv, envKeysCaseInsensitive)
 	if branches := domain.JoinLadoBaseBranches(m.ladoBaseBranches(ctx, rec)); branches != "" {
 		setProtectedEnv(env, domain.LadoBaseBranchesEnv, branches, envKeysCaseInsensitive)
+	}
+	if m.ladoHeavy != nil {
+		setProtectedEnv(env, domain.LadoHeavyEnv, m.ladoHeavyValue(ctx, rec), envKeysCaseInsensitive)
 	}
 }
 
