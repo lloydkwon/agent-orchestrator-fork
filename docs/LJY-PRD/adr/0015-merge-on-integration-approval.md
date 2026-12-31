@@ -85,3 +85,35 @@ Decided in issue #120, plan revision 1. Design in TDD §7.2.
 - LADO knows the required checks from the branch's rulesets only, as the verification does. A check that only a classic branch protection requires is not required to LADO. When such a check failed and the rulesets' checks passed, the gate says yes while GitHub keeps the PR `blocked`: the merge stops as `not_mergeable`, which does not stop the check before the merge unless it is a conflict. For a task with pre-merge SQL the SQL may have applied by then, where `ci_failing` stopped it before this change.
 - The merge needs every check of a required name to pass, while the verification sees the one row stored for that name. The merge is the stricter of the two.
 - Not changed: an admin merge, a stacked merge (`MergeStack` judges each layer by the summary), a PR LADO does not track, and GitLab's merge, whose summary already passes when only `allow_failure` jobs failed. GitLab's verification still counts such a job as failed, so that merge request is not approved in the first place; issue #122.
+
+## Amended 2026-12-31 (#115): what a session shows while its merge waits
+
+Decided in issue #115, plan revision 1, ported from LJY 포크 PR 274 (`d1c27f656`) and PR 279 (`9e767a56c`). Design in TDD §3.2 and §3.3.
+
+**What went wrong.** A session read "Mergeable" or "Approved", sat in the ready column and sent `ready_to_merge` from its PR's facts alone. With the merge above, those facts say little about whether a person can act: LADO may be merging the head itself, its merge may have stopped, its pre-merge SQL may not have applied, or the recommendation may say that an earlier task merges first.
+
+**Decision.** A session of a LADO run is ready to merge only while a person acts next. The daemon judges it from the run's state and the state of each open PR's merge (`LadoMergeVerdictOf`), and the session carries the verdict (`ladoMerge`).
+
+| The run | The merge of its head | The session |
+|---|---|---|
+| `validating` | | on hold, with the run's reason |
+| `integration_pending` | | ready: the developer approves the integration |
+| `integrating` | waits for the Merge button (`merge_waiting`) | ready: the developer presses Merge |
+| `integrating` | LADO merges it (`merging`) | on hold, `merging` |
+| `integrating` | stopped (`merge_blocked`, `merge_failed`), or the status is not posted (`status_not_posted`) | on hold, with that reason |
+| `integrating` | merges after its SQL (`db_change`) | on hold: `db_change_pending` while SQL is left to apply, `merging` after |
+| `integrating` | already merged, the PR still observed open | on hold, `merging` |
+| `integrating` | approved before merges were recorded (#31) | ready, or `db_change_pending` while SQL is left |
+| a ready row above | an open PR of a task created earlier changes the same paths | on hold, `earlier_overlap`, naming that task and PR |
+| any | the LADO state could not be read | on hold as `validating`, `merge_state_unreadable` |
+
+- **On hold only lowers.** The session reads "Merge on hold" in place of "Mergeable" or "Approved", leaves the ready column, and sends no `ready_to_merge` until the verdict turns ready. A session its PR facts do not call ready stays as it is, and so does every session that is not a LADO run's.
+- **The gates do not read the verdict.** The integration approval, the merge gate, the check before the merge and the merge loop decide as before. The developer can approve and merge a run that shows on hold.
+- **`earlier_overlap` follows the recommendation above.** It is found with the recommendation's own functions, so the two cannot name different tasks. It also holds behind an earlier PR that is approved and waits for the Merge button, where the recommendation says `approved_waiting`; either way the recommendation for a held run is "approve only". One case differs: a head with pre-merge SQL LADO has not applied keeps "merge now" as its only choice (`db_change`, fixed, above), and its session still shows on hold. The overlap is a fact either way, the recommendation lists `earlier_overlap` among its reasons, and the hold's text, "Merge after the earlier task that changes the same files", says when to approve it.
+- **Not a hold:** `approved_waiting` without shared paths, and `merge_deploys`. Both advise an order or a time, and merging first redoes nothing. Counting every `approved_waiting` would make two runs approved without merging hold each other.
+- **An earlier PR in a repository outside the workspace is skipped**, since it cannot change the same paths. An earlier PR LADO could not read holds the run as `merge_state_unreadable`.
+
+**Consequences.**
+
+- What an earlier PR changes is kept for 10 minutes per PR and head. Within that time a moved merge base can leave the hold as it was.
+- LJY 포크 calls the `db_change` and already-merged states ready. Here they are on hold: LADO merges such a head itself or has merged it, so "you can merge now" would be wrong.
