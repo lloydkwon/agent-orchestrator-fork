@@ -1,6 +1,7 @@
 package ladoheavy
 
 import (
+	"path/filepath"
 	"slices"
 	"strings"
 )
@@ -139,17 +140,32 @@ func toolVerdict(program string, args []string) Verdict {
 	if strings.HasPrefix(program, "python3.") {
 		program = "python3"
 	}
+	if valued, ok := launcherValued[program]; ok {
+		return launchedVerdict(args, valued)
+	}
 	switch program {
 	case "go":
 		return goVerdict(args)
 	case "gradlew", "gradle":
 		return gradleVerdict(args)
-	case "mvn", "mvnw":
+	case "mvn", "mvnw", "mvnd":
 		return mavenVerdict(args)
 	case "npm", "pnpm", "yarn", "bun":
 		return packageManagerVerdict(program, args)
-	case "npx", "pnpx", "bunx":
-		return npxVerdict(args)
+	case "npx":
+		return npxVerdict("npm", args)
+	case "pnpx":
+		return npxVerdict("pnpm", args)
+	case "bunx":
+		return npxVerdict("bun", args)
+	case "run-s", "run-p", "npm-run-all":
+		if slices.ContainsFunc(args, heavyScript) {
+			return VerdictHeavy
+		}
+	case "uv", "poetry", "pipenv":
+		if sub, rest := subcommand(args, uvValued); sub == "run" {
+			return launchedVerdict(rest, uvValued)
+		}
 	case "vitest", "jest", "mocha", "playwright":
 		return runnerVerdict(program, args)
 	case "pytest":
@@ -196,6 +212,32 @@ func subcommand(args []string, valued map[string]bool) (string, []string) {
 	}
 	return "", nil
 }
+
+// launchedVerdict judges the command a launcher runs, past its options.
+func launchedVerdict(args []string, valued map[string]bool) Verdict {
+	program, rest := subcommand(args, valued)
+	return Judge(slices.Concat([]string{program}, rest))
+}
+
+// launcherValued are the options of each launcher that take the next word. The
+// hook cuts env and time itself, but not by their path.
+var launcherValued = map[string]map[string]bool{
+	"cross-env": nil,
+	"env":       setOf("-u", "--unset", "-C", "--chdir"),
+	"ionice":    setOf("-c", "--class", "-n", "--classdata"),
+	"setsid":    nil,
+	"stdbuf":    setOf("-i", "--input", "-o", "--output", "-e", "--error"),
+	"taskset":   setOf("-c", "--cpu-list"),
+	"time":      setOf("-f", "--format", "-o", "--output"),
+	"xvfb-run": setOf("-e", "--error-file", "-f", "--auth-file", "-n", "--server-num", "-p", "--xauth-protocol",
+		"-s", "--server-args", "-w", "--wait"),
+}
+
+var uvValued = setOf(
+	"--with", "--with-editable", "--with-requirements", "--extra", "--group", "--only-group", "--no-group",
+	"-p", "--python", "--package", "--directory", "--project", "--env-file", "--index", "--default-index",
+	"-C", "-P",
+)
 
 var pythonValued = setOf("-X", "-W")
 
@@ -281,8 +323,8 @@ var goValued = setOf(
 	"-toolexec", "-trace",
 )
 
-// goVerdict: build, test, vet and install are heavy over a `...` or `all`
-// pattern and narrow over named packages.
+// goVerdict: build, test, vet and install are heavy over a `...` pattern or a
+// name for many packages, such as `all`, and narrow over named packages.
 func goVerdict(args []string) Verdict {
 	sub, rest := subcommand(args, goValued)
 	switch sub {
@@ -294,7 +336,7 @@ func goVerdict(args []string) Verdict {
 		rest = rest[:i]
 	}
 	for _, pkg := range parseArgs(rest, goValued).pastDashes(listed(goValued)).positional {
-		if strings.Contains(pkg, "...") || pkg == "all" {
+		if strings.Contains(pkg, "...") || slices.Contains([]string{"all", "work", "std", "cmd"}, pkg) {
 			return VerdictHeavy
 		}
 	}
@@ -307,23 +349,20 @@ var gradleValued = setOf(
 	"-b", "--build-file", "--include-build", "--priority", "-D", "-P", "--system-prop", "--project-prop",
 )
 
-// gradleVerdict: build, assemble and check are heavy, and a test task is
-// heavy unless --tests narrows it. A task whose name says container or
-// integration is heavy unless --tests comes right after it, before the next
-// task: Gradle applies --tests to the task before it only, so
-// `containerTest test --tests X` still runs every container test.
+// gradleVerdict: build, check and the assemble and bundle tasks are heavy. A
+// test task, or one whose name says container or integration, is heavy unless
+// --tests comes right after it, before the next task: Gradle applies --tests to
+// the task before it only, so `test integrationTest --tests X` still runs every
+// unit test.
 func gradleVerdict(args []string) Verdict {
-	filtered := parseArgs(args, gradleValued).pastDashes(listed(gradleValued)).has("--tests")
 	for _, task := range gradleTasks(args) {
 		name := strings.ToLower(task.name[strings.LastIndex(task.name, ":")+1:])
 		switch {
-		case strings.Contains(name, "container") || strings.Contains(name, "integration"):
-			if !task.filtered {
-				return VerdictHeavy
-			}
-		case name == "build" || name == "assemble" || name == "check" || name == "buildneeded" || name == "builddependents":
+		case strings.HasPrefix(name, "assemble") || strings.HasPrefix(name, "bundle") ||
+			slices.Contains([]string{"build", "check", "buildneeded", "builddependents", "connectedcheck"}, name):
 			return VerdictHeavy
-		case !filtered && (strings.HasSuffix(name, "test") || strings.HasSuffix(name, "tests")):
+		case !task.filtered && (strings.Contains(name, "container") || strings.Contains(name, "integration") ||
+			strings.HasSuffix(name, "test") || strings.HasSuffix(name, "tests")):
 			return VerdictHeavy
 		}
 	}
@@ -366,16 +405,24 @@ func gradleTasks(args []string) []gradleTask {
 var mavenValued = setOf("-pl", "--projects", "-f", "--file", "-s", "--settings", "-T", "--threads", "-rf", "--resume-from", "-P", "--activate-profiles")
 
 // mavenVerdict: a phase that runs the tests or packages is heavy unless
-// -Dtest or -pl narrows it.
+// -Dtest or -pl narrows it. -Dtest leaves the integration tests of the later
+// phases whole, and -Dit.test the unit tests.
 func mavenVerdict(args []string) Verdict {
 	p := parseArgs(args, mavenValued)
-	if p.has("-Dtest", "-Dit.test", "-pl", "--projects") {
+	if p.has("-pl", "--projects") {
 		return VerdictLight
 	}
+	units, integration := p.has("-Dtest"), p.has("-Dit.test", "-DskipITs")
 	for _, goal := range p.pastDashes(listed(mavenValued)).positional {
 		switch goal {
-		case "test", "package", "verify", "install", "deploy", "integration-test":
-			return VerdictHeavy
+		case "test", "package":
+			if !units {
+				return VerdictHeavy
+			}
+		case "verify", "install", "deploy", "integration-test":
+			if !units || !integration {
+				return VerdictHeavy
+			}
 		}
 	}
 	return VerdictLight
@@ -387,55 +434,45 @@ var heavyScripts = setOf("test", "build", "e2e", "lint", "check", "ci", "verify"
 // testRunners are runners a package manager may start by name.
 var testRunners = setOf("vitest", "jest", "mocha", "playwright")
 
-var packageManagerValued = union(scriptFolderOptions, scriptWorkspaceValued, scriptValuedOptions)
-
 // packageManagerVerdict reads `npm test`, `npm run <script>`, `yarn <script>`
 // and the exec forms. A heavy script is heavy unless more words narrow it;
 // another script is for the plan to say. The words after a "--" the script
-// gets do not narrow it: vitest picks no file there.
+// gets do not narrow it: vitest picks no file there. A name that is no heavy
+// script may be a tool pnpm, yarn and bun start from node_modules.
 func packageManagerVerdict(manager string, args []string) Verdict {
-	p := parseArgs(args, packageManagerValued)
-	if len(p.positional) == 0 {
-		return VerdictUnknown
-	}
-	sub, rest := p.positional[0], p.positional[1:]
-	var script string
-	switch sub {
+	valued := managerValued(manager)
+	script, words := subcommand(args, valued)
+	switch script {
 	case "test", "t", "tst":
 		if manager == "bun" {
-			return runnerVerdict(manager, afterWord(args, sub))
+			return runnerVerdict(manager, words)
 		}
 		script = "test"
 	case "run", "run-script":
-		if len(rest) == 0 {
-			return VerdictUnknown
-		}
-		script, rest = rest[0], rest[1:]
+		script, words = subcommand(words, valued)
 	case "exec", "dlx", "x":
-		return npxVerdict(afterWord(args, sub))
+		return npxVerdict(manager, words)
 	case "workspace":
-		if manager == "yarn" && len(rest) > 0 {
-			return packageManagerVerdict(manager, afterWord(args, rest[0]))
+		if manager == "yarn" && len(words) > 0 {
+			return packageManagerVerdict(manager, words[1:])
 		}
 		return VerdictUnknown
 	case "workspaces":
-		if i := slices.Index(args, "run"); manager == "yarn" && i >= 0 {
-			return packageManagerVerdict(manager, args[i:])
+		if i := slices.Index(words, "run"); manager == "yarn" && i >= 0 {
+			return packageManagerVerdict(manager, words[i:])
 		}
 		return VerdictUnknown
 	default:
-		if testRunners[sub] && manager != "npm" {
-			return runnerVerdict(sub, afterWord(args, sub))
-		}
 		if manager == "npm" {
 			return VerdictUnknown
 		}
-		script = sub
 	}
 	if !heavyScript(script) {
-		return VerdictUnknown
+		if manager == "npm" {
+			return VerdictUnknown
+		}
+		return toolVerdict(programName(script), words)
 	}
-	words := rest
 	if call, ok := PackageScript(slices.Concat([]string{manager}, args)); ok {
 		words = call.Args
 	}
@@ -454,24 +491,18 @@ func heavyScript(script string) bool {
 	return false
 }
 
-// afterWord is args after the first word equal to word.
-func afterWord(args []string, word string) []string {
-	if i := slices.Index(args, word); i >= 0 {
-		return args[i+1:]
-	}
-	return nil
-}
-
-// npxVerdict skips npx's own options and reads the program it starts.
-func npxVerdict(args []string) Verdict {
+// npxVerdict skips the options of npx, or of manager's exec, and reads the
+// program it starts. The command of `npx -c` is one word with spaces.
+func npxVerdict(manager string, args []string) Verdict {
+	valued := managerValued(manager)
 	for i := 0; i < len(args); i++ {
 		word := args[i]
 		switch {
-		case word == "--":
-			continue
-		case word == "-p" || word == "--package" || word == "-c" || word == "--call" || packageManagerValued[word]:
+		case word == "-p" || word == "--package" || valued[word]:
 			i++
 		case strings.HasPrefix(word, "-"):
+		case strings.Contains(word, " "):
+			return Judge(slices.Concat(strings.Fields(word), args[i+1:]))
 		default:
 			program := programName(word)
 			if at := strings.LastIndex(program, "@"); at > 0 {
@@ -567,16 +598,22 @@ func bazelVerdict(args []string) Verdict {
 	return VerdictLight
 }
 
-// nodeVerdict: `node --test` runs the built-in test runner, light as tsc is;
-// node running a file may be any build script, for the plan to say.
+var nodeValued = setOf("-r", "--require", "--import", "--loader", "--experimental-loader", "--env-file", "-C", "--conditions")
+
+// nodeVerdict: `node --test` runs the built-in test runner, light as tsc is,
+// and `node --run` a script. A tool started by its file in node_modules is
+// that tool; any other file may be a build script, for the plan to say.
 func nodeVerdict(args []string) Verdict {
-	for _, word := range args {
-		if word == "--test" {
-			return VerdictLight
-		}
-		if !strings.HasPrefix(word, "-") {
-			break
-		}
+	file, rest := subcommand(args, nodeValued)
+	options := args[:len(args)-len(rest)]
+	switch {
+	case slices.Contains(options, "--test"):
+		return VerdictLight
+	case slices.Contains(options, "--run"):
+		return packageManagerVerdict("npm", slices.Concat([]string{"run", file, "--"}, rest))
+	case strings.Contains(file, "node_modules/"):
+		name := programName(file)
+		return toolVerdict(strings.TrimSuffix(name, filepath.Ext(name)), rest)
 	}
 	return VerdictUnknown
 }

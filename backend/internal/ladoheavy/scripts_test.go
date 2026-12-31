@@ -36,6 +36,8 @@ func TestLadoHeavyPackageScript(t *testing.T) {
 		{"npm test --workspaces", true, ScriptCall{Manager: "npm", Script: "test", Workspace: true}},
 		{"pnpm --filter web build", true, ScriptCall{Manager: "pnpm", Script: "build", ByName: true, Workspace: true}},
 		{"pnpm -r test", true, ScriptCall{Manager: "pnpm", Script: "test", Workspace: true}},
+		{"pnpm -w test", true, ScriptCall{Manager: "pnpm", Script: "test", Workspace: true}},
+		{"pnpm --workspace-root run build", true, ScriptCall{Manager: "pnpm", Script: "build", Workspace: true}},
 		{"yarn workspace web build", true, ScriptCall{Manager: "yarn", Workspace: true}},
 		{"bun test", false, ScriptCall{}},
 		{"bun build ./a.ts", false, ScriptCall{}},

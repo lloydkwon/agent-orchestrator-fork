@@ -42,16 +42,46 @@ type ScriptCall struct {
 // scriptFolderOptions name the folder whose package.json the manager reads.
 var scriptFolderOptions = setOf("--prefix", "-C", "--dir", "--cwd")
 
-// scriptWorkspaceOptions pick workspace packages; the first group takes a
-// value.
-var (
-	scriptWorkspaceValued = setOf("-w", "--workspace", "--filter", "-F", "--filter-prod")
-	scriptWorkspaceFlags  = setOf("--workspaces", "-ws", "-r", "--recursive", "--include-workspace-root")
-)
+// managerOptions are a manager's own options for running a script.
+type managerOptions struct {
+	// packages pick workspace packages by their value, everywhere without one.
+	packages, everywhere map[string]bool
+	// valued are the other options that take the next word as their value.
+	valued map[string]bool
+}
 
-// scriptValuedOptions are the managers' other options that take the next
-// word as their value.
-var scriptValuedOptions = setOf("--loglevel", "--userconfig", "--cache", "--registry", "--reporter", "--network-concurrency", "--workspace-concurrency")
+// scriptOptions are the options of each manager: -w takes a package in npm
+// and is --workspace-root in pnpm.
+var scriptOptions = map[string]managerOptions{
+	"npm": {
+		packages:   setOf("-w", "--workspace"),
+		everywhere: setOf("--workspaces", "-ws", "--include-workspace-root", "-iwr"),
+		valued:     setOf("--loglevel", "--userconfig", "--globalconfig", "--cache", "--registry", "--script-shell", "--node-options"),
+	},
+	"pnpm": {
+		packages:   setOf("--filter", "-F", "--filter-prod"),
+		everywhere: setOf("-r", "--recursive", "-w", "--workspace-root"),
+		valued: setOf("--loglevel", "--reporter", "--registry", "--network-concurrency", "--workspace-concurrency",
+			"--resume-from", "--changed-files-ignore-pattern", "--test-pattern"),
+	},
+	"yarn": {
+		valued: setOf("--registry", "--mutex", "--network-concurrency", "--network-timeout", "--cache-folder",
+			"--global-folder", "--link-folder", "--modules-folder", "--preferred-cache-folder", "--use-yarnrc",
+			"--proxy", "--https-proxy"),
+	},
+	"bun": {
+		packages:   setOf("--filter", "-F"),
+		everywhere: setOf("--workspaces"),
+		valued: setOf("-r", "--preload", "--require", "--import", "-c", "--config", "-d", "--define", "-l", "--loader",
+			"--env-file", "--conditions", "--port", "--shell", "--elide-lines", "--install", "--tsconfig-override"),
+	},
+}
+
+// managerValued are the options of manager that take the next word.
+func managerValued(manager string) map[string]bool {
+	options := scriptOptions[manager]
+	return union(scriptFolderOptions, options.packages, options.valued)
+}
 
 // managerCommands are the managers' own commands, which `pnpm <name>`,
 // `yarn <name>` and `bun <name>` run before any script of that name.
@@ -116,7 +146,10 @@ func PackageScript(argv []string) (ScriptCall, bool) {
 // index of the first other word.
 func (c *ScriptCall) skipOptions(args []string, i int) int {
 	for ; i < len(args); i++ {
-		if !strings.HasPrefix(args[i], "-") || args[i] == "-" || args[i] == "--" {
+		if args[i] == "--" {
+			continue
+		}
+		if !strings.HasPrefix(args[i], "-") || args[i] == "-" {
 			return i
 		}
 		i = c.option(args, i)
@@ -128,15 +161,15 @@ func (c *ScriptCall) skipOptions(args []string, i int) int {
 // word: the option's own, or its value's.
 func (c *ScriptCall) option(args []string, i int) int {
 	name, value, inline := strings.Cut(args[i], "=")
-	valued := false
+	options, valued := scriptOptions[c.Manager], false
 	switch {
 	case scriptFolderOptions[name]:
 		valued = true
-	case scriptWorkspaceValued[name]:
+	case options.packages[name]:
 		c.Workspace, valued = true, true
-	case scriptWorkspaceFlags[name]:
+	case options.everywhere[name]:
 		c.Workspace = true
-	case scriptValuedOptions[name]:
+	case options.valued[name]:
 		valued = true
 	}
 	if !valued || inline {

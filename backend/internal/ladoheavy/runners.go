@@ -217,9 +217,9 @@ func runnerVerdict(runner string, args []string) Verdict {
 	case "vitest":
 		if len(positional) > 0 {
 			switch positional[0] {
-			case "run", "watch", "dev":
+			case "run", "watch", "dev", "bench":
 				positional = positional[1:]
-			case "related", "list", "bench", "init":
+			case "related", "list", "init":
 				return VerdictLight
 			}
 		}

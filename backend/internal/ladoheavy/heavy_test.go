@@ -39,6 +39,9 @@ func TestLadoHeavy(t *testing.T) {
 		{"./gradlew containerTest --tests X integrationTest --tests Y", false},
 		{"./gradlew containerTest --tests X integrationTest", true},
 		{"./gradlew test --tests=X", false},
+		{"./gradlew test integrationTest --tests X", true},
+		{"./gradlew :core:test --tests A :api:test --tests B", false},
+		{"./gradlew :app:assembleDebug", true},
 		{"./gradlew clean", false},
 		{"./gradlew --stop", false},
 		{"./gradlew -p sub dependencies", false},
@@ -81,6 +84,18 @@ func TestLadoHeavy(t *testing.T) {
 		{"pnpm -r test -- --testTimeout 30000", true},
 		{"pnpm build -- --mode=production", true},
 		{"yarn test --coverage -- --verbose", true},
+		{"npm run -- test", true},
+		{"pnpm -w test", true},
+		{"pnpm -w test src/a.test.ts", false},
+		{"pnpm run --workspace-root build", true},
+		{"npm -w web test", true},
+		{"pnpm vite build", true},
+		{"pnpm vite dev", false},
+		{"yarn run vitest run", true},
+		{"yarn run vitest run src/a.test.ts", false},
+		{"yarn --cwd vite vite build", true},
+		{"bun --bun next build", true},
+		{"npm run vite build", false},
 		{"npm install", false},
 		{"npm run dev", false},
 		// Runners
@@ -98,6 +113,7 @@ func TestLadoHeavy(t *testing.T) {
 		{"vitest run src/a.test.ts --shard=1/2", false},
 		{"npx vitest run -t 'some name'", false},
 		{"npx vitest related src/a.ts", false},
+		{"npx vitest bench", true},
 		{"npx playwright test e2e/login.spec.ts", false},
 		{"npx playwright test -g login", false},
 		{"npx playwright install", false},
@@ -167,6 +183,15 @@ func TestLadoHeavy(t *testing.T) {
 		{"./gradlew -- test --tests FooTest", false},
 		{"mvn -- verify", true},
 		{"bazel test -- //... -//slow/...", true},
+		// Another program starts the tool.
+		{"npx cross-env NODE_ENV=test vitest run", true},
+		{"uv run --with pytest-cov pytest --cov src", true},
+		{"uv run pytest tests/test_a.py", false},
+		{"/usr/bin/time -v go test ./...", true},
+		{"taskset -c 0-3 go test ./internal/cli/", false},
+		{"node --experimental-vm-modules node_modules/jest/bin/jest.js", true},
+		{"node --run test", true},
+		{"npx run-s typecheck test", true},
 		// The tool's own options come before its command.
 		{"go -C backend test ./...", true},
 		{"go -C backend test ./internal/cli/", false},
@@ -216,6 +241,9 @@ func TestLadoHeavy(t *testing.T) {
 		{"mvn clean install", true},
 		{"./mvnw verify", true},
 		{"mvn -Dtest=FooTest test", false},
+		{"mvn -Dtest=FooTest verify", true},
+		{"mvn -Dit.test=FooIT verify", true},
+		{"mvn -Dtest=FooTest -DskipITs verify", false},
 		{"mvn dependency:tree", false},
 		{"dotnet test", true},
 		{"dotnet test --filter Name~Foo", false},
@@ -291,6 +319,9 @@ func TestLadoHeavyJudge(t *testing.T) {
 func TestLadoHeavyIgnoresPlanWithoutCommands(t *testing.T) {
 	if Heavy([]string{"make", "e2e"}, nil) {
 		t.Fatal("an unknown command is heavy without a plan")
+	}
+	if !Heavy([]string{"npx", "-c", "vitest run"}, nil) || Heavy([]string{"npx", "-c", "vitest run src/a.test.ts"}, nil) {
+		t.Fatal("the command of npx -c is not judged")
 	}
 	if !Heavy([]string{`C:\repo\gradlew.bat`, "build"}, nil) {
 		t.Fatal("a Windows path to gradlew.bat is not read as gradlew")
