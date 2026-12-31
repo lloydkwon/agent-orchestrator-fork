@@ -36,6 +36,11 @@ func (s *Store) UpdateSessionWithLaunchOptions(ctx context.Context, rec domain.S
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	return s.inTx(ctx, "update session with launch options", func(q *gen.Queries) error {
+		// LADO fork (#116): a record read through a list keeps its stored prompt bodies.
+		rec, err := ladoKeepStoredPrompts(ctx, q, rec)
+		if err != nil {
+			return err
+		}
 		if err := q.UpdateSession(ctx, recordToUpdate(rec)); err != nil {
 			return err
 		}
