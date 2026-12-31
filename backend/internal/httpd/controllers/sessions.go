@@ -3826,15 +3826,23 @@ func (c *SessionsController) withLatestMessages(r *http.Request, views []Session
 // session the latestMessage its single read shows. The list leaves such a
 // session's latest user prompt out, so a row still without a line after its
 // transcript and assistant update is filled from one batch read of the stored
-// prompts. Best-effort, like withLatestMessages.
+// prompts. A chat that shows nothing yet stays empty, as its single read does.
+// Best-effort, like withLatestMessages.
 func (c *SessionsController) withOmittedPrompts(r *http.Request, views []SessionView) []SessionView {
 	reader, ok := c.LatestMessages.(SessionLatestUserPromptReader)
 	if !ok || len(views) == 0 {
 		return views
 	}
+	unshown, err := c.ladoChatsShowingNothing(r, views)
+	if err != nil {
+		return views
+	}
+	fills := func(v SessionView) bool {
+		return v.LatestMessage == "" && v.Metadata.PromptsOmitted && !unshown[v.ID]
+	}
 	var ids []domain.SessionID
 	for _, v := range views {
-		if v.LatestMessage == "" && v.Metadata.PromptsOmitted {
+		if fills(v) {
 			ids = append(ids, v.ID)
 		}
 	}
@@ -3846,14 +3854,38 @@ func (c *SessionsController) withOmittedPrompts(r *http.Request, views []Session
 		return views
 	}
 	for i := range views {
-		if views[i].LatestMessage != "" || !views[i].Metadata.PromptsOmitted {
-			continue
-		}
-		if text, ok := texts[views[i].ID]; ok {
+		if text, ok := texts[views[i].ID]; ok && fills(views[i]) {
 			views[i].LatestMessage = latestMessageLine(text)
 		}
 	}
 	return views
+}
+
+// ladoChatsShowingNothing (LADO fork, #116) names the listed chats whose line
+// withLatestMessages emptied on purpose: an orchestrator whose project chat
+// shows nothing yet answers with an empty text. Only the chat rows
+// withOmittedPrompts would otherwise fill are asked.
+func (c *SessionsController) ladoChatsShowingNothing(r *http.Request, views []SessionView) (map[domain.SessionID]bool, error) {
+	var chats []domain.SessionID
+	for _, v := range views {
+		if v.Mode == domain.SessionModeChat && v.LatestMessage == "" && v.Metadata.PromptsOmitted {
+			chats = append(chats, v.ID)
+		}
+	}
+	if len(chats) == 0 {
+		return nil, nil
+	}
+	texts, err := c.LatestMessages.SessionLatestMessages(r.Context(), chats)
+	if err != nil {
+		return nil, err
+	}
+	unshown := make(map[domain.SessionID]bool, len(texts))
+	for id, text := range texts {
+		if text == "" {
+			unshown[id] = true
+		}
+	}
+	return unshown, nil
 }
 
 // withReadStates fills each listed session's reply and read positions.
