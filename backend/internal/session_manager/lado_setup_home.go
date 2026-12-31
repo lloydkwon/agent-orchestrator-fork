@@ -42,12 +42,15 @@ func (m *Manager) SetLadoSetupHome(home ports.LadoSetupHome) {
 // issue #67) and LADO's virtual X display (applyLadoWorkerDisplay, issue #72;
 // a Codex start gets the display too). Before any of that, and before any
 // return, every start of any agent loses an inherited AO_LADO_OWNER and an
-// execution worker's gets its own (applyLadoOwnerMark, LADO fork #117).
+// execution worker's gets its own (applyLadoOwnerMark, LADO fork #117). Every
+// start likewise loses inherited turn marks (clearLadoHeavyEnv, LADO fork
+// #118), and applyLadoWorkerEnv puts AO_LADO_HEAVY back on a worker.
 func (m *Manager) applyLadoSetupHome(ctx context.Context, agent ports.Agent, id domain.SessionID, env map[string]string) error {
 	if env == nil {
 		return nil
 	}
 	m.applyLadoOwnerMark(ctx, id, env) // LADO fork #117: every agent, before any return
+	clearLadoHeavyEnv(env)             // LADO fork #118: likewise
 	if !m.isClaudeCodeAgent(agent) {
 		if m.isAgentFor(agent, domain.HarnessCodex) {
 			m.applyLadoCodexLaunchEnv(ctx, id, env)
@@ -55,7 +58,7 @@ func (m *Manager) applyLadoSetupHome(ctx context.Context, agent ports.Agent, id 
 		}
 		return nil
 	}
-	if m.ladoSetupHome == nil && m.ladoClaudeChrome == nil && m.ladoLaunchValues == nil && m.ladoWorkerTools == nil && m.ladoWorkerDisplay == nil {
+	if m.ladoSetupHome == nil && m.ladoClaudeChrome == nil && m.ladoLaunchValues == nil && m.ladoWorkerTools == nil && m.ladoWorkerDisplay == nil && m.ladoHeavy == nil {
 		return nil
 	}
 	rec, err := m.getRecord(ctx, id)
@@ -71,7 +74,7 @@ func (m *Manager) applyLadoSetupHome(ctx context.Context, agent ports.Agent, id 
 		return fmt.Errorf("LADO setup home: %w", err)
 	}
 	m.applyLadoLaunchEnv(ctx, rec, domain.HarnessClaudeCode, env)
-	m.applyLadoWorkerEnv(ctx, rec, env) // issue #44: base branch push guard
+	m.applyLadoWorkerEnv(ctx, rec, env) // issue #44: base branch push guard; #118: the plan's test commands
 	if m.ladoSetupHome == nil {
 		m.applyLadoWorkerTools(ctx, agent, rec, env)
 		m.applyLadoWorkerDisplay(ctx, rec, env)

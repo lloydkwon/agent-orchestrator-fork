@@ -584,6 +584,7 @@ type Manager struct {
 	// execution worker, see lado_worker_env.go. Empty leaves AO_LADO_OWNER
 	// off every launch.
 	ladoOwnerKey string
+	ladoHeavy    LadoHeavyCommands // LADO fork (#118): see lado_worker_env.go.
 	// LADO fork: sessions a reboot stopped start again, see
 	// lado_startup_restore.go.
 	ladoStartupRestore *ladoStartupRestoreState
