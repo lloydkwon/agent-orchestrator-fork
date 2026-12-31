@@ -206,7 +206,7 @@ func (q *Queries) FailLadoQueueEntry(ctx context.Context, arg FailLadoQueueEntry
 const getLadoDispatchSettings = `-- name: GetLadoDispatchSettings :one
 SELECT id, max_concurrent, max_run_minutes, hold_on_memory_tight, updated_at,
     max_plan_workers, plan_review_skip, plan_review_skip_max_paths, plan_review_patterns,
-    max_workers, hold_on_disk_low, min_free_disk_gb, restore_on_start
+    max_workers, hold_on_disk_low, min_free_disk_gb, restore_on_start, max_heavy_runs
 FROM lado_dispatch_settings
 WHERE id = 1
 `
@@ -228,6 +228,7 @@ func (q *Queries) GetLadoDispatchSettings(ctx context.Context) (LadoDispatchSett
 		&i.HoldOnDiskLow,
 		&i.MinFreeDiskGb,
 		&i.RestoreOnStart,
+		&i.MaxHeavyRuns,
 	)
 	return i, err
 }
@@ -1285,9 +1286,9 @@ const upsertLadoDispatchSettings = `-- name: UpsertLadoDispatchSettings :exec
 INSERT INTO lado_dispatch_settings (
     id, max_concurrent, max_run_minutes, hold_on_memory_tight, updated_at,
     max_plan_workers, plan_review_skip, plan_review_skip_max_paths, plan_review_patterns,
-    max_workers, hold_on_disk_low, min_free_disk_gb, restore_on_start
+    max_workers, hold_on_disk_low, min_free_disk_gb, restore_on_start, max_heavy_runs
 )
-VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (id) DO UPDATE SET
     max_concurrent = excluded.max_concurrent,
     max_run_minutes = excluded.max_run_minutes,
@@ -1300,7 +1301,8 @@ ON CONFLICT (id) DO UPDATE SET
     max_workers = excluded.max_workers,
     hold_on_disk_low = excluded.hold_on_disk_low,
     min_free_disk_gb = excluded.min_free_disk_gb,
-    restore_on_start = excluded.restore_on_start
+    restore_on_start = excluded.restore_on_start,
+    max_heavy_runs = excluded.max_heavy_runs
 `
 
 type UpsertLadoDispatchSettingsParams struct {
@@ -1316,6 +1318,7 @@ type UpsertLadoDispatchSettingsParams struct {
 	HoldOnDiskLow          int64
 	MinFreeDiskGb          int64
 	RestoreOnStart         int64
+	MaxHeavyRuns           int64
 }
 
 func (q *Queries) UpsertLadoDispatchSettings(ctx context.Context, arg UpsertLadoDispatchSettingsParams) error {
@@ -1332,6 +1335,7 @@ func (q *Queries) UpsertLadoDispatchSettings(ctx context.Context, arg UpsertLado
 		arg.HoldOnDiskLow,
 		arg.MinFreeDiskGb,
 		arg.RestoreOnStart,
+		arg.MaxHeavyRuns,
 	)
 	return err
 }
