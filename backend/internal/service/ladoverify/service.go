@@ -289,6 +289,9 @@ type Service struct {
 	// it alone and is never held while git reads a remote.
 	upstreamMu   sync.Mutex
 	upstreamTags map[string]upstreamTagRead
+	// order keeps what EarlierOverlaps read of PR heads and the read
+	// failures it logged (mergeorder.go, #115), under its own lock.
+	order mergeOrderMemo
 }
 
 // New returns a Service.
