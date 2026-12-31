@@ -515,6 +515,32 @@ describe("SessionsBoard", () => {
 		expect(screen.queryByRole("link", { name: /Issue/ })).not.toBeInTheDocument();
 	});
 
+	it("puts a held LADO run's state and reason on the card's status line", () => {
+		const held = boardSession({ id: "held", status: "pr_open", title: "held task", displayStatus: "Merge on hold", ladoMerge: { ready: false, state: "validating", reason: "base_overlap" } });
+		expect(toBoardSessionPresentation(held).prMix).toEqual({ lead: "Validating", detail: "Base moved" });
+	});
+
+	it("names a held LADO run in the reader's language, never the daemon's Merge on hold", async () => {
+		const held = { status: "pr_open", kanbanColumn: "validating", displayStatus: "Merge on hold" } as const;
+		workspaceQueryMock.mockReturnValue({
+			data: [workspaceWithSessions([
+				boardSession({ ...held, id: "held", title: "held task", ladoMerge: { ready: false, state: "validating", reason: "base_overlap" } }),
+				boardSession({ ...held, id: "bare", title: "bare task" }),
+			])],
+			isSuccess: true, isError: false,
+		});
+		await appI18n.changeLanguage("ko");
+		try {
+			renderBoard("p1");
+			const status = (title: string) => within(screen.getByText(title).closest('[data-testid="board-session-card"]') as HTMLElement).getByTestId("session-status");
+			expect(status("held task")).toHaveTextContent("검증 중 · base 이동");
+			expect(status("bare task")).toHaveTextContent("병합 보류");
+			expect(screen.queryByText(/Merge on hold/)).not.toBeInTheDocument();
+		} finally {
+			await appI18n.changeLanguage("en");
+		}
+	});
+
 	it("uses the last human message time rather than generic session updatedAt", () => {
 		const presentation = toBoardSessionPresentation(
 			boardSession({

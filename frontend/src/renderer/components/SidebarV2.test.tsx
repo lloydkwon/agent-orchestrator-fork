@@ -734,6 +734,19 @@ describe("Sessions and orchestrators", () => {
 		expect(detail?.querySelector('[data-session-agent="claude-code"]')).not.toBeNull();
 	});
 
+	it("says why a held LADO run waits where its PR line would say ready to merge", () => {
+		useSidebarViewStore.setState({ density: "detailed" });
+		const held = {
+			...session,
+			ladoMerge: { ready: false, state: "validating" as const, reason: "base_overlap" },
+			prs: [{ url: "https://github.com/acme/app/pull/7", number: 7, state: "open" as const, ci: "passing", review: "approved", mergeability: "mergeable", reviewComments: false, updatedAt: "2026-06-30T00:00:00Z" }],
+		};
+		renderSidebar({ workspaces: [{ ...workspace, sessions: [held] }] });
+
+		const detail = screen.getByRole("button", { name: "Open fix login" }).querySelector("[data-session-detail]");
+		expect(detail?.querySelector("[data-session-detail-text]")).toHaveTextContent("#7 Validating · Base moved");
+	});
+
 	it("adds the project and agent on a second line in the Detailed density", () => {
 		useSidebarViewStore.setState({ density: "detailed" });
 		renderSidebar({ workspaces: [project, adhoc] });

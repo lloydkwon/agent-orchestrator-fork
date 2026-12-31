@@ -38,6 +38,7 @@ import { LOCAL_HOST } from "../../lib/hosts";
 import { sessionNavigateTarget } from "../../lib/navigate-to-session";
 import { savedRemoteHosts, subscribeSavedRemoteHosts } from "../../lib/saved-remote-hosts";
 import { AgentAvatar } from "../AgentAvatar";
+import { ladoMergeHold } from "../lado/lado-merge-hold";
 import { SessionActivityGlyph, SessionMarkerIcon } from "../SessionMarkerGlyph";
 import { AGENT_LABELS, agentLabel, type AgentId } from "../../lib/agent-options";
 import { Pressable } from "../ui/pressable";
@@ -1383,7 +1384,8 @@ function workerCardState(session: WorkspaceSession | undefined, report: WorkerUp
 	if (marker === "ready") return { glyph: "ready", label: t("shell.activityReady") };
 	if (marker === "merged") return { glyph: "merged", label: t("shell.activityMerged") };
 	const open = session.prs.find((pr) => pr.state === "open" || pr.state === "draft");
-	if (open) return { glyph: "pr", label: prQuickStatus(open).label };
+	// LADO fork (#115): a held LADO run's worker line says why it waits instead of "ready to merge".
+	if (open) return { glyph: "pr", label: prQuickStatus(open, undefined, undefined, false, ladoMergeHold(session.ladoMerge, t)).label };
 	if (report?.state === "done") return { glyph: "idle", label: t("chat.subagent.state.done") };
 	if (session.activity?.state === "exited" || session.status === "exited") return { glyph: "idle", label: t("inspector.workersState.ended") };
 	return { glyph: "idle", label: t("activity.idle") };
