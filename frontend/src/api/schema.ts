@@ -14570,12 +14570,16 @@ export interface components {
             taskId: string;
         };
         LadoDispatchSettingsResponse: {
+            /** @description The number of heavy runs at once that maxHeavyRuns -1 stands for on this computer: the core count divided by 10, kept within 1 to 4. */
+            readonly autoMaxHeavyRuns: number;
             /** @description Keep new runs and parts waiting while the free disk space is under minFreeDiskGb. */
             holdOnDiskLow: boolean;
             /** @description Keep queued work and plan requests waiting while memory pressure is tight. */
             holdOnMemoryTight: boolean;
             /** @description How many tasks run at once across projects; a task split into parts counts once. Each project has its own cap too. */
             maxConcurrent: number;
+            /** @description How many heavy builds and tests LADO workers run at once on this computer, the rest waiting their turn: -1 lets LADO pick from the core count (autoMaxHeavyRuns), 0 turns the waiting off. */
+            maxHeavyRuns: number;
             /** @description How many plan requests run their plan workers at once across projects, apart from the executions' caps; a designer and its critic count as one. */
             maxPlanWorkers: number;
             /**
@@ -20463,6 +20467,7 @@ export interface components {
             holdOnDiskLow?: null | boolean;
             holdOnMemoryTight: boolean;
             maxConcurrent: number;
+            maxHeavyRuns?: null | number;
             maxPlanWorkers?: null | number;
             /** @enum {integer} */
             maxRunMinutes: 0 | 60 | 120 | 240 | 480 | 720 | 1440;

@@ -42748,6 +42748,12 @@ components:
       type: object
     LadoDispatchSettingsResponse:
       properties:
+        autoMaxHeavyRuns:
+          description: 'The number of heavy runs at once that maxHeavyRuns -1 stands
+            for on this computer: the core count divided by 10, kept within 1 to 4.'
+          minimum: 1
+          readOnly: true
+          type: integer
         holdOnDiskLow:
           description: Keep new runs and parts waiting while the free disk space is
             under minFreeDiskGb.
@@ -42761,6 +42767,13 @@ components:
             parts counts once. Each project has its own cap too.
           maximum: 8
           minimum: 1
+          type: integer
+        maxHeavyRuns:
+          description: 'How many heavy builds and tests LADO workers run at once on
+            this computer, the rest waiting their turn: -1 lets LADO pick from the
+            core count (autoMaxHeavyRuns), 0 turns the waiting off.'
+          maximum: 8
+          minimum: -1
           type: integer
         maxPlanWorkers:
           description: How many plan requests run their plan workers at once across
@@ -42820,6 +42833,8 @@ components:
       - holdOnDiskLow
       - minFreeDiskGb
       - restoreOnStart
+      - maxHeavyRuns
+      - autoMaxHeavyRuns
       type: object
     LadoEffectiveAgentResponse:
       properties:
@@ -57701,6 +57716,12 @@ components:
           maximum: 8
           minimum: 1
           type: integer
+        maxHeavyRuns:
+          maximum: 8
+          minimum: -1
+          type:
+          - "null"
+          - integer
         maxPlanWorkers:
           maximum: 8
           minimum: 1

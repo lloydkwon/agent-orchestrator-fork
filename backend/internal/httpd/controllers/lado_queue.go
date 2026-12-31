@@ -6,6 +6,7 @@ package controllers
 import (
 	"context"
 	"net/http"
+	"runtime"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -175,12 +176,22 @@ func (c *LadoController) putDispatchSettings(w http.ResponseWriter, r *http.Requ
 		}
 		change.MaxWorkers = *req.MaxWorkers
 	}
-	if req.HoldOnDiskLow != nil || req.MinFreeDiskGB != nil {
-		current, err := c.Queue.Settings(r.Context())
-		if err != nil {
+	// The disk fields and the heavy runs keep their stored values when left
+	// out: the service cannot tell a false or a 0, which mean off, from "not
+	// sent".
+	var current domain.LadoDispatchSettings
+	if req.HoldOnDiskLow != nil || req.MinFreeDiskGB != nil || req.MaxHeavyRuns == nil {
+		var err error
+		if current, err = c.Queue.Settings(r.Context()); err != nil {
 			envelope.WriteError(w, r, err)
 			return
 		}
+	}
+	change.MaxHeavyRuns = current.MaxHeavyRuns
+	if req.MaxHeavyRuns != nil {
+		change.MaxHeavyRuns = *req.MaxHeavyRuns
+	}
+	if req.HoldOnDiskLow != nil || req.MinFreeDiskGB != nil {
 		change.HoldOnDiskLow, change.MinFreeDiskGB = current.HoldOnDiskLow, current.MinFreeDiskGB
 		if req.HoldOnDiskLow != nil {
 			change.HoldOnDiskLow = *req.HoldOnDiskLow
@@ -409,6 +420,7 @@ func ladoDispatchSettingsResponse(settings domain.LadoDispatchSettings) LadoDisp
 	if patterns == nil {
 		patterns = map[string][]string{}
 	}
+	auto := domain.LadoDispatchSettings{MaxHeavyRuns: domain.LadoHeavyAuto}
 	return LadoDispatchSettingsResponse{
 		MaxConcurrent:     settings.MaxConcurrent,
 		MaxRunMinutes:     settings.MaxRunMinutes,
@@ -417,10 +429,12 @@ func ladoDispatchSettingsResponse(settings domain.LadoDispatchSettings) LadoDisp
 		PlanReview: LadoPlanReviewSettingsDTO{
 			Skip: settings.PlanReview.Skip, MaxPaths: settings.PlanReview.MaxPaths, Patterns: patterns,
 		},
-		MaxWorkers:     settings.MaxWorkers,
-		HoldOnDiskLow:  settings.HoldOnDiskLow,
-		MinFreeDiskGB:  settings.MinFreeDiskGB,
-		RestoreOnStart: settings.RestoreOnStart.On(),
-		UpdatedAt:      ladoOptionalTime(settings.UpdatedAt),
+		MaxWorkers:       settings.MaxWorkers,
+		HoldOnDiskLow:    settings.HoldOnDiskLow,
+		MinFreeDiskGB:    settings.MinFreeDiskGB,
+		RestoreOnStart:   settings.RestoreOnStart.On(),
+		MaxHeavyRuns:     settings.MaxHeavyRuns,
+		AutoMaxHeavyRuns: auto.HeavyRunsFor(runtime.NumCPU()),
+		UpdatedAt:        ladoOptionalTime(settings.UpdatedAt),
 	}
 }
