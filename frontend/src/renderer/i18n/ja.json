@@ -9920,5 +9920,9 @@
 	"lado.reason.merge_state_unreadable": "LADO がマージ状態を読み取れません",
 	"lado.reason.earlier_overlap": "先行タスクと同じファイルを変更 · そのタスクの後にマージ",
 	"lado.reason.earlier_overlapWith": "先行タスク {{issue}} と同じファイルを変更 · そのタスクの後にマージ",
-	"displayStatus.mergeOnHold": "マージ保留"
+	"displayStatus.mergeOnHold": "マージ保留",
+	"lado.runs.maxHeavyRuns": "同時に実行する重い処理",
+	"lado.runs.maxHeavyRunsHint": "LADO のワーカーがこのコンピューターで同時に実行するフルビルドとテストの数です。残りは順番を待ちます。オフにするとすべて同時に実行されます。",
+	"lado.runs.heavyAuto": "自動 ({{value}})",
+	"lado.runs.heavyOff": "オフ"
 }

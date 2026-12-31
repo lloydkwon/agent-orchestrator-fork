@@ -10586,5 +10586,9 @@
 	"lado.reason.merge_state_unreadable": "LADO не смог прочитать состояние слияния",
 	"lado.reason.earlier_overlap": "Сливать после более ранней задачи, которая меняет те же файлы",
 	"lado.reason.earlier_overlapWith": "Сливать после более ранней задачи {{issue}}, которая меняет те же файлы",
-	"displayStatus.mergeOnHold": "Слияние отложено"
+	"displayStatus.mergeOnHold": "Слияние отложено",
+	"lado.runs.maxHeavyRuns": "Тяжёлых запусков одновременно",
+	"lado.runs.maxHeavyRunsHint": "Сколько полных сборок и тестов воркеры LADO запускают одновременно на этом компьютере; остальные ждут своей очереди. Если выключено, все запускаются сразу.",
+	"lado.runs.heavyAuto": "Автоматически ({{value}})",
+	"lado.runs.heavyOff": "Выкл."
 }

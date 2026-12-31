@@ -10257,5 +10257,9 @@
 	"lado.reason.merge_state_unreadable": "O LADO não conseguiu ler o estado de merge",
 	"lado.reason.earlier_overlap": "Fazer o merge depois da tarefa anterior que altera os mesmos arquivos",
 	"lado.reason.earlier_overlapWith": "Fazer o merge depois da tarefa anterior {{issue}}, que altera os mesmos arquivos",
-	"displayStatus.mergeOnHold": "Merge suspenso"
+	"displayStatus.mergeOnHold": "Merge suspenso",
+	"lado.runs.maxHeavyRuns": "Execuções pesadas ao mesmo tempo",
+	"lado.runs.maxHeavyRunsHint": "Quantos builds e testes completos os workers do LADO executam ao mesmo tempo neste computador; os demais esperam a vez. Desativado deixa todos rodarem ao mesmo tempo.",
+	"lado.runs.heavyAuto": "Automático ({{value}})",
+	"lado.runs.heavyOff": "Desativado"
 }

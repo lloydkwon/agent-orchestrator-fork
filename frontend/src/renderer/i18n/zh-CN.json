@@ -9902,5 +9902,9 @@
 	"lado.reason.merge_state_unreadable": "LADO 无法读取合并状态",
 	"lado.reason.earlier_overlap": "与先前任务修改相同的文件 · 在该任务之后合并",
 	"lado.reason.earlier_overlapWith": "与先前任务 {{issue}} 修改相同的文件 · 在该任务之后合并",
-	"displayStatus.mergeOnHold": "暂缓合并"
+	"displayStatus.mergeOnHold": "暂缓合并",
+	"lado.runs.maxHeavyRuns": "同时进行的重型运行",
+	"lado.runs.maxHeavyRunsHint": "LADO 工作者在这台电脑上同时运行的完整构建和测试数量，其余的排队等待。关闭后全部同时运行。",
+	"lado.runs.heavyAuto": "自动（{{value}}）",
+	"lado.runs.heavyOff": "关闭"
 }
