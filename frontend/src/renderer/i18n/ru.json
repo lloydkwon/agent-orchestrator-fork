@@ -10581,5 +10581,10 @@
 	"lado.presence.integration.optionalChecksFailed": "Необязательные проверки, завершившиеся ошибкой ({{count}}): {{examples}}. Они не блокируют слияние.",
 	"lado.presence.integration.optionalChecksRunning": "Необязательные проверки, которые ещё выполняются ({{count}}): {{examples}}. LADO выполняет слияние, не дожидаясь их.",
 	"lado.verify.checks.optionalFailed": "Необязательные, с ошибкой: {{names}}",
-	"lado.verify.checks.optionalRunning": "Необязательные, ещё выполняются: {{names}}"
+	"lado.verify.checks.optionalRunning": "Необязательные, ещё выполняются: {{names}}",
+	"lado.reason.db_change_pending": "Ожидание применения изменений базы данных",
+	"lado.reason.merge_state_unreadable": "LADO не смог прочитать состояние слияния",
+	"lado.reason.earlier_overlap": "Сливать после более ранней задачи, которая меняет те же файлы",
+	"lado.reason.earlier_overlapWith": "Сливать после более ранней задачи {{issue}}, которая меняет те же файлы",
+	"displayStatus.mergeOnHold": "Слияние отложено"
 }

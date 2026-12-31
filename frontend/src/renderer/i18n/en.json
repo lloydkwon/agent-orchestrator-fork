@@ -9895,5 +9895,10 @@
 	"lado.presence.integration.optionalChecksFailed": "Failed checks that are not required ({{count}}): {{examples}}. They do not block the merge.",
 	"lado.presence.integration.optionalChecksRunning": "Checks still running that are not required ({{count}}): {{examples}}. LADO merges without waiting for them.",
 	"lado.verify.checks.optionalFailed": "Not required, failed: {{names}}",
-	"lado.verify.checks.optionalRunning": "Not required, still running: {{names}}"
+	"lado.verify.checks.optionalRunning": "Not required, still running: {{names}}",
+	"lado.reason.db_change_pending": "Waiting for the database changes to be applied",
+	"lado.reason.merge_state_unreadable": "LADO could not read the merge state",
+	"lado.reason.earlier_overlap": "Merge after the earlier task that changes the same files",
+	"lado.reason.earlier_overlapWith": "Merge after earlier task {{issue}}, which changes the same files",
+	"displayStatus.mergeOnHold": "Merge on hold"
 }

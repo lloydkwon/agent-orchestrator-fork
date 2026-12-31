@@ -78,6 +78,8 @@ export const DISPLAY_STATUSES = [
 	"Waiting on base PR",
 	"Mergeable",
 	"Approved",
+	// LADO fork (#115): a LADO run that cannot merge yet lowers Mergeable and Approved to this.
+	"Merge on hold",
 	"Merged",
 	"Closed without merge",
 	"Terminated",
