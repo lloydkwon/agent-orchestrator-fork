@@ -91,7 +91,7 @@ func (j *ladoScriptJudge) script(call ladoheavy.ScriptCall, dir string, depth in
 		}
 		verdicts = append(verdicts, j.line(line, pkgDir, depth+1, part.args))
 	}
-	return ladoCombineVerdicts(verdicts), true
+	return ladoheavy.AllOf(verdicts), true
 }
 
 // ladoScriptPackageDir is the folder whose package.json a script call reads:
@@ -164,18 +164,14 @@ func (j *ladoScriptJudge) line(line, dir string, depth int, args []string) ladoh
 		case "popd":
 			dir = ""
 			verdict = ladoheavy.VerdictLight
-		case "bash", "sh", "zsh", "dash", "ksh":
-			if script, ok := ladoShellScriptArg(words[1:]); ok {
-				verdict = j.line(script, cmdDir, depth+1, nil)
-			} else {
-				verdict = ladoheavy.Judge(words)
-			}
-		case "eval":
-			verdict = j.line(strings.Join(words[1:], " "), cmdDir, depth+1, nil)
 		case "run-s", "run-p", "npm-run-all":
 			verdict = j.runAll(words[1:], cmdDir, depth)
 		default:
-			verdict = j.call(words, cmdDir, depth)
+			if inner, ok := ladoInnerShellLine(words); ok {
+				verdict = j.line(inner, cmdDir, depth+1, nil)
+			} else {
+				verdict = j.call(words, cmdDir, depth)
+			}
 		}
 		verdicts = append(verdicts, verdict)
 	}
@@ -186,7 +182,7 @@ func (j *ladoScriptJudge) line(line, dir string, depth int, args []string) ladoh
 	for _, nested := range parsed.nested {
 		verdicts = append(verdicts, j.line(nested, nestedDir, depth+1, nil))
 	}
-	return ladoCombineVerdicts(verdicts)
+	return ladoheavy.AllOf(verdicts)
 }
 
 // call judges one command inside a script: a script it calls by its content,
@@ -210,7 +206,7 @@ func (j *ladoScriptJudge) runAll(args []string, dir string, depth int) ladoheavy
 	for _, word := range args {
 		switch {
 		case word == "--":
-			return ladoCombineVerdicts(verdicts)
+			return ladoheavy.AllOf(verdicts)
 		case strings.HasPrefix(word, "-"):
 			continue
 		case strings.ContainsAny(word, "*?{[ "):
@@ -222,19 +218,19 @@ func (j *ladoScriptJudge) runAll(args []string, dir string, depth int) ladoheavy
 	if len(verdicts) == 0 {
 		return ladoheavy.VerdictUnknown
 	}
-	return ladoCombineVerdicts(verdicts)
+	return ladoheavy.AllOf(verdicts)
 }
 
-// ladoCombineVerdicts: one heavy command makes a line heavy; it is light only
-// when every command is.
-func ladoCombineVerdicts(verdicts []ladoheavy.Verdict) ladoheavy.Verdict {
-	if slices.Contains(verdicts, ladoheavy.VerdictHeavy) {
-		return ladoheavy.VerdictHeavy
+// ladoInnerShellLine is the line words hand to a shell: `sh -c <line>`, `eval`
+// and `npx -c <line>`.
+func ladoInnerShellLine(words []string) (string, bool) {
+	switch ladoProgram(words[0]) {
+	case "bash", "sh", "zsh", "dash", "ksh":
+		return ladoShellScriptArg(words[1:])
+	case "eval":
+		return strings.Join(words[1:], " "), true
 	}
-	if slices.Contains(verdicts, ladoheavy.VerdictUnknown) {
-		return ladoheavy.VerdictUnknown
-	}
-	return ladoheavy.VerdictLight
+	return ladoheavy.ShellLine(words)
 }
 
 // ladoHeavyChangeDir follows cd or pushd from dir; it gives "" for a folder

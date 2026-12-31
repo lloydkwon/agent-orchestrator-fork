@@ -188,6 +188,8 @@ func TestLadoHeavy(t *testing.T) {
 		{"uv run --with pytest-cov pytest --cov src", true},
 		{"uv run pytest tests/test_a.py", false},
 		{"/usr/bin/time -v go test ./...", true},
+		{"taskset -c 0-3 go test ./...", true},
+		{"taskset 3 go test ./...", true},
 		{"taskset -c 0-3 go test ./internal/cli/", false},
 		{"node --experimental-vm-modules node_modules/jest/bin/jest.js", true},
 		{"node --run test", true},
@@ -316,12 +318,46 @@ func TestLadoHeavyJudge(t *testing.T) {
 	}
 }
 
+// A rule that only guesses must not say light: the plan would not be asked.
+func TestLadoHeavyAsksThePlanAboutGuesses(t *testing.T) {
+	for cmd, asked := range map[string]bool{
+		"poetry run test":                         true,
+		"pipenv run test":                         true,
+		"uv run test":                             true,
+		"./gradlew lint":                          true,
+		"./gradlew lint test --tests X":           true,
+		"mvn spotless:check":                      true,
+		"mvn spotless:check test -Dtest=FooTest":  true,
+		"npm run build production":                true,
+		"pnpm --filter web test src/a.test.ts":    true,
+		"bazel test --target_pattern_file=all":    true,
+		"npx --yes -c lint-all":                   true,
+		"./gradlew --no-daemon":                   true,
+		"mvn -q":                                  true,
+		"pnpm --filter e2e playwright":            true,
+		"uv run pytest tests/test_a.py":           false,
+		"./gradlew clean test --tests X":          false,
+		"mvn clean test -Dtest=FooTest":           false,
+		"mvn -pl web verify":                      false,
+		"yarn run vitest run src/a.test.ts":       false,
+		"pnpm exec playwright test a.spec.ts":     false,
+		"env CI=1 test -f go.mod":                 false,
+		"bazel test //pkg:target":                 false,
+		"npx cross-env CI=1 vitest run a.test.ts": false,
+	} {
+		words := strings.Fields(cmd)
+		if got := Heavy(words, [][]string{words}); got != asked {
+			t.Errorf("Heavy(%q) with the plan naming it = %v, want %v", cmd, got, asked)
+		}
+		if Heavy(words, nil) {
+			t.Errorf("Heavy(%q) without a plan = true", cmd)
+		}
+	}
+}
+
 func TestLadoHeavyIgnoresPlanWithoutCommands(t *testing.T) {
 	if Heavy([]string{"make", "e2e"}, nil) {
 		t.Fatal("an unknown command is heavy without a plan")
-	}
-	if !Heavy([]string{"npx", "-c", "vitest run"}, nil) || Heavy([]string{"npx", "-c", "vitest run src/a.test.ts"}, nil) {
-		t.Fatal("the command of npx -c is not judged")
 	}
 	if !Heavy([]string{`C:\repo\gradlew.bat`, "build"}, nil) {
 		t.Fatal("a Windows path to gradlew.bat is not read as gradlew")

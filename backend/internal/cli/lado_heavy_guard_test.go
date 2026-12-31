@@ -54,7 +54,8 @@ func ladoHeavyPayload(command string, background bool, timeout int64) []byte {
 }
 
 func TestLadoHeavyGuardDecisions(t *testing.T) {
-	ladoHeavyGuardEnv(t, "cd backend && ./scripts/ci.sh --all", "for n in 1 2; do ./scripts/shard.sh $n || exit 1; done")
+	ladoHeavyGuardEnv(t, "cd backend && ./scripts/ci.sh --all", "for n in 1 2; do ./scripts/shard.sh $n || exit 1; done",
+		"sh -c 'cd web && ./scripts/web.sh'", "npx -c 'lint-all && ./scripts/site.sh'")
 	const bg, fg, noTimeout, longest = true, false, int64(-1), int64(ladoHeavyTimeoutMS)
 	for _, tc := range []struct {
 		command    string
@@ -71,6 +72,15 @@ func TestLadoHeavyGuardDecisions(t *testing.T) {
 		{"sh -c 'cd app && ./gradlew build'", bg, longest, "`./gradlew build` is a heavy build or test"},
 		{`bash -lc "go test ./..."`, bg, longest, "`go test ./...` is a heavy"},
 		{`eval "npm test"`, bg, longest, "`npm test`"},
+		// npx -c hands its line to a shell as sh -c does.
+		{"npx -c 'tsc --noEmit && vitest run'", bg, longest, "`vitest run`"},
+		{"npx -c 'cd web && vitest run'", bg, longest, "`vitest run`"},
+		{"npx -c 'vitest run && playwright test'", bg, longest, "`vitest run`"},
+		{"npx --yes --call='vitest run 2>&1 | tail -5'", bg, longest, "`vitest run`"},
+		{"npm exec -c 'vitest run > out.txt'", bg, longest, "`vitest run`"},
+		{"pnpm exec -c 'tsc && vitest run'", bg, longest, "`vitest run`"},
+		{"npx -c 'tsc --noEmit && vitest run src/a.test.ts'", fg, noTimeout, ""},
+		{"ao lado heavy -- npx -c 'tsc --noEmit && vitest run'", bg, longest, ""},
 		{"CI=1 go test ./... 2>&1 | tail -20", bg, longest, "at most 2 heavy builds or tests run at once"},
 		{"nice -n 5 npx vitest run", bg, longest, "`npx vitest run`"},
 		{"npx vitest run --shard=1/4", bg, longest, "`npx vitest run --shard=1/4`"},
@@ -87,6 +97,8 @@ func TestLadoHeavyGuardDecisions(t *testing.T) {
 		// A tool the table does not know is heavy when the plan names it.
 		{"cd backend && ./scripts/ci.sh --all", bg, longest, "`./scripts/ci.sh --all`"},
 		{"./scripts/ci.sh", fg, noTimeout, ""},
+		{"sh -c 'cd web && ./scripts/web.sh'", bg, longest, "`./scripts/web.sh`"},
+		{"npx -c 'lint-all && ./scripts/site.sh'", bg, longest, "`lint-all`"},
 		// A loop in the plan makes its body heavy, not every loop.
 		{"for n in 1 2; do ./scripts/shard.sh $n; done", bg, longest, "`./scripts/shard.sh $n`"},
 		{"for f in a b; do cat $f; done", fg, noTimeout, ""},

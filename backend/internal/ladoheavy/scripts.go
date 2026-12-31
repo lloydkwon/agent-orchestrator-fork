@@ -133,13 +133,54 @@ func PackageScript(argv []string) (ScriptCall, bool) {
 	case call.Manager == "yarn" && (sub == "workspace" || sub == "workspaces"):
 		call.Workspace = true
 		return call, true
-	case managerCommands[sub] || testRunners[sub] || strings.HasPrefix(sub, "-") || call.Manager == "bun" && bunCommands[sub]:
+	case managerCommands[sub] || strings.HasPrefix(sub, "-") || call.Manager == "bun" && bunCommands[sub]:
 		return ScriptCall{}, false
 	default:
 		call.Script, call.ByName = sub, true
 	}
 	call.Args = call.scriptArgs(rest)
 	return call, true
+}
+
+// ShellLine reads argv as a package manager command that hands a line to a
+// shell, and returns the line: `npx -c <line>` and `npm exec -c <line>`, and
+// `pnpm exec -c <words>`, which joins its words.
+func ShellLine(argv []string) (string, bool) {
+	argv = withoutAssignments(argv)
+	if len(argv) == 0 {
+		return "", false
+	}
+	manager, args := programName(argv[0]), argv[1:]
+	valued := managerValued(manager)
+	switch manager {
+	case "npx":
+		manager, valued = "npm", managerValued("npm")
+	case "npm", "pnpm":
+		var sub string
+		if sub, args = subcommand(args, valued); sub != "exec" && sub != "x" && sub != "dlx" {
+			return "", false
+		}
+	default:
+		return "", false
+	}
+	for i := 0; i < len(args); i++ {
+		word := args[i]
+		switch line, inline := strings.CutPrefix(word, "--call="); {
+		case inline:
+			return line, true
+		case word == "-c" || word == "--call" || word == "--shell-mode":
+			rest := args[i+1:]
+			if manager == "npm" && len(rest) > 1 {
+				rest = rest[:1]
+			}
+			return strings.Join(rest, " "), len(rest) > 0
+		case word == "-p" || word == "--package" || valued[word]:
+			i++
+		case word == "--" || !strings.HasPrefix(word, "-"):
+			return "", false
+		}
+	}
+	return "", false
 }
 
 // skipOptions reads the manager's options from args[i] on and returns the

@@ -56,7 +56,8 @@ func Judge(argv []string) Verdict {
 // Verdict is what a rule says about a command.
 type Verdict int
 
-// The verdicts a rule gives.
+// The verdicts a rule gives. Light is only for what a rule knows to be narrow or
+// no build: the plan is not asked about it, so a guess is unknown.
 const (
 	VerdictUnknown Verdict = iota
 	VerdictLight
@@ -66,6 +67,18 @@ const (
 func heavyIf(heavy bool) Verdict {
 	if heavy {
 		return VerdictHeavy
+	}
+	return VerdictLight
+}
+
+// AllOf is the verdict on commands that all run: one heavy command makes them
+// heavy, and they are light only when every one is.
+func AllOf(verdicts []Verdict) Verdict {
+	if slices.Contains(verdicts, VerdictHeavy) {
+		return VerdictHeavy
+	}
+	if slices.Contains(verdicts, VerdictUnknown) {
+		return VerdictUnknown
 	}
 	return VerdictLight
 }
@@ -141,7 +154,11 @@ func toolVerdict(program string, args []string) Verdict {
 		program = "python3"
 	}
 	if valued, ok := launcherValued[program]; ok {
-		return launchedVerdict(args, valued)
+		launched, rest := subcommand(args, valued)
+		if program == "taskset" {
+			launched, rest = subcommand(rest, nil) // the first word is the CPU mask
+		}
+		return Judge(slices.Concat([]string{launched}, rest))
 	}
 	switch program {
 	case "go":
@@ -164,7 +181,9 @@ func toolVerdict(program string, args []string) Verdict {
 		}
 	case "uv", "poetry", "pipenv":
 		if sub, rest := subcommand(args, uvValued); sub == "run" {
-			return launchedVerdict(rest, uvValued)
+			// A project's own script comes first, so "test" is not the shell's.
+			script, words := subcommand(rest, uvValued)
+			return toolVerdict(programName(script), words)
 		}
 	case "vitest", "jest", "mocha", "playwright":
 		return runnerVerdict(program, args)
@@ -213,12 +232,6 @@ func subcommand(args []string, valued map[string]bool) (string, []string) {
 	return "", nil
 }
 
-// launchedVerdict judges the command a launcher runs, past its options.
-func launchedVerdict(args []string, valued map[string]bool) Verdict {
-	program, rest := subcommand(args, valued)
-	return Judge(slices.Concat([]string{program}, rest))
-}
-
 // launcherValued are the options of each launcher that take the next word. The
 // hook cuts env and time itself, but not by their path.
 var launcherValued = map[string]map[string]bool{
@@ -227,7 +240,7 @@ var launcherValued = map[string]map[string]bool{
 	"ionice":    setOf("-c", "--class", "-n", "--classdata"),
 	"setsid":    nil,
 	"stdbuf":    setOf("-i", "--input", "-o", "--output", "-e", "--error"),
-	"taskset":   setOf("-c", "--cpu-list"),
+	"taskset":   nil,
 	"time":      setOf("-f", "--format", "-o", "--output"),
 	"xvfb-run": setOf("-e", "--error-file", "-f", "--auth-file", "-n", "--server-num", "-p", "--xauth-protocol",
 		"-s", "--server-args", "-w", "--wait"),
@@ -353,20 +366,29 @@ var gradleValued = setOf(
 // test task, or one whose name says container or integration, is heavy unless
 // --tests comes right after it, before the next task: Gradle applies --tests to
 // the task before it only, so `test integrationTest --tests X` still runs every
-// unit test.
+// unit test. Any other task but clean, and the build's default tasks when none
+// is named, are for the plan to say.
 func gradleVerdict(args []string) Verdict {
-	for _, task := range gradleTasks(args) {
+	tasks := gradleTasks(args)
+	if len(tasks) == 0 {
+		return VerdictUnknown
+	}
+	var verdicts []Verdict
+	for _, task := range tasks {
 		name := strings.ToLower(task.name[strings.LastIndex(task.name, ":")+1:])
 		switch {
+		case name == "clean":
 		case strings.HasPrefix(name, "assemble") || strings.HasPrefix(name, "bundle") ||
 			slices.Contains([]string{"build", "check", "buildneeded", "builddependents", "connectedcheck"}, name):
 			return VerdictHeavy
-		case !task.filtered && (strings.Contains(name, "container") || strings.Contains(name, "integration") ||
-			strings.HasSuffix(name, "test") || strings.HasSuffix(name, "tests")):
-			return VerdictHeavy
+		case strings.Contains(name, "container") || strings.Contains(name, "integration") ||
+			strings.HasSuffix(name, "test") || strings.HasSuffix(name, "tests"):
+			verdicts = append(verdicts, heavyIf(!task.filtered))
+		default:
+			verdicts = append(verdicts, VerdictUnknown)
 		}
 	}
-	return VerdictLight
+	return AllOf(verdicts)
 }
 
 // gradleTask is a task a Gradle command line names, and whether a --tests
@@ -406,39 +428,41 @@ var mavenValued = setOf("-pl", "--projects", "-f", "--file", "-s", "--settings",
 
 // mavenVerdict: a phase that runs the tests or packages is heavy unless
 // -Dtest or -pl narrows it. -Dtest leaves the integration tests of the later
-// phases whole, and -Dit.test the unit tests.
+// phases whole, and -Dit.test the unit tests. Any other goal but clean, and the
+// default goal when none is named, are for the plan to say.
 func mavenVerdict(args []string) Verdict {
 	p := parseArgs(args, mavenValued)
 	if p.has("-pl", "--projects") {
 		return VerdictLight
 	}
 	units, integration := p.has("-Dtest"), p.has("-Dit.test", "-DskipITs")
-	for _, goal := range p.pastDashes(listed(mavenValued)).positional {
+	goals := p.pastDashes(listed(mavenValued)).positional
+	if len(goals) == 0 {
+		return VerdictUnknown
+	}
+	var verdicts []Verdict
+	for _, goal := range goals {
 		switch goal {
+		case "clean":
 		case "test", "package":
-			if !units {
-				return VerdictHeavy
-			}
+			verdicts = append(verdicts, heavyIf(!units))
 		case "verify", "install", "deploy", "integration-test":
-			if !units || !integration {
-				return VerdictHeavy
-			}
+			verdicts = append(verdicts, heavyIf(!units || !integration))
+		default:
+			verdicts = append(verdicts, VerdictUnknown)
 		}
 	}
-	return VerdictLight
+	return AllOf(verdicts)
 }
 
 // heavyScripts are package.json scripts heavy by name.
 var heavyScripts = setOf("test", "build", "e2e", "lint", "check", "ci", "verify")
 
-// testRunners are runners a package manager may start by name.
-var testRunners = setOf("vitest", "jest", "mocha", "playwright")
-
 // packageManagerVerdict reads `npm test`, `npm run <script>`, `yarn <script>`
-// and the exec forms. A heavy script is heavy unless more words narrow it;
-// another script is for the plan to say. The words after a "--" the script
-// gets do not narrow it: vitest picks no file there. A name that is no heavy
-// script may be a tool pnpm, yarn and bun start from node_modules.
+// and the exec forms. A heavy script is heavy unless more words may narrow it;
+// that and another script are for the plan to say. The words after a "--" the
+// script gets do not narrow it: vitest picks no file there. A name that is no
+// heavy script may be a tool pnpm, yarn and bun start from node_modules.
 func packageManagerVerdict(manager string, args []string) Verdict {
 	valued := managerValued(manager)
 	script, words := subcommand(args, valued)
@@ -476,7 +500,10 @@ func packageManagerVerdict(manager string, args []string) Verdict {
 	if call, ok := PackageScript(slices.Concat([]string{manager}, args)); ok {
 		words = call.Args
 	}
-	return heavyIf(len(readOptions(withoutVariadic(words, anyRunnerVariadic), anyRunnerTakes).positional) == 0)
+	if len(readOptions(withoutVariadic(words, anyRunnerVariadic), anyRunnerTakes).positional) > 0 {
+		return VerdictUnknown
+	}
+	return VerdictHeavy
 }
 
 func heavyScript(script string) bool {
@@ -492,7 +519,7 @@ func heavyScript(script string) bool {
 }
 
 // npxVerdict skips the options of npx, or of manager's exec, and reads the
-// program it starts. The command of `npx -c` is one word with spaces.
+// program it starts. The line of `npx -c` is the caller's to split (ShellLine).
 func npxVerdict(manager string, args []string) Verdict {
 	valued := managerValued(manager)
 	for i := 0; i < len(args); i++ {
@@ -500,9 +527,9 @@ func npxVerdict(manager string, args []string) Verdict {
 		switch {
 		case word == "-p" || word == "--package" || valued[word]:
 			i++
+		case word == "-c" || word == "--call" || word == "--shell-mode":
+			return VerdictUnknown
 		case strings.HasPrefix(word, "-"):
-		case strings.Contains(word, " "):
-			return Judge(slices.Concat(strings.Fields(word), args[i+1:]))
 		default:
 			program := programName(word)
 			if at := strings.LastIndex(program, "@"); at > 0 {
@@ -590,7 +617,11 @@ func bazelVerdict(args []string) Verdict {
 	default:
 		return VerdictUnknown
 	}
-	for _, target := range parseArgs(rest, nil).pastDashes(listed(nil)).positional {
+	targets := parseArgs(rest, nil).pastDashes(listed(nil)).positional
+	if len(targets) == 0 {
+		return VerdictUnknown
+	}
+	for _, target := range targets {
 		if strings.Contains(target, "...") || strings.HasSuffix(target, ":all") || strings.HasSuffix(target, ":*") {
 			return VerdictHeavy
 		}

@@ -44,7 +44,7 @@ func TestLadoHeavyPackageScript(t *testing.T) {
 		{"npm install", false, ScriptCall{}},
 		{"npm exec vitest", false, ScriptCall{}},
 		{"pnpm dlx vitest", false, ScriptCall{}},
-		{"pnpm vitest run", false, ScriptCall{}},
+		{"pnpm vitest run", true, ScriptCall{Manager: "pnpm", Script: "vitest", Args: []string{"run"}, ByName: true}},
 		{"npm run", false, ScriptCall{}},
 		{"npm", false, ScriptCall{}},
 		{"npx vitest", false, ScriptCall{}},
@@ -62,6 +62,32 @@ func TestLadoHeavyPackageScript(t *testing.T) {
 		if got.Manager != c.want.Manager || got.Dir != c.want.Dir || got.Script != c.want.Script ||
 			got.Workspace != c.want.Workspace || got.ByName != c.want.ByName || !slices.Equal(got.Args, c.want.Args) {
 			t.Errorf("PackageScript(%q) = %+v, want %+v", c.cmd, got, c.want)
+		}
+	}
+}
+
+func TestLadoHeavyShellLine(t *testing.T) {
+	for _, c := range []struct {
+		argv []string
+		want string
+	}{
+		{[]string{"npx", "-c", "tsc && vitest run"}, "tsc && vitest run"},
+		{[]string{"npx", "--yes", "-p", "vitest", "--call", "vitest run"}, "vitest run"},
+		{[]string{"/usr/bin/npx", "--call=vitest run"}, "vitest run"},
+		{[]string{"npm", "exec", "-w", "web", "-c", "vitest run"}, "vitest run"},
+		{[]string{"CI=1", "npm", "x", "-c", "vitest run"}, "vitest run"},
+		{[]string{"pnpm", "exec", "-c", "tsc && vitest run"}, "tsc && vitest run"},
+		{[]string{"pnpm", "-r", "exec", "--shell-mode", "vitest", "run", "|", "tail"}, "vitest run | tail"},
+		{[]string{"npx", "vitest", "-c", "vitest.config.ts"}, ""},
+		{[]string{"npm", "exec", "--", "vitest", "-c", "vitest.config.ts"}, ""},
+		{[]string{"pnpm", "exec", "vitest", "-c", "vitest.config.ts"}, ""},
+		{[]string{"npm", "run", "-c", "vitest run"}, ""},
+		{[]string{"npx", "-c"}, ""},
+		{nil, ""},
+	} {
+		got, ok := ShellLine(c.argv)
+		if got != c.want || ok != (c.want != "") {
+			t.Errorf("ShellLine(%q) = %q, %v, want %q", c.argv, got, ok, c.want)
 		}
 	}
 }

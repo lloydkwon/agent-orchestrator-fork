@@ -83,8 +83,9 @@ func ladoHeavyGuardPayloadDecision(payload []byte) string {
 }
 
 // ladoHeavyPlanCommands reads AO_LADO_HEAVY, the plan's test_commands, into
-// the commands ladoheavy.Heavy compares with. A value it cannot read gives
-// none, so only the known tools count.
+// the commands ladoheavy.Heavy compares with, those of a line a shell gets
+// (`sh -c '…'`) as the guard walks them. A value it cannot read gives none, so
+// only the known tools count.
 func ladoHeavyPlanCommands(planJSON string) [][]string {
 	var lines []string
 	if json.Unmarshal([]byte(planJSON), &lines) != nil {
@@ -92,15 +93,27 @@ func ladoHeavyPlanCommands(planJSON string) [][]string {
 	}
 	var out [][]string
 	for _, line := range lines {
-		parsed, ok := ladoShellSplit(line)
-		if !ok {
+		out = append(out, ladoHeavyLineCommands(line, 0)...)
+	}
+	return out
+}
+
+func ladoHeavyLineCommands(line string, depth int) [][]string {
+	parsed, ok := ladoShellSplit(line)
+	if !ok || depth > ladoMaxCommandDepth {
+		return nil
+	}
+	var out [][]string
+	for _, words := range parsed.commands {
+		words = ladoStripCommandPrefix(words)
+		if len(words) == 0 || slices.Contains(ladoShellControlWords, words[0]) {
 			continue
 		}
-		for _, words := range parsed.commands {
-			if words = ladoStripCommandPrefix(words); len(words) > 0 && !slices.Contains(ladoShellControlWords, words[0]) {
-				out = append(out, words)
-			}
+		if inner, ok := ladoInnerShellLine(words); ok {
+			out = append(out, ladoHeavyLineCommands(inner, depth+1)...)
+			continue
 		}
+		out = append(out, words)
 	}
 	return out
 }
@@ -175,15 +188,9 @@ func (g *ladoHeavyGuard) walk(command string, inTurn bool, timeout []string, dep
 		case "popd":
 			dir = ""
 			continue
-		case "bash", "sh", "zsh", "dash", "ksh":
-			if script, ok := ladoShellScriptArg(words[1:]); ok {
-				if !g.walk(script, turn, timeoutWords, depth+1, cmdDir) {
-					return false
-				}
-				continue
-			}
-		case "eval":
-			if !g.walk(strings.Join(words[1:], " "), turn, timeoutWords, depth+1, cmdDir) {
+		}
+		if inner, ok := ladoInnerShellLine(words); ok {
+			if !g.walk(inner, turn, timeoutWords, depth+1, cmdDir) {
 				return false
 			}
 			continue

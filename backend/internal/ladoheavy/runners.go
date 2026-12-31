@@ -224,7 +224,10 @@ func runnerVerdict(runner string, args []string) Verdict {
 			}
 		}
 	case "playwright":
-		if len(positional) == 0 || positional[0] != "test" {
+		if len(positional) == 0 {
+			return VerdictUnknown
+		}
+		if positional[0] != "test" {
 			return VerdictLight
 		}
 		positional = positional[1:]
