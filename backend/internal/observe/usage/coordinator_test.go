@@ -374,6 +374,75 @@ func TestCoordinatorLogsTranscriptChangedRetriesQuietly(t *testing.T) {
 	}
 }
 
+// LADO fork (#116, LJY 224): a retry of a transcript that is still missing
+// logs at debug and ends the source's transcript-changed streak, and giving
+// up on it warns once. The other outcomes keep logIngestion's rules.
+func TestLadoLogIngestionQuietsMissingRetriesAndWarnsOnceOnGiveUp(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "session.jsonl")
+	store := &coordinatorTestStore{
+		sources: []domain.UsageSourceRecord{watchableTestSource(7, path)},
+	}
+	watcher := newCoordinatorTestWatcher()
+	changed := fmt.Errorf("usage source 7: %w", errTranscriptChanged)
+	missing := errors.New("usage source 7: " + domain.UsageErrorArtifactMissing)
+	type outcome struct {
+		result IngestResult
+		err    error
+	}
+	// A full quiet streak comes first. The change after the missing retry
+	// would be that streak's warning had the retry not ended it.
+	var outcomes []outcome
+	for range transcriptChangedQuietRetries {
+		outcomes = append(outcomes, outcome{err: changed})
+	}
+	outcomes = append(outcomes,
+		outcome{result: IngestResult{MissingRetry: true}, err: missing},
+		outcome{err: changed},
+		outcome{result: IngestResult{MissingRetry: true}, err: missing},
+		outcome{result: IngestResult{GaveUp: true}},
+	)
+	var calls atomic.Int64
+	last := make(chan struct{})
+	ingestor := coordinatorTestIngestor(func(context.Context, int64) (IngestResult, error) {
+		call := int(calls.Add(1))
+		if call > len(outcomes) {
+			if call == len(outcomes)+1 {
+				close(last)
+			}
+			return IngestResult{}, nil
+		}
+		// Each scripted outcome asks for another chunk at once, so the
+		// coordinator logs it before it starts the next call.
+		next := outcomes[call-1]
+		retryAt := time.Now().UTC().Add(time.Hour)
+		next.result.More = true
+		next.result.RetryAt = &retryAt
+		return next.result, next.err
+	})
+	logs := &coordinatorTestLogs{}
+
+	coordinator, cancel, done := startCoordinatorTest(t, store, ingestor, watcher, CoordinatorConfig{Workers: 1, Logger: slog.New(logs)})
+	go coordinator.Flush(context.Background())
+	waitForCoordinatorSignal(t, last, "scripted ingestions did not finish")
+	stopCoordinatorTest(t, cancel, done)
+
+	warns := logs.at(slog.LevelWarn)
+	if len(warns) != 1 || warns[0] != "usage source transcript stayed missing; stopped retrying source=7" {
+		t.Fatalf("warnings = %q, want only the one for giving up", warns)
+	}
+	debugs := logs.at(slog.LevelDebug)
+	stillMissing := 0
+	for _, line := range debugs {
+		if line == fmt.Sprintf("usage source still missing source=7 err=%q", missing.Error()) {
+			stillMissing++
+		}
+	}
+	if stillMissing != 2 || len(debugs) != transcriptChangedQuietRetries+1+2 {
+		t.Fatalf("debug lines = %d with %d for missing retries, want %d with 2:\n%s",
+			len(debugs), stillMissing, transcriptChangedQuietRetries+1+2, strings.Join(debugs, "\n"))
+	}
+}
+
 // coordinatorTestLogs keeps every record the coordinator logs.
 type coordinatorTestLogs struct {
 	mu      sync.Mutex

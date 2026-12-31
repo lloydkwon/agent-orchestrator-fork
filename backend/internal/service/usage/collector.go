@@ -310,6 +310,7 @@ type collectorStore interface {
 	ListUsageSourcesForBinding(context.Context, int64) ([]domain.UsageSourceRecord, error)
 	HasUsageSourceByPath(context.Context, string) (bool, error)
 	ReactivateUsageSource(context.Context, int64, time.Time) (bool, error)
+	ListGivenUpUsageSources(context.Context) ([]domain.UsageSourceRecord, error)
 }
 
 // Collector registers provider transcript files and coordinates their source
@@ -1182,6 +1183,11 @@ func (c *Collector) ReconcileSources(ctx context.Context, limit int64) error {
 		if err := c.reconcileBinding(ctx, binding, now, scannedFolders); err != nil {
 			errs = append(errs, err)
 		}
+	}
+	// LADO fork (#116, LJY 224): read again a transcript that ingestion gave up
+	// on once its file is back.
+	if err := ladoRecheckGivenUpSources(ctx, c.store, os.Stat, now); err != nil {
+		errs = append(errs, err)
 	}
 	return errors.Join(errs...)
 }
