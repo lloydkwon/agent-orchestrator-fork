@@ -120,3 +120,36 @@ func TestLadoTruncateLargeStderrClearsOnlyARegularFileOverTheCap(t *testing.T) {
 	defer func() { _ = r.Close(); _ = w.Close() }()
 	ladoTruncateLargeStderr(w, 0)
 }
+
+// TestLadoNewDaemonLoggerCrashModeKeepsSlogOffStderr catches an upstream sync
+// dropping the hook in newDaemonLogger: the tests above pass without it.
+func TestLadoNewDaemonLoggerCrashModeKeepsSlogOffStderr(t *testing.T) {
+	t.Setenv(ladoStderrLogEnv, ladoStderrLogCrash)
+	t.Setenv("AO_LOG_LEVEL", "")
+	stderrPath := filepath.Join(t.TempDir(), "stderr.log")
+	stderrFile, err := os.OpenFile(stderrPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	realStderr := os.Stderr
+	os.Stderr = stderrFile
+	t.Cleanup(func() {
+		os.Stderr = realStderr
+		_ = stderrFile.Close()
+	})
+
+	dataDir := t.TempDir()
+	log, openLogFile := newDaemonLogger()
+	log.Info("before the log file is attached")
+	openLogFile(dataDir)
+	log.Info("after the log file is attached")
+
+	stderrLog := readLog(t, stderrPath)
+	if !strings.Contains(stderrLog, "before the log file is attached") || strings.Contains(stderrLog, "after the log file is attached") {
+		t.Fatalf("stderr = %q, want only the line logged before the log file was attached", stderrLog)
+	}
+	fileLog := readLog(t, filepath.Join(dataDir, daemonLogName))
+	if !strings.Contains(fileLog, "after the log file is attached") {
+		t.Fatalf("daemon.log = %q, want the line logged after it was attached", fileLog)
+	}
+}
