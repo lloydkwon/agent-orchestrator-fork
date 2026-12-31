@@ -31,6 +31,7 @@ go test -race ./...              # CI runs with -race
 ## Go and CLI conventions
 
 - The CLI calls daemon HTTP routes through the shared CLI client helpers. New commands do not open SQLite, spawn runtimes, or call adapters. Offline exceptions: `ao triage` reads bounded diagnostics and launches a coding agent directly, never starting the daemon or opening SQLite, and `ao import` writes SQLite only while the daemon is stopped.
+  - (LADO fork) `ao lado heavy` is one more: it calls no daemon route, waits for an OS file lock under `<data dir>/lado/heavy`, and then runs the command it wraps (`docs/LJY-PRD/TDD.md` §5.13).
 - Do not port old in-process TypeScript CLI behavior that bypasses the daemon.
 - Mirror request/response DTOs in the CLI instead of importing HTTP controller packages.
 - Return CLI misuse as `usageError`. Agents branch on the exit codes, so keep them stable: `0` success, `1` failure, `2` usage error (including an unknown catalog action), `3` needs a person's answer, `4` a wait timed out, `5` refused by a grant or agent token. The full table is in [../docs/cli/README.md](../docs/cli/README.md).
