@@ -1435,8 +1435,9 @@ func TestLadoDispatchSettingsDefaultsAndUpdate(t *testing.T) {
 	// replaces the one before.
 	plans, review := domain.LadoDefaultMaxPlanWorkers, domain.DefaultLadoPlanReviewSettings()
 	for i, settings := range []domain.LadoDispatchSettings{
-		{MaxConcurrent: 3, MaxRunMinutes: 60, HoldOnMemoryTight: false, MaxPlanWorkers: plans, PlanReview: review, MaxWorkers: 6, HoldOnDiskLow: true, MinFreeDiskGB: 10, RestoreOnStart: domain.LadoRestoreOnStartOn},
-		{MaxConcurrent: 1, MaxRunMinutes: 0, HoldOnMemoryTight: true, MaxPlanWorkers: plans, PlanReview: review, MaxWorkers: 12, HoldOnDiskLow: false, MinFreeDiskGB: 50, RestoreOnStart: domain.LadoRestoreOnStartOff},
+		{MaxConcurrent: 3, MaxRunMinutes: 60, HoldOnMemoryTight: false, MaxPlanWorkers: plans, PlanReview: review, MaxWorkers: 6, HoldOnDiskLow: true, MinFreeDiskGB: 10, RestoreOnStart: domain.LadoRestoreOnStartOn, MaxHeavyRuns: domain.LadoHeavyAuto},
+		{MaxConcurrent: 1, MaxRunMinutes: 0, HoldOnMemoryTight: true, MaxPlanWorkers: plans, PlanReview: review, MaxWorkers: 12, HoldOnDiskLow: false, MinFreeDiskGB: 50, RestoreOnStart: domain.LadoRestoreOnStartOff, MaxHeavyRuns: 0},
+		{MaxConcurrent: 1, MaxRunMinutes: 0, HoldOnMemoryTight: true, MaxPlanWorkers: plans, PlanReview: review, MaxWorkers: 12, HoldOnDiskLow: false, MinFreeDiskGB: 50, RestoreOnStart: domain.LadoRestoreOnStartOff, MaxHeavyRuns: domain.LadoMaxHeavyRuns},
 	} {
 		changedAt := at.Add(time.Duration(i) * time.Hour)
 		stored, err := s.SetLadoDispatchSettings(ctx, settings, event("dispatch.settings_changed", changedAt))
@@ -1453,6 +1454,11 @@ func TestLadoDispatchSettingsDefaultsAndUpdate(t *testing.T) {
 		}
 	}
 	current, _ := s.LadoDispatchSettings(ctx)
+	withHeavyRuns := func(runs int) domain.LadoDispatchSettings {
+		changed := current
+		changed.MaxHeavyRuns = runs
+		return changed
+	}
 
 	// A change the table refuses, or one whose event has no time, keeps
 	// neither the settings nor the event.
@@ -1461,13 +1467,15 @@ func TestLadoDispatchSettingsDefaultsAndUpdate(t *testing.T) {
 		at       time.Time
 	}{
 		"cap 9":         {domain.LadoDispatchSettings{MaxConcurrent: 9, MaxRunMinutes: 60}, at.Add(3 * time.Hour)},
+		"heavy runs 9":  {withHeavyRuns(9), at.Add(3 * time.Hour)},
+		"heavy runs -2": {withHeavyRuns(-2), at.Add(3 * time.Hour)},
 		"event no time": {domain.LadoDispatchSettings{MaxConcurrent: 4, MaxRunMinutes: 60}, time.Time{}},
 	} {
 		if _, err := s.SetLadoDispatchSettings(ctx, change.settings, event("dispatch.settings_changed", change.at)); err == nil {
 			t.Fatalf("%s: SetLadoDispatchSettings succeeded", name)
 		}
-		if got, _ := s.LadoDispatchSettings(ctx); !reflect.DeepEqual(got, current) || countEvents() != 2 {
-			t.Fatalf("%s: settings %+v with %d audit events, want %+v with 2", name, got, countEvents(), current)
+		if got, _ := s.LadoDispatchSettings(ctx); !reflect.DeepEqual(got, current) || countEvents() != 3 {
+			t.Fatalf("%s: settings %+v with %d audit events, want %+v with 3", name, got, countEvents(), current)
 		}
 	}
 	if broken, err := s.VerifyLadoAuditChain(ctx); err != nil || broken != 0 {
@@ -1497,7 +1505,7 @@ func TestLadoDispatchSettingsDefaultsAndUpdate(t *testing.T) {
 	if err != nil || capOf("mer") != 3 || settings.LadoMode || !settings.UpdatedAt.Equal(capEvent.At) {
 		t.Fatalf("after setting the cap: cap %d, settings %+v (%v), want 3 with LADO mode off at %s", capOf("mer"), settings, err, capEvent.At)
 	}
-	if n, action := countEvents(), latestLadoAuditAction(t, raw); n != 3 || action != "project.max_concurrent_changed" {
+	if n, action := countEvents(), latestLadoAuditAction(t, raw); n != 4 || action != "project.max_concurrent_changed" {
 		t.Fatalf("after setting the cap: %d audit events, the latest %q", n, action)
 	}
 	mustLadoMode(t, s, "mer", true)
@@ -1515,8 +1523,8 @@ func TestLadoDispatchSettingsDefaultsAndUpdate(t *testing.T) {
 	if err := s.SetLadoProjectMaxConcurrent(ctx, "mer", 0, capEvent); err == nil {
 		t.Fatal("cap 0 was accepted")
 	}
-	if got, n := capOf("mer"), countEvents(); got != 2 || n != 4 {
-		t.Fatalf("after a refused cap: cap %d with %d audit events, want 2 with 4", got, n)
+	if got, n := capOf("mer"), countEvents(); got != 2 || n != 5 {
+		t.Fatalf("after a refused cap: cap %d with %d audit events, want 2 with 5", got, n)
 	}
 	if got := capOf("zed"); got != 1 {
 		t.Fatalf("another project's cap = %d, want 1", got)

@@ -1027,7 +1027,7 @@ func (s *Store) LadoDispatchSettings(ctx context.Context) (domain.LadoDispatchSe
 // SetLadoDispatchSettings stores the dispatch settings and their audit event
 // in one transaction and returns them as stored; the change takes the event's
 // time. The caller validates the settings (LadoDispatchSettings.Validate);
-// the table refuses a cap outside 1 to 8.
+// the table refuses a cap outside 1 to 8 and heavy runs outside -1 to 8.
 func (s *Store) SetLadoDispatchSettings(ctx context.Context, settings domain.LadoDispatchSettings, event domain.LadoAuditEvent) (domain.LadoDispatchSettings, error) {
 	if err := s.writeMu.LockContext(ctx); err != nil {
 		return domain.LadoDispatchSettings{}, err
@@ -1048,6 +1048,7 @@ func (s *Store) SetLadoDispatchSettings(ctx context.Context, settings domain.Lad
 			HoldOnDiskLow:          boolInt(settings.HoldOnDiskLow),
 			MinFreeDiskGb:          int64(settings.MinFreeDiskGB),
 			RestoreOnStart:         boolInt(settings.RestoreOnStart.On()),
+			MaxHeavyRuns:           int64(settings.MaxHeavyRuns),
 		}); err != nil {
 			return err
 		}
@@ -1235,6 +1236,7 @@ func ladoDispatchSettingsFromGen(row gen.LadoDispatchSetting) domain.LadoDispatc
 		HoldOnDiskLow:  row.HoldOnDiskLow == 1,
 		MinFreeDiskGB:  int(row.MinFreeDiskGb),
 		RestoreOnStart: domain.LadoRestoreOnStartOf(row.RestoreOnStart == 1),
+		MaxHeavyRuns:   int(row.MaxHeavyRuns),
 		UpdatedAt:      row.UpdatedAt.UTC(),
 	}
 }

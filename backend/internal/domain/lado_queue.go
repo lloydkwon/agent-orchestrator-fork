@@ -549,7 +549,30 @@ type LadoDispatchSettings struct {
 	// agent of each session a reboot stopped. Empty in a change keeps the
 	// stored value; a stored setting is always on or off.
 	RestoreOnStart LadoRestoreOnStart
-	UpdatedAt      time.Time
+	// MaxHeavyRuns caps the heavy builds and tests that run at once on the
+	// whole computer (LJY981008 fork #257, here #118): LadoHeavyAuto picks it
+	// from the core count, 0 turns the waiting off, and 1 to LadoMaxHeavyRuns
+	// sets it. HeavyRunsFor resolves it.
+	MaxHeavyRuns int
+	UpdatedAt    time.Time
+}
+
+// LadoHeavyAuto is the MaxHeavyRuns that LADO picks from the computer's core
+// count. 0 turns the waiting off.
+const LadoHeavyAuto = -1
+
+// LadoMaxHeavyRuns is the highest MaxHeavyRuns a developer may set; the
+// lowest is 1.
+const LadoMaxHeavyRuns = 8
+
+// HeavyRunsFor is how many heavy runs go at once on a computer with cpus
+// cores: 0 while the turns are off, cpus/10 kept within 1 to 4 when
+// automatic, and the set value otherwise.
+func (s LadoDispatchSettings) HeavyRunsFor(cpus int) int {
+	if s.MaxHeavyRuns == LadoHeavyAuto {
+		return min(max(cpus/10, 1), 4)
+	}
+	return s.MaxHeavyRuns
 }
 
 // LadoRestoreOnStart is the setting for the sessions a reboot stopped: at its
@@ -613,12 +636,13 @@ var ErrLadoDispatchSettingsInvalid = errors.New("invalid dispatch settings")
 // DefaultLadoDispatchSettings are the settings without a stored row: two
 // executions at once, up to eight hours each, held while memory is tight; two
 // plan requests at once, and no review of a small plan; the sessions a reboot
-// stopped start again.
+// stopped start again; heavy runs take turns, as many at once as the core
+// count allows.
 func DefaultLadoDispatchSettings() LadoDispatchSettings {
 	return LadoDispatchSettings{MaxConcurrent: 2, MaxRunMinutes: 480, HoldOnMemoryTight: true,
 		MaxPlanWorkers: LadoDefaultMaxPlanWorkers, PlanReview: DefaultLadoPlanReviewSettings(),
 		MaxWorkers: LadoDefaultMaxWorkers, HoldOnDiskLow: true, MinFreeDiskGB: LadoDefaultMinFreeDiskGB,
-		RestoreOnStart: LadoRestoreOnStartOn}
+		RestoreOnStart: LadoRestoreOnStartOn, MaxHeavyRuns: LadoHeavyAuto}
 }
 
 // LadoDefaultMaxPlanWorkers is how many plan requests run at once until the
@@ -627,7 +651,8 @@ const LadoDefaultMaxPlanWorkers = 2
 
 // Validate refuses a cap outside 1 to LadoMaxConcurrent and a run time that
 // is not one of LadoRunMinuteChoices, for executions and plan requests alike,
-// and review skip settings out of range.
+// review skip settings out of range, and a heavy run count that is neither
+// LadoHeavyAuto, 0 nor in its range.
 func (s LadoDispatchSettings) Validate() error {
 	if s.MaxConcurrent < 1 || s.MaxConcurrent > LadoMaxConcurrent {
 		return fmt.Errorf("%w: maxConcurrent must be 1 to %d, got %d", ErrLadoDispatchSettingsInvalid, LadoMaxConcurrent, s.MaxConcurrent)
@@ -646,6 +671,9 @@ func (s LadoDispatchSettings) Validate() error {
 	}
 	if s.RestoreOnStart != LadoRestoreOnStartOn && s.RestoreOnStart != LadoRestoreOnStartOff {
 		return fmt.Errorf("%w: restoreOnStart must be on or off, got %q", ErrLadoDispatchSettingsInvalid, s.RestoreOnStart)
+	}
+	if s.MaxHeavyRuns < LadoHeavyAuto || s.MaxHeavyRuns > LadoMaxHeavyRuns {
+		return fmt.Errorf("%w: maxHeavyRuns must be -1 (automatic), 0 (off) or 1 to %d, got %d", ErrLadoDispatchSettingsInvalid, LadoMaxHeavyRuns, s.MaxHeavyRuns)
 	}
 	if err := s.PlanReview.Validate(); err != nil {
 		return fmt.Errorf("%w: %w", ErrLadoDispatchSettingsInvalid, err)
