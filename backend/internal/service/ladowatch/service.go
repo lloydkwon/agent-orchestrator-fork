@@ -145,12 +145,24 @@ type Deps struct {
 	// Background reads a worker's background work from its conversation
 	// file when its bridge cannot report it; nil reads nothing.
 	Background BackgroundReader
+	// HeavyRuns tells how long a worker waited for its heavy run turns
+	// (#118, ladoheavy.Board): the stall and the background limit leave the
+	// wait out. Nil leaves nothing out.
+	HeavyRuns HeavyRuns
 	// Clock stamps changes; nil uses time.Now.
 	Clock func() time.Time
 	// Local is the time zone a Codex reset time is read in; nil uses
 	// time.Local.
 	Local *time.Location
 	Log   *slog.Logger
+}
+
+// HeavyRuns reads how long a session waited, after since, for its turns to
+// run heavy builds and tests across the computer (#118), overlapping waits
+// counted once and one going on now up to now. The time it holds a turn is
+// not a wait.
+type HeavyRuns interface {
+	WaitedSince(session domain.SessionID, since time.Time) time.Duration
 }
 
 // Service watches the running workers.

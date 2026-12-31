@@ -154,7 +154,8 @@ func stallWatched(role string) bool {
 // the project lets LADO wake its workers, and a stall after that, or one LADO
 // may not wake, an alert only, numbered by the session's stalls. A worker
 // whose newest turn the owner stopped gets an alert only too. A worker at its
-// usage limit is not stalled.
+// usage limit is not stalled. The time it waited for heavy run turns since it
+// went quiet is left out of the rest (#118).
 // Once the worker moves again, the stall is over.
 func (s *Service) watchStall(ctx context.Context, w *worker, now time.Time) error {
 	st := w.watch.LadoWatchStall
@@ -165,7 +166,12 @@ func (s *Service) watchStall(ctx context.Context, w *worker, now time.Time) erro
 		s.watchBackgroundOverdue(ctx, *w, now)
 		watched = false
 	}
-	stalled := watched && w.resting() && !w.answering() && now.Sub(quietSince(*w)) >= w.settings.Stall()
+	stalled := watched && w.resting() && !w.answering()
+	var quiet time.Duration
+	if stalled {
+		quiet = s.elapsedWithoutHeavyWaits(w.session.ID, quietSince(*w), now)
+		stalled = quiet >= w.settings.Stall()
+	}
 	if stalled {
 		// The PR facts are read only for a worker that otherwise stalls.
 		exec, ok, err := s.deps.Store.LadoExecution(ctx, w.exec.SessionID)
@@ -186,7 +192,7 @@ func (s *Service) watchStall(ctx context.Context, w *worker, now time.Time) erro
 		_, err := s.deps.Store.SetLadoSessionWatchStall(ctx, w.session.ID, next, now)
 		return err
 	}
-	minutes := int64(now.Sub(quietSince(*w)) / time.Minute)
+	minutes := int64(quiet / time.Minute)
 	fresh := st.StallState != domain.LadoStallStalled
 	if fresh {
 		next := st
@@ -211,16 +217,33 @@ func (s *Service) watchStall(ctx context.Context, w *worker, now time.Time) erro
 // watchBackgroundOverdue alerts once a session's background work has run
 // past the project's limit (three times its stall time), counted from the
 // oldest task's start, or from when AO heard of the tasks when none names one.
+// The time the session waited for heavy run turns since then is left out; the
+// time it held one counts, so a run that hangs in its turn alerts (#118).
 func (s *Service) watchBackgroundOverdue(ctx context.Context, w worker, now time.Time) {
 	since := w.background.Since()
 	if since.IsZero() {
 		since = w.background.UpdatedAt
 	}
 	limit := w.settings.BackgroundOverdue()
-	if since.IsZero() || limit <= 0 || now.Sub(since) < limit {
+	if since.IsZero() || limit <= 0 {
 		return
 	}
-	s.alert(ctx, w, domain.LadoAlertBackgroundOverdue, 1, int64(now.Sub(since)/time.Minute), int64(limit/time.Minute), now)
+	ran := s.elapsedWithoutHeavyWaits(w.session.ID, since, now)
+	if ran < limit {
+		return
+	}
+	s.alert(ctx, w, domain.LadoAlertBackgroundOverdue, 1, int64(ran/time.Minute), int64(limit/time.Minute), now)
+}
+
+// elapsedWithoutHeavyWaits is the time from since to now less what the session
+// waited in it for heavy run turns (#118): the wait is the computer's load,
+// not the worker's.
+func (s *Service) elapsedWithoutHeavyWaits(session domain.SessionID, since, now time.Time) time.Duration {
+	elapsed := now.Sub(since)
+	if s.deps.HeavyRuns == nil {
+		return elapsed
+	}
+	return elapsed - s.deps.HeavyRuns.WaitedSince(session, since)
 }
 
 // nudge sends the stall nudge message to a stalled worker. A message that
