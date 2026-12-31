@@ -37,8 +37,10 @@ func init() {
 }
 
 var ladoSchemaNames = map[string]string{ //nolint:gosec // G101: schema names, not credentials.
-	// LADO fork (#115): the merge verdict a session carries as ladoMerge.
+	// LADO fork (#115): the merge verdict a session carries as ladoMerge,
+	// and the earlier task it names.
 	"DomainLadoMergeVerdict":                       "LadoMergeVerdict",
+	"DomainLadoMergeEarlier":                       "LadoMergeEarlier",
 	"SpecgenLadoEmptyBody":                         "EnableLadoPhoneRequest",
 	"ControllersLadoProjectIDParam":                "LadoProjectIDParam",
 	"ControllersLadoProjectSettingsResponse":       "LadoProjectSettingsResponse",

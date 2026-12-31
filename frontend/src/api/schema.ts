@@ -15302,7 +15302,13 @@ export interface components {
              */
             updatedAt?: null | string;
         };
+        LadoMergeEarlier: {
+            issue?: number;
+            prNumber?: number;
+            prUrl?: string;
+        };
         LadoMergeVerdict: {
+            earlier?: components["schemas"]["LadoMergeEarlier"];
             ready: boolean;
             reason?: string;
             /** @enum {string} */

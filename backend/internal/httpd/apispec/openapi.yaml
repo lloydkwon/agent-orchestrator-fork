@@ -44612,8 +44612,19 @@ components:
       - disconnectAlertMinutes
       - sources
       type: object
+    LadoMergeEarlier:
+      properties:
+        issue:
+          type: integer
+        prNumber:
+          type: integer
+        prUrl:
+          type: string
+      type: object
     LadoMergeVerdict:
       properties:
+        earlier:
+          $ref: '#/components/schemas/LadoMergeEarlier'
         ready:
           type: boolean
         reason:
