@@ -709,7 +709,8 @@ type GetSessionPromptsRow struct {
 	LatestUserPrompt string
 }
 
-// LADO: the two prompt bodies a session list leaves out of terminated rows.
+// LADO fork (#116, LJY 224): the two prompt bodies a session list leaves out
+// of terminated rows.
 func (q *Queries) GetSessionPrompts(ctx context.Context, id domain.SessionID) (GetSessionPromptsRow, error) {
 	row := q.db.QueryRowContext(ctx, getSessionPrompts, id)
 	var i GetSessionPromptsRow
@@ -1017,8 +1018,9 @@ type ListAllSessionsRow struct {
 	BrowserTemporary                 int64
 }
 
-// LADO: a terminated row returns empty prompt and latest_user_prompt, so the
-// list never reads their (often large) overflow pages. GetSession keeps them.
+// LADO fork (#116, LJY 224): a terminated row returns empty prompt and
+// latest_user_prompt, so the list never reads their (often large) overflow
+// pages. GetSession keeps them.
 func (q *Queries) ListAllSessions(ctx context.Context) ([]ListAllSessionsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listAllSessions)
 	if err != nil {
@@ -1697,8 +1699,9 @@ type ListSessionsByProjectRow struct {
 	BrowserTemporary                 int64
 }
 
-// LADO: a terminated row returns empty prompt and latest_user_prompt, so the
-// list never reads their (often large) overflow pages. GetSession keeps them.
+// LADO fork (#116, LJY 224): a terminated row returns empty prompt and
+// latest_user_prompt, so the list never reads their (often large) overflow
+// pages. GetSession keeps them.
 func (q *Queries) ListSessionsByProject(ctx context.Context, projectID *domain.ProjectID) ([]ListSessionsByProjectRow, error) {
 	rows, err := q.db.QueryContext(ctx, listSessionsByProject, projectID)
 	if err != nil {

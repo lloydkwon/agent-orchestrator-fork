@@ -457,6 +457,7 @@ WHERE id = ? AND is_task_preparation = 1`, id)
 func (s *Store) UpdateSession(ctx context.Context, rec domain.SessionRecord) error {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	// LADO fork (#116, LJY 224): a record read through a list keeps its stored prompt bodies.
 	if source := rec.Metadata.ImportSource; (source == nil || !source.Adopted) && !ladoNeedsStoredPrompts(rec) {
 		return s.qw.UpdateSession(ctx, recordToUpdate(rec))
 	}
@@ -466,6 +467,7 @@ func (s *Store) UpdateSession(ctx context.Context, rec domain.SessionRecord) err
 // updateSessionRow writes the general session state plus, once, an import's
 // adoption. Other import facts change only through SetSessionImportWorkspace.
 func updateSessionRow(ctx context.Context, q *gen.Queries, rec domain.SessionRecord) error {
+	// LADO fork (#116, LJY 224): fill the prompt bodies a list left out before the row is written.
 	rec, err := ladoKeepStoredPrompts(ctx, q, rec)
 	if err != nil {
 		return err
@@ -1648,10 +1650,12 @@ func getSessionRowToRecord(row gen.GetSessionRow) domain.SessionRecord {
 }
 
 func listSessionsByProjectRowToRecord(row gen.ListSessionsByProjectRow) domain.SessionRecord {
+	// LADO fork (#116, LJY 224): the list query left a terminated row's prompt bodies out.
 	return ladoMarkPromptsOmitted(rowToRecord(gen.GetSessionRow(row)))
 }
 
 func listAllSessionsRowToRecord(row gen.ListAllSessionsRow) domain.SessionRecord {
+	// LADO fork (#116, LJY 224): the list query left a terminated row's prompt bodies out.
 	return ladoMarkPromptsOmitted(rowToRecord(gen.GetSessionRow(row)))
 }
 

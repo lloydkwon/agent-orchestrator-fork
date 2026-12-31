@@ -358,8 +358,9 @@ SELECT id, project_id, num, issue_id, kind, harness,
 FROM sessions WHERE automation_run_id = ?;
 
 -- name: ListSessionsByProject :many
--- LADO: a terminated row returns empty prompt and latest_user_prompt, so the
--- list never reads their (often large) overflow pages. GetSession keeps them.
+-- LADO fork (#116, LJY 224): a terminated row returns empty prompt and
+-- latest_user_prompt, so the list never reads their (often large) overflow
+-- pages. GetSession keeps them.
 SELECT id, project_id, num, issue_id, kind, harness,
     activity_state, activity_last_at, is_terminated, branch, workspace_path,
     runtime_handle_id, agent_session_id, agent_session_id_launch_id, native_identity_observed_at, CAST(CASE WHEN is_terminated THEN '' ELSE prompt END AS TEXT) AS prompt,
@@ -383,8 +384,9 @@ SELECT id, project_id, num, issue_id, kind, harness,
 FROM sessions WHERE project_id IS ? ORDER BY num;
 
 -- name: ListAllSessions :many
--- LADO: a terminated row returns empty prompt and latest_user_prompt, so the
--- list never reads their (often large) overflow pages. GetSession keeps them.
+-- LADO fork (#116, LJY 224): a terminated row returns empty prompt and
+-- latest_user_prompt, so the list never reads their (often large) overflow
+-- pages. GetSession keeps them.
 SELECT id, project_id, num, issue_id, kind, harness,
     activity_state, activity_last_at, is_terminated, branch, workspace_path,
     runtime_handle_id, agent_session_id, agent_session_id_launch_id, native_identity_observed_at, CAST(CASE WHEN is_terminated THEN '' ELSE prompt END AS TEXT) AS prompt,
@@ -408,7 +410,8 @@ SELECT id, project_id, num, issue_id, kind, harness,
 FROM sessions ORDER BY project_id, num;
 
 -- name: GetSessionPrompts :one
--- LADO: the two prompt bodies a session list leaves out of terminated rows.
+-- LADO fork (#116, LJY 224): the two prompt bodies a session list leaves out
+-- of terminated rows.
 SELECT prompt, latest_user_prompt FROM sessions WHERE id = ?;
 
 -- name: ListLiveSessions :many

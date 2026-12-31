@@ -6570,8 +6570,9 @@ func (m *Manager) restoreAllSession(ctx context.Context, rec domain.SessionRecor
 	if len(rows) == 0 {
 		return
 	}
-	// LADO (#116, LJY 224): the session list leaves a terminated row's prompt bodies
-	// out, and the relaunch needs them. Reread only a session being restored.
+	// LADO fork (#116, LJY 224): the session list leaves a terminated row's
+	// prompt bodies out, and the relaunch needs them. Reread only a session
+	// being restored.
 	if rec.Metadata.PromptsOmitted {
 		full, found, err := m.store.GetSession(ctx, rec.ID)
 		if err != nil || !found {
