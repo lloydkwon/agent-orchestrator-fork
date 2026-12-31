@@ -295,6 +295,8 @@ type Manager struct {
 	operationGate    sessionOperationGate
 	// LADO fork: see lado_startup_hold.go.
 	ladoRuntimeDeathHold atomic.Pointer[func() bool]
+	// LADO fork #117: see lado_session_ended.go.
+	ladoSessionEnded ladoSessionEndedHook
 	// dataDir backs ReconcileSessionOutputType's artifact-dir fallback for
 	// sessions rows created before session_output_type/artifact_dir existed.
 	dataDir string
@@ -2445,6 +2447,7 @@ func (m *Manager) forgetEnd(id domain.SessionID) {
 // guessing - the package's stated bias is to spare on ambiguity, not to reap on
 // it.
 func (m *Manager) reapSessionContainers(ctx context.Context, id domain.SessionID) {
+	m.notifyLadoSessionEnded(id) // LADO fork #117: before the no-reaper return
 	if m.containers == nil {
 		return
 	}
