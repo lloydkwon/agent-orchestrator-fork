@@ -5,9 +5,10 @@ package daemon
 // before anything spawns or restores: the compact window of a project in
 // LADO mode and the folder of a run's pinned plan. The dispatcher and the
 // plan workers hold new workers while their account is at its usage limit or
-// their agent cannot start. A one-minute loop counts the compactions, watches
-// the running workers (ladowatch) and raises the usage alerts (ladoalert), in
-// that order, whether or not anyone has the Usage tab open.
+// their agent cannot start. A one-minute loop keeps the heavy run policy in
+// step with the setting (#118, lado_heavy_wiring.go), counts the compactions,
+// watches the running workers (ladowatch) and raises the usage alerts
+// (ladoalert), in that order, whether or not anyone has the Usage tab open.
 
 import (
 	"context"
@@ -75,6 +76,7 @@ type ladoWatchServices struct {
 	usage  *ladousage.Service
 	watch  *ladowatch.Service
 	alerts *ladoalert.Service
+	heavy  *ladoHeavyPolicy
 }
 
 // ladoWatchHooks are where the watch's launch hooks go. A nil field installs
@@ -100,6 +102,7 @@ func wireLadoWatch(cfg config.Config, store *sqlite.Store, hooks ladoWatchHooks,
 		Sessions:       ladoWatchSessionRecords{store: store},
 		Conversations:  store,
 		CompactCounter: usage,
+		HeavyRuns:      ladoHeavyBoard(cfg),
 		Log:            log,
 	}
 	if accounts != nil {
@@ -138,7 +141,7 @@ func wireLadoWatch(cfg config.Config, store *sqlite.Store, hooks ladoWatchHooks,
 			}
 		}
 	}
-	return ladoWatchServices{launch: launch, usage: usage, watch: watch, alerts: alerts}
+	return ladoWatchServices{launch: launch, usage: usage, watch: watch, alerts: alerts, heavy: newLadoHeavyPolicy(cfg, store, log)}
 }
 
 // ladoWatchIdentities is the accounts service as the watch's reader of which
@@ -152,15 +155,16 @@ func ladoWatchIdentities(accounts ladowatch.Accounts) ladowatch.Identities {
 	return nil
 }
 
-// startLadoWatch runs the watch loop every interval until ctx ends: the
-// compactions and the workers first (ladowatch.Tick, which counts the
-// compactions before anything else), then the usage alerts, which read the
-// counts. A failed pass is logged and the next one tries again. The channel
-// closes once the loop stopped.
+// startLadoWatch runs the watch loop every interval until ctx ends: the heavy
+// run policy, which is also written as the loop starts, the compactions and
+// the workers (ladowatch.Tick, which counts the compactions before anything
+// else), then the usage alerts, which read the counts. A failed pass is logged
+// and the next one tries again. The channel closes once the loop stopped.
 func startLadoWatch(ctx context.Context, w ladoWatchServices, interval time.Duration, log *slog.Logger) <-chan struct{} {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
+		w.heavy.sync(ctx)
 		ticker := time.NewTicker(interval)
 		defer ticker.Stop()
 		for {
@@ -177,6 +181,7 @@ func startLadoWatch(ctx context.Context, w ladoWatchServices, interval time.Dura
 
 // runLadoWatchPass is one pass of the watch loop.
 func runLadoWatchPass(ctx context.Context, w ladoWatchServices, log *slog.Logger) {
+	w.heavy.sync(ctx)
 	if w.watch != nil {
 		if err := w.watch.Tick(ctx); err != nil && ctx.Err() == nil {
 			log.Warn("LADO watch pass failed", "err", err)
