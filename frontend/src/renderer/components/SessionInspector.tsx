@@ -85,6 +85,7 @@ import { OrchestratorChildrenSection } from "./OrchestratorChildrenSection";
 import { LadoExecutionPanel } from "./lado/LadoExecutionPanel";
 import { ladoSessionProjectId } from "./lado/LadoSessionLine";
 import { LadoPRMergeButton, useLadoPRMerge } from "./lado/LadoPRMerge";
+import { ladoMergeHold, type LadoMergeHold } from "./lado/lado-merge-hold";
 import { SessionForksSection } from "./SessionForksSection";
 import { ProductExternalLink } from "./ProductExternalLink";
 import { activatePRTab, closePRTab, deactivatePRTab, openPR, prSidebarUrl, prSidebarView, usePRTabs } from "../lib/pr-tabs";
@@ -990,6 +991,8 @@ export const SessionInspector = memo(function SessionInspector({
 			pr.ci.checks,
 			pr.ci.state,
 			prAwaitingChecks(pr),
+			// LADO fork (#115): a held LADO run's PR tab says why it waits instead of "ready to merge".
+			ladoMergeHold(session?.ladoMerge, t),
 		);
 		const state = prStateIcon[pr.state];
 		const Icon = state.icon;
@@ -1606,6 +1609,8 @@ const SummaryView = memo(function SummaryView({
 											<PRPills
 												branchPR={branchPR}
 												focused={focusedPR}
+												// LADO fork (#115): a held LADO run's pills say why instead of ready to merge.
+												ladoHold={ladoMergeHold(session.ladoMerge, t)}
 												onFocus={focusPR}
 												prs={prSummaries}
 												showRepository={prsSpanRepositories(prSummaries)}
@@ -1621,6 +1626,8 @@ const SummaryView = memo(function SummaryView({
 										guest={guest}
 										hostId={hostId}
 										key={prFocusKey(focusedPR)}
+										// LADO fork (#115): a held LADO run's card says why instead of ready to merge.
+										ladoHold={ladoMergeHold(session.ladoMerge, t)}
 										// LADO fork: the PR card asks LADO which merge applies to this PR.
 										ladoProjectId={ladoSessionProjectId(session, hostId)}
 										layout="focus"
@@ -2131,6 +2138,7 @@ export function PRSummaryCard({
 	projectId,
 	liveSessionId,
 	sessionId,
+	ladoHold,
 	layout = "card",
 	showRepository = false,
 	work,
@@ -2152,6 +2160,8 @@ export function PRSummaryCard({
 	/** The session on screen, whose live stream says when merge requests change; the card's own by default. */
 	liveSessionId?: string;
 	sessionId: string;
+	/** LADO fork (#115): the session's LADO run cannot merge yet, so the card says why instead of ready to merge. */
+	ladoHold?: LadoMergeHold;
 	/** "focus" is the inspector's one PR at a time, under a header row; "card" stands alone. */
 	layout?: "card" | "focus";
 	/** Label the card with its repository: the session has PRs on several. */
@@ -2167,7 +2177,7 @@ export function PRSummaryCard({
 	const noChecks = prHasNoChecks(pr);
 	// Labels, reviewers and checks on the card come from the PR's details.
 	usePRDetailsLoad(pr, sessionId, hostId, !cloudOrgId);
-	const presentation = prCardPresentation(pr, { noChecks });
+	const presentation = prCardPresentation(pr, { noChecks, ladoHold });
 	// LADO fork (#31, #114): a LADO run's pull request merges through LADO, not AO, nor past its rules (noBypass).
 	const lado = useLadoPRMerge(ladoProjectId, sessionId, pr.url, Boolean(cloudOrgId));
 	const canMerge = lado.aoMergeAllowed && prCanMerge(pr, { noChecks }) && Boolean(pr.url && pr.headSha);

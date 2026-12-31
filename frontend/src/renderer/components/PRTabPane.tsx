@@ -4,6 +4,7 @@ import { ArrowRight, ArrowUpRight, Circle, CircleAlert, FileDiff, FileText, Mess
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ladoMergeHold } from "./lado/lado-merge-hold";
 import { useCloudPRAccess, useCloudPRDetails } from "../hooks/useCloudPRDetails";
 import { usePRDetailsLoad } from "../hooks/usePRDetailsLoad";
 import { usePRNoChecksClock } from "../hooks/usePRNoChecksClock";
@@ -239,6 +240,8 @@ function PRTabSide({ detailsFailed, detailsUnsupported, hostId, pr, session, sid
 	const landing = stackLayersToLand(stack?.stack, pr.number);
 	const lowerBlock = landing ? stackBlocker(landing, pr.number) : undefined;
 	const blockReason = prSummaryBlockReason(pr);
+	// LADO fork (#115): a held LADO run's merge row says why it waits instead of "ready to merge".
+	const ladoHold = ladoMergeHold(session.ladoMerge, t);
 	const merge: { state?: PRCheckState; icon?: AppIcon; className?: string; label: string } | undefined = pr.state !== "open" && pr.state !== "draft" ? undefined
 		// Queued is on its way to merging, not blocked, whatever the provider says of a direct merge.
 		: prMergeQueueEntry(pr) ? { state: "pending", label: t("pr.queue.card") }
@@ -246,7 +249,7 @@ function PRTabSide({ detailsFailed, detailsUnsupported, hostId, pr, session, sid
 			: pr.state === "draft" || pr.mergeability.state === "unknown" ? undefined
 				: lowerBlock ? { ...(lowerBlock.reason === "rebase" ? undefined : blockMark[lowerBlock.reason]), label: t("pr.stack.blocked", { number: lowerBlock.number, reason: t(stackBlockReasonLabel[lowerBlock.reason]) }) }
 					// Ready, but only a maintainer can merge it: no pass mark, and not "Ready to merge".
-					: prCanMerge(pr, { noChecks: prHasNoChecks(pr) }) ? (prMergeRoute(pr) === "maintainer" ? { label: t("pr.card.readyForMaintainer") } : { state: "passed", label: t("pr.card.readyToMerge") })
+					: prCanMerge(pr, { noChecks: prHasNoChecks(pr) }) ? (prMergeRoute(pr) === "maintainer" ? { label: t("pr.card.readyForMaintainer") } : ladoHold ? { label: ladoHold.text } : { state: "passed", label: t("pr.card.readyToMerge") })
 						: { ...(blockReason ? blockMark[blockReason] : undefined), label: blockReason === "checks" && failedChecks(checks) > 0 ? t("pr.blocker.checksFailing", { count: failedChecks(checks) }) : t(blockReason ? blockReasonLabel[blockReason] : "pr.card.mergeBlocked") };
 	const stackGroup = stackSection ? (
 		<SideGroup label={stackSection.label}>

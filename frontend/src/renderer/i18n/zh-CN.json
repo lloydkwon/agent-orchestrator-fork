@@ -9897,5 +9897,10 @@
 	"lado.presence.integration.optionalChecksFailed": "失败的非必需检查（{{count}}）：{{examples}}。这些检查不会阻止合并。",
 	"lado.presence.integration.optionalChecksRunning": "仍在运行的非必需检查（{{count}}）：{{examples}}。LADO 不会等待这些检查，直接合并。",
 	"lado.verify.checks.optionalFailed": "非必需检查失败：{{names}}",
-	"lado.verify.checks.optionalRunning": "非必需检查仍在运行：{{names}}"
+	"lado.verify.checks.optionalRunning": "非必需检查仍在运行：{{names}}",
+	"lado.reason.db_change_pending": "等待应用数据库变更",
+	"lado.reason.merge_state_unreadable": "LADO 无法读取合并状态",
+	"lado.reason.earlier_overlap": "与先前任务修改相同的文件 · 在该任务之后合并",
+	"lado.reason.earlier_overlapWith": "与先前任务 {{issue}} 修改相同的文件 · 在该任务之后合并",
+	"displayStatus.mergeOnHold": "暂缓合并"
 }

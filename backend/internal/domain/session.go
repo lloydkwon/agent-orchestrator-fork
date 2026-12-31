@@ -891,8 +891,15 @@ type Session struct {
 	// important current fact about the session at the stage it sits in. It is
 	// derived after the column, from the facts that column reads, and ships in
 	// renderable form so clients print it without a mapping table of their own.
-	DisplayStatus    DisplayStatus `json:"displayStatus" enum:"Working,Blocked,Needs input,Exited,No signal,Interrupted,Idle,Fixing CI failures,Addressing comments,Review scheduled,Reviewing,Retrying review,Draft,Awaiting review,Review failed,Review cancelled,CI failing,Merge conflicts,Commented,Changes requested,Waiting on base PR,Mergeable,Approved,Merged,Closed without merge,Terminated"`
-	TerminalHandleID string        `json:"terminalHandleId,omitempty"`
+	// LADO fork (#115): the enum also has "Merge on hold" (DisplayMergeOnHold),
+	// shown in place of Mergeable or Approved while LadoMerge is not ready.
+	DisplayStatus DisplayStatus `json:"displayStatus" enum:"Working,Blocked,Needs input,Exited,No signal,Interrupted,Idle,Fixing CI failures,Addressing comments,Review scheduled,Reviewing,Retrying review,Draft,Awaiting review,Review failed,Review cancelled,CI failing,Merge conflicts,Commented,Changes requested,Waiting on base PR,Mergeable,Approved,Merge on hold,Merged,Closed without merge,Terminated"`
+	// LADO fork (#115): LadoMerge is set for a live session whose LADO
+	// execution has an open PR: whether it can merge now, with the
+	// execution's state and reason. Status, SCMStatus, KanbanColumn and
+	// DisplayStatus are lowered while it is not ready.
+	LadoMerge        *LadoMergeVerdict `json:"ladoMerge,omitempty"`
+	TerminalHandleID string            `json:"terminalHandleId,omitempty"`
 	// TerminalTitle is the title the session's terminal program set, present
 	// only when it should label the session: it is meaningful and no explicit
 	// name outranks it. It never replaces the session's id or stored name.

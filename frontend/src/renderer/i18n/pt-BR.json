@@ -10252,5 +10252,10 @@
 	"lado.presence.integration.optionalChecksFailed": "Verificações não obrigatórias que falharam ({{count}}): {{examples}}. Elas não bloqueiam o merge.",
 	"lado.presence.integration.optionalChecksRunning": "Verificações não obrigatórias ainda em execução ({{count}}): {{examples}}. O LADO faz o merge sem esperar por elas.",
 	"lado.verify.checks.optionalFailed": "Não obrigatórias, falharam: {{names}}",
-	"lado.verify.checks.optionalRunning": "Não obrigatórias, em execução: {{names}}"
+	"lado.verify.checks.optionalRunning": "Não obrigatórias, em execução: {{names}}",
+	"lado.reason.db_change_pending": "Aguardando a aplicação das mudanças de banco",
+	"lado.reason.merge_state_unreadable": "O LADO não conseguiu ler o estado de merge",
+	"lado.reason.earlier_overlap": "Fazer o merge depois da tarefa anterior que altera os mesmos arquivos",
+	"lado.reason.earlier_overlapWith": "Fazer o merge depois da tarefa anterior {{issue}}, que altera os mesmos arquivos",
+	"displayStatus.mergeOnHold": "Merge suspenso"
 }

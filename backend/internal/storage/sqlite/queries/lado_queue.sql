@@ -238,6 +238,18 @@ WHERE e.task_id IN (sqlc.slice('task_ids'))
   AND e.role IN ('', 'integration')
 ORDER BY e.task_id, e.started_at DESC, e.session_id DESC;
 
+-- name: ListLadoExecutionsForSessions :many
+-- The executions the given sessions run, with whether each session ended as
+-- in ListLadoExecutionsForTasks and the project of its task (#115).
+SELECT sqlc.embed(e),
+    NOT EXISTS (
+        SELECT 1 FROM sessions s WHERE s.id = e.session_id AND s.is_terminated = 0
+    ) AS session_terminated,
+    t.project_id AS project_id
+FROM lado_executions e
+JOIN lado_tasks t ON t.id = e.task_id
+WHERE e.session_id IN (sqlc.slice('session_ids'));
+
 -- name: ListLiveLadoExecutions :many
 -- Executions whose session still runs, oldest first.
 SELECT e.session_id, e.task_id, e.queue_entry_id, e.plan_revision_id, e.plan_approval_id, e.policy_snapshot_id,

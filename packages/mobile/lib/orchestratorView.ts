@@ -196,6 +196,8 @@ function readyPullRequests(workers: DashboardSession[]): number {
 		const lifecycle = prLifecycle(pr);
 		return (
 			(lifecycle === "open" || lifecycle === "draft") &&
+			// LADO fork (#115): a held LADO run's PR is not ready.
+			!pr.ladoHeld &&
 			(pr.mergeability?.mergeable === true || pr.reviewDecision === "approved")
 		);
 	}).length;

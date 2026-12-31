@@ -15,6 +15,7 @@ import {
 	type SessionStatus,
 } from "@aoagents/product-ui";
 
+import type { components } from "../../api/schema";
 import type { CloudCpSessionAgentUsageLimit } from "../lib/cloud-cp/types";
 import type { ReviewerHarnessId } from "../lib/reviewer-harnesses";
 
@@ -207,6 +208,8 @@ export type WorkspaceSession = {
 	 * {@link status} already produced.
 	 */
 	displayStatus?: string;
+	/** LADO fork (#115): whether the session's LADO run can merge now, and why not. Absent for a session LADO did not run. */
+	ladoMerge?: components["schemas"]["LadoMergeVerdict"];
 	statusReadiness?: "checking" | "ready" | "unavailable";
 	/**
 	 * How far this session's start-up got. A Chat spawn answers as soon as the

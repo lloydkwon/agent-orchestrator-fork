@@ -5,6 +5,7 @@ import { branchTopic, limitBoardPullRequests } from "@aoagents/product-ui";
 import { useReducedMotion } from "motion/react";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { ladoMergeHold } from "./lado/lado-merge-hold";
 import {
 	CalendarClock,
 	CheckWaves,
@@ -575,7 +576,8 @@ export const SessionQuickDetailsPanel = memo(function SessionQuickDetailsPanel({
 									review: pr.review && pr.review !== "none" ? pr.review : (summary.review?.decision ?? pr.review),
 								}
 								: pr;
-							const status = prQuickStatus(effectiveFacts, summary?.ci.checks, summary?.ci.state, summary !== undefined && prAwaitingChecks(summary));
+							// LADO fork (#115): a held LADO run's PR row says why it waits instead of "ready to merge".
+							const status = prQuickStatus(effectiveFacts, summary?.ci.checks, summary?.ci.state, summary !== undefined && prAwaitingChecks(summary), ladoMergeHold(session.ladoMerge, t));
 							const number = t("pr.others.short", { number: pr.number });
 							const fullTitle = summary?.title?.trim();
 							const title = fullTitle ? prDisplayTitle(fullTitle) : undefined;

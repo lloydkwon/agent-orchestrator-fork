@@ -93,6 +93,8 @@ const englishLabels: Record<SessionPresentationMessageKey, string> = {
 	"displayStatus.waitingOnBasePR": "Waiting on base PR",
 	"displayStatus.mergeable": "Mergeable",
 	"displayStatus.approved": "Approved",
+	// LADO fork (#115): the daemon's "Merge on hold" needs a label here.
+	"displayStatus.mergeOnHold": "Merge on hold",
 	"displayStatus.merged": "Merged",
 	"displayStatus.closedWithoutMerge": "Closed without merge",
 	"displayStatus.terminated": "Terminated",
@@ -127,6 +129,8 @@ export const displayStatusLabelKeys: Record<DisplayStatus, `displayStatus.${stri
 	"Waiting on base PR": "displayStatus.waitingOnBasePR",
 	Mergeable: "displayStatus.mergeable",
 	Approved: "displayStatus.approved",
+	// LADO fork (#115): without this key the phrase prints as raw English.
+	"Merge on hold": "displayStatus.mergeOnHold",
 	Merged: "displayStatus.merged",
 	"Closed without merge": "displayStatus.closedWithoutMerge",
 	Terminated: "displayStatus.terminated",

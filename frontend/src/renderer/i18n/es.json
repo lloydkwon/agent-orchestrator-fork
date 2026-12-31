@@ -10252,5 +10252,10 @@
 	"lado.presence.integration.optionalChecksFailed": "Comprobaciones no obligatorias que fallaron ({{count}}): {{examples}}. No bloquean la fusión.",
 	"lado.presence.integration.optionalChecksRunning": "Comprobaciones no obligatorias aún en curso ({{count}}): {{examples}}. LADO fusiona sin esperarlas.",
 	"lado.verify.checks.optionalFailed": "No obligatorias, fallaron: {{names}}",
-	"lado.verify.checks.optionalRunning": "No obligatorias, en curso: {{names}}"
+	"lado.verify.checks.optionalRunning": "No obligatorias, en curso: {{names}}",
+	"lado.reason.db_change_pending": "Esperando a que se apliquen los cambios de base de datos",
+	"lado.reason.merge_state_unreadable": "LADO no pudo leer el estado de fusión",
+	"lado.reason.earlier_overlap": "Fusionar después de la tarea anterior que cambia los mismos archivos",
+	"lado.reason.earlier_overlapWith": "Fusionar después de la tarea anterior {{issue}}, que cambia los mismos archivos",
+	"displayStatus.mergeOnHold": "Fusión en suspenso"
 }

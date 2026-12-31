@@ -95,7 +95,8 @@ export function prLifecycle(pr: DashboardPR): PRLifecycle {
 function prListSectionKey(pr: DashboardPR): PRListSectionKey {
 	const life = prLifecycle(pr);
 	if (life === "merged" || life === "closed" || life === "draft") return life;
-	if (pr.mergeability?.mergeable && pr.reviewDecision === "approved") return "ready";
+	// LADO fork (#115): a held LADO run's PR stays out of the ready section.
+	if (pr.mergeability?.mergeable && pr.reviewDecision === "approved" && !pr.ladoHeld) return "ready";
 	if (pr.ciStatus === "failing" || pr.reviewDecision === "changes_requested" || !!pr.unresolvedThreads) {
 		return "attention";
 	}
@@ -262,6 +263,8 @@ export function prRowStatus(pr: DashboardPR, summary?: SessionPRSummary): { text
 	// Ready exactly when the row's section says so: prListSectionKey reads the
 	// same board flag.
 	if (review === "approved") {
+		// LADO fork (#115): a held LADO run's PR says so instead of ready to merge.
+		if (pr.mergeability?.mergeable === true && pr.ladoHeld) return { text: "Merge on hold", tone: "neutral" };
 		return pr.mergeability?.mergeable === true ? { text: "Ready to merge", tone: "success" } : { text: "Approved", tone: "success" };
 	}
 	return null;
@@ -273,6 +276,8 @@ export type RichPR = {
 	ci?: { state?: string; failingChecks?: { name: string }[] };
 	review?: { decision?: string; hasUnresolvedHumanComments?: boolean };
 	mergeability?: { state?: string; reasons?: string[] };
+	// LADO fork (#115): the session's LADO run cannot merge yet.
+	ladoHeld?: boolean;
 };
 
 /**
@@ -298,7 +303,8 @@ export function prStatusAtoms(rich: RichPR): { text: string; tone: Tone }[] {
 	else if (rich.ci?.state === "pending") atoms.push({ text: "CI running", tone: "neutral" });
 
 	const merge = rich.mergeability?.state;
-	if (merge === "mergeable") atoms.push({ text: "Mergeable", tone: "success" });
+	// LADO fork (#115): a held LADO run's PR is not called mergeable.
+	if (merge === "mergeable") atoms.push(rich.ladoHeld ? { text: "Merge on hold", tone: "neutral" } : { text: "Mergeable", tone: "success" });
 	else if (merge === "conflicting") atoms.push({ text: "Conflict", tone: "error" });
 	else if (merge === "blocked") atoms.push({ text: "Blocked", tone: "warning" });
 	else if (merge === "unstable") atoms.push({ text: "Unstable", tone: "warning" });
@@ -317,6 +323,8 @@ type PRPromptFacts = {
 	ci: { state: string };
 	mergeability: { state: string };
 	review: { decision: string; hasUnresolvedHumanComments: boolean };
+	// LADO fork (#115): the session's LADO run cannot merge yet.
+	ladoHeld?: boolean;
 };
 
 /**
@@ -351,6 +359,7 @@ function prPromptFacts(pr: DashboardPR, summary?: SessionPRSummary): PRPromptFac
 		ci: { state: ci },
 		mergeability: { state: mergeability },
 		review: { decision: review, hasUnresolvedHumanComments: summary?.review.hasUnresolvedHumanComments ?? Boolean(pr.unresolvedThreads) },
+		...(pr.ladoHeld ? { ladoHeld: true } : {}),
 	};
 }
 
@@ -371,6 +380,8 @@ export function prReviewPromptHeadline(pr: DashboardPR, summary?: SessionPRSumma
 	if (facts.ci.state === "failing") return { text: "CI failing", tone: "error" };
 	if (facts.review.decision === "changes_requested") return { text: "Changes requested", tone: "warning" };
 	if (facts.review.hasUnresolvedHumanComments) return { text: "Comments to resolve", tone: "warning" };
+	// LADO fork (#115): a held LADO run's PR says so instead of ready to merge or mergeable.
+	if (facts.mergeability.state === "mergeable" && facts.ladoHeld) return { text: "Merge on hold", tone: "neutral" };
 	if (facts.mergeability.state === "mergeable" && facts.ci.state === "passing" && facts.review.decision === "approved") {
 		return { text: "Ready to merge", tone: "success" };
 	}

@@ -409,6 +409,18 @@ describe("prCardPresentation", () => {
 		expect(presentation.readiness?.label).toBe(readiness);
 	});
 
+	it("says why a held LADO run waits where the card would say ready to merge, leaving the merge rule alone", () => {
+		const ladoHold = { label: "Validating", detail: "Base moved", text: "Validating · Base moved" };
+		const pr = summary({ mergeability: { state: "mergeable", reasons: [], prUrl: "" } });
+		const presentation = prCardPresentation(pr, { ladoHold });
+		expect(presentation.primary).toMatchObject({ key: "merge", label: "Validating", detail: "Base moved", tone: "neutral" });
+		expect(presentation.readiness).toEqual({ label: "Validating", detail: "Base moved", tone: "neutral" });
+		expect(prCanMerge(pr)).toBe(true);
+		const failing = summary({ ci: { autoInjectCI: true, state: "failing", failingChecks: [], checks: [] }, mergeability: { state: "mergeable", reasons: [], prUrl: "" } });
+		expect(prCardPresentation(failing, { ladoHold }).readiness?.label).toBe("Not mergeable yet");
+		expect(prQuickStatus({ state: "open", ci: "passing", mergeability: "mergeable" }, undefined, undefined, false, ladoHold)).toEqual({ label: "Validating · Base moved", className: "text-muted-foreground" });
+	});
+
 	it("shows a required review once instead of repeating it as a merge blocker", () => {
 		const presentation = prCardPresentation(
 			summary({

@@ -104,37 +104,28 @@ func (s *Service) otherTaskReasons(ctx context.Context, exec domain.LadoExecutio
 	var reasons []domain.LadoMergeReason
 	var mine *changedPaths
 	var problems []error
-	for _, task := range tasks {
-		if task.ID == self.ID {
+	for _, other := range otherTaskPRs(tasks, self.ID, exec.SessionID) {
+		if other.pr.Integration.HeadApproved && other.pr.Integration.MergeState.Requestable() {
+			reasons = append(reasons, taskReason(domain.LadoMergeReasonApprovedWaiting, other.task, other.pr, nil))
 			continue
 		}
-		other, ok := task.CurrentExecution()
-		if !ok || other.SessionID == exec.SessionID {
+		if !other.earlierThan(self) {
 			continue
 		}
-		for _, pr := range openTrackedPRs(other) {
-			if pr.Integration.HeadApproved && pr.Integration.MergeState.Requestable() {
-				reasons = append(reasons, taskReason(domain.LadoMergeReasonApprovedWaiting, task, pr, nil))
-				continue
-			}
-			if !task.CreatedAt.Before(self.CreatedAt) || pr.PR.HeadSHA == "" {
-				continue
-			}
-			if mine == nil {
-				paths, err := s.approvalPaths(ctx, results, inputs)
-				if err != nil {
-					return reasons, err
-				}
-				mine = &paths
-			}
-			theirs, err := s.prPaths(ctx, withTrackedPR(other, pr))
+		if mine == nil {
+			paths, err := s.approvalPaths(ctx, results, inputs)
 			if err != nil {
-				problems = append(problems, err)
-				continue
+				return reasons, err
 			}
-			if overlap := OverlapPaths(theirs, mine.changed, mine.affected, mine.ignore); len(overlap) > 0 {
-				reasons = append(reasons, taskReason(domain.LadoMergeReasonEarlierOverlap, task, pr, overlap))
-			}
+			mine = &paths
+		}
+		theirs, err := s.prPaths(ctx, other.exec)
+		if err != nil {
+			problems = append(problems, err)
+			continue
+		}
+		if reason, ok := other.overlapWith(theirs, *mine); ok {
+			reasons = append(reasons, reason)
 		}
 	}
 	if len(problems) > 0 {
@@ -145,6 +136,53 @@ func (s *Service) otherTaskReasons(ctx context.Context, exec domain.LadoExecutio
 
 // errNoProjectTasks says the service was wired without ProjectTasks.
 var errNoProjectTasks = errors.New("LADO cannot list the project's tasks")
+
+// otherTaskPR is an open PR the current execution of another task of the
+// project tracks: exec is that execution with pr as its PR. The
+// recommendation and the merge order (mergeorder.go, #115) both read the
+// project's other tasks through it, so their rules cannot drift apart.
+type otherTaskPR struct {
+	task domain.LadoTask
+	exec domain.LadoExecution
+	pr   domain.LadoExecutionTrackedPR
+}
+
+// otherTaskPRs returns the open PRs of the current executions of the tasks
+// other than self, session's own execution left out, in the tasks' order
+// and each execution's PR order.
+func otherTaskPRs(tasks []domain.LadoTask, self domain.LadoTaskID, session domain.SessionID) []otherTaskPR {
+	var prs []otherTaskPR
+	for _, task := range tasks {
+		if task.ID == self {
+			continue
+		}
+		other, ok := task.CurrentExecution()
+		if !ok || other.SessionID == session {
+			continue
+		}
+		for _, pr := range openTrackedPRs(other) {
+			prs = append(prs, otherTaskPR{task: task, exec: withTrackedPR(other, pr), pr: pr})
+		}
+	}
+	return prs
+}
+
+// earlierThan reports whether the PR is one self waits behind when their
+// paths overlap: its task was imported before self and it has a head to
+// compare.
+func (p otherTaskPR) earlierThan(self domain.LadoTask) bool {
+	return p.task.CreatedAt.Before(self.CreatedAt) && p.pr.PR.HeadSHA != ""
+}
+
+// overlapWith returns the earlier_overlap reason naming the PR when the
+// paths it changes (theirs) overlap mine (OverlapPaths).
+func (p otherTaskPR) overlapWith(theirs []string, mine changedPaths) (domain.LadoMergeReason, bool) {
+	overlap := OverlapPaths(theirs, mine.changed, mine.affected, mine.ignore)
+	if len(overlap) == 0 {
+		return domain.LadoMergeReason{}, false
+	}
+	return taskReason(domain.LadoMergeReasonEarlierOverlap, p.task, p.pr, overlap), true
+}
 
 // taskReason is a reason of code naming another task's PR.
 func taskReason(code string, task domain.LadoTask, pr domain.LadoExecutionTrackedPR, paths []string) domain.LadoMergeReason {

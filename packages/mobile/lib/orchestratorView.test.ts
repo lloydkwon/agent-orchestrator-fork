@@ -389,6 +389,23 @@ describe("orchestratorProjectSections", () => {
 		expect(rowByProject(sections, "missing").detail).toBe("Start one to coordinate work for this project");
 	});
 
+	it("does not count a pull request whose LADO run cannot merge yet as ready", () => {
+		const orchestrators = [link({ id: "held-orch", projectId: "held", projectName: "held", status: "working" })];
+		const heldPR = {
+			number: 18,
+			url: "https://example.test/pull/18",
+			state: "open" as const,
+			reviewDecision: "approved" as const,
+			mergeability: { mergeable: true },
+			ladoHeld: true,
+		};
+		const sessions = [session({ id: "held-pr", projectId: "held", status: "pr_open", pr: heldPR })];
+
+		const sections = orchestratorProjectSections([project("held")], sessions, orchestrators);
+
+		expect(rowByProject(sections, "held").detail).not.toContain("ready");
+	});
+
 	it("does not count archived workers as current project activity", () => {
 		const sections = orchestratorProjectSections(
 			[project("proj")],

@@ -158,6 +158,8 @@ export function toWorkspaceSession(
 		scmStatus,
 		kanbanColumn,
 		displayStatus: session.displayStatus || undefined,
+		// LADO fork (#115): the run's merge verdict rides on the session.
+		...(session.ladoMerge ? { ladoMerge: session.ladoMerge } : {}),
 		statusReadiness,
 		provisionState: session.provisionState,
 		...(typeof session.workspacePublished === "boolean" ? { workspacePublished: session.workspacePublished } : {}),
@@ -296,6 +298,8 @@ export function toLocalWorkspaceSession(
 		scmStatus,
 		kanbanColumn,
 		displayStatus: session.displayStatus || undefined,
+		// LADO fork (#115): the run's merge verdict rides on the session.
+		...(session.ladoMerge ? { ladoMerge: session.ladoMerge } : {}),
 		provisionState: session.provisionState,
 		...(typeof session.workspacePublished === "boolean" ? { workspacePublished: session.workspacePublished } : {}),
 		provisionError: session.provisionError || undefined,

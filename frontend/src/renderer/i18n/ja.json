@@ -9915,5 +9915,10 @@
 	"lado.presence.integration.optionalChecksFailed": "必須ではないチェックの失敗（{{count}}）: {{examples}}。これらのチェックはマージを妨げません。",
 	"lado.presence.integration.optionalChecksRunning": "必須ではないチェックが実行中（{{count}}）: {{examples}}。LADO はこれらのチェックを待たずにマージします。",
 	"lado.verify.checks.optionalFailed": "必須ではないチェックの失敗: {{names}}",
-	"lado.verify.checks.optionalRunning": "必須ではないチェックが実行中: {{names}}"
+	"lado.verify.checks.optionalRunning": "必須ではないチェックが実行中: {{names}}",
+	"lado.reason.db_change_pending": "データベース変更の適用待ち",
+	"lado.reason.merge_state_unreadable": "LADO がマージ状態を読み取れません",
+	"lado.reason.earlier_overlap": "先行タスクと同じファイルを変更 · そのタスクの後にマージ",
+	"lado.reason.earlier_overlapWith": "先行タスク {{issue}} と同じファイルを変更 · そのタスクの後にマージ",
+	"displayStatus.mergeOnHold": "マージ保留"
 }

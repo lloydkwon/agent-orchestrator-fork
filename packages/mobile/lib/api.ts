@@ -49,6 +49,8 @@ export type DashboardPR = {
 		blockers?: string[];
 	};
 	unresolvedThreads?: number;
+	// LADO fork (#115): the session's LADO run cannot merge yet, so this PR is not called ready.
+	ladoHeld?: boolean;
 };
 
 /**
@@ -91,6 +93,8 @@ export type DashboardSession = {
 	 */
 	displayStatus?: string | null;
 	attentionLevel?: AttentionLevel | string | null;
+	// LADO fork (#115): whether the session's LADO run can merge now.
+	ladoMerge?: LadoMergeVerdict;
 	activity?: string | null;
 	// Which agent CLI drives this session (claude-code, codex, …). Parsed off the
 	// wire but discarded until the orchestrator tab needed it for brand marks.
@@ -313,7 +317,17 @@ type WirePR = {
 	reviewComments?: boolean;
 };
 
+// LADO fork (#115): the daemon's merge verdict of a LADO run; earlier names the task it waits behind.
+export type LadoMergeVerdict = {
+	ready: boolean;
+	state: string;
+	reason?: string;
+	earlier?: { issue?: number; prNumber?: number; prUrl?: string };
+};
+
 type WireSession = {
+	// LADO fork (#115): absent from an older daemon and for a session LADO did not run.
+	ladoMerge?: LadoMergeVerdict;
 	id: string;
 	// Absent for a standalone agent session: the daemon marks the field
 	// omitempty and a standalone session has no project to name.
@@ -420,7 +434,9 @@ function activityLastAt(a: unknown): string | undefined {
 }
 
 function mapSession(s: WireSession): DashboardSession {
-	const prs = (s.prs ?? []).map(mapPR);
+	// LADO fork (#115): a held LADO run marks its PRs so no list calls them ready.
+	const held = s.ladoMerge?.ready === false;
+	const prs = (s.prs ?? []).map(mapPR).map((pr) => (held ? { ...pr, ladoHeld: true } : pr));
 	return {
 		id: s.id,
 		// "" rather than undefined: every consumer treats the id as a string, and
@@ -431,6 +447,7 @@ function mapSession(s: WireSession): DashboardSession {
 		status: s.status ?? null,
 		kanbanColumn: isKanbanColumn(s.kanbanColumn) ? s.kanbanColumn : null,
 		displayStatus: s.displayStatus?.trim() || null,
+		...(s.ladoMerge ? { ladoMerge: s.ladoMerge } : {}),
 		activity: activityString(s.activity),
 		harness: s.harness ?? null,
 		reviewerHarness: s.reviewerHarness ?? null,

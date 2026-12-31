@@ -120,6 +120,7 @@ import { Badge } from "./ui/badge";
 import { hostReconnecting, useHostRetry } from "./HostOfflineStatus";
 import { cn } from "../lib/utils";
 import { sessionPRLine } from "../lib/session-pr-line";
+import { ladoMergeHold } from "./lado/lado-merge-hold";
 import { isSessionTitleNaming, sessionBranchPresentation } from "../lib/session-branch";
 import { recordManualWorkerOpen } from "../lib/session-management-telemetry";
 import { FooterDevicesMenu } from "./FooterDevicesMenu";
@@ -3567,11 +3568,12 @@ function SessionRowDetail({ session, project, cloud, hostLabel, nested = false }
 	hostLabel?: string;
 }) {
 	const { t } = useTranslation();
-	const prLine = sessionPRLine(session.prs ?? []);
+	// LADO fork (#115): a held LADO run's PR line says why it waits instead of "ready to merge".
+	const prLine = sessionPRLine(session.prs ?? [], ladoMergeHold(session.ladoMerge, t));
 	let label: string;
 	if (prLine?.key === "shell.prLine.allMerged") label = t(prLine.key, { total: prLine.total });
 	else if (prLine) {
-		const line = t(prLine.key, { number: prLine.number });
+		const line = prLine.ladoHold ? `#${prLine.number} ${prLine.ladoHold.text}` : t(prLine.key, { number: prLine.number });
 		label = prLine.total > 1 ? t("shell.prLine.withCount", { line, total: prLine.total }) : line;
 	} else if (nested) label = session.latestMessage || sessionBranchPresentation(session).branch || "";
 	else label = project?.name ?? session.branch ?? session.latestMessage ?? t("remote.standalone");
