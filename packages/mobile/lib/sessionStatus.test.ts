@@ -87,6 +87,14 @@ describe("attentionOf", () => {
 		);
 	});
 
+	it("keeps a session whose LADO run cannot merge yet out of merge", () => {
+		const mergeablePR = [{ number: 1, url: "u", mergeability: { mergeable: true } }] as never;
+		const held = { ready: false, state: "validating", reason: "base_overlap" };
+		expect(attentionOf(session({ prs: mergeablePR, status: "pr_open", ladoMerge: held }))).toBe("pending");
+		expect(attentionOf(session({ prs: mergeablePR, status: "mergeable", ladoMerge: held }))).not.toBe("merge");
+		expect(attentionOf(session({ prs: mergeablePR, ladoMerge: { ready: true, state: "integration_pending" } }))).toBe("merge");
+	});
+
 	it("maps blocked statuses to respond", () => {
 		expect(attentionOf(session({ status: "needs_input" }))).toBe("respond");
 		expect(attentionOf(session({ status: "stuck" }))).toBe("respond");

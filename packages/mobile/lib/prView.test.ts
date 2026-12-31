@@ -260,6 +260,11 @@ describe("prListSections", () => {
 		]);
 	});
 
+	it("keeps a pull request whose LADO run cannot merge yet out of ready", () => {
+		const sections = prListSections([item({ number: 3, reviewDecision: "approved", mergeability: { mergeable: true }, ladoHeld: true })], "open");
+		expect(sections.map((section) => section.key)).not.toContain("ready");
+	});
+
 	it("keeps merged and closed history out of the open board", () => {
 		const items = [item({ number: 5, state: "merged" }), item({ number: 6, state: "closed" })];
 		expect(prListSections(items, "open")).toEqual([]);
@@ -352,6 +357,16 @@ describe("prRowStatus", () => {
 		expect(prRowStatus(pr(), rich({ ci: { state: "pending", failingChecks: [] } }))).toEqual({ text: "Checks running", tone: "neutral" });
 		expect(prRowStatus(pr({ mergeability: { state: "mergeable", mergeable: true } }), rich({ review: { decision: "approved", hasUnresolvedHumanComments: false, unresolvedBy: [] }, mergeability: { state: "mergeable", reasons: [] } }))).toEqual({ text: "Ready to merge", tone: "success" });
 		expect(prRowStatus(pr({ reviewDecision: "approved" }))).toEqual({ text: "Approved", tone: "success" });
+	});
+
+	it("says merge on hold instead of ready when the LADO run cannot merge yet", () => {
+		const approved = rich({ review: { decision: "approved", hasUnresolvedHumanComments: false, unresolvedBy: [] }, mergeability: { state: "mergeable", reasons: [] } });
+		expect(prRowStatus(pr({ mergeability: { state: "mergeable", mergeable: true }, ladoHeld: true }), approved)).toEqual({ text: "Merge on hold", tone: "neutral" });
+		expect(prStatusAtoms({ state: "open", mergeability: { state: "mergeable" }, ladoHeld: true })).toEqual([{ text: "Merge on hold", tone: "neutral" }]);
+		const held = pr({ mergeability: { state: "mergeable", mergeable: true }, reviewDecision: "approved", ciStatus: "passing", ladoHeld: true });
+		expect(prReviewPromptHeadline(held, approved)).toEqual({ text: "Merge on hold", tone: "neutral" });
+		const heldBeforeHostApproval = pr({ mergeability: { state: "mergeable", mergeable: true }, ciStatus: "passing", ladoHeld: true });
+		expect(prReviewPromptHeadline(heldBeforeHostApproval)).toEqual({ text: "Merge on hold", tone: "neutral" });
 	});
 
 	// The board re-polls every few seconds and places the row in its section;
