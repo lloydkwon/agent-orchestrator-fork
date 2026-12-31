@@ -91,7 +91,7 @@ func TestExecutionShowsWhatTheWorkerRuns(t *testing.T) {
 func TestSetSettingsAuditsTheChangeAsTheAPI(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
-	want := domain.LadoDispatchSettings{MaxConcurrent: 3, MaxRunMinutes: 120, HoldOnMemoryTight: false}
+	want := domain.LadoDispatchSettings{MaxConcurrent: 3, MaxRunMinutes: 120, HoldOnMemoryTight: false, MaxHeavyRuns: domain.LadoHeavyAuto}
 
 	stored, err := f.svc.SetSettings(ctx, want)
 	// The plan request settings the change leaves out keep their values.
@@ -112,9 +112,9 @@ func TestSetSettingsAuditsTheChangeAsTheAPI(t *testing.T) {
 	}
 	wantPayload := map[string]map[string]any{
 		"from": {"maxConcurrent": 2.0, "maxRunMinutes": 480.0, "holdOnMemoryTight": true, "maxPlanWorkers": 2.0, "planReviewSkip": true, "planReviewSkipMaxPaths": 3.0,
-			"maxWorkers": 6.0, "holdOnDiskLow": true, "minFreeDiskGb": 10.0, "restoreOnStart": true},
+			"maxWorkers": 6.0, "holdOnDiskLow": true, "minFreeDiskGb": 10.0, "restoreOnStart": true, "maxHeavyRuns": -1.0},
 		"to": {"maxConcurrent": 3.0, "maxRunMinutes": 120.0, "holdOnMemoryTight": false, "maxPlanWorkers": 2.0, "planReviewSkip": true, "planReviewSkipMaxPaths": 3.0,
-			"maxWorkers": 6.0, "holdOnDiskLow": true, "minFreeDiskGb": 10.0, "restoreOnStart": true},
+			"maxWorkers": 6.0, "holdOnDiskLow": true, "minFreeDiskGb": 10.0, "restoreOnStart": true, "maxHeavyRuns": -1.0},
 	}
 	for side := range payload {
 		delete(payload[side], "planReviewPatterns")
@@ -177,5 +177,43 @@ func TestSetSettingsKeepsRestoreOnStartUnlessTheChangeNamesIt(t *testing.T) {
 	var apiErr *apierr.Error
 	if !errors.As(err, &apiErr) || apiErr.Code != "LADO_DISPATCH_SETTINGS_INVALID" {
 		t.Fatalf("an unknown value = %v, want LADO_DISPATCH_SETTINGS_INVALID", err)
+	}
+}
+
+// Issue #118: changing the heavy runs alone is a change, its audit event
+// shows both values, sending it again changes nothing, and a value out of
+// range is refused.
+func TestSetSettingsRecordsTheHeavyRuns(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	from := domain.LadoHeavyAuto
+	for i, runs := range []int{3, 0, domain.LadoHeavyAuto} {
+		change := domain.DefaultLadoDispatchSettings()
+		change.MaxHeavyRuns = runs
+		stored, err := f.svc.SetSettings(ctx, change)
+		if err != nil || stored.MaxHeavyRuns != runs || len(f.store.settingsEvents) != i+1 {
+			t.Fatalf("SetSettings with %d heavy runs = %+v, %v after %d events; want it stored with event %d", runs, stored, err, len(f.store.settingsEvents), i+1)
+		}
+		var payload map[string]map[string]any
+		if err := json.Unmarshal(f.store.settingsEvents[i].Payload, &payload); err != nil {
+			t.Fatal(err)
+		}
+		if payload["from"]["maxHeavyRuns"] != float64(from) || payload["to"]["maxHeavyRuns"] != float64(runs) {
+			t.Fatalf("audit payload = %v, want maxHeavyRuns from %d to %d", payload, from, runs)
+		}
+		if again, err := f.svc.SetSettings(ctx, change); err != nil || again.MaxHeavyRuns != runs || len(f.store.settingsEvents) != i+1 {
+			t.Fatalf("SetSettings with %d heavy runs again = %+v, %v after %d events; want no new event", runs, again, err, len(f.store.settingsEvents))
+		}
+		from = runs
+	}
+
+	for _, runs := range []int{domain.LadoHeavyAuto - 1, domain.LadoMaxHeavyRuns + 1} {
+		bad := domain.DefaultLadoDispatchSettings()
+		bad.MaxHeavyRuns = runs
+		_, err := f.svc.SetSettings(ctx, bad)
+		var apiErr *apierr.Error
+		if !errors.As(err, &apiErr) || apiErr.Code != "LADO_DISPATCH_SETTINGS_INVALID" || len(f.store.settingsEvents) != 3 {
+			t.Fatalf("SetSettings with %d heavy runs = %v after %d events, want LADO_DISPATCH_SETTINGS_INVALID and no new event", runs, err, len(f.store.settingsEvents))
+		}
 	}
 }

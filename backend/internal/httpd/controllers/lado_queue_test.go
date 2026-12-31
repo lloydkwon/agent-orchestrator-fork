@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -402,6 +403,66 @@ func TestLadoAPI_DispatchSettingsPlanWorkers(t *testing.T) {
 		if status != http.StatusBadRequest || ladoErrorCode(t, body) != "LADO_DISPATCH_SETTINGS_INVALID" {
 			t.Fatalf("PUT %s: status = %d, body %s", bad, status, body)
 		}
+	}
+}
+
+// Issue #118: the heavy runs start automatic, the response shows what
+// automatic means on this computer, a change that leaves them out keeps them,
+// and a value out of range is refused with nothing stored.
+func TestLadoAPI_DispatchSettingsMaxHeavyRuns(t *testing.T) {
+	srv := newLadoQueueServer(t, sqlitetest.MustOpen(t))
+	wantAuto := domain.DefaultLadoDispatchSettings().HeavyRunsFor(runtime.NumCPU())
+	const executions = `"maxConcurrent":2,"maxRunMinutes":480,"holdOnMemoryTight":true`
+	request := func(method, body string) []byte {
+		t.Helper()
+		resp, status, _ := doRequest(t, srv, method, "/api/v1/lado/dispatch-settings", body)
+		if status != http.StatusOK {
+			t.Fatalf("%s %s: status = %d, body %s", method, body, status, resp)
+		}
+		return resp
+	}
+	check := func(what string, body []byte, want int) {
+		t.Helper()
+		got := decodeLadoJSON[controllers.LadoDispatchSettingsResponse](t, body)
+		if got.MaxHeavyRuns != want || got.AutoMaxHeavyRuns != wantAuto || got.AutoMaxHeavyRuns < 1 {
+			t.Fatalf("%s = %+v, want maxHeavyRuns %d and autoMaxHeavyRuns %d", what, got, want, wantAuto)
+		}
+	}
+
+	defaults := request("GET", "")
+	if !strings.Contains(string(defaults), `"maxHeavyRuns":-1`) || !strings.Contains(string(defaults), `"autoMaxHeavyRuns":`) {
+		t.Fatalf("GET body %s, want both heavy run fields", defaults)
+	}
+	check("defaults", defaults, -1)
+	check("a change without the field from automatic", request("PUT", `{"maxConcurrent":3,"maxRunMinutes":480,"holdOnMemoryTight":true}`), -1)
+	for _, runs := range []int{3, 0, 8, -1, 3} {
+		check(fmt.Sprintf("PUT %d", runs), request("PUT", fmt.Sprintf(`{%s,"maxHeavyRuns":%d}`, executions, runs)), runs)
+		check(fmt.Sprintf("GET after PUT %d", runs), request("GET", ""), runs)
+	}
+	check("a change without the field", request("PUT", `{"maxConcurrent":3,"maxRunMinutes":480,"holdOnMemoryTight":true}`), 3)
+	diskChange := request("PUT", `{`+executions+`,"holdOnDiskLow":false}`)
+	check("a change of a disk field alone", diskChange, 3)
+	if got := decodeLadoJSON[controllers.LadoDispatchSettingsResponse](t, diskChange); got.HoldOnDiskLow || got.MinFreeDiskGB != domain.LadoDefaultMinFreeDiskGB {
+		t.Fatalf("a change of a disk field = %+v, want the hold off and the threshold kept", got)
+	}
+	heavyChange := request("PUT", `{`+executions+`,"maxHeavyRuns":0}`)
+	check("a change of the heavy runs alone", heavyChange, 0)
+	stored := decodeLadoJSON[controllers.LadoDispatchSettingsResponse](t, heavyChange)
+	if stored.HoldOnDiskLow || stored.MinFreeDiskGB != domain.LadoDefaultMinFreeDiskGB {
+		t.Fatalf("a change of the heavy runs = %+v, want the disk fields kept", stored)
+	}
+
+	for _, runs := range []int{9, -2} {
+		req := fmt.Sprintf(`{%s,"maxHeavyRuns":%d}`, executions, runs)
+		body, status, _ := doRequest(t, srv, "PUT", "/api/v1/lado/dispatch-settings", req)
+		if status != http.StatusBadRequest || ladoErrorCode(t, body) != "LADO_DISPATCH_SETTINGS_INVALID" {
+			t.Fatalf("PUT %s: status = %d, body %s; want 400 LADO_DISPATCH_SETTINGS_INVALID", req, status, body)
+		}
+	}
+	after := request("GET", "")
+	check("after refused changes", after, 0)
+	if got := decodeLadoJSON[controllers.LadoDispatchSettingsResponse](t, after); !sameLadoTime(got.UpdatedAt, stored.UpdatedAt) {
+		t.Fatalf("settings after refused changes = %+v, want %+v", got, stored)
 	}
 }
 

@@ -218,6 +218,8 @@ type LadoDispatchSettingsResponse struct {
 	HoldOnDiskLow     bool                      `json:"holdOnDiskLow" description:"Keep new runs and parts waiting while the free disk space is under minFreeDiskGb."`
 	MinFreeDiskGB     int                       `json:"minFreeDiskGb" minimum:"1" maximum:"1000" description:"The free disk space, in gigabytes, under which new runs and parts wait."`
 	RestoreOnStart    bool                      `json:"restoreOnStart" description:"At the daemon's start, start again the agent of each session a reboot stopped, in its own worktree and conversation, and tell a LADO worker whose turn was cut off to go on. Off leaves them stopped until a person restores them."`
+	MaxHeavyRuns      int                       `json:"maxHeavyRuns" minimum:"-1" maximum:"8" description:"How many heavy builds and tests LADO workers run at once on this computer, the rest waiting their turn: -1 lets LADO pick from the core count (autoMaxHeavyRuns), 0 turns the waiting off."`
+	AutoMaxHeavyRuns  int                       `json:"autoMaxHeavyRuns" minimum:"1" readOnly:"true" description:"The number of heavy runs at once that maxHeavyRuns -1 stands for on this computer: the core count divided by 10, kept within 1 to 4."`
 	UpdatedAt         *time.Time                `json:"updatedAt,omitempty" description:"When the settings last changed; omitted while the defaults apply."`
 }
 
@@ -232,8 +234,8 @@ type LadoPlanReviewSettingsDTO struct {
 }
 
 // UpdateLadoDispatchSettingsRequest replaces the dispatch settings. The
-// executions' fields are required; the plan worker fields keep their values
-// when omitted. The change needs no presence proof.
+// executions' fields are required; the others keep their values when omitted.
+// The change needs no presence proof.
 type UpdateLadoDispatchSettingsRequest struct {
 	MaxConcurrent     *int                       `json:"maxConcurrent" nullable:"false" minimum:"1" maximum:"8"`
 	MaxRunMinutes     *int                       `json:"maxRunMinutes" nullable:"false" enum:"[0,60,120,240,480,720,1440]"`
@@ -244,4 +246,5 @@ type UpdateLadoDispatchSettingsRequest struct {
 	HoldOnDiskLow     *bool                      `json:"holdOnDiskLow,omitempty"`
 	MinFreeDiskGB     *int                       `json:"minFreeDiskGb,omitempty" minimum:"1" maximum:"1000"`
 	RestoreOnStart    *bool                      `json:"restoreOnStart,omitempty"`
+	MaxHeavyRuns      *int                       `json:"maxHeavyRuns,omitempty" minimum:"-1" maximum:"8"`
 }
