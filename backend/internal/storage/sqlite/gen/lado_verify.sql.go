@@ -1139,6 +1139,73 @@ func (q *Queries) ListLadoVerificationOutcomes(ctx context.Context, arg ListLado
 	return items, nil
 }
 
+const listLadoVerificationsForHeads = `-- name: ListLadoVerificationsForHeads :many
+SELECT execution_session_id, head_sha, pr_url, content_json
+FROM lado_verifications
+WHERE execution_session_id IN (/*SLICE:session_ids*/?)
+  AND head_sha IN (/*SLICE:head_shas*/?)
+`
+
+type ListLadoVerificationsForHeadsParams struct {
+	SessionIds []string
+	HeadShas   []string
+}
+
+type ListLadoVerificationsForHeadsRow struct {
+	ExecutionSessionID string
+	HeadSha            string
+	PRURL              string
+	ContentJson        string
+}
+
+// The records of the given executions and heads with their content (#115).
+// The caller keeps the (execution, head) pairs it asked for.
+func (q *Queries) ListLadoVerificationsForHeads(ctx context.Context, arg ListLadoVerificationsForHeadsParams) ([]ListLadoVerificationsForHeadsRow, error) {
+	query := listLadoVerificationsForHeads
+	var queryParams []interface{}
+	if len(arg.SessionIds) > 0 {
+		for _, v := range arg.SessionIds {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:session_ids*/?", strings.Repeat(",?", len(arg.SessionIds))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:session_ids*/?", "NULL", 1)
+	}
+	if len(arg.HeadShas) > 0 {
+		for _, v := range arg.HeadShas {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:head_shas*/?", strings.Repeat(",?", len(arg.HeadShas))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:head_shas*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLadoVerificationsForHeadsRow{}
+	for rows.Next() {
+		var i ListLadoVerificationsForHeadsRow
+		if err := rows.Scan(
+			&i.ExecutionSessionID,
+			&i.HeadSha,
+			&i.PRURL,
+			&i.ContentJson,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markLadoExecutionReviewCancelled = `-- name: MarkLadoExecutionReviewCancelled :execrows
 UPDATE lado_execution_reviews
 SET cancelled_at = ?1

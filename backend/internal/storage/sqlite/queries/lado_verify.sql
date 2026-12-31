@@ -42,6 +42,14 @@ SELECT execution_session_id, head_sha, pr_url, outcome, reason, content_json, sh
 FROM lado_verifications
 WHERE execution_session_id = ? AND head_sha = ?;
 
+-- name: ListLadoVerificationsForHeads :many
+-- The records of the given executions and heads with their content (#115).
+-- The caller keeps the (execution, head) pairs it asked for.
+SELECT execution_session_id, head_sha, pr_url, content_json
+FROM lado_verifications
+WHERE execution_session_id IN (sqlc.slice('session_ids'))
+  AND head_sha IN (sqlc.slice('head_shas'));
+
 -- name: UpsertLadoVerification :exec
 -- One record per execution and head. Only a change of outcome, reason or
 -- sha256 publishes a change event (the update trigger's condition).
