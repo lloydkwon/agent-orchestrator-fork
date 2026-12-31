@@ -603,6 +603,87 @@ func (q *Queries) ListClaimableLadoQueueEntries(ctx context.Context, arg ListCla
 	return items, nil
 }
 
+const listLadoExecutionsForSessions = `-- name: ListLadoExecutionsForSessions :many
+SELECT e.session_id, e.task_id, e.queue_entry_id, e.plan_revision_id, e.plan_approval_id, e.policy_snapshot_id, e.attempt, e.plan_base_sha, e.dispatch_base_sha, e.base_commits_ahead, e.started_at, e.deadline_at, e.timed_out_at, e.base_branch, e.base_remote, e.dispatch_local_base_sha, e.integration_gated, e.settled_at, e.settled_pr_url, e.settled_pr_state, e.role, e.part_id, e.branch, e.start_sha, e.pr_repos_json, e.pr_repos_firm,
+    NOT EXISTS (
+        SELECT 1 FROM sessions s WHERE s.id = e.session_id AND s.is_terminated = 0
+    ) AS session_terminated,
+    t.project_id AS project_id
+FROM lado_executions e
+JOIN lado_tasks t ON t.id = e.task_id
+WHERE e.session_id IN (/*SLICE:session_ids*/?)
+`
+
+type ListLadoExecutionsForSessionsRow struct {
+	LadoExecution     LadoExecution
+	SessionTerminated bool
+	ProjectID         string
+}
+
+// The executions the given sessions run, with whether each session ended as
+// in ListLadoExecutionsForTasks and the project of its task (#115).
+func (q *Queries) ListLadoExecutionsForSessions(ctx context.Context, sessionIds []string) ([]ListLadoExecutionsForSessionsRow, error) {
+	query := listLadoExecutionsForSessions
+	var queryParams []interface{}
+	if len(sessionIds) > 0 {
+		for _, v := range sessionIds {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:session_ids*/?", strings.Repeat(",?", len(sessionIds))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:session_ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLadoExecutionsForSessionsRow{}
+	for rows.Next() {
+		var i ListLadoExecutionsForSessionsRow
+		if err := rows.Scan(
+			&i.LadoExecution.SessionID,
+			&i.LadoExecution.TaskID,
+			&i.LadoExecution.QueueEntryID,
+			&i.LadoExecution.PlanRevisionID,
+			&i.LadoExecution.PlanApprovalID,
+			&i.LadoExecution.PolicySnapshotID,
+			&i.LadoExecution.Attempt,
+			&i.LadoExecution.PlanBaseSha,
+			&i.LadoExecution.DispatchBaseSha,
+			&i.LadoExecution.BaseCommitsAhead,
+			&i.LadoExecution.StartedAt,
+			&i.LadoExecution.DeadlineAt,
+			&i.LadoExecution.TimedOutAt,
+			&i.LadoExecution.BaseBranch,
+			&i.LadoExecution.BaseRemote,
+			&i.LadoExecution.DispatchLocalBaseSha,
+			&i.LadoExecution.IntegrationGated,
+			&i.LadoExecution.SettledAt,
+			&i.LadoExecution.SettledPRURL,
+			&i.LadoExecution.SettledPRState,
+			&i.LadoExecution.Role,
+			&i.LadoExecution.PartID,
+			&i.LadoExecution.Branch,
+			&i.LadoExecution.StartSha,
+			&i.LadoExecution.PRReposJson,
+			&i.LadoExecution.PRReposFirm,
+			&i.SessionTerminated,
+			&i.ProjectID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLadoExecutionsForTasks = `-- name: ListLadoExecutionsForTasks :many
 SELECT e.session_id, e.task_id, e.queue_entry_id, e.plan_revision_id, e.plan_approval_id, e.policy_snapshot_id, e.attempt, e.plan_base_sha, e.dispatch_base_sha, e.base_commits_ahead, e.started_at, e.deadline_at, e.timed_out_at, e.base_branch, e.base_remote, e.dispatch_local_base_sha, e.integration_gated, e.settled_at, e.settled_pr_url, e.settled_pr_state, e.role, e.part_id, e.branch, e.start_sha, e.pr_repos_json, e.pr_repos_firm,
     NOT EXISTS (
