@@ -222,6 +222,17 @@ func takesNext(option, next string, takes func(option string) bool) bool {
 	return takes(option) || next == "true" || next == "false"
 }
 
+// pastDashes reads the words after a lone "--" as options and files too.
+// npm exec, yarn and pnpm 7 to 9 drop the "--" before the tool sees it, so an
+// option there narrows nothing and a package pattern there still counts.
+func (p parsed) pastDashes(takes func(option string) bool) parsed {
+	for len(p.afterDashes) > 0 {
+		rest := readOptions(p.afterDashes, takes)
+		p = parsed{slices.Concat(p.positional, rest.positional), slices.Concat(p.flags, rest.flags), rest.afterDashes}
+	}
+	return p
+}
+
 // has reports whether one of names was given, alone or as name=value.
 func (p parsed) has(names ...string) bool {
 	for _, flag := range p.flags {
@@ -256,7 +267,7 @@ func goVerdict(args []string) Verdict {
 	if i := slices.Index(rest, "-args"); i >= 0 {
 		rest = rest[:i]
 	}
-	for _, pkg := range parseArgs(rest, goValued).positional {
+	for _, pkg := range parseArgs(rest, goValued).pastDashes(listed(goValued)).positional {
 		if strings.Contains(pkg, "...") || pkg == "all" {
 			return VerdictHeavy
 		}
@@ -276,7 +287,7 @@ var gradleValued = setOf(
 // task: Gradle applies --tests to the task before it only, so
 // `containerTest test --tests X` still runs every container test.
 func gradleVerdict(args []string) Verdict {
-	filtered := parseArgs(args, gradleValued).has("--tests")
+	filtered := parseArgs(args, gradleValued).pastDashes(listed(gradleValued)).has("--tests")
 	for _, task := range gradleTasks(args) {
 		name := strings.ToLower(task.name[strings.LastIndex(task.name, ":")+1:])
 		switch {
@@ -307,7 +318,7 @@ func gradleTasks(args []string) []gradleTask {
 		word := args[i]
 		switch {
 		case word == "--":
-			return tasks
+			continue
 		case word == "--tests" || strings.HasPrefix(word, "--tests="):
 			if len(tasks) > 0 {
 				tasks[len(tasks)-1].filtered = true
@@ -335,7 +346,7 @@ func mavenVerdict(args []string) Verdict {
 	if p.has("-Dtest", "-Dit.test", "-pl", "--projects") {
 		return VerdictLight
 	}
-	for _, goal := range p.positional {
+	for _, goal := range p.pastDashes(listed(mavenValued)).positional {
 		switch goal {
 		case "test", "package", "verify", "install", "deploy", "integration-test":
 			return VerdictHeavy
@@ -354,7 +365,8 @@ var packageManagerValued = union(scriptFolderOptions, scriptWorkspaceValued, scr
 
 // packageManagerVerdict reads `npm test`, `npm run <script>`, `yarn <script>`
 // and the exec forms. A heavy script is heavy unless more words narrow it;
-// another script is for the plan to say.
+// another script is for the plan to say. The words after a "--" the script
+// gets do not narrow it: vitest picks no file there.
 func packageManagerVerdict(manager string, args []string) Verdict {
 	p := parseArgs(args, packageManagerValued)
 	if len(p.positional) == 0 {
@@ -387,12 +399,11 @@ func packageManagerVerdict(manager string, args []string) Verdict {
 	if !heavyScript(script) {
 		return VerdictUnknown
 	}
-	words := slices.Concat(rest, p.afterDashes)
+	words := rest
 	if call, ok := PackageScript(slices.Concat([]string{manager}, args)); ok {
 		words = call.Args
 	}
-	p = readOptions(words, anyRunnerTakes)
-	return heavyIf(len(p.positional)+len(p.afterDashes) == 0)
+	return heavyIf(len(readOptions(withoutVariadic(words, anyRunnerVariadic), anyRunnerTakes).positional) == 0)
 }
 
 func heavyScript(script string) bool {
@@ -456,8 +467,8 @@ var pytestValued = setOf(
 
 // pytestVerdict: pytest with no paths and no -k runs everything.
 func pytestVerdict(args []string) Verdict {
-	p := parseArgs(args, pytestValued)
-	return heavyIf(len(p.positional)+len(p.afterDashes) == 0 && !p.has("-k", "--lf", "--last-failed", "--co", "--collect-only", "--collectonly",
+	p := parseArgs(args, pytestValued).pastDashes(listed(pytestValued))
+	return heavyIf(len(p.positional) == 0 && !p.has("-k", "--lf", "--last-failed", "--co", "--collect-only", "--collectonly",
 		"-h", "--help", "-V", "--version"))
 }
 
@@ -484,7 +495,7 @@ func cargoVerdict(args []string) Verdict {
 		return VerdictUnknown
 	}
 	p := parseArgs(args[1:], cargoValued)
-	filtered := slices.Contains([]string{"test", "t", "bench"}, args[0]) && len(parseArgs(p.afterDashes, cargoTestValued).positional) > 0
+	filtered := slices.Contains([]string{"test", "t", "bench"}, args[0]) && len(parseArgs(p.afterDashes, union(cargoValued, cargoTestValued)).positional) > 0
 	narrowed := len(p.positional) > 0 || filtered ||
 		p.has("-p", "--package", "--bin", "--test", "--bench", "--example", "--lib", "--doc", "-h", "--help")
 	return heavyIf(!narrowed)
@@ -514,7 +525,7 @@ func bazelVerdict(args []string) Verdict {
 	default:
 		return VerdictUnknown
 	}
-	for _, target := range parseArgs(args[1:], nil).positional {
+	for _, target := range parseArgs(args[1:], nil).pastDashes(listed(nil)).positional {
 		if strings.Contains(target, "...") || strings.HasSuffix(target, ":all") || strings.HasSuffix(target, ":*") {
 			return VerdictHeavy
 		}
@@ -539,7 +550,7 @@ func nodeVerdict(args []string) Verdict {
 // heavyIfFirst: a bundler or packager is heavy when its first word is one of
 // commands; its dev server and anything else are for the plan to say.
 func heavyIfFirst(args []string, commands ...string) Verdict {
-	p := parseArgs(args, nil)
+	p := parseArgs(args, nil).pastDashes(listed(nil))
 	if len(p.positional) > 0 && slices.Contains(commands, p.positional[0]) {
 		return VerdictHeavy
 	}

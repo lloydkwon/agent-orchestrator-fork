@@ -78,6 +78,7 @@ func TestLadoHeavyScriptsRepoScripts(t *testing.T) {
 			"build": "tsgo -p tsconfig.json",
 			"test":  "vitest run",
 		},
+		"web": {"test": "jest"},
 		"packages/product-ui": {
 			"typecheck": "tsgo --noEmit",
 			"build":     "vite build --config vite.build.config.ts && tsgo -p tsconfig.build.json",
@@ -113,6 +114,8 @@ func TestLadoHeavyScriptsRepoScripts(t *testing.T) {
 		{root, "pnpm -C packages/cloud-client build", false},
 		{root, "pnpm --dir packages/product-ui build", true},
 		{root, "yarn --cwd frontend make", true},
+		{root, "pnpm -C web test -- --coverage", true},
+		{root, "pnpm -C web test -- src/a.test.ts", false},
 		{root, "bun --cwd frontend run typecheck", false},
 		{root, "npm --prefix " + filepath.ToSlash(frontend) + " run package", true},
 	} {

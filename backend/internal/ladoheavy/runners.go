@@ -34,7 +34,7 @@ var vitestSwitches = setOf(
 	"--browser.isolate", "--browser.locators.exact", "--browser.traceView",
 	"--browser.traceView.ariaSnapshot", "--browser.traceView.enabled", "--browser.traceView.inlineImages",
 	"--browser.traceView.recordCanvas", "--browser.trackUnhandledErrors", "--browser.ui", "--cache",
-	"--clearCache", "--clearScreen", "--coverage", "--coverage.all", "--coverage.allowExternal",
+	"--clearCache", "--clearScreen", "--color", "--coverage", "--coverage.all", "--coverage.allowExternal",
 	"--coverage.autoAttachSubprocess", "--coverage.clean", "--coverage.cleanOnRerun", "--coverage.enabled",
 	"--coverage.excludeAfterRemap", "--coverage.reportOnFailure", "--coverage.skipFull",
 	"--coverage.thresholds.100", "--dangerouslyIgnoreUnhandledErrors", "--detectAsyncLeaks", "--diff.expand",
@@ -69,14 +69,15 @@ var vitestValued = setOf(
 	"--environment", "--shard", "--sequence", "--testTimeout", "--hookTimeout", "--teardownTimeout",
 	"--retry", "--repeats", "--diff", "--exclude", "-p", "--project", "--slowTestThreshold",
 	"--maxConcurrency", "--fsModuleCachePath", "--expect", "--attachmentsDir", "--configLoader",
-	"--tagsFilter", "--experimental",
+	"--tagsFilter", "--experimental", "--api", "--bail", "--changed", "--inspect", "--inspectBrk",
+	"--listTags", "--mergeReports", "--silent", "--update", "--workspace",
 )
 
 var jestValued = setOf(
 	"-c", "--config", "-w", "--maxWorkers", "-t", "--testNamePattern", "--shard", "--testTimeout",
-	"--cacheDirectory", "--changedSince", "--coverageDirectory", "--coverageProvider", "--coverageThreshold",
-	"--env", "--testEnvironment", "--testEnvironmentOptions", "--filter", "--globals", "--globalSetup",
-	"--globalTeardown", "--maxConcurrency", "--moduleNameMapper", "--openHandlesTimeout", "--outputFile",
+	"--cacheDirectory", "--changedSince", "--collectCoverageFrom", "--coverageDirectory", "--coverageProvider",
+	"--coverageThreshold", "--env", "--testEnvironment", "--testEnvironmentOptions", "--filter", "--globals",
+	"--globalSetup", "--globalTeardown", "--maxConcurrency", "--moduleNameMapper", "--openHandlesTimeout", "--outputFile",
 	"--preset", "--resolver", "--rootDir", "--runner", "--seed", "--testFailureExitCode",
 	"--testResultsProcessor", "--testRunner", "--testSequencer", "--transform", "--haste", "--notifyMode",
 	"--prettierPath", "--workerGracefulExitTimeout",
@@ -113,7 +114,7 @@ var runnerRules = map[string]runnerRule{
 	"jest": {
 		takes: listed(jestValued),
 		variadic: evenInline(listed(setOf(
-			"--collectCoverageFrom", "--coveragePathIgnorePatterns", "--coverageReporters", "--ignoreProjects",
+			"--coveragePathIgnorePatterns", "--coverageReporters", "--ignoreProjects",
 			"--moduleDirectories", "--moduleFileExtensions", "--modulePathIgnorePatterns", "--modulePaths",
 			"--projects", "--reporters", "--roots", "--selectProjects", "--setupFiles", "--setupFilesAfterEnv",
 			"--snapshotSerializers", "--testMatch", "--testPathIgnorePatterns", "--testRegex",
@@ -136,7 +137,14 @@ var anyRunnerValued = union(vitestValued, jestValued, mochaValued, playwrightVal
 // anyRunnerTakes reads an option of a package.json script whose runner is
 // unknown.
 func anyRunnerTakes(option string) bool {
-	return listed(anyRunnerValued)(option) || strings.HasPrefix(option, "--") && strings.Contains(option, ".") && vitestTakes(option)
+	return listed(anyRunnerValued)(option) || strings.HasPrefix(option, "--") && vitestTakes(option) &&
+		(strings.Contains(option, ".") || vitestSwitches[camelOption(option)])
+}
+
+// anyRunnerVariadic is anyRunnerTakes for the options that take every word up
+// to the next one.
+func anyRunnerVariadic(option string) bool {
+	return runnerRules["jest"].variadic(option) || runnerRules["playwright"].variadic(option)
 }
 
 func union(sets ...map[string]bool) map[string]bool {
@@ -201,10 +209,10 @@ func withoutVariadic(args []string, variadic func(option string) bool) []string 
 func runnerVerdict(runner string, args []string) Verdict {
 	rule := runnerRules[runner]
 	p := readOptions(withoutVariadic(args, rule.variadic), rule.takes)
-	positional := p.positional
 	if !rule.dashesDrop {
-		positional = slices.Concat(positional, p.afterDashes)
+		p = p.pastDashes(rule.takes)
 	}
+	positional := p.positional
 	switch runner {
 	case "vitest":
 		if len(positional) > 0 {
