@@ -33,6 +33,12 @@ describe("sessionPRLine", () => {
 		expect(sessionPRLine([pr(7, { state: "draft" })])).toMatchObject({ key: "shell.prLine.draft" });
 	});
 
+	it("puts a held LADO run's words only where the line would say ready to merge", () => {
+		const ladoHold = { label: "Validating", detail: "Base moved", text: "Validating · Base moved" };
+		expect(sessionPRLine([pr(7, { mergeability: "mergeable" })], ladoHold)).toEqual({ key: "shell.prLine.ready", number: 7, total: 1, ladoHold });
+		expect(sessionPRLine([pr(7, { ci: "failing", mergeability: "mergeable" })], ladoHold)).toEqual({ key: "shell.prLine.ciFailing", number: 7, total: 1 });
+	});
+
 	it("leads with the open PR that most needs someone and counts them all", () => {
 		const line = sessionPRLine([pr(1, { state: "merged" }), pr(2), pr(3, { ci: "failing" })]);
 		expect(line).toEqual({ key: "shell.prLine.ciFailing", number: 3, total: 3 });

@@ -1,4 +1,5 @@
 import { ChevronDown, GitBranch, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, type LucideIcon } from "lucide-react";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import type { SessionPRSummary } from "../hooks/useSessionScmSummary";
 import { prCanMerge, prHasNoChecks, prMergeRoute, prRepositoryFromUrl, prRepositoryLabels } from "../lib/pr-display";
@@ -6,6 +7,7 @@ import { usePRNoChecksClock } from "../hooks/usePRNoChecksClock";
 import { cn } from "../lib/utils";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import { Pressable } from "./ui/pressable";
+import type { LadoMergeHold } from "./lado/lado-merge-hold";
 
 /** A PR state's icon and colour, shared by the pills and the PR card. */
 export const prStateIcon: Record<SessionPRSummary["state"], { icon: LucideIcon; className: string }> = {
@@ -27,8 +29,18 @@ export function sortSessionPRs(prs: SessionPRSummary[]): SessionPRSummary[] {
 	return byNewest.sort((a, b) => rank[a.state] - rank[b.state]);
 }
 
+// LADO fork (#115): a held LADO run's dot carries its own words, so a dot has a key or a label.
+type PRStatusDot = { className: string; breathe?: boolean } & (
+	| { labelKey: "pr.card.mergeConflict" | "pr.card.checksFailing" | "pr.review.changesRequested" | "pr.card.readyToMerge" | "pr.card.readyForMaintainer" | "pr.card.checksPending" | "pr.card.reviewRequired" | "pr.state.merged" | "pr.state.closed" | "pr.state.draft" | "pr.state.open" }
+	| { label: string; labelKey?: undefined }
+);
+
+export function prStatusDotLabel(dot: PRStatusDot, t: TFunction): string {
+	return dot.labelKey === undefined ? dot.label : t(dot.labelKey);
+}
+
 /** The one fact a folded PR shows as its dot: what stands in its way, or that it is ready or done. */
-export function prStatusDot(pr: SessionPRSummary): { className: string; labelKey: "pr.card.mergeConflict" | "pr.card.checksFailing" | "pr.review.changesRequested" | "pr.card.readyToMerge" | "pr.card.readyForMaintainer" | "pr.card.checksPending" | "pr.card.reviewRequired" | "pr.state.merged" | "pr.state.closed" | "pr.state.draft" | "pr.state.open"; breathe?: boolean } {
+export function prStatusDot(pr: SessionPRSummary, ladoHold?: LadoMergeHold): PRStatusDot {
 	if (pr.state === "merged") return { className: "bg-status-merged", labelKey: "pr.state.merged" };
 	if (pr.state === "closed") return { className: "bg-error", labelKey: "pr.state.closed" };
 	if (pr.state === "draft") return { className: "bg-passive", labelKey: "pr.state.draft" };
@@ -37,9 +49,9 @@ export function prStatusDot(pr: SessionPRSummary): { className: string; labelKey
 	if (pr.review.decision === "changes_requested") return { className: "bg-warning", labelKey: "pr.review.changesRequested" };
 	if (prCanMerge(pr, { noChecks: prHasNoChecks(pr) })) {
 		// Ready, but only a maintainer can merge it: not this person's "ready to merge".
-		return prMergeRoute(pr) === "maintainer"
-			? { className: "bg-passive", labelKey: "pr.card.readyForMaintainer" }
-			: { className: "bg-success", labelKey: "pr.card.readyToMerge" };
+		if (prMergeRoute(pr) === "maintainer") return { className: "bg-passive", labelKey: "pr.card.readyForMaintainer" };
+		// LADO fork (#115): a held LADO run's ready PR shows the run's state and reason.
+		return ladoHold ? { className: "bg-status-validating", label: ladoHold.text } : { className: "bg-success", labelKey: "pr.card.readyToMerge" };
 	}
 	if (pr.ci.state === "pending") return { className: "bg-muted-foreground", labelKey: "pr.card.checksPending", breathe: true };
 	if (pr.review.decision === "review_required") return { className: "bg-passive", labelKey: "pr.card.reviewRequired" };
@@ -54,10 +66,12 @@ export function prStatusDot(pr: SessionPRSummary): { className: string; labelKey
  * on screen is pressed, and the PR the branch updates carries a branch mark.
  * Picking a pill shows that PR.
  */
-export function PRPills({ branchPR, focused, onFocus, prs, showRepository }: {
+export function PRPills({ branchPR, focused, ladoHold, onFocus, prs, showRepository }: {
 	/** The PR the branch updates; its pill carries a branch mark. */
 	branchPR?: SessionPRSummary;
 	focused: SessionPRSummary;
+	/** LADO fork (#115): the session's LADO run cannot merge yet, so a ready PR says why instead. */
+	ladoHold?: LadoMergeHold;
 	onFocus: (pr: SessionPRSummary) => void;
 	prs: SessionPRSummary[];
 	showRepository?: boolean;
@@ -77,8 +91,8 @@ export function PRPills({ branchPR, focused, onFocus, prs, showRepository }: {
 	return (
 		<div aria-label={t("pr.others.label")} className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs" data-testid="pr-pills" role="group">
 			{shown.map((pr) => {
-				const dot = prStatusDot(pr);
-				const status = t(dot.labelKey);
+				const dot = prStatusDot(pr, ladoHold);
+				const status = prStatusDotLabel(dot, t);
 				const pressed = prFocusKey(pr) === focusKey;
 				const branch = prFocusKey(pr) === branchKey;
 				// The repository comes from the PR, or from its URL when the PR doesn't say.
@@ -127,7 +141,7 @@ export function PRPills({ branchPR, focused, onFocus, prs, showRepository }: {
 								<DropdownMenuItem className="min-w-0 gap-2" key={prFocusKey(pr)} onSelect={() => onFocus(pr)}>
 									<state.icon aria-hidden="true" className={cn("size-icon-sm shrink-0", state.className)} />
 									<span className="min-w-0 flex-1 truncate"><span className="font-medium">{t("pr.others.short", { number: pr.number })}</span> <span className="text-muted-foreground">{pr.title}</span></span>
-									<span className="shrink-0 text-caption text-passive">{t(prStatusDot(pr).labelKey)}</span>
+									<span className="shrink-0 text-caption text-passive">{prStatusDotLabel(prStatusDot(pr, ladoHold), t)}</span>
 								</DropdownMenuItem>
 							);
 						})}

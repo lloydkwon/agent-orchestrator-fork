@@ -1,3 +1,4 @@
+import type { LadoMergeHold } from "../components/lado/lado-merge-hold";
 import type { PullRequestFacts } from "../types/workspace";
 
 export type SessionPRLineKey =
@@ -12,7 +13,7 @@ export type SessionPRLineKey =
 	| "shell.prLine.closed";
 
 export type SessionPRLine =
-	| { key: SessionPRLineKey; number: number; total: number }
+	| { key: SessionPRLineKey; number: number; total: number; ladoHold?: LadoMergeHold }
 	| { key: "shell.prLine.allMerged"; total: number };
 
 const OPEN_PR_PHRASES: Array<[SessionPRLineKey, (pr: PullRequestFacts) => boolean]> = [
@@ -30,7 +31,7 @@ function openPRPhrase(pr: PullRequestFacts): [SessionPRLineKey, number] {
 	return [OPEN_PR_PHRASES[rank]![0], rank];
 }
 
-export function sessionPRLine(prs: readonly PullRequestFacts[]): SessionPRLine | undefined {
+export function sessionPRLine(prs: readonly PullRequestFacts[], ladoHold?: LadoMergeHold): SessionPRLine | undefined {
 	if (prs.length === 0) return undefined;
 	const total = prs.length;
 	const open = prs.filter((pr) => pr.state === "open" || pr.state === "draft");
@@ -40,7 +41,9 @@ export function sessionPRLine(prs: readonly PullRequestFacts[]): SessionPRLine |
 			const [key, rank] = openPRPhrase(pr);
 			if (!lead || rank < lead.rank || (rank === lead.rank && pr.number > lead.pr.number)) lead = { pr, key, rank };
 		}
-		return { key: lead!.key, number: lead!.pr.number, total };
+		const line = { key: lead!.key, number: lead!.pr.number, total };
+		// LADO fork (#115): only a line that would say ready to merge carries the held LADO run's words.
+		return ladoHold && line.key === "shell.prLine.ready" ? { ...line, ladoHold } : line;
 	}
 	if (total > 1 && prs.every((pr) => pr.state === "merged")) return { key: "shell.prLine.allMerged", total };
 	const newest = prs.reduce((a, b) => (b.number > a.number ? b : a));
