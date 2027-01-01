@@ -235,10 +235,6 @@ type hibernateOptions struct {
 	// message is about to wake the session anyway.
 	ignoreViews bool
 	otherWriter bool
-	// ladoRelease (LADO fork, #4) stops an idle provider, orchestrators
-	// included, so its next launch builds its standing instructions afresh.
-	// See ReleaseIdleChat.
-	ladoRelease bool
 	// launchChange stops a provider so it starts again with a changed launch
 	// setting, such as Claude in Chrome.
 	launchChange     bool
@@ -250,7 +246,7 @@ type hibernateOptions struct {
 // enabled reports whether this stop applies. A finished subagent's process
 // stops whatever the hibernation setting.
 func (o hibernateOptions) enabled(s *Service, rec domain.SessionRecord) bool {
-	if o.versionRefresh || o.forUpdate || o.otherWriter || o.launchChange || o.promptRefresh || o.endpointRefresh || o.ladoRelease || rec.Kind == domain.KindSubagent {
+	if o.versionRefresh || o.forUpdate || o.otherWriter || o.launchChange || o.promptRefresh || o.endpointRefresh || rec.Kind == domain.KindSubagent {
 		return true
 	}
 	return s.hibernationEnabled != nil && s.hibernationEnabled()
@@ -267,7 +263,7 @@ func (o hibernateOptions) eligible(s *Service, rec domain.SessionRecord) bool {
 			strings.TrimSpace(rec.Metadata.ProviderConversationID) != ""
 	}
 	candidate := rec
-	if (o.forUpdate || o.versionRefresh || o.launchChange || o.promptRefresh || o.ladoRelease) && candidate.Kind == domain.KindOrchestrator {
+	if (o.forUpdate || o.versionRefresh || o.launchChange || o.promptRefresh) && candidate.Kind == domain.KindOrchestrator {
 		// Idle hibernation keeps orchestrators running. An update or a move to
 		// a new release stops them only to start them again, so they go too,
 		// under the same turn, queue and approval checks.
@@ -305,18 +301,6 @@ func (s *Service) HibernateChatForVersionRefresh(ctx context.Context, id domain.
 // pending approvals and background work still keep it running.
 func (s *Service) HibernateChatForUpdate(ctx context.Context, id domain.SessionID) (bool, error) {
 	return s.hibernateChat(ctx, id, hibernateOptions{forUpdate: true, ignoreViews: true})
-}
-
-// ReleaseIdleChat stops a quiescent provider, orchestrators included, the way
-// HibernateChat does, so that the next launch resumes the same native
-// conversation with standing instructions built afresh (LADO fork, #4). It
-// ignores the hibernation setting and open views, and needs quiet since the
-// last activity. The session is left hibernated: the caller resumes it, and a
-// send or a newly opened view that comes first wakes it. A false result means
-// the provider is busy or not running. #63 moved it onto upstream's
-// hibernateOptions.
-func (s *Service) ReleaseIdleChat(ctx context.Context, id domain.SessionID, quiet time.Duration) (bool, error) {
-	return s.hibernateChat(ctx, id, hibernateOptions{ladoRelease: true, minIdle: quiet, ignoreViews: true})
 }
 
 // RestartForLaunchChange stops an idle provider, even while the user views
@@ -671,10 +655,6 @@ func (s *Service) hibernateChat(ctx context.Context, id domain.SessionID, opts h
 			return true, err
 		}
 		s.log.Info("chat session stopped for a harness update", "session", id, "harness", fresh.Harness)
-		return true, nil
-	}
-	if opts.ladoRelease {
-		s.log.Info("chat session released to refresh its instructions", "session", id, "harness", fresh.Harness)
 		return true, nil
 	}
 	s.log.Info("chat session hibernated", "session", id, "harness", fresh.Harness)

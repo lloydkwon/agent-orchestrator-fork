@@ -9,7 +9,7 @@ import (
 	chatsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/chat"
 )
 
-// LADO fork (#4): ReleaseIdleChat stops a quiet orchestrator's provider so its
+// LADO fork (#4): RestartQuietChat stops a quiet orchestrator's provider so its
 // next launch resumes the same conversation with its instructions rebuilt.
 
 func orchestratorReleaseHarness(t *testing.T) (*harness, *hibernationConversation) {
@@ -32,11 +32,11 @@ func orchestratorReleaseHarness(t *testing.T) (*harness, *hibernationConversatio
 	return h, conv
 }
 
-func TestReleaseIdleChatStopsAQuietOrchestrator(t *testing.T) {
+func TestRestartQuietChatStopsAQuietOrchestrator(t *testing.T) {
 	h, conv := orchestratorReleaseHarness(t)
 	ctx := context.Background()
 
-	released, err := h.svc.ReleaseIdleChat(ctx, testSession, 5*time.Second)
+	released, err := h.svc.RestartQuietChat(ctx, testSession, 5*time.Second)
 	if err != nil || !released || conv.calls.Load() != 1 || h.svc.HasLiveChatController(testSession) {
 		t.Fatalf("release: released=%v err=%v stops=%d live=%v", released, err, conv.calls.Load(), h.svc.HasLiveChatController(testSession))
 	}
@@ -49,7 +49,7 @@ func TestReleaseIdleChatStopsAQuietOrchestrator(t *testing.T) {
 	}
 }
 
-func TestReleaseIdleChatKeepsABusyOrchestratorRunning(t *testing.T) {
+func TestRestartQuietChatKeepsABusyOrchestratorRunning(t *testing.T) {
 	for name, tc := range map[string]struct {
 		quiet  time.Duration
 		change func(*domain.SessionRecord)
@@ -81,7 +81,7 @@ func TestReleaseIdleChatKeepsABusyOrchestratorRunning(t *testing.T) {
 			}
 			conv.backgroundRunning = tc.inBg
 
-			released, _ := h.svc.ReleaseIdleChat(ctx, testSession, tc.quiet)
+			released, _ := h.svc.RestartQuietChat(ctx, testSession, tc.quiet)
 			if released || conv.calls.Load() != 0 || !h.svc.HasLiveChatController(testSession) {
 				t.Fatalf("busy orchestrator: released=%v stops=%d live=%v", released, conv.calls.Load(), h.svc.HasLiveChatController(testSession))
 			}

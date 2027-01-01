@@ -3,13 +3,21 @@ package sessionmanager
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
+	"github.com/aoagents/agent-orchestrator/backend/internal/lifecycle"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
+	browsersvc "github.com/aoagents/agent-orchestrator/backend/internal/service/browser"
+	chatsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/chat"
+	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite"
+	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite/sqlitetest"
 )
 
 // modeLadoSource gives an orchestrator LADO's section while its project's
@@ -38,16 +46,22 @@ func (s *modeLadoSource) section(_ context.Context, kind domain.SessionKind, pro
 	return domain.LadoStandingSection{Text: ladoOrchestratorSection, ReplacesOrchestratorRole: true}, nil
 }
 
-// releasingChat stops a quiet provider as chat.Service.ReleaseIdleChat does:
-// the session is marked hibernated and its controller goes away.
+// releasingChat restarts a quiet provider as chat.Service.RestartQuietChat
+// does: the session is marked hibernated, its controller goes away, and the
+// manager wakes it.
 type releasingChat struct {
 	*recordingLauncher
 	store    *fakeStore
 	now      func() time.Time
+	wake     func(context.Context, domain.SessionID) error
 	released []domain.SessionID
 }
 
-func (c *releasingChat) ReleaseIdleChat(_ context.Context, id domain.SessionID, quiet time.Duration) (bool, error) {
+func (c *releasingChat) WaitForWake(ctx context.Context, id domain.SessionID) error {
+	return c.wake(ctx, id)
+}
+
+func (c *releasingChat) RestartQuietChat(_ context.Context, id domain.SessionID, quiet time.Duration) (bool, error) {
 	rec, ok := c.store.sessions[id]
 	if !ok || !c.live || !rec.EligibleForChatRelease() || rec.Activity.LastActivityAt.Add(quiet).After(c.now()) {
 		return false, nil
@@ -92,6 +106,7 @@ func newChatRefreshManager(t *testing.T) (*Manager, *fakeStore, *releasingChat, 
 	chat := &releasingChat{recordingLauncher: &recordingLauncher{live: true}, now: func() time.Time { return instructionRefreshNow }}
 	mgr, store, _ := newChatManager(t, chat)
 	chat.store = store
+	chat.wake = mgr.WakeHibernatedChat
 	mgr.clock = func() time.Time { return instructionRefreshNow }
 	source := &modeLadoSource{}
 	mgr.SetLadoPrompt(source.section)
@@ -253,6 +268,185 @@ func TestRefreshOrchestratorInstructionsLeavesOtherSessionsAlone(t *testing.T) {
 	}
 	if len(chat.released) != 0 || len(chat.started) != 0 {
 		t.Fatalf("released %v, started %d; want nothing relaunched", chat.released, len(chat.started))
+	}
+}
+
+// refreshChatLauncher forwards what the daemon's chatLauncher does for a
+// refresh.
+type refreshChatLauncher struct{ integrationChatLauncher }
+
+func (l refreshChatLauncher) RestartQuietChat(ctx context.Context, id domain.SessionID, quiet time.Duration) (bool, error) {
+	return l.service.RestartQuietChat(ctx, id, quiet)
+}
+
+func (l refreshChatLauncher) WaitForWake(ctx context.Context, id domain.SessionID) error {
+	return l.service.WaitForWake(ctx, id)
+}
+
+type hibernatingConversation struct{ *integrationChatConversation }
+
+func (hibernatingConversation) CanHibernate(context.Context) (bool, error) { return true, nil }
+func (c hibernatingConversation) Hibernate() error                         { return c.Close() }
+
+// resumeGateDriver lets a test fail or hold each start of a resumed provider.
+type resumeGateDriver struct {
+	integrationChatDriver
+	beforeResume func(attempt int32) error
+	attempts     *atomic.Int32
+}
+
+func (d resumeGateDriver) Resume(ctx context.Context, cfg ports.ChatResumeConfig) (ports.ChatConversation, error) {
+	if err := d.beforeResume(d.attempts.Add(1)); err != nil {
+		return nil, err
+	}
+	return d.integrationChatDriver.Resume(ctx, cfg)
+}
+
+// newRealChatRefreshManager is a manager over the real Chat service and store
+// with one quiet Chat orchestrator, queued for a refresh.
+func newRealChatRefreshManager(t *testing.T, beforeResume func(attempt int32) error) (*Manager, *chatsvc.Service, *sqlite.Store, domain.SessionID, *integrationChatConversation, *lockedLog) {
+	t.Helper()
+	ctx := context.Background()
+	dataDir := t.TempDir()
+	st := sqlitetest.MustOpenAt(t, dataDir)
+	if err := st.UpsertProject(ctx, domain.ProjectRecord{
+		ID: string(chatTestProject), Path: dataDir, Config: testRoleAgents(), RegisteredAt: time.Now(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	log := &lockedLog{}
+	logger := slog.New(slog.NewTextHandler(log, nil))
+	first, resumed := newIntegrationChatConversation("provider-thread"), newIntegrationChatConversation("provider-thread")
+	var nextID atomic.Int64
+	chat := chatsvc.New(chatsvc.Options{
+		Store: st, Sessions: st,
+		Drivers: integrationChatRegistry{domain.HarnessCodex: resumeGateDriver{
+			integrationChatDriver: integrationChatDriver{
+				harness: domain.HarnessCodex,
+				start:   func() ports.ChatConversation { return hibernatingConversation{first} },
+				resume:  func() ports.ChatConversation { return hibernatingConversation{resumed} },
+			},
+			beforeResume: beforeResume, attempts: &atomic.Int32{},
+		}},
+		Log: logger, NewID: func() string { return fmt.Sprintf("refresh-%d", nextID.Add(1)) },
+	})
+	t.Cleanup(func() { chat.StopAll(context.Background()) })
+	mgr := New(Deps{
+		Runtime: &fakeRuntime{}, Agents: fakeAgents{}, Workspace: &fakeWorkspace{path: t.TempDir()},
+		Store: st, Messenger: &fakeMessenger{}, Chat: refreshChatLauncher{integrationChatLauncher{service: chat}},
+		Lifecycle: lifecycle.New(st, nil), DataDir: dataDir,
+		LookPath: func(string) (string, error) { return "/bin/true", nil },
+		Logger:   logger,
+	})
+	mgr.browserCapabilities = browsersvc.NewAuthority()
+	chat.SetWakeCallback(mgr.WakeHibernatedChat)
+
+	deferred := deferredBackground(mgr)
+	rec, _, _, err := mgr.Spawn(ctx, asyncChatSpawnConfig(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, work := range *deferred {
+		work()
+	}
+	turn, err := chat.Send(ctx, rec.ID, ports.ChatUserMessage{Text: "plan the first task", Origin: domain.MessageOriginHuman})
+	if err != nil {
+		t.Fatal(err)
+	}
+	first.events <- ports.ChatEvent{Kind: ports.ChatEventTurnStarted, ProviderTurnID: "provider-turn-1"}
+	first.events <- ports.ChatEvent{Kind: ports.ChatEventTurnCompleted, ProviderTurnID: "provider-turn-1", TurnState: domain.TurnStateCompleted}
+	for deadline := time.Now().Add(5 * time.Second); settledTurn(t, st, rec.ID, turn.ID).State != domain.TurnStateCompleted; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the first turn never finished")
+		}
+	}
+	settled, _, err := st.GetSession(ctx, rec.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	settled.Kind = domain.KindOrchestrator
+	settled.Activity = domain.Activity{State: domain.ActivityIdle, LastActivityAt: time.Now().Add(-time.Minute)}
+	if err := st.UpdateSession(ctx, settled); err != nil {
+		t.Fatal(err)
+	}
+	mgr.NoteLadoModeChanged(chatTestProject)
+	return mgr, chat, st, rec.ID, resumed, log
+}
+
+// #121 review: the refresh stopped a working orchestrator, so a start that
+// fails once must not leave it stopped, nor refuse what is sent meanwhile.
+func TestInstructionRefreshRecoversFromAFailedChatStart(t *testing.T) {
+	starting, fail := make(chan struct{}), make(chan struct{})
+	mgr, chat, st, id, resumed, log := newRealChatRefreshManager(t, func(attempt int32) error {
+		if attempt > 1 {
+			return nil
+		}
+		close(starting)
+		<-fail
+		return errors.New("the agent process exited")
+	})
+	type result struct {
+		waiting int
+		err     error
+	}
+	refreshed := make(chan result, 1)
+	go func() {
+		waiting, err := mgr.RefreshPendingInstructions(context.Background())
+		refreshed <- result{waiting, err}
+	}()
+	select {
+	case <-starting:
+	case got := <-refreshed:
+		t.Fatalf("refresh = %+v before the provider started again\nlog:\n%s", got, log)
+	case <-time.After(10 * time.Second):
+		t.Fatalf("the provider never started again\nlog:\n%s", log)
+	}
+	type sent struct {
+		turn domain.ConversationTurn
+		err  error
+	}
+	delivered := make(chan sent, 1)
+	go func() {
+		turn, err := chat.Send(context.Background(), id, ports.ChatUserMessage{Text: "during the refresh", Origin: domain.MessageOriginHuman})
+		delivered <- sent{turn, err}
+	}()
+	time.Sleep(100 * time.Millisecond)
+	close(fail)
+	if got := <-refreshed; got.err != nil || got.waiting != 0 {
+		t.Errorf("refresh = %+v, want the orchestrator relaunched", got)
+	}
+	if !chat.HasLiveChatController(id) {
+		t.Fatalf("the orchestrator stayed stopped after one failed start\nlog:\n%s", log)
+	}
+	if !strings.Contains(log.String(), "orchestrator relaunched with refreshed instructions") {
+		t.Errorf("log does not name the relaunch:\n%s", log)
+	}
+	message := <-delivered
+	if message.err != nil {
+		t.Fatalf("message sent during the refresh was refused: %v", message.err)
+	}
+	if reply := settledTurn(t, st, id, message.turn.ID); reply.State != domain.TurnStateRunning {
+		t.Errorf("message sent during the refresh is %s (%s), want it delivered", reply.State, reply.ErrorMessage)
+	}
+	resumed.mu.Lock()
+	defer resumed.mu.Unlock()
+	if len(resumed.sent) != 1 || resumed.sent[0].Text != "during the refresh" {
+		t.Errorf("the relaunched provider received %+v", resumed.sent)
+	}
+}
+
+// A start nothing can retry, such as one that asks for a sign-in, is reported
+// as a failed relaunch rather than as an orchestrator that was not running.
+func TestInstructionRefreshReportsAChatThatDidNotStartAgain(t *testing.T) {
+	mgr, chat, _, id, _, log := newRealChatRefreshManager(t, func(int32) error { return ports.ErrChatAuthRequired })
+	waiting, err := mgr.RefreshPendingInstructions(context.Background())
+	if err == nil || waiting != 0 || chat.HasLiveChatController(id) {
+		t.Fatalf("refresh = %d waiting (%v), live %v; want a reported failure", waiting, err, chat.HasLiveChatController(id))
+	}
+	for _, want := range []string{"sessionID=" + string(id), `reason="LADO mode changed"`, "outcome=relaunch-failed"} {
+		if !strings.Contains(log.String(), want) {
+			t.Errorf("log lacks %s:\n%s", want, log)
+		}
 	}
 }
 

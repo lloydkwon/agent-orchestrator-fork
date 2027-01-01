@@ -13,7 +13,15 @@ var promptWakeRetryDelays = []time.Duration{time.Second, 5 * time.Second}
 
 // RestartForNewPrompt ignores open views: the user changed the prompt and expects the session to follow it.
 func (s *Service) RestartForNewPrompt(ctx context.Context, id domain.SessionID) (bool, error) {
-	stopped, err := s.hibernateChat(ctx, id, hibernateOptions{promptRefresh: true, ignoreViews: true, minIdle: chatHibernateGrace})
+	return s.RestartQuietChat(ctx, id, chatHibernateGrace)
+}
+
+// RestartQuietChat (LADO fork, #4, #121) is RestartForNewPrompt for a session
+// quiet since quiet ago. The start runs in the background: a failed one is
+// tried again, and messages sent meanwhile wait for it. WaitForWake returns
+// once it settled. A false result means the provider is busy or not running.
+func (s *Service) RestartQuietChat(ctx context.Context, id domain.SessionID, quiet time.Duration) (bool, error) {
+	stopped, err := s.hibernateChat(ctx, id, hibernateOptions{promptRefresh: true, ignoreViews: true, minIdle: quiet})
 	if !stopped && (err == nil || !s.stoppedForPrompt(id)) {
 		return false, err
 	}

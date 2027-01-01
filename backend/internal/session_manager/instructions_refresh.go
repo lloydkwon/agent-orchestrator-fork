@@ -54,10 +54,11 @@ const (
 	instructionRefreshNewBuild = "new build instructions"
 )
 
-// ChatIdleReleaser stops a quiet Chat provider, an orchestrator's included,
-// and leaves its session asleep for the caller to resume.
-type ChatIdleReleaser interface {
-	ReleaseIdleChat(ctx context.Context, id domain.SessionID, quiet time.Duration) (bool, error)
+// ChatQuietRestarter stops a quiet Chat provider, an orchestrator's included,
+// and starts it again in the background, which WaitForWake waits for.
+type ChatQuietRestarter interface {
+	ChatWakeWaiter
+	RestartQuietChat(ctx context.Context, id domain.SessionID, quiet time.Duration) (bool, error)
 }
 
 // InstructionRefreshOutcome is the result of one try to relaunch an
@@ -74,6 +75,9 @@ const (
 	// InstructionRefreshReplaced means another launch replaced the queued one
 	// and built the instructions.
 	InstructionRefreshReplaced InstructionRefreshOutcome = "already-relaunched"
+	// InstructionRefreshFailed means the agent was stopped and did not start
+	// again, so its session stays stopped until someone resumes it.
+	InstructionRefreshFailed InstructionRefreshOutcome = "relaunch-failed"
 	// InstructionRefreshBusy means the agent is working, waiting for a
 	// decision, holding a draft, being changed by another operation or not
 	// connected to this daemon yet.
@@ -384,8 +388,9 @@ func (m *Manager) refreshOrchestratorInstructions(ctx context.Context, id domain
 	return m.refreshTUIInstructions(ctx, id, current)
 }
 
-// refreshChatInstructions stops a quiet Chat provider the way hibernation
-// does and resumes it straight away; the resume builds the instructions. A
+// refreshChatInstructions restarts a quiet Chat provider through the Chat
+// service, which tries a failed start again and holds the messages sent
+// meanwhile (#121); the resume builds the instructions. A
 // Chat under another generation than the queued one is stopped only when its
 // launch recorded other instructions than this build gives it (#121).
 func (m *Manager) refreshChatInstructions(ctx context.Context, rec domain.SessionRecord, queued queuedInstructionRefresh) (InstructionRefreshOutcome, error) {
@@ -407,31 +412,27 @@ func (m *Manager) refreshChatInstructions(ctx context.Context, rec domain.Sessio
 		}
 		m.instructionRefresh.noteReattached(rec.ID, queued.generation, generation)
 	}
-	releaser, ok := m.chat.(ChatIdleReleaser)
+	restarter, ok := m.chat.(ChatQuietRestarter)
 	if !ok {
 		return InstructionRefreshUnsupported, nil
 	}
 	if !rec.EligibleForChatRelease() {
 		return InstructionRefreshBusy, nil
 	}
-	released, err := m.releaseIdleChat(ctx, rec.ID, releaser.ReleaseIdleChat)
-	if err != nil || !released {
+	restarted, err := m.restartQuietChat(ctx, restarter, rec.ID)
+	if err != nil || !restarted {
 		return InstructionRefreshBusy, err
 	}
-	// A send or a newly opened view may wake the session first; this joins it.
-	if err := m.WakeHibernatedChat(ctx, rec.ID); err != nil {
-		// The session sleeps until a send or a view wakes it, with the new
-		// instructions.
-		return InstructionRefreshNotRunning, errors.Errorf("resume chat with refreshed instructions: %w", err)
+	if err := restarter.WaitForWake(ctx, rec.ID); err != nil {
+		return InstructionRefreshBusy, errors.Errorf("wait for chat to start with refreshed instructions: %w", err)
+	}
+	if !m.chat.HasLiveChatController(rec.ID) {
+		return InstructionRefreshFailed, errors.New("chat did not start again with refreshed instructions")
 	}
 	return InstructionRefreshDone, nil
 }
 
-func (m *Manager) releaseIdleChat(
-	ctx context.Context,
-	id domain.SessionID,
-	release func(context.Context, domain.SessionID, time.Duration) (bool, error),
-) (bool, error) {
+func (m *Manager) restartQuietChat(ctx context.Context, restarter ChatQuietRestarter, id domain.SessionID) (bool, error) {
 	operationCtx, cancel := context.WithTimeout(ctx, instructionRefreshStepLimit)
 	defer cancel()
 	// The hibernate operation lets explicit operations wait for the stop
@@ -446,7 +447,7 @@ func (m *Manager) releaseIdleChat(
 	if active, err := m.hasActiveInterfaceTransition(operationCtx, id); err != nil || active {
 		return false, err
 	}
-	return release(operationCtx, id, instructionRefreshQuiet)
+	return restarter.RestartQuietChat(operationCtx, id, instructionRefreshQuiet)
 }
 
 // refreshTUIInstructions stops a quiet TUI agent and resumes its native

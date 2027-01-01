@@ -38,10 +38,10 @@ var _ ladoInstructionRefresher = (*sessionmanager.Manager)(nil)
 
 // The session manager finds this on the Chat launcher by type assertion too:
 // without it no Chat orchestrator is ever relaunched (#121).
-var _ sessionmanager.ChatIdleReleaser = chatLauncher{}
+var _ sessionmanager.ChatQuietRestarter = chatLauncher{}
 
-func (c chatLauncher) ReleaseIdleChat(ctx context.Context, id domain.SessionID, quiet time.Duration) (bool, error) {
-	return c.svc.ReleaseIdleChat(ctx, id, quiet)
+func (c chatLauncher) RestartQuietChat(ctx context.Context, id domain.SessionID, quiet time.Duration) (bool, error) {
+	return c.svc.RestartQuietChat(ctx, id, quiet)
 }
 
 // ladoModeChangeHook is LADO's project settings service, which tells who is
