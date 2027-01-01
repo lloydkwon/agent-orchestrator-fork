@@ -7,6 +7,7 @@ package sessionmanager
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -280,6 +281,180 @@ func TestNewBuildInstructionsWaitForTheChatOrchestratorTurn(t *testing.T) {
 	if len(chat.started) != 1 {
 		t.Fatalf("started = %d, want the orchestrator relaunched once it was quiet", len(chat.started))
 	}
+}
+
+// newBuildChatRefreshManager has a Chat orchestrator whose provider outlived
+// the last daemon with the previous build's instructions. This daemon has not
+// reattached to it yet.
+func newBuildChatRefreshManager(t *testing.T) (*Manager, *fakeStore, *releasingChat, *lockedLog) {
+	t.Helper()
+	mgr, store, chat, source := newChatRefreshManager(t)
+	mgr.dataDir = t.TempDir()
+	source.set(chatTestProject, true)
+	writeLaunchedInstructions(t, mgr, "mer-orchestrator-1", previousBuildInstructions)
+	chat.live = false
+	return mgr, store, chat, captureManagerLog(mgr)
+}
+
+// claimReattachedGeneration is the durable half of a reattach: the same
+// provider process goes on under a new controller generation.
+func claimReattachedGeneration(store *fakeStore, id domain.SessionID) {
+	rec := store.sessions[id]
+	rec.Metadata.ControllerGeneration = "gen-reattached"
+	store.sessions[id] = rec
+}
+
+func refreshPending(t *testing.T, mgr *Manager, wantWaiting int) {
+	t.Helper()
+	if waiting, err := mgr.RefreshPendingInstructions(context.Background()); err != nil || waiting != wantWaiting {
+		t.Fatalf("RefreshPendingInstructions = %d (%v), want %d waiting", waiting, err, wantWaiting)
+	}
+}
+
+// #121: a restarted daemon reattaches to a live Chat provider under a new
+// controller generation. Whether the orchestrator was queued before, during or
+// after that, and whether the loop tried it in between, it is relaunched once.
+func TestNewBuildInstructionsRelaunchAReattachedChatOrchestrator(t *testing.T) {
+	const id = domain.SessionID("mer-orchestrator-1")
+	reattach := []struct {
+		name string
+		step func(*fakeStore, *releasingChat)
+	}{
+		{"before the reattach", func(*fakeStore, *releasingChat) {}},
+		{"during the reattach", func(store *fakeStore, _ *releasingChat) { claimReattachedGeneration(store, id) }},
+		{"after the reattach", func(_ *fakeStore, chat *releasingChat) { chat.live = true }},
+	}
+	for queueAt, at := range reattach {
+		for _, triedMeanwhile := range []bool{false, true} {
+			t.Run(fmt.Sprintf("queued %s, tried meanwhile %t", at.name, triedMeanwhile), func(t *testing.T) {
+				mgr, store, chat, log := newBuildChatRefreshManager(t)
+				for i, stage := range reattach {
+					stage.step(store, chat)
+					if i == queueAt {
+						if queued := queueOutdated(t, mgr, chatTestProject); queued != 1 {
+							t.Fatalf("queued = %d, want the orchestrator whose instructions changed", queued)
+						}
+					}
+					if triedMeanwhile && i >= queueAt && !chat.live {
+						refreshPending(t, mgr, 1)
+					}
+				}
+
+				refreshPending(t, mgr, 0)
+				quietChat(store, id)
+				refreshPending(t, mgr, 0)
+				if len(chat.started) != 1 || chat.started[0].SessionID != id {
+					t.Fatalf("started = %d, want the orchestrator relaunched once\nlog:\n%s", len(chat.started), log)
+				}
+				assertLadoOrchestratorPrompt(t, chat.started[0].SystemPrompt)
+				if got := chat.started[0].ProviderConversationID; got != "thread-"+string(id) {
+					t.Fatalf("relaunch resumed %q, want the orchestrator's own conversation", got)
+				}
+			})
+		}
+	}
+}
+
+func TestNewBuildInstructionsWaitForABusyReattachedChatOrchestrator(t *testing.T) {
+	const id = domain.SessionID("mer-orchestrator-1")
+	for _, state := range []domain.ActivityState{domain.ActivityActive, domain.ActivityWaitingInput, domain.ActivityBlocked} {
+		t.Run(string(state), func(t *testing.T) {
+			mgr, store, chat, _ := newBuildChatRefreshManager(t)
+			queueOutdated(t, mgr, chatTestProject)
+			claimReattachedGeneration(store, id)
+			chat.live = true
+			busy := store.sessions[id]
+			busy.Activity = domain.Activity{State: state, LastActivityAt: instructionRefreshNow.Add(-time.Minute)}
+			store.sessions[id] = busy
+
+			refreshPending(t, mgr, 1)
+			refreshPending(t, mgr, 1)
+			if len(chat.released) != 0 || len(chat.started) != 0 {
+				t.Fatalf("released %v, started %d while %s; want neither", chat.released, len(chat.started), state)
+			}
+			quietChat(store, id)
+			refreshPending(t, mgr, 0)
+			if len(chat.started) != 1 {
+				t.Fatalf("started = %d, want the orchestrator relaunched once it was quiet", len(chat.started))
+			}
+		})
+	}
+}
+
+// An orchestrator that leaves the queue without a relaunch says which and why.
+func TestNewBuildInstructionsLogWhyAnOrchestratorIsNotRelaunched(t *testing.T) {
+	const id = domain.SessionID("mer-orchestrator-1")
+	for name, tc := range map[string]struct {
+		change func(*testing.T, *Manager, *fakeStore, *releasingChat)
+		why    InstructionRefreshOutcome
+	}{
+		"launched with this build's instructions meanwhile": {func(t *testing.T, mgr *Manager, store *fakeStore, chat *releasingChat) {
+			current, err := mgr.buildSystemPrompt(context.Background(), domain.KindOrchestrator, chatTestProject, id, "", true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			mgr.recordChatLaunchInstructions(store.sessions[id], current)
+			rec := store.sessions[id]
+			rec.Metadata.ControllerGeneration = "gen-relaunched"
+			store.sessions[id] = rec
+			chat.live = true
+		}, InstructionRefreshReplaced},
+		"its agent is gone": {func(_ *testing.T, _ *Manager, store *fakeStore, _ *releasingChat) {
+			rec := store.sessions[id]
+			rec.Activity.State = domain.ActivityExited
+			store.sessions[id] = rec
+		}, InstructionRefreshNotRunning},
+		"its agent sleeps": {func(_ *testing.T, _ *Manager, store *fakeStore, _ *releasingChat) {
+			rec := store.sessions[id]
+			at := instructionRefreshNow
+			rec.HibernatedAt = &at
+			store.sessions[id] = rec
+		}, InstructionRefreshNotRunning},
+	} {
+		t.Run(name, func(t *testing.T) {
+			mgr, store, chat, log := newBuildChatRefreshManager(t)
+			queueOutdated(t, mgr, chatTestProject)
+			tc.change(t, mgr, store, chat)
+
+			refreshPending(t, mgr, 0)
+			if len(chat.released) != 0 || len(chat.started) != 0 {
+				t.Fatalf("released %v, started %d; want the orchestrator left alone", chat.released, len(chat.started))
+			}
+			assertDroppedLine(t, log, id, tc.why)
+		})
+	}
+}
+
+func assertDroppedLine(t *testing.T, log *lockedLog, id domain.SessionID, why InstructionRefreshOutcome) {
+	t.Helper()
+	dropped := ""
+	for _, line := range strings.Split(log.String(), "\n") {
+		if strings.Contains(line, "orchestrator left the instruction refresh without a relaunch") {
+			dropped = line
+		}
+	}
+	for _, want := range []string{"sessionID=" + string(id), `reason="new build instructions"`, "outcome=" + string(why)} {
+		if !strings.Contains(dropped, want) {
+			t.Fatalf("log line = %q, want %s\nlog:\n%s", dropped, want, log)
+		}
+	}
+}
+
+// A TUI's launch id names its process for good, so another one is a relaunch.
+func TestNewBuildInstructionsLeaveARelaunchedTUIOrchestratorAlone(t *testing.T) {
+	mgr, store, restores, log := newBuildTUIRefreshManager(t)
+	const id = domain.SessionID("session-1")
+	writeLaunchedInstructions(t, mgr, id, previousBuildInstructions)
+	queueOutdated(t, mgr, "proj")
+	rec := store.sessions[id]
+	rec.Metadata.RuntimeLaunchID = "another-launch"
+	store.sessions[id] = rec
+
+	refreshPending(t, mgr, 0)
+	if got := restores(); got != 0 {
+		t.Fatalf("restores = %d, want the relaunched orchestrator left alone", got)
+	}
+	assertDroppedLine(t, log, id, InstructionRefreshReplaced)
 }
 
 // #114 결정 8: 재시작 뒤 LADO 프로젝트의 오케스트레이터를 다시 띄우는 것이
