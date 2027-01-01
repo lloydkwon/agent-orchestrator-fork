@@ -17,6 +17,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -196,4 +198,67 @@ func TestLadoApprovalsNeedTheAppsOwnDaemon(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestRestartedDaemonRefreshesTheChatOrchestrator pins #121 on the built
+// daemon: it reattaches to an orchestrator whose Chat host outlived it, under
+// a new controller generation, and still relaunches it once with the
+// instructions this build gives it, in the same session and conversation.
+func TestRestartedDaemonRefreshesTheChatOrchestrator(t *testing.T) {
+	useFakeApprovalAgent(t)
+	dataDir := t.TempDir()
+	d := startDaemon(t, dataDir)
+	project := registerProject(t, d, "lado-refresh")
+	lead := spawn(t, d, map[string]any{
+		"projectId": project, "kind": "orchestrator", "harness": "opencode", "mode": "chat",
+	}).Session.ID
+	send(t, d, lead, "Plan the first task.", "before-restart")
+	before := d.awaitConversation(lead, 30*time.Second, "the turn to finish", func(s snapshot) bool {
+		return len(s.Turns) == 1 && terminal(s.Turns[0].State)
+	})
+	hostBefore := persistentHostPID(t, dataDir, lead)
+	instructions := filepath.Join(dataDir, "prompts", lead, "system.md")
+	launched, err := os.ReadFile(instructions)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	d.stop()
+	if !processAlive(hostBefore) {
+		t.Fatalf("the orchestrator's host %d died with the daemon", hostBefore)
+	}
+	if err := os.WriteFile(instructions, []byte("The instructions of the previous build.\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	restarted := startDaemon(t, dataDir)
+	restarted.awaitLiveController(lead, 30*time.Second)
+
+	const relaunched = "orchestrator relaunched with refreshed instructions"
+	deadline := time.Now().Add(40 * time.Second)
+	for relaunches(t, restarted, relaunched) == 0 {
+		if time.Now().After(deadline) {
+			t.Fatalf("the orchestrator still runs on host %d with the previous build's instructions\n%s",
+				persistentHostPID(t, dataDir, lead), restarted.tailLog())
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	after := restarted.awaitLiveController(lead, 30*time.Second)
+	if len(after.Turns) != 1 || after.Turns[0].ID != before.Turns[0].ID {
+		t.Fatalf("the relaunch left the conversation:\n%s\nwant:\n%s", describe(after), describe(before))
+	}
+	if host := persistentHostPID(t, dataDir, lead); host == hostBefore {
+		t.Fatalf("the orchestrator still runs on host %d, want a new provider", host)
+	}
+	if got, err := os.ReadFile(instructions); err != nil || string(got) != string(launched) {
+		t.Fatalf("recorded instructions after the relaunch (%v) =\n%s\nwant this build's:\n%s", err, got, launched)
+	}
+}
+
+func relaunches(t *testing.T, d *daemon, line string) int {
+	t.Helper()
+	log, err := os.ReadFile(d.logPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.Count(string(log), line)
 }

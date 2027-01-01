@@ -13,6 +13,11 @@ package sessionmanager
 // orchestrators it finds running keep the ones their launch wrote. When the
 // daemon starts, QueueOutdatedInstructions compares the two and queues the
 // orchestrators whose instructions differ, for the same relaunch.
+//
+// LADO fork (#121): a restarted daemon reattaches to a Chat provider that
+// outlived the last one under a new controller generation, so for a Chat that
+// alone is no relaunch. The instructions its launch recorded tell the two
+// apart.
 
 import (
 	"context"
@@ -49,6 +54,13 @@ const (
 	instructionRefreshNewBuild = "new build instructions"
 )
 
+// ChatQuietRestarter stops a quiet Chat provider, an orchestrator's included,
+// and starts it again in the background, which WaitForWake waits for.
+type ChatQuietRestarter interface {
+	ChatWakeWaiter
+	RestartQuietChat(ctx context.Context, id domain.SessionID, quiet time.Duration) (bool, error)
+}
+
 // InstructionRefreshOutcome is the result of one try to relaunch an
 // orchestrator with its standing instructions built afresh.
 type InstructionRefreshOutcome string
@@ -57,11 +69,18 @@ const (
 	// InstructionRefreshDone means the agent was relaunched in the same
 	// session and conversation.
 	InstructionRefreshDone InstructionRefreshOutcome = "refreshed"
-	// InstructionRefreshNotRunning means no agent runs, or the queued launch
-	// was already replaced: the next launch builds the instructions anyway.
+	// InstructionRefreshNotRunning means no agent runs: the next launch builds
+	// the instructions anyway.
 	InstructionRefreshNotRunning InstructionRefreshOutcome = "not-running"
+	// InstructionRefreshReplaced means another launch replaced the queued one
+	// and built the instructions.
+	InstructionRefreshReplaced InstructionRefreshOutcome = "already-relaunched"
+	// InstructionRefreshFailed means the agent was stopped and did not start
+	// again, so its session stays stopped until someone resumes it.
+	InstructionRefreshFailed InstructionRefreshOutcome = "relaunch-failed"
 	// InstructionRefreshBusy means the agent is working, waiting for a
-	// decision, holding a draft or being changed by another operation.
+	// decision, holding a draft, being changed by another operation or not
+	// connected to this daemon yet.
 	InstructionRefreshBusy InstructionRefreshOutcome = "busy"
 	// InstructionRefreshUnsupported means the agent cannot be relaunched
 	// without risking its conversation or a draft, so it keeps its
@@ -81,7 +100,16 @@ type instructionRefreshQueue struct {
 // queuedInstructionRefresh is one orchestrator waiting for a relaunch.
 type queuedInstructionRefresh struct {
 	generation string
+	// reattached is a later controller generation of a Chat found to run on
+	// the same outdated instructions, kept so they are compared only once.
+	reattached string
 	reason     string
+}
+
+// isFor reports whether generation is the queued launch. An entry without one
+// takes any.
+func (e queuedInstructionRefresh) isFor(generation string) bool {
+	return e.generation == "" || generation == e.generation || generation == e.reattached
 }
 
 func (q *instructionRefreshQueue) noteProject(projectID domain.ProjectID) {
@@ -133,6 +161,16 @@ func (q *instructionRefreshQueue) entry(id domain.SessionID) (queuedInstructionR
 	return entry, ok
 }
 
+// noteReattached records the generation the queued launch goes on under.
+func (q *instructionRefreshQueue) noteReattached(id domain.SessionID, generation, reattached string) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if current, ok := q.sessions[id]; ok && current.generation == generation {
+		current.reattached = reattached
+		q.sessions[id] = current
+	}
+}
+
 // finish drops id unless it was queued again for another generation since
 // the try read it.
 func (q *instructionRefreshQueue) finish(id domain.SessionID, generation string) {
@@ -165,8 +203,8 @@ func (m *Manager) NoteLadoModeChanged(projectID domain.ProjectID) {
 
 // RefreshPendingInstructions resolves the noted projects into their live
 // orchestrators, then tries each queued orchestrator once. An orchestrator
-// that is busy stays queued for the next call; any other outcome drops it.
-// It returns how many orchestrators still wait.
+// that is busy stays queued for the next call; any other outcome drops it and
+// is logged. It returns how many orchestrators still wait.
 func (m *Manager) RefreshPendingInstructions(ctx context.Context) (int, error) {
 	var errs []error
 	for _, projectID := range m.instructionRefresh.takeProjects() {
@@ -182,7 +220,7 @@ func (m *Manager) RefreshPendingInstructions(ctx context.Context) (int, error) {
 		if !ok {
 			continue
 		}
-		outcome, err := m.refreshOrchestratorInstructions(ctx, id, queued.generation)
+		outcome, err := m.refreshOrchestratorInstructions(ctx, id, queued)
 		if err != nil {
 			errs = append(errs, errors.Errorf("refresh instructions of %s: %w", id, err))
 		}
@@ -193,7 +231,9 @@ func (m *Manager) RefreshPendingInstructions(ctx context.Context) (int, error) {
 		case InstructionRefreshDone:
 			m.logger.Info("orchestrator relaunched with refreshed instructions", "sessionID", id, "reason", queued.reason)
 		case InstructionRefreshUnsupported:
-			m.logger.Warn("orchestrator keeps its instructions until it next launches", "sessionID", id, "reason", queued.reason)
+			m.logger.Warn("orchestrator keeps its instructions until it next launches", "sessionID", id, "reason", queued.reason, "outcome", outcome)
+		default:
+			m.logger.Info("orchestrator left the instruction refresh without a relaunch", "sessionID", id, "reason", queued.reason, "outcome", outcome)
 		}
 		m.instructionRefresh.finish(id, queued.generation)
 	}
@@ -315,12 +355,12 @@ func (m *Manager) instructionsOutdated(ctx context.Context, rec domain.SessionRe
 // instructions are built afresh. It never interrupts a turn: an orchestrator
 // that is not quiet reports InstructionRefreshBusy.
 func (m *Manager) RefreshOrchestratorInstructions(ctx context.Context, id domain.SessionID) (InstructionRefreshOutcome, error) {
-	return m.refreshOrchestratorInstructions(ctx, id, "")
+	return m.refreshOrchestratorInstructions(ctx, id, queuedInstructionRefresh{})
 }
 
 // refreshOrchestratorInstructions is RefreshOrchestratorInstructions for the
-// launch generation an orchestrator was queued with; empty takes any.
-func (m *Manager) refreshOrchestratorInstructions(ctx context.Context, id domain.SessionID, generation string) (InstructionRefreshOutcome, error) {
+// launch an orchestrator was queued with.
+func (m *Manager) refreshOrchestratorInstructions(ctx context.Context, id domain.SessionID, queued queuedInstructionRefresh) (InstructionRefreshOutcome, error) {
 	rec, ok, err := m.store.GetSession(ctx, id)
 	if err != nil {
 		return InstructionRefreshBusy, err
@@ -332,51 +372,67 @@ func (m *Manager) refreshOrchestratorInstructions(ctx context.Context, id domain
 		return InstructionRefreshUnsupported, nil
 	}
 	current := agentGeneration(rec)
-	if current == "" || generation != "" && current != generation {
+	if current == "" {
 		return InstructionRefreshNotRunning, nil
+	}
+	chat := domain.NormalizeSessionMode(rec.Mode) == domain.SessionModeChat
+	if !chat && !queued.isFor(current) {
+		return InstructionRefreshReplaced, nil
 	}
 	if m.launchInFlight(id) {
 		return InstructionRefreshBusy, nil
 	}
-	if domain.NormalizeSessionMode(rec.Mode) == domain.SessionModeChat {
-		return m.refreshChatInstructions(ctx, rec)
+	if chat {
+		return m.refreshChatInstructions(ctx, rec, queued)
 	}
 	return m.refreshTUIInstructions(ctx, id, current)
 }
 
-// refreshChatInstructions stops a quiet Chat provider the way hibernation
-// does and resumes it straight away; the resume builds the instructions.
-func (m *Manager) refreshChatInstructions(ctx context.Context, rec domain.SessionRecord) (InstructionRefreshOutcome, error) {
-	if m.chat == nil || rec.HibernatedAt != nil || !m.chat.HasLiveChatController(rec.ID) {
+// refreshChatInstructions restarts a quiet Chat provider through the Chat
+// service, which tries a failed start again and holds the messages sent
+// meanwhile (#121); the resume builds the instructions. A
+// Chat under another generation than the queued one is stopped only when its
+// launch recorded other instructions than this build gives it (#121).
+func (m *Manager) refreshChatInstructions(ctx context.Context, rec domain.SessionRecord, queued queuedInstructionRefresh) (InstructionRefreshOutcome, error) {
+	if m.chat == nil || rec.HibernatedAt != nil {
 		return InstructionRefreshNotRunning, nil
 	}
-	releaser, ok := m.chat.(interface {
-		ReleaseIdleChat(context.Context, domain.SessionID, time.Duration) (bool, error)
-	})
+	if !m.chat.HasLiveChatController(rec.ID) {
+		// The provider can outlive the daemon that launched it: until this one
+		// reattaches or records that it is gone, it may still run.
+		return InstructionRefreshBusy, nil
+	}
+	if generation := agentGeneration(rec); !queued.isFor(generation) {
+		outdated, err := m.instructionsOutdated(ctx, rec)
+		if err != nil {
+			return InstructionRefreshBusy, errors.Errorf("compare instructions: %w", err)
+		}
+		if !outdated {
+			return InstructionRefreshReplaced, nil
+		}
+		m.instructionRefresh.noteReattached(rec.ID, queued.generation, generation)
+	}
+	restarter, ok := m.chat.(ChatQuietRestarter)
 	if !ok {
 		return InstructionRefreshUnsupported, nil
 	}
 	if !rec.EligibleForChatRelease() {
 		return InstructionRefreshBusy, nil
 	}
-	released, err := m.releaseIdleChat(ctx, rec.ID, releaser.ReleaseIdleChat)
-	if err != nil || !released {
+	restarted, err := m.restartQuietChat(ctx, restarter, rec.ID)
+	if err != nil || !restarted {
 		return InstructionRefreshBusy, err
 	}
-	// A send or a newly opened view may wake the session first; this joins it.
-	if err := m.WakeHibernatedChat(ctx, rec.ID); err != nil {
-		// The session sleeps until a send or a view wakes it, with the new
-		// instructions.
-		return InstructionRefreshNotRunning, errors.Errorf("resume chat with refreshed instructions: %w", err)
+	if err := restarter.WaitForWake(ctx, rec.ID); err != nil {
+		return InstructionRefreshBusy, errors.Errorf("wait for chat to start with refreshed instructions: %w", err)
+	}
+	if !m.chat.HasLiveChatController(rec.ID) {
+		return InstructionRefreshFailed, errors.New("chat did not start again with refreshed instructions")
 	}
 	return InstructionRefreshDone, nil
 }
 
-func (m *Manager) releaseIdleChat(
-	ctx context.Context,
-	id domain.SessionID,
-	release func(context.Context, domain.SessionID, time.Duration) (bool, error),
-) (bool, error) {
+func (m *Manager) restartQuietChat(ctx context.Context, restarter ChatQuietRestarter, id domain.SessionID) (bool, error) {
 	operationCtx, cancel := context.WithTimeout(ctx, instructionRefreshStepLimit)
 	defer cancel()
 	// The hibernate operation lets explicit operations wait for the stop
@@ -391,7 +447,7 @@ func (m *Manager) releaseIdleChat(
 	if active, err := m.hasActiveInterfaceTransition(operationCtx, id); err != nil || active {
 		return false, err
 	}
-	return release(operationCtx, id, instructionRefreshQuiet)
+	return restarter.RestartQuietChat(operationCtx, id, instructionRefreshQuiet)
 }
 
 // refreshTUIInstructions stops a quiet TUI agent and resumes its native
@@ -419,8 +475,11 @@ func (m *Manager) refreshTUIInstructions(ctx context.Context, id domain.SessionI
 	if err != nil {
 		return InstructionRefreshBusy, err
 	}
-	if rec.IsTerminated || rec.Activity.State == domain.ActivityExited || agentGeneration(rec) != launchID {
+	if rec.IsTerminated || rec.Activity.State == domain.ActivityExited {
 		return InstructionRefreshNotRunning, nil
+	}
+	if agentGeneration(rec) != launchID {
+		return InstructionRefreshReplaced, nil
 	}
 	if !m.tuiQuietForRefresh(rec, time.Time{}) {
 		return InstructionRefreshBusy, nil

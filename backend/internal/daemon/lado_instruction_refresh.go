@@ -36,6 +36,14 @@ type ladoModeProjects interface {
 // interface; a signature that drifts would turn the refresh off silently.
 var _ ladoInstructionRefresher = (*sessionmanager.Manager)(nil)
 
+// The session manager finds this on the Chat launcher by type assertion too:
+// without it no Chat orchestrator is ever relaunched (#121).
+var _ sessionmanager.ChatQuietRestarter = chatLauncher{}
+
+func (c chatLauncher) RestartQuietChat(ctx context.Context, id domain.SessionID, quiet time.Duration) (bool, error) {
+	return c.svc.RestartQuietChat(ctx, id, quiet)
+}
+
 // ladoModeChangeHook is LADO's project settings service, which tells who is
 // interested that a project's LADO mode changed.
 type ladoModeChangeHook interface {
